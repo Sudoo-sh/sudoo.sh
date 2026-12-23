@@ -901,6 +901,7 @@ const en = {
     repository_setup_check_seconds: "Connecting a repository: look at GitHub every (seconds)",
     repository_setup_check_minutes: "Connecting a repository: stop looking after (minutes)",
     repository_list_wait_seconds: "Choosing a repository: wait for GitHub at most (seconds)",
+    repositories_without_project: "Who sees repositories that are in no project",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -1307,6 +1308,10 @@ const en = {
     project_delete_with_instances_role: {
       admins: "Administrators and super admins",
       super_admins: "Super admins only",
+    },
+    repositories_without_project: {
+      creators: "Everyone who may create instances",
+      project_managers: "Only people who may manage projects",
     },
     deploy_force_roles: {
       admins: "Administrators and project Admins",
@@ -2129,6 +2134,8 @@ const en = {
     repository_setup_check_minutes: "Check now starts it again.",
     repository_list_wait_seconds:
       "Repositories with a deploy key are in the list at once; those GitHub tells about later are added when it answers.",
+    repositories_without_project:
+      "For everyone else such a repository does not exist until it is in a project they may open.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -3435,6 +3442,7 @@ const ar: typeof en = {
     repository_setup_check_seconds: "عند ربط مستودع: انظر في GitHub كل (ثانية)",
     repository_setup_check_minutes: "عند ربط مستودع: توقّف عن النظر بعد (دقيقة)",
     repository_list_wait_seconds: "عند اختيار مستودع: انتظر GitHub حتى (ثانية)",
+    repositories_without_project: "من يرى المستودعات التي ليست في أي مشروع",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -3815,6 +3823,10 @@ const ar: typeof en = {
     project_delete_with_instances_role: {
       admins: "المسؤولون والمسؤولون الأعلى",
       super_admins: "المسؤولون الأعلى فقط",
+    },
+    repositories_without_project: {
+      creators: "كل من يمكنه إنشاء بيئات",
+      project_managers: "من يمكنهم إدارة المشاريع فقط",
     },
     deploy_force_roles: {
       admins: "المسؤولون ومديرو المشاريع",
@@ -4593,6 +4605,7 @@ const ar: typeof en = {
     repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
     repository_list_wait_seconds:
       "تظهر المستودعات ذات مفتاح النشر في القائمة فورًا، وتُضاف التي يتأخر GitHub في ذكرها حين يجيب.",
+    repositories_without_project: "أما غيرهم فلا وجود للمستودع عندهم إلى أن يصبح في مشروع يمكنهم فتحه.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

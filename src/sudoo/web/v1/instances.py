@@ -115,7 +115,15 @@ from sudoo.repos.gitrepo import origin_url
 
 from .. import credential_gate, signin, step_up
 from .. import validation as check
-from ..security import client_ip, log, message_for_user, refuse_unless, refuse_without_feature, require
+from ..security import (
+    client_ip,
+    log,
+    message_for_user,
+    refuse_repository,
+    refuse_unless,
+    refuse_without_feature,
+    require,
+)
 from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
 from .resources import instance_resource, job_for, job_resource
@@ -583,6 +591,7 @@ def repository_modules() -> Response:
     without creating anything (for API users: the panel's own form offers Odoo's apps only)."""
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch", default="main"))
+    refuse_repository(address)
     found = projects.by_repository(github.repo_name(address) or "")
     if found is not None:  # the same access as creating an instance of that branch
         _refuse_in_branch("instances.create", found, branch, f"list the modules of {found['id']} {branch}")
@@ -647,6 +656,8 @@ def quota() -> Response:
 def create() -> Response:
     data = check.body()
     repo = check.repo_address(check.text(data, "repo"), required=False)
+    if repo:
+        refuse_repository(repo)
     branch = check.branch(check.text(data, "branch", default="main"))
     version = check.one_of(check.text(data, "version"), odoo.versions(), "Choose an Odoo version from the list.")
     edition = check.one_of(check.text(data, "edition"), ("community", "enterprise"), "Choose Community or Enterprise.")
@@ -1216,6 +1227,7 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
                 f"{name} belongs to a Workspace, whose code comes from its Product: no repository can be connected.",
             )
         repo = check.repo_address(check.text(data, "repo"))
+        refuse_repository(repo)
         branch = check.branch(check.text(data, "branch", default="main"))
         joined = projects.by_repository(github.repo_name(repo) or "")
         if joined is not None:  # the instance joins that project's branch: as creating an instance of it
@@ -1310,6 +1322,7 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     path = check.text(data, "path")
     if action == "add-submodule":
         url = check.repo_address(check.text(data, "url"))
+        refuse_repository(url)
         branch = check.branch(check.text(data, "branch"), required=False)
         path = check.submodule_path(path or cast(str, github.repo_name(url)).split("/")[-1])
         return operations.add_submodule, (name, url, path, branch)

@@ -167,7 +167,7 @@ from sudoo.sales import placement
 
 from .. import credential_gate, grant_gate, signin
 from .. import validation as check
-from ..security import client_ip, log, refuse_unless, refuse_without_feature, refuse_without_premium
+from ..security import client_ip, log, refuse_repository, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
 from . import masking as masking_api
 from . import project_build_history, project_health
@@ -1005,6 +1005,7 @@ def connect_repository(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
     data = check.body()
     repository = _repository_in(data)
+    refuse_repository(repository)
     try:
         repository_connect.check(found, repository)
     except projects.ProjectError as refusal:

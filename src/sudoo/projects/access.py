@@ -614,6 +614,32 @@ def allowed(
     return permission in permissions(user, project, branch, stage)
 
 
+def uses_free_repositories(user: Mapping[str, Any]) -> bool:
+    """Whether `user` may see and use the repositories no project has yet (REPOSITORIES_WITHOUT_PROJECT), as far as
+    their other rights go. "project_managers": the right to manage projects outside every project, so one that comes
+    from a single project is not enough."""
+    return settings.repositories_without_project == "creators" or allowed(user, "projects.manage", None)
+
+
+def repository_refusal(user: Mapping[str, Any], repository: str) -> tuple[int, str] | None:
+    """Why `user` may not name `repository` ("owner/repo") in a request, or None. The answer is the same for a
+    repository of no project, one of a project that is not theirs to see and one that does not exist, and is given before
+    anything is read."""
+    from sudoo import projects
+    from sudoo.premium import servers
+
+    if settings.repositories_without_project == "creators" or servers.is_agent():  # an agent: the main panel decided
+        return None
+    project = projects.by_repository(repository)
+    if project is None:
+        may = uses_free_repositories(user)
+    else:  # as in the list of repositories: one of a project closed to them is not told either
+        may = sees_project(user, project) and project_shut(user, project) is None
+    if may:
+        return None
+    return 404, "This repository does not exist, or you may not use it."
+
+
 def denial(user: Mapping[str, Any], permission: str, project: Mapping[str, Any], stage: str | None) -> str:
     """The sentence a refused right shows under project roles: who may not do what where, and what to do."""
     found = level(user, project)

@@ -404,7 +404,7 @@ function checkedProduct(body: Record<string, unknown>, current?: DemoProduct): D
   if (unknown) throw new Problem(400, `Unknown field '${unknown}'.`);
   const name = String(body.name ?? current?.name ?? "").trim();
   if (!name) throw new Problem(400, "name: required.");
-  const repository = String(body.repository ?? current?.repository.full_name ?? "")
+  const repository = String(body.repository ?? current?.repository?.full_name ?? "")
     .trim()
     .replace(/^https:\/\/github\.com\//, "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository))

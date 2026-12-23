@@ -781,7 +781,7 @@ An account:
 | `POST /github/app/installations` | `settings.manage` | `{"installation_id"}` from GitHub's redirect to `/github/app/installed`, or `{"account"}`: accept the app's installation on this account | **201**, the installation, after GitHub confirms it; 409 for an `installation_id` on another account than the app's owner |
 | `POST /github/app/installations/sync` | `settings.manage` | | 200, the [accepted installations](ADMIN_GUIDE.md#whose-installations-count) as they are on GitHub now |
 | `DELETE /github/app/installations/<id>` | `settings.manage` | | **204**, forgotten by the panel (uninstall it on GitHub too) |
-| `GET /github/repositories?q=` | `instances.create` | | 200, every connected repository the caller may see, through the app or with a deploy key, newest push first, filtered by words of `q` (at most 200, `meta.total` counts all). One of a project only for people who see the project; one without a project that the app does not list only with `github.manage`. `meta.connected` (an app is), `meta.complete` (`false`: GitHub had not answered everything within `REPOSITORY_LIST_WAIT_SECONDS`; ask again), and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
+| `GET /github/repositories?q=` | `instances.create` | | 200, every connected repository the caller may see, through the app or with a deploy key, newest push first, filtered by words of `q` (at most 200, `meta.total` counts all). One of a project only for people who see the project; one without a project that the app does not list only with `github.manage`, and any without a project only with a panel role's `projects.manage` while `REPOSITORIES_WITHOUT_PROJECT` is `project_managers` ([below](#repositories-without-a-project)). `meta.connected` (an app is), `meta.complete` (`false`: GitHub had not answered everything within `REPOSITORY_LIST_WAIT_SECONDS`; ask again), and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
 
 The GitHub App in `GET /github/app` (`app` is `null` while none is connected; secrets are never returned):
 
@@ -827,6 +827,19 @@ A repository in `GET /github/repositories`:
 `connected_by` is `github-app`, `deploy-key` or `public`; `private` and `default_branch` are `null` when only GitHub's app could
 tell them (`GET /repositories/branches` tells the default branch). `project` is the one that uses it, or `null`. Keys,
 secrets and webhook addresses are never in this answer.
+
+#### Repositories without a project
+
+`REPOSITORIES_WITHOUT_PROJECT` says who sees and uses the repositories that no project has: `creators` (the default: whoever
+the endpoint's own permission allows) or `project_managers` (only people whose panel role has `projects.manage`; the right
+in one project is not enough). With `project_managers`, for everyone else:
+
+* `GET /github/repositories`, `/deploy-keys` and `/push-messages` leave them out, and `meta.installations` is empty;
+* the endpoints that take a repository (`/repositories/*`, `POST /instances`, the actions `connect-repository` and
+  `add-submodule`, `POST /projects/<id>/connect-repository`, `/deploy-keys`, `/push-messages`, `/repository-setup`, `/products`)
+  answer 404 `This repository does not exist, or you may not use it.` before reading anything. The answer is the same for a
+  repository without a project, one of a project the caller does not see, and one that does not exist;
+* `repository` of a product made from one is `null`.
 
 When GitHub refuses or cannot be reached, these endpoints answer 502 with GitHub's message (never 401, which would
 mean the caller's own session ended).

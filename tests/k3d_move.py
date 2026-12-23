@@ -418,30 +418,30 @@ def libraries(code: Code) -> None:
 
     def used() -> str:
         found = subprocess.run(
-            engines.of(NAME).exec_cmd(NAME, "odoo", "python3", "-c", "import importlib.metadata as m; print(m.version('roman'))"),
+            engines.of(NAME).exec_cmd(NAME, "odoo", "python3", "-c", "import importlib.metadata as m; print(m.version('inflection'))"),
             capture_output=True, text=True, timeout=60)  # fmt: skip
         return found.stdout.strip()
 
     assert used() == ""
-    for version in ("4.2", "5.0"):
-        code.push(library=f"roman=={version}")
+    for version in ("0.5.0", "0.5.1"):
+        code.push(library=f"inflection=={version}")
         job(f"Update that needs a library ({version})", operations.update_code, NAME)
         assert used() == version, used()
 
     before = code.runs()
     live.change({"kubernetes_requirements_internet": False})
     try:
-        code.push(works=False, library="roman==4.2")  # kept from the update before
+        code.push(works=False, library="inflection==0.5.0")  # kept from the update before
         update_fails("Update to kept libraries, the upgrade fails, downloads closed", "upgrading modules")
-        assert used() == "5.0" and code.runs() == before
-        code.push(library="roman==4.1")
+        assert used() == "0.5.1" and code.runs() == before
+        code.push(library="inflection==0.4.0")
         update_fails("Update, the library cannot be downloaded", "installing the Python requirements")
-        assert used() == "5.0" and code.runs() == before
+        assert used() == "0.5.1" and code.runs() == before
     finally:
         live.change({"kubernetes_requirements_internet": None})
-    code.push(library="roman==5.0")
+    code.push(library="inflection==0.5.1")
     job("Update that works again", operations.update_code, NAME)
-    assert used() == "5.0"
+    assert used() == "0.5.1"
 
     reach = """import socket, sys
 for target in sys.argv[1:]:

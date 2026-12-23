@@ -69,6 +69,24 @@ def test_production_is_confirmed_every_time_and_the_database_has_its_own_rule(mo
     assert refusal(OWNER, NAME, "database", confirmed=True).code == "production-psql"
 
 
+def test_the_terminal_names_the_database_only_to_who_may_open_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import frameworks
+
+    monkeypatch.setattr(type(frameworks.of(NAME)), "shells", FrappeFramework(Settings()).shells)
+
+    def shown(user: dict[str, str], **options: Any) -> str:
+        return dict(policy.plan(user, NAME, "shell", **options).env)["SUDOO_HELP"]
+
+    assert "mariadb" in shown(OWNER) and "list-apps" in shown(OWNER)
+    live.change({"shell_roles": "maintainers"})  # SHELL_PSQL_ROLES stays with administrators
+    found = shown({"name": "maria", "role": "maintainer"})
+    assert "mariadb" not in found and "list-apps" in found
+    store.update_env(NAME, STAGE="production")
+    assert "mariadb" in shown(OWNER, confirmed=True)
+    monkeypatch.setattr(policy, "_psql_in_production", lambda user, name: False)
+    assert "mariadb" not in shown(OWNER, confirmed=True)
+
+
 def test_the_panel_says_what_can_be_opened(admin: Client) -> None:
     answer: Any = admin[0].get(f"/api/v1/instances/{NAME}/shell").json
     assert list(answer["data"]["targets"]) == ["shell", "console"]

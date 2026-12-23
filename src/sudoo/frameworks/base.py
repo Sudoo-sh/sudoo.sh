@@ -147,6 +147,7 @@ class Shell:
     command: tuple[str, ...] = ()  # (): the terminal, which the panel starts itself
     folder: str = "/"  # where it starts, shown as ~
     help: tuple[tuple[str, str], ...] = ()  # commands worth knowing in the terminal, and what each does
+    database_help: tuple[tuple[str, str], ...] = ()  # the same, listed only to people who may open "database" too
 
 
 @dataclass(frozen=True, slots=True)

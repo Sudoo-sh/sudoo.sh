@@ -9,6 +9,7 @@ import dashboard from "@/i18n/dashboard";
 import { DeleteDialog } from "@/pages/Instance";
 import { Button } from "./app/basics";
 import { Extend, useExtendChoices } from "./ExpiringSoon";
+import { runsOdoo } from "@/lib/runs";
 import { useCan } from "./Session";
 
 /** The few things done most often to an instance, right on its card: only those the person may do (the role, narrowed
@@ -29,7 +30,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
   const failing = !!instance.update_failure || instance.status === "unreachable";
   return (
     <div className="ic-actions row-wrap">
-      {failing && may("instances.logs") && (
+      {failing && runsOdoo(instance) && may("instances.logs") && (
         <Button asChild variant="ghost" size="sm">
           <Link to={`/i/${instance.name}/logs`} aria-label={t.errorsLabel(instance.name)}>
             <ScrollText /> {t.errors}

@@ -266,10 +266,11 @@ def runtime(framework_id: str, version: str, edition: str | None, database: str 
     """What an instance runs, whatever that is: its "runtime", and the "capabilities" of its framework (none when this
     panel does not have it)."""
     try:
-        capabilities = sorted(frameworks.named(framework_id).manifest.capabilities)
+        manifest = frameworks.named(framework_id).manifest
+        title, capabilities = manifest.name, sorted(manifest.capabilities)
     except frameworks.UnknownFramework:
-        capabilities = []
-    facts = {"framework": framework_id, "version": version, "edition": edition, "database": database}
+        title, capabilities = framework_id, []
+    facts = {"framework": framework_id, "name": title, "version": version, "edition": edition, "database": database}
     return {"runtime": facts, "capabilities": capabilities}
 
 
@@ -277,10 +278,10 @@ def _runtime_of(env: dict[str, str]) -> dict[str, Any]:
     framework_id = frameworks.id_of(env)
     try:
         framework = frameworks.named(framework_id)
-        version, edition = framework.version_of(env), framework.edition_of(env)
+        version, edition, apps = framework.version_of(env), framework.edition_of(env), framework.apps_of(env)
     except frameworks.UnknownFramework:
-        version, edition = "", None
-    return runtime(framework_id, version, edition, env.get("DB_NAME") or None)
+        version, edition, apps = "", None, []
+    return {**runtime(framework_id, version, edition, env.get("DB_NAME") or None), "apps": apps}
 
 
 def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
@@ -311,6 +312,7 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
             plan.get("edition") or None,
             plan.get("db_name") or None,
         ),
+        "apps": [],  # known once their code is fetched
         "source": "repository" if repo else "plain",
         "git": {
             "repository": repo,

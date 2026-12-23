@@ -295,6 +295,10 @@ class Framework(ABC):
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance."""
         return []
 
+    def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        """The apps an instance runs, each with its name, url, ref and commit; none where the code is a folder."""
+        return []
+
     @abstractmethod
     def version_of(self, env: Mapping[str, str]) -> str:
         """The version an instance runs, from its .env."""

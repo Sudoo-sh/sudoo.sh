@@ -128,5 +128,13 @@ class FrappeFramework(Framework):
 
         return images.clean_up(envs, self.settings)
 
+    def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        from . import code
+
+        try:
+            return [{"name": a.name, "url": a.url, "ref": a.ref, "commit": a.commit} for a in code.from_env(env)]
+        except JobError:  # shown only: updating says that the list cannot be read
+            return []
+
     def version_of(self, env: Mapping[str, str]) -> str:
         return env[VERSION_KEY]

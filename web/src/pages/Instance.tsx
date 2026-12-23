@@ -95,6 +95,7 @@ import { BranchDialog, ConnectDialog, DeleteDialog, SubmoduleDialog, UpgradeDial
 export { DeleteDialog, SubmoduleDialog };
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
+import { appNames, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
 
 const BACKUP_RIGHTS: Permission[] = ["backups.manage", "instances.operate", "instances.restore"];
@@ -119,6 +120,9 @@ const TABS: {
   { id: "tools", label: "tools", icon: <Gauge />, permission: "instances.profile" },
   { id: "upgrade", label: "upgrade", icon: <ArrowUpCircle />, permission: "instances.upgrade" },
 ];
+
+/** The tabs that work for whatever an instance runs; the others are for Odoo (web/framework_gate.py). */
+const ANY_FRAMEWORK_TABS = ["", "activity", "backups", "domains", "settings", "access"];
 
 const tabPart = (id: string) => `instance-tab:${id || "overview"}`;
 
@@ -272,7 +276,7 @@ export function InstanceView({
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
   const e = useT(engineWords);
-  const { data: offered } = useOfferedEngines(instance?.odoo.version ?? "", !!instance && can("instances.move"));
+  const { data: offered } = useOfferedEngines(instance?.odoo?.version ?? "", !!instance?.odoo && can("instances.move"));
 
   const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
   const restarted = useDone(finished("restart")?.id, !!finished("restart")?.ok);
@@ -288,6 +292,9 @@ export function InstanceView({
     );
 
   const busy = !!instance.current_job;
+  const odoo = runsOdoo(instance); // false: another framework, with only what works for it (web/framework_gate.py)
+  const updates = odoo ? instance.source !== "plain" : true; // whether there is newer code to get
+  const noCode = odoo && !instance.git.repository;
   const plain = instance.source === "plain"; // no repository: nothing to update, no branch, no submodules
   const asleep = ["paused", "switched_off", "stopped"].includes(instance.status);
   const production = instance.stage === "production";
@@ -295,6 +302,7 @@ export function InstanceView({
     (t) =>
       (!t.permission || can(t.permission)) &&
       (!t.anyOf || t.anyOf.some((p) => can(p))) &&
+      (odoo || ANY_FRAMEWORK_TABS.includes(t.id)) &&
       !(plain && t.id === "code") &&
       !(production && t.id === "mail"),
   );
@@ -364,8 +372,8 @@ export function InstanceView({
                   </bdi>
                 </span>
               )}
-              <Tag mono>{instance.odoo.version}</Tag>
-              <Tag>{instance.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
+              <Tag mono>{versionOf(instance)}</Tag>
+              <Tag>{kindOf(instance)}</Tag>
               {instance.engine === "kubernetes" && (
                 <span title={e.onKubernetes}>
                   <Tag tone="accent" icon={<Boxes />}>
@@ -373,7 +381,11 @@ export function InstanceView({
                   </Tag>
                 </span>
               )}
-              {plain ? (
+              {!odoo ? (
+                <span className="row mono xsmall" style={{ gap: 4 }}>
+                  <Box size={14} strokeWidth={1.5} /> <bdi dir="ltr">{appNames(instance)}</bdi>
+                </span>
+              ) : plain ? (
                 <span className="row xsmall" style={{ gap: 4 }}>
                   <Box size={14} strokeWidth={1.5} /> {t.plain}
                 </span>
@@ -413,7 +425,7 @@ export function InstanceView({
         <div className="actions">
           {!embedded && <InstanceTourButton />}
           {instance.url && !asleep && (!instance.lock || can("instances.logs")) && (
-            <ConnectButton instance={instance} connectAs={can("instances.connect")} />
+            <ConnectButton instance={instance} connectAs={odoo && can("instances.connect")} />
           )}
           {can("instances.update") &&
             (asleep ? (
@@ -436,14 +448,14 @@ export function InstanceView({
                 onClick={restart}
               />
             ))}
-          {can("instances.update") && !plain && (
+          {can("instances.update") && updates && (
             <StateButton
               className="header-secondary"
               icon={<DownloadCloud />}
               labels={{ idle: t.getLatest, busy: t.gettingLatest, done: t.gotLatest }}
               running={runs("update", "Get latest code")}
               done={updated}
-              disabled={busy || !instance.git.repository}
+              disabled={busy || noCode}
               onClick={() => act("update", j.update)}
             />
           )}
@@ -473,10 +485,10 @@ export function InstanceView({
                         <RotateCw /> {t.restart}
                       </MenuItem>
                     )}
-                    {can("instances.update") && !plain && (
+                    {can("instances.update") && updates && (
                       <MenuItem
                         className="header-secondary-item"
-                        disabled={busy || !instance.git.repository}
+                        disabled={busy || noCode}
                         onSelect={item(() => act("update", j.update))}
                       >
                         <DownloadCloud /> {t.getLatest}
@@ -492,10 +504,12 @@ export function InstanceView({
                     )}
                     {can("instances.operate") && (
                       <>
-                        <MenuItem disabled={busy} onSelect={item(() => setDialog("upgrade"))}>
-                          <Zap /> {t.upgradeModules}
-                        </MenuItem>
-                        {plain ? (
+                        {odoo && (
+                          <MenuItem disabled={busy} onSelect={item(() => setDialog("upgrade"))}>
+                            <Zap /> {t.upgradeModules}
+                          </MenuItem>
+                        )}
+                        {!odoo ? null : plain ? (
                           <MenuItem disabled={busy} onSelect={item(() => setDialog("connect"))}>
                             <FolderGit2 /> {t.connectRepository}
                           </MenuItem>
@@ -507,10 +521,14 @@ export function InstanceView({
                             <GitBranch /> {t.switchBranch}
                           </MenuItem>
                         )}
-                        <MenuItem disabled={busy} onSelect={item(() => act("update-images", j.updateImages))}>
-                          <ArrowUpCircle /> {t.updateImages}
-                        </MenuItem>
-                        <MenuSeparator />
+                        {odoo && (
+                          <>
+                            <MenuItem disabled={busy} onSelect={item(() => act("update-images", j.updateImages))}>
+                              <ArrowUpCircle /> {t.updateImages}
+                            </MenuItem>
+                            <MenuSeparator />
+                          </>
+                        )}
                         {!asleep && (
                           <MenuItem
                             disabled={busy}
@@ -631,7 +649,7 @@ export function InstanceView({
       )}
       {instance.newer_odoo_image && (
         <OdooUpdateNotice
-          version={instance.odoo.version}
+          version={versionOf(instance)}
           updates={instance.odoo_updates}
           canUpdate={can("instances.operate")}
           busy={busy}
@@ -702,21 +720,21 @@ export function InstanceView({
             act={act}
           />
         )}
-        {tab === "logs" && can("instances.logs") && <LogsTab name={name} asleep={asleep} />}
+        {odoo && tab === "logs" && can("instances.logs") && <LogsTab name={name} asleep={asleep} />}
         {tab === "domains" && (
           <PremiumSlot name="instance.domains" props={{ instance }} fallback={<DomainsCore instance={instance} />} />
         )}
         {tab === "settings" && can("instances.operate") && <SettingsTab instance={instance} plain={plain} />}
         {tab === "access" && can("instances.credentials") && <AccessTab instance={instance} />}
-        {tab === "mail" && can("caught_mail.view") && !production && (
+        {odoo && tab === "mail" && can("caught_mail.view") && !production && (
           <div className="stack">
             <InboundMailCard instance={instance} canSend={can("instances.operate")} />
             <MailTab instance={instance} />
           </div>
         )}
-        {tab === "shell" && can("instances.shell") && <ShellTab instance={instance} />}
-        {tab === "tools" && can("instances.profile") && <ToolsTab instance={instance} />}
-        {tab === "upgrade" && can("instances.upgrade") && (
+        {odoo && tab === "shell" && can("instances.shell") && <ShellTab instance={instance} />}
+        {odoo && tab === "tools" && can("instances.profile") && <ToolsTab instance={instance} />}
+        {odoo && tab === "upgrade" && can("instances.upgrade") && (
           <div className="stack">
             {production && <CutoverChecklist instance={instance} />}
             <UpgradeTab instance={instance} onJob={setJobId} />
@@ -725,7 +743,7 @@ export function InstanceView({
         {tab === "backups" && BACKUP_RIGHTS.some((p) => can(p)) && (
           <div className="stack">
             <BackupsCard instance={instance} busy={busy} act={act} />
-            {production && <RecoveryCard instance={instance} canRestore={can("instances.restore")} />}
+            {production && odoo && <RecoveryCard instance={instance} canRestore={can("instances.restore")} />}
           </div>
         )}
       </div>
@@ -746,7 +764,7 @@ export function InstanceView({
       )}
       {dialog === "submodule" && (
         <SubmoduleDialog
-          version={instance.odoo.version}
+          version={versionOf(instance)}
           onClose={() => setDialog(null)}
           onRun={(body) => act("add-submodule", j.addSubmodule, body)}
         />

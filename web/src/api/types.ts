@@ -828,9 +828,12 @@ export interface Instance {
   url: string | null;
   /** its managed name (every plan), or null */
   managed_name?: ManagedName | null;
-  odoo: { version: string; edition: "community" | "enterprise"; database: string };
+  /** null for another framework: `runtime` says what every instance runs (lib/runs.ts) */
+  odoo: { version: string; edition: "community" | "enterprise"; database: string } | null;
   /** what it runs, whatever that is; missing from a server of an earlier version */
-  runtime?: { framework: string; version: string; edition: string | null; database: string | null };
+  runtime?: { framework: string; name: string; version: string; edition: string | null; database: string | null };
+  /** the apps it is built from, for a framework whose code is a set of apps */
+  apps?: { name: string; url: string; ref: string; commit: string }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
   capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
@@ -1214,9 +1217,10 @@ export interface Project {
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";
   repository: { full_name: string; url: string } | null;
-  /** what its instances run ("odoo" without it); for another framework `odoo` is null, and no page shows one yet */
+  /** what its instances run ("odoo" without it), and its name; for another framework `odoo` is null (lib/runs.ts) */
   framework?: string;
-  odoo: { version: string; edition: "community" | "enterprise" };
+  framework_name?: string;
+  odoo: { version: string; edition: "community" | "enterprise" } | null;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
   created_at: string | null;

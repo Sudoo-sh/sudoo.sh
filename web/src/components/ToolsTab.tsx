@@ -17,6 +17,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/profiler";
 import { ago, bytes, dateTime } from "@/lib/format";
 import { FlameGraph } from "./FlameGraph";
+import { versionOf } from "@/lib/runs";
 
 /** Odoo's documentation of its own profiler, for the instance's version. */
 const odooDocs = (version: string) =>
@@ -96,7 +97,7 @@ export function ToolsTab({ instance }: { instance: Instance }) {
           <p className="small muted">{t.how}</p>
           <Callout>
             {t.odooProfiler(
-              <a key="docs" href={odooDocs(instance.odoo.version)} target="_blank" rel="noreferrer">
+              <a key="docs" href={odooDocs(versionOf(instance))} target="_blank" rel="noreferrer">
                 {t.odooProfilerLink}
               </a>,
             )}

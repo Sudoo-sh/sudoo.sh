@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { Instance, Project } from "@/api/types";
+import { appNames, kindOf, projectKind, projectVersion, runsOdoo, versionOf } from "./runs";
+
+const odoo = { odoo: { version: "19.0", edition: "enterprise", database: "x" } } as Instance;
+const other = {
+  odoo: null,
+  runtime: { framework: "frappe", name: "Frappe", version: "16", edition: null, database: null },
+  apps: [
+    { name: "frappe", url: "https://github.com/frappe/frappe", ref: "v16.68.0", commit: "a" },
+    { name: "erpnext", url: "https://github.com/frappe/erpnext", ref: "v16.64.0", commit: "b" },
+  ],
+} as unknown as Instance;
+
+describe("what an instance runs", () => {
+  it("is Odoo with its version and edition", () => {
+    expect([runsOdoo(odoo), versionOf(odoo), kindOf(odoo), appNames(odoo)]).toEqual([true, "19.0", "Enterprise", ""]);
+  });
+
+  it("is another framework with its version, name and apps", () => {
+    expect([runsOdoo(other), versionOf(other), kindOf(other)]).toEqual([false, "16", "Frappe"]);
+    expect(appNames(other)).toBe("frappe, erpnext");
+  });
+
+  it("says nothing it does not know", () => {
+    const lost = { odoo: null } as Instance;
+    expect([versionOf(lost), kindOf(lost), appNames(lost)]).toEqual(["", "", ""]);
+  });
+});
+
+describe("what a project runs", () => {
+  it("is Odoo's version and edition, or the framework's name", () => {
+    expect(projectVersion({ odoo: { version: "18.0", edition: "community" } })).toBe("18.0");
+    expect(projectKind({ odoo: { version: "18.0", edition: "community" } })).toBe("Community");
+    const project = { odoo: null, framework_name: "Frappe" } as Pick<Project, "odoo" | "framework_name">;
+    expect([projectVersion(project), projectKind(project)]).toEqual(["", "Frappe"]);
+  });
+});

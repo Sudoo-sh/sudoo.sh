@@ -59,6 +59,14 @@ def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
 
 
+def title(framework_id: str) -> str:
+    """A framework as people read it; its id when this panel does not have it."""
+    try:
+        return named(framework_id).manifest.name
+    except UnknownFramework:
+        return framework_id
+
+
 def title_of(name: str) -> str:
     """What instance `name` runs, as people read it; "the application" when this panel does not have its framework."""
     try:

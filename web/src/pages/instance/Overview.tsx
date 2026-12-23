@@ -182,20 +182,40 @@ export function Overview({
                   </dd>
                 </>
               )}
-              <dt>{t.database}</dt>
-              <dd className="mono" dir="ltr">
-                {instance.odoo.database}
-              </dd>
-              <dt>{t.repository}</dt>
-              <dd className="truncate">
-                {instance.git.repository ? (
-                  <a href={instance.git.repository} target="_blank" rel="noreferrer" dir="ltr">
-                    {instance.git.repository.replace(/^https:\/\/github\.com\//, "")}
-                  </a>
-                ) : (
-                  <span className="faint">{instance.source === "plain" ? t.nonePlain : t.none}</span>
-                )}
-              </dd>
+              {instance.odoo ? (
+                <>
+                  <dt>{t.database}</dt>
+                  <dd className="mono" dir="ltr">
+                    {instance.odoo.database}
+                  </dd>
+                  <dt>{t.repository}</dt>
+                  <dd className="truncate">
+                    {instance.git.repository ? (
+                      <a href={instance.git.repository} target="_blank" rel="noreferrer" dir="ltr">
+                        {instance.git.repository.replace(/^https:\/\/github\.com\//, "")}
+                      </a>
+                    ) : (
+                      <span className="faint">{instance.source === "plain" ? t.nonePlain : t.none}</span>
+                    )}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt>{t.apps}</dt>
+                  <dd>
+                    {(instance.apps ?? []).map((app) => (
+                      <div key={app.name} className="truncate" dir="ltr">
+                        <a href={app.url} target="_blank" rel="noreferrer">
+                          {app.name}
+                        </a>{" "}
+                        <span className="mono xsmall muted">
+                          {app.ref} · {app.commit.slice(0, 7)}
+                        </span>
+                      </div>
+                    ))}
+                  </dd>
+                </>
+              )}
               {u && (
                 <>
                   <dt>{t.runningFor}</dt>
@@ -228,11 +248,11 @@ export function Overview({
             </dl>
           </div>
         </section>
-        {instance.stage !== "production" && <MaskingReport instance={instance.name} />}
+        {instance.odoo && instance.stage !== "production" && <MaskingReport instance={instance.name} />}
       </div>
       <div className="grid-2">
         <ResponsibilityCard instance={instance} />
-        {instance.stage === "production" ? (
+        {instance.odoo && instance.stage === "production" ? (
           <MailStatusCard instance={instance} />
         ) : (
           <OwnershipCard instance={instance} />

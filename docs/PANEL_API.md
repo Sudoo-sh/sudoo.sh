@@ -1084,8 +1084,9 @@ An instance:
     "project": {"id": "sales", "name": "sales", "links": {"self": "/api/v1/projects/sales"}},
     "url": "https://river-stone-apple.example.com",
     "odoo": {"version": "19.0", "edition": "enterprise", "database": "sales_main"},
-    "runtime": {"framework": "odoo", "version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "runtime": {"framework": "odoo", "name": "Odoo", "version": "19.0", "edition": "enterprise", "database": "sales_main"},
     "capabilities": ["connect_as", "editions", "..."],
+    "apps": [],
     "source": "repository",
     "git": {
       "repository": "https://github.com/acme-co/sales",

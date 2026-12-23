@@ -6,6 +6,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,6 +29,14 @@ let shown: { name: string; more: Record<string, unknown>; permissions: string[] 
 
 beforeAll(() => {
   startDemo();
+  vi.stubGlobal(
+    "ResizeObserver", // what places a menu asks for it, and jsdom has none
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const demo = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const reply = await demo(input, init);
@@ -65,13 +74,13 @@ async function settle() {
   for (let round = 0; round < 8; round++) await wait();
 }
 
-async function until<T>(find: () => T | null | undefined): Promise<T> {
-  for (let round = 0; round < 200; round++) {
+async function until<T>(what: string, find: () => T | null | undefined): Promise<T> {
+  for (let round = 0; round < 60; round++) {
     const found = find();
     if (found) return found;
     await wait();
   }
-  throw new Error("not found");
+  throw new Error(`not there: ${what}`);
 }
 
 async function show(name: string) {
@@ -124,28 +133,22 @@ const items = () =>
     narrow: item.classList.contains("header-secondary-item"),
   }));
 
-async function close() {
-  await act(async () => {
-    document
-      .querySelector('[role="menu"]')!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-  });
-  await until(() => !document.querySelector('[role="menu"]'));
-}
+const rightClick = (on: Element) => fireEvent.contextMenu(on, { button: 2, clientX: 40, clientY: 60 });
+const name = () => until("the instance's name", () => host.querySelector("h1 bdi"));
+const moreButton = () => host.querySelector(`button[aria-label="${t.moreActions}"]`);
 
 /** What the "..." menu has, and what a right click on the instance's name has. */
 async function both() {
-  const more = await until(() => host.querySelector<HTMLElement>(`button[aria-label="${t.moreActions}"]`));
+  const title = await name();
   await settle();
-  await act(async () => more.click());
-  await until(() => items().length);
+  // the menu opens on a press, not on the click after it
+  fireEvent.pointerDown(await until("the ... button", moreButton), { button: 0, ctrlKey: false });
+  await until("the ... menu", () => items().length);
   const dots = items();
-  await close();
-  const title = host.querySelector("h1 bdi")!;
-  await act(async () => {
-    title.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-  });
-  await until(() => items().length);
+  fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: "Escape" });
+  await until("the ... menu closed", () => !items().length);
+  expect(rightClick(title)).toBe(false); // the browser's own menu stays away
+  await until("the right-click menu", () => items().length);
   return { dots, right: items() };
 }
 
@@ -181,17 +184,16 @@ describe("a right click on an instance's name", () => {
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (each) => each.textContent?.trim() === t.changeRelease,
     )!;
-    await act(async () => item.click());
-    const asked = await until(() => document.querySelector('[data-slot="dialog-content"]'));
+    fireEvent.click(item);
+    const asked = await until("the window", () => document.querySelector('[data-slot="dialog-content"]'));
     expect(asked.textContent).toContain(t.changeRelease);
   });
 
   it("stays the browser's for a person without actions", async () => {
     await show(choose("development", true, ["instances.view"]));
-    const title = await until(() => host.querySelector("h1 bdi"));
+    const title = await name();
     await settle();
-    const left = title.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-    expect(left).toBe(true);
-    expect(host.querySelector(`button[aria-label="${t.moreActions}"]`)).toBeNull();
+    expect(rightClick(title)).toBe(true);
+    expect(moreButton()).toBeNull();
   });
 });

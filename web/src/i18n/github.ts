@@ -54,14 +54,14 @@ const en = {
   },
   app: {
     title: "GitHub App",
-    connected: "connected",
-    readOnly: "read-only access to whole accounts",
-    intro:
-      "Connect your GitHub account or your company's organisation once, and the panel reads every repository you allow, submodules included: no key per repository. Access is read-only and can be limited to selected repositories.",
+    connected: "Connected",
+    intro: "Optional. Connect it once to read many repositories without a key for each. Deploy keys work without it.",
+    accounts: (count: number) => (count === 1 ? "installed on 1 account" : `installed on ${count} accounts`),
+    manage: "Accounts and settings",
     connect: "Connect GitHub",
     superAdmin: "A super admin connects the GitHub App.",
     owned: (owner: string, organisation: boolean, everywhere: boolean) =>
-      ` · owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); ${everywhere ? "it can be added to any repository, and the panel uses only those connected here" : "it can be installed only there"}`,
+      `Owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); ${everywhere ? "it can be added to any repository, and the panel uses only those connected here" : "it can be installed only there"}`,
     others: {
       title: "Use it for repositories of other accounts",
       works:
@@ -166,14 +166,14 @@ const ar: typeof en = {
   },
   app: {
     title: "تطبيق GitHub",
-    connected: "مرتبط",
-    readOnly: "وصول للقراءة فقط إلى حسابات كاملة",
-    intro:
-      "اربط حسابك على GitHub أو مؤسسة شركتك مرة واحدة، فتقرأ اللوحة كل مستودع تسمح به، مع الوحدات الفرعية: دون مفتاح لكل مستودع. الوصول للقراءة فقط ويمكن قصره على مستودعات محددة.",
+    connected: "مربوط",
+    intro: "اختياري. اربطه مرة واحدة لقراءة مستودعات كثيرة دون مفتاح لكل منها. وتعمل مفاتيح النشر دونه.",
+    accounts: (count) => `عدد الحسابات المثبّت عليها: ${count}`,
+    manage: "الحسابات والإعدادات",
     connect: "اربط GitHub",
     superAdmin: "يربط المسؤول الأعلى تطبيق GitHub.",
     owned: (owner, organisation, everywhere) =>
-      ` · يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ${everywhere ? "يمكن إضافته إلى أي مستودع، ولا تستخدم اللوحة إلا ما رُبط هنا" : "ولا يمكن تثبيته إلا هناك"}`,
+      `يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ${everywhere ? "يمكن إضافته إلى أي مستودع، ولا تستخدم اللوحة إلا ما رُبط هنا" : "ولا يمكن تثبيته إلا هناك"}`,
     others: {
       title: "استخدامه لمستودعات حسابات أخرى",
       works:

@@ -846,6 +846,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "push_look_again_ceiling",
           "repository_setup_check_seconds",
           "repository_setup_check_minutes",
+          "repository_list_wait_seconds",
           "update_triggers",
           "github_webhook_secret",
         ],

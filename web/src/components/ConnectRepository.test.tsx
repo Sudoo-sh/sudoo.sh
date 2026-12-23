@@ -3,7 +3,7 @@
 // that keeps where the repository is; GitHub is never opened.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RepositorySetup } from "@/api/types";
 
@@ -133,6 +133,10 @@ const show = (props: Partial<ConnectRepositoryProps> = {}) =>
     </QueryClientProvider>,
   );
 const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+const pressIn = (group: string, name: string) =>
+  act(
+    async () => void fireEvent.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name })),
+  );
 const posts = () => server.calls.filter((call) => call.startsWith("POST"));
 
 describe("the question", () => {
@@ -258,7 +262,12 @@ describe("with a deploy key", () => {
     server.answers[`GET ${HOME}?check=true`] = () => ({ step: "messages", key: null });
     server.answers[`POST ${HOME}/messages`] = () => ({ messages: { ...made, secret: "s3cret-value" } });
     await press("Check now");
-    await screen.findByText("s3cret-value");
+    await screen.findByRole("group", { name: "Copy: Secret" });
+    expect(document.body.textContent).not.toContain("s3cret-value"); // dots, until the person asks
+    await pressIn("Copy: Secret", "Copy");
+    expect(copied.at(-1)).toBe("s3cret-value");
+    await pressIn("Copy: Secret", "Show the value");
+    expect(screen.getByText("s3cret-value")).toBeTruthy();
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Get new pushes at once");
     expect(screen.getByRole("button", { name: "Do this later" })).toBeTruthy();
@@ -281,7 +290,7 @@ describe("with a deploy key", () => {
     start({ way: "key", step: "messages", started: true });
     server.answers[`POST ${HOME}/messages`] = () => ({ messages: { ...made, secret: "s3cret-value" } });
     show();
-    await screen.findByText("s3cret-value");
+    await screen.findByRole("group", { name: "Copy: Secret" });
     await press("Send these steps to a colleague");
     expect(copied[0]).toContain(made.address);
     expect(copied[0]).not.toContain("s3cret-value");
@@ -295,7 +304,8 @@ describe("with a deploy key", () => {
     expect(posts()).toHaveLength(1); // nothing is made without asking
     await press("Make a new secret");
     expect(posts().at(-1)).toBe(`POST ${HOME}/messages {"new_secret":true}`);
-    expect(screen.getByText("another")).toBeTruthy();
+    await pressIn("Copy: Secret", "Copy");
+    expect(copied).toEqual(["another"]);
   });
 
   it("says when the key was added to another repository, and makes a new one", async () => {
@@ -305,7 +315,8 @@ describe("with a deploy key", () => {
     expect(await screen.findByText(/but for another repository/)).toBeTruthy();
     fireEvent.click(screen.getByText("Something else on GitHub?"));
     await press("Make a new key");
-    expect(screen.getByText("ssh-ed25519 SECOND")).toBeTruthy();
+    await pressIn("Copy: Key", "Copy");
+    expect(copied).toEqual(["ssh-ed25519 SECOND"]);
     expect(screen.queryByText(/but for another repository/)).toBeNull();
   });
 });
@@ -326,7 +337,7 @@ it("a new secret is made at once, and is ready only when GitHub used it", async 
     messages: { ...made, secret: "renewed" },
   });
   show({ renew: true });
-  await screen.findByText("renewed");
+  await screen.findByRole("group", { name: "Copy: Secret" });
   expect(posts().at(-1)).toBe(`POST ${HOME}/messages {"new_secret":true}`);
   expect(screen.getByText("Update webhook")).toBeTruthy();
 });

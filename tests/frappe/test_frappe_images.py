@@ -159,6 +159,24 @@ def test_a_download_that_breaks_off_is_tried_again(server: Server) -> None:
         ensure(FRAPPE, SHOP, frappe_download_retries=2)
 
 
+@pytest.mark.parametrize("said", ["fatal: write error: No space left on device\n", "Disk quota exceeded\n"])
+def test_a_full_disk_is_named_and_not_tried_again(
+    server: Server, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, said: str
+) -> None:
+    job = Job("shop", "create", "Create", "admin")
+    tries = []
+
+    def full(self: Job, cmd: list[str], timeout: float | None = None, input: str | None = None) -> int:
+        tries.append(cmd)
+        self.write(said)
+        return 128
+
+    monkeypatch.setattr(Job, "run_unchecked", full)
+    with pytest.raises(JobError, match="the code of frappe could not be stored") as raised:
+        images.fetch_commit(job, FRAPPE.url, "a" * 40, tmp_path / "frappe", Settings())
+    assert "disk" in raised.value.hint and "connection" not in raised.value.hint and len(tries) == 1
+
+
 def test_the_tools_in_the_build_give_up_on_a_download_that_stands_still(server: Server) -> None:
     ensure(FRAPPE, SHOP, frappe_download_timeout_seconds=30, frappe_download_retries=7)
     stage = server.definition["target"]["sources"]["dockerfile-inline"]

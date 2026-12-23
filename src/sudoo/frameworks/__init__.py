@@ -34,6 +34,7 @@ __all__ = [
     "named",
     "of",
     "port_key",
+    "services_of",
 ]
 
 
@@ -55,6 +56,16 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def services_of(name: str) -> tuple[str, ...]:
+    """Every service instance `name` may have, the one visitors reach first; () when this panel does not have its
+    framework."""
+    try:
+        framework = of(name)
+    except UnknownFramework:
+        return ()
+    return tuple(dict.fromkeys((*framework.manifest.services, *(rule.name for rule in framework.rules))))
 
 
 def port_key(env: Mapping[str, str]) -> str:

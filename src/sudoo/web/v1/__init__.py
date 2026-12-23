@@ -29,6 +29,7 @@ role (roles.py), and the same permission checks apply.
     project_status.py  a project's Status tab (uptime, incidents) and its public status page
     repo_guard.py  a project's repository guard: CI checks through a pull request, their results, branch rules
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
+    ask_ai.py          ask an AI plugin about a failed build, check or instance (off by default)
     notifications.py   a project's notification channels (Slack, Discord, Telegram, Teams, webhooks, e-mail)
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
     support_ai.py  AI support tickets (ai_support/): asking, the timeline, the report, cancelling
@@ -58,9 +59,11 @@ role (roles.py), and the same permission checks apply.
     tokens.py      API tokens
     backups.py     backups
     github.py      deploy keys and repository checks
+    repository_setup.py  the guided "Connect a repository": the way chosen, its key, its address and secret
     docs.py        the documentation, for the web app's Help pages
     plan.py        the panel's Sudoo.sh plan: entitlements, usage, where to manage it
     plugins.py     installed plugins and the marketplace (catalogue, purchases, linking)
+    visual_effects.py  snow and leaves: the effect that shows, and what an administrator chooses
     health.py      what is wrong with the panel right now, for the administrators; switching failed plugins on
     shell.py       the web shell: tickets, open and past shells, recordings
     events.py      the live event stream (Server-Sent Events), served on the asyncio loop
@@ -83,6 +86,7 @@ from . import (  # selling (sales/)
     account,
     account_pictures,
     alerts,
+    ask_ai,
     backup_schedule,
     backup_storage,
     backups,
@@ -132,6 +136,7 @@ from . import (  # selling (sales/)
     promotion,
     recovery,
     repo_guard,
+    repository_setup,
     restore_copy,
     sales,
     server,
@@ -149,6 +154,7 @@ from . import (  # selling (sales/)
     updates,
     upgrades,
     users,
+    visual_effects,
 )
 from . import events as stream
 from . import masking as masking_api
@@ -204,6 +210,7 @@ def register(app: Flask) -> None:
         repo_guard,
         notifications,
         explain,
+        ask_ai,
         domains,
         caught_mail,
         settings,
@@ -224,6 +231,7 @@ def register(app: Flask) -> None:
         backup_storage,
         plan,
         github,
+        repository_setup,
         docs,
         help_panel,
         plugins,
@@ -242,6 +250,7 @@ def register(app: Flask) -> None:
         subscriptions,
         suggestions,
         support_ai,
+        visual_effects,
         premium,
     ):
         api.register_blueprint(module.blueprint)

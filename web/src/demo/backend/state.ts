@@ -1500,16 +1500,30 @@ export const tokens: Token[] = [
 
 export const deployKeys: DeployKey[] = [
   {
+    repo: `${OWNER}/crm-addons`,
+    spelling: `${OWNER}/crm-addons`,
+    public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOneNotARealKeyDemoKeyOnly sudoo-demo",
+    created: (OPENED - 95 * DAY) / 1000,
+    github_url: `https://github.com/${OWNER}/crm-addons/settings/keys/new`,
+  },
+  {
     repo: `${OWNER}/legacy-addons`,
     spelling: `${OWNER}/legacy-addons`,
     public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOnlyNotARealKeyDemoKeyOnly sudoo-demo",
     created: (OPENED - 95 * DAY) / 1000,
     github_url: `https://github.com/${OWNER}/legacy-addons/settings/keys/new`,
   },
+  {
+    repo: `${OWNER}/payroll-addons`,
+    spelling: `${OWNER}/payroll-addons`,
+    public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyTwoNotARealKeyDemoKeyOnly sudoo-demo",
+    created: (OPENED - 95 * DAY) / 1000,
+    github_url: `https://github.com/${OWNER}/payroll-addons/settings/keys/new`,
+  },
 ];
 
 /** Instant updates: one repository of each state. */
-const pushRepository = (name: string, more: Partial<PushRepository>): PushRepository => ({
+export const pushRepository = (name: string, more: Partial<PushRepository>): PushRepository => ({
   repo: name.toLowerCase(),
   name,
   set_up: false,
@@ -1520,13 +1534,18 @@ const pushRepository = (name: string, more: Partial<PushRepository>): PushReposi
   last_push: null,
   last_refused: null,
   missed: null,
+  setup: null,
+  connected_by: "github-app",
+  app_tells: true,
   check_minutes: 2,
   page_url: `https://github.com/${name}/settings/hooks`,
   ...more,
 });
 export const pushAddress = (digit: string) => `https://panel.demo.sudoo.sh/hooks/push/${digit.repeat(32)}`;
+const BY_KEY = { connected_by: "deploy-key", app_tells: false } as const;
 export const pushRepositories: PushRepository[] = [
   pushRepository(`${OWNER}/crm-addons`, {
+    ...BY_KEY,
     set_up: true,
     address: pushAddress("1"),
     state: "missed",
@@ -1534,6 +1553,7 @@ export const pushRepositories: PushRepository[] = [
     missed: { at: (OPENED - 2 * DAY) / 1000, branch: "18.0" },
   }),
   pushRepository(`${OWNER}/legacy-addons`, {
+    ...BY_KEY,
     set_up: true,
     address: pushAddress("2"),
     state: "working",
@@ -1541,6 +1561,7 @@ export const pushRepositories: PushRepository[] = [
     last_push: { at: (OPENED - 25 * 60 * SECOND) / 1000, branch: "main" },
   }),
   pushRepository(`${OWNER}/payroll-addons`, {
+    ...BY_KEY,
     set_up: true,
     address: pushAddress("3"),
     state: "failing",
@@ -1567,6 +1588,8 @@ export const github: GitHubAppState = {
     hook_url: "https://panel.demo.sudoo.sh/hooks/github-app",
     settings_url: `https://github.com/organizations/${OWNER}/settings/apps/sudoo-sh-panel-demo`,
     install_url: "https://github.com/apps/sudoo-sh-panel-demo/installations/new",
+    public: true,
+    only_owners: [],
     installations: [
       {
         id: 4242,
@@ -1581,7 +1604,7 @@ export const github: GitHubAppState = {
   },
   trigger_running: true,
   expected_hook_url: "https://panel.demo.sudoo.sh/hooks/github-app",
-  deploy_keys: 1,
+  deploy_keys: 3,
 };
 
 const OFFICIAL = { name: "Sudoo.sh", slug: "sudoo", verified: true, official: true };
@@ -1630,6 +1653,44 @@ export const plugins: InstalledPlugin[] = [
     latest_version: "2.1.2",
     update_available: false,
     installed_at: iso(OPENED - 70 * DAY),
+    installed_by: "omar",
+  },
+  {
+    id: "com.sudoo.ai-support",
+    name: "AI support",
+    version: "1.0.0",
+    type: "failure_helper",
+    tier: "free",
+    description: "Explains why a build, a check or an instance failed, with your own provider's key.",
+    publisher: OFFICIAL,
+    permissions: ["instances.read", "code.read", "network.outbound"],
+    enabled: true,
+    status: "active",
+    loaded: true,
+    restart_pending: false,
+    licence: null,
+    latest_version: "1.0.0",
+    update_available: false,
+    installed_at: iso(OPENED - 9 * DAY),
+    installed_by: "omar",
+  },
+  {
+    id: "com.sudoo.mcp",
+    name: "MCP",
+    version: "1.0.0",
+    type: "mcp",
+    tier: "free",
+    description: "Lets a person's own assistant program use the panel, with that person's rights.",
+    publisher: OFFICIAL,
+    permissions: ["instances.read", "network.inbound"],
+    enabled: true,
+    status: "active",
+    loaded: true,
+    restart_pending: false,
+    licence: null,
+    latest_version: "1.0.0",
+    update_available: false,
+    installed_at: iso(OPENED - 4 * DAY),
     installed_by: "omar",
   },
 ];

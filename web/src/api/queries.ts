@@ -75,6 +75,7 @@ import type {
   HelpInfo,
   User,
   Version,
+  VisualEffectItem,
 } from "./types";
 
 export const keys = {
@@ -553,6 +554,18 @@ export const useBranchCreateAccess = (projectId: string) =>
 
 export const usePlugins = () =>
   useQuery({ queryKey: keys.plugins, queryFn: () => api.get<InstalledPlugin[]>("/plugins") });
+/** The visual effects, installed and offered, and whether the panel allows them and reached the marketplace. */
+export const useVisualEffects = () =>
+  useQuery({
+    queryKey: ["visual-effects", "list"],
+    queryFn: async () => {
+      const answer = await api.page<VisualEffectItem[]>("/visual-effects");
+      return {
+        items: answer.data,
+        meta: { allowed: answer.meta?.allowed !== false, marketplace: answer.meta?.marketplace !== false },
+      };
+    },
+  });
 /** The latest alerts, newest first (the bell); new ones arrive as the "alert" live event. */
 export const useAlerts = (enabled: boolean) =>
   useQuery({

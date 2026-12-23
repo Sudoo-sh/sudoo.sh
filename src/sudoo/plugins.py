@@ -38,6 +38,8 @@ FRAMEWORK_GROUP = "sudoo.frameworks"
 ENVIRONMENT_ONLY = (ENGINE_GROUP, FRAMEWORK_GROUP)
 """Groups whose plugins run every command of the instances: only those of the panel's own Python environment are used,
 never one that came from the marketplace."""
+MCP_GROUP = "sudoo.mcp"
+FAILURE_HELPER_GROUP = "sudoo.failure_helpers"
 
 
 class PluginError(RuntimeError):

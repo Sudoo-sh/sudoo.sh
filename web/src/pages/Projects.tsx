@@ -43,6 +43,7 @@ import cardWords from "@/i18n/project-cards";
 import type { Permission, Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
+import { RepositoryStatus } from "@/components/ConnectRepository";
 import { GitHubCheckCard } from "@/components/GitHubCheckCard";
 import { ProjectAuditLink } from "@/components/ProjectAuditLink";
 import { ProjectBackups } from "@/components/ProjectBackups";
@@ -1081,6 +1082,7 @@ export function NewProjectPage() {
                       }}
                     />
                   )}
+                  <RepositoryStatus address={repository} />
                 </div>
               </Field>
             ) : owners.isPending ? (

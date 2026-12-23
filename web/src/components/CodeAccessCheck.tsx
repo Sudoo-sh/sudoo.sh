@@ -12,9 +12,12 @@ import { Link } from "react-router";
 import { api } from "@/api/client";
 import type { AccessCheck, AccessProblem } from "@/api/types";
 import { Button, Callout } from "@/components/app/basics";
+import { ConnectRepositoryButton } from "@/components/ConnectRepository";
+import { useCan } from "@/components/Session";
 import { TechnicalDetails } from "@/components/WhyItFailed";
 import { useT } from "@/i18n";
 import words from "@/i18n/access-check";
+import { looksLikeRepository } from "@/lib/connect-repository";
 
 const path = (url: string, branch: string, refresh = false) =>
   `/repositories/access-check?url=${encodeURIComponent(url)}&branch=${encodeURIComponent(branch)}` +
@@ -72,8 +75,14 @@ function problemText(t: (typeof words)["en"], found: AccessProblem): { message: 
   return { message: found.message, hint: found.hint === found.message ? "" : found.hint };
 }
 
-function Fix({ fix }: { fix: NonNullable<AccessProblem["fix"]> }) {
+/** The way out of a problem. A repository the panel cannot read is connected right here, by those who may. */
+function Fix({ problem, onReady }: { problem: AccessProblem; onReady: () => void }) {
   const t = useT(words);
+  const can = useCan();
+  if (looksLikeRepository(problem.repository ?? "") && problem.code !== "branch" && can("github.manage"))
+    return <ConnectRepositoryButton repository={problem.repository!} onReady={onReady} />;
+  const fix = problem.fix;
+  if (!fix?.url) return null;
   const label = fix.url === "/github" ? t.openCodeAccess : fix.label;
   return fix.url.startsWith("/") ? (
     <Button asChild size="sm">
@@ -122,8 +131,8 @@ export function CodeAccessNotice({ access }: { access: CodeAccess }) {
       </Callout>
       <div className="row-wrap" style={{ gap: 8 }}>
         {(() => {
-          const fix = data.problems.find((p) => p.fix?.url)?.fix;
-          return fix ? <Fix fix={fix} /> : null;
+          const found = data.problems.find((p) => p.fix?.url || (p.repository && p.code !== "branch"));
+          return found ? <Fix problem={found} onReady={access.checkAgain} /> : null;
         })()}
         <Button size="sm" icon={<RefreshCw />} loading={access.checking} onClick={access.checkAgain}>
           {t.checkAgain}

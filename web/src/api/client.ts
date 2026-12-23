@@ -134,6 +134,8 @@ export const api = {
   page: <T>(path: string) => call<T>("GET", path),
   post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) =>
     call<T>("POST", path, body, signal).then((r) => r.data),
+  /** a POST whose answer's meta counts too */
+  postPage: <T>(path: string, body: unknown = {}) => call<T>("POST", path, body),
   put: <T>(path: string, body: unknown = {}) => call<T>("PUT", path, body).then((r) => r.data),
   patch: <T>(path: string, body: unknown) => call<T>("PATCH", path, body).then((r) => r.data),
   del: <T = void>(path: string, body?: unknown) => call<T>("DELETE", path, body).then((r) => r.data),

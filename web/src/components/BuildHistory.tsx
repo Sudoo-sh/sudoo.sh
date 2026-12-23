@@ -43,6 +43,7 @@ import { WaitingUpdates } from "@/components/DeployQueue";
 import { DeployMark } from "@/components/DeployWindows";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
+import { AskAi } from "@/components/AskAi";
 import { ExplainWithAi } from "@/components/ExplainWithAi";
 import { ModuleOutcomeLine } from "@/components/ModuleOutcome";
 import { SwitchSteps } from "@/components/SwitchSteps";
@@ -52,6 +53,7 @@ import words from "@/i18n/builds";
 import failureWords from "@/i18n/failure";
 import { ago, dateTime, duration, fullDateTime } from "@/lib/format";
 import { githubCommitUrl, shortSha } from "@/lib/git";
+import { useEffectSurface } from "@/visual-effects/surfaces";
 
 const PAGE = 25;
 const LIVE: BuildStatus[] = ["success", "warning"];
@@ -197,13 +199,19 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
   const locale = useLocale();
   const instance = ctx.instances.get(build.instance);
   const live = ctx.live.has(build.id);
+  const surface = useEffectSurface(live ? "frost" : "ledge");
   const author = build.commit?.author || (build.by && build.by !== "system" ? build.by : t.history.system);
   const authorPicture = build.commit?.author ? (build.commit.author_picture_url ?? null) : build.by_picture_url;
   const ends = live && instance?.expires_at && branch.stage !== "production" ? instance.expires_at : null;
   // a card whose commit is on GitHub opens it there when pressed (its subject is the link)
   const linked = !!build.commit && !!githubCommitUrl(ctx.repository, build.commit.full_sha || build.commit.sha);
   return (
-    <article className={`bh-card ${build.status}`} data-live={live || undefined} data-linked={linked || undefined}>
+    <article
+      className={`bh-card ${build.status}`}
+      data-live={live || undefined}
+      data-linked={linked || undefined}
+      {...surface}
+    >
       <div className="bh-card-head">
         <Avatar name={author} picture={authorPicture} size={32} className="bh-avatar" hued />
         <div className="bh-who">
@@ -259,6 +267,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
       {build.status === "failed" && build.failure && (
         <ExplainWithAi project={ctx.project} build={build.id} lang={locale === "ar" ? "ar" : "en"} />
       )}
+      {build.status === "failed" && <AskAi project={ctx.project} kind="build" target={build.id} />}
       {build.status === "failed" && <Notified notified={build.notified} />}
       <SwitchSteps record={build.switch} compact />
       {build.tests && <TestsLine tests={build.tests} />}

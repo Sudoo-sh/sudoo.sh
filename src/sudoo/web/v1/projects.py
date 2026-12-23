@@ -783,10 +783,7 @@ def create_project() -> Response:
     if isinstance(data.get("create"), dict):
         made, seen = _create_repository(data["create"])
         return _new_project(data, made, version, edition, "created", seen, None)
-    reference = check.text(data, "repository", max_length=200)
-    repository = github.repo_name(reference) if reference else None
-    if not repository:
-        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    repository = _repository_in(data)
     if projects.by_repository(repository) is not None:
         abort(409, f"{repository} has a project already.")
     found, default, error = github.heads(f"https://github.com/{repository}")
@@ -811,10 +808,7 @@ def create_from_odoosh() -> Response:
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
-    reference = check.text(data, "repository", max_length=200)
-    repository = github.repo_name(reference) if reference else None
-    if not repository:
-        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    repository = _repository_in(data)
     raw = data.get("branches")
     if not isinstance(raw, list) or not raw or len(raw) > MOVE_BRANCHES_MAX:
         abort(400, f"Send the branches to move: a list of 1 to {MOVE_BRANCHES_MAX}, each with a name and a stage.")
@@ -889,6 +883,15 @@ def create_from_odoosh() -> Response:
         },
         f"{PREFIX}/projects/{project['id']}/odoosh-move/{doc['id']}",
     )
+
+
+def _repository_in(data: Mapping[str, Any]) -> str:
+    """The repository ("Owner/Repo") a person gave, spelled as its deploy key has it when they wrote it in lower case."""
+    reference = check.text(data, "repository", max_length=200)
+    repository = github.repo_name(reference) if reference else None
+    if not repository:
+        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    return github.best_spelling(repository, github.spelling_of(repository.lower()))
 
 
 def _new_project(
@@ -1001,10 +1004,7 @@ def connect_repository(project_id: str) -> Response:
     repository's branches are named after other Odoo versions than the project's."""
     found = _project(project_id, "projects.manage")
     data = check.body()
-    reference = check.text(data, "repository", max_length=200)
-    repository = github.repo_name(reference) if reference else None
-    if not repository:
-        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    repository = _repository_in(data)
     try:
         repository_connect.check(found, repository)
     except projects.ProjectError as refusal:

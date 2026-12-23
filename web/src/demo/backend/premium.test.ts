@@ -157,6 +157,20 @@ describe("with premium files", () => {
     expect((await data<{ server?: { name: string } }>("/instances/zahra-clinic-main")).server?.name).toBe("Dubai");
   });
 
+  test("the servers an instance may move to: the active ones, with their name and state", async () => {
+    const waiting = await call("POST", "/servers", { name: "Singapore", region: "ap-southeast" });
+    expect(waiting.status).toBe(201);
+    const answer = await call("GET", "/move-targets");
+    expect(answer.status).toBe(200);
+    expect(answer.body.data).toEqual([
+      { id: "main", name: "Frankfurt", status: "active", online: true, full: false },
+      { id: "srv-dxb7k2m9qa", name: "Dubai", status: "active", online: true, full: false },
+      { id: "srv-iad3h8w1ze", name: "Virginia", status: "active", online: true, full: false },
+    ]);
+    setPlan("free");
+    expect((await call("GET", "/move-targets")).status).toBe(402);
+  });
+
   test("three servers in three regions, and where a new instance may go", async () => {
     const list = await call("GET", "/servers");
     const servers = list.body.data as { name: string; region: string; main: boolean; status: string }[];

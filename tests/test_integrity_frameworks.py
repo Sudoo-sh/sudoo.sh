@@ -206,3 +206,15 @@ def test_a_repair_recreates_what_changed(
     [command] = commands
     assert command[command.index("--remove-orphans") + 1 :] == again
     assert did == (["backup"] if changed == "db" else []) + ["wait built" if built else "wait"]
+
+
+def test_without_a_record_the_instance_s_own_containers_are_no_strangers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The panel stops strangers, so an instance from before the record must never be one to itself."""
+    there = {
+        name: {"Config": {"Labels": {"sh.sudoo.instance": "bare"}}, "State": {"Running": True}}
+        for name in ("odoo-bare-odoo-1", "odoo-bare-db-1", "pretender")
+    }
+    monkeypatch.setattr(integrity, "record", lambda name: None)
+    assert integrity._strangers("bare", there, None) == ["pretender"]
+    monkeypatch.setattr(integrity, "_framework", lambda name: None)  # nor can anyone tell what it runs
+    assert integrity._strangers("bare", there, None) == []

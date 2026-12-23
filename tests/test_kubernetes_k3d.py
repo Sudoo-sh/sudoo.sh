@@ -101,6 +101,51 @@ def test_a_runner_job_has_odoo_its_volumes_and_its_database() -> None:
     assert reach.returncode == 0 and reach.stdout.strip() == b"100"  # Odoo's own user, never root
 
 
+def _what_runs(name: str) -> dict[str, object]:
+    """Per service: its pods (identity, start, restarts) and the generation of its workload, which Kubernetes raises
+    whenever the specification changes."""
+    client, layout = engine.api(), engine.layout_of(name)
+    found: dict[str, object] = {}
+    for service, workload in layout.workloads.items():
+        pods = [
+            (pod["metadata"]["name"], pod["metadata"]["uid"], pod["status"].get("startTime"),
+             [(c["containerID"], c["restartCount"]) for c in pod["status"].get("containerStatuses") or []])
+            for pod in engine.server_pods(client, name, service)
+        ]  # fmt: skip
+        owner = client.get(workload.kind, workload.object_name, engine.manifests.namespace_of(name))
+        assert owner is not None
+        found[service] = {"pods": pods, "generation": owner["metadata"]["generation"]}
+    return found
+
+
+def test_applying_twice_leaves_running_pods_alone() -> None:
+    """The panel applies an instance's objects again and again (an update of the panel, a changed setting): what runs
+    keeps running, and what is switched off stays off."""
+    name, off = NAMES
+    kube, job = engines.named("kubernetes"), Job()
+    database = name.replace("-", "_")
+    assert _run(odoo.run_cmd(name, "-d", database, "-i", "base", "--stop-after-init", "--no-http")).returncode == 0
+    kube.up(job, name, "odoo", timeout=600)  # type: ignore[arg-type]
+    try:
+        client = engine.api()
+
+        def answers() -> bool:
+            pod = engine.running_pod(client, name, "odoo")
+            return pod is not None and engine.ready(pod)
+
+        engine.wait("Odoo's port", answers, 300, 2)
+        before = {name: _what_runs(name), off: _what_runs(off)}
+        assert all(len(service["pods"]) == 1 for service in before[name].values())  # type: ignore[index]
+        assert before[off]["odoo"]["pods"] == []  # type: ignore[index]
+        for _ in range(2):
+            for instance in NAMES:
+                kube.apply(job, instance)  # type: ignore[arg-type]
+        time.sleep(30)  # a changed pod template would have started its new pod by now
+        assert {name: _what_runs(name), off: _what_runs(off)} == before
+    finally:
+        kube.stop(job, name, "odoo", checked=False)  # type: ignore[arg-type]
+
+
 def test_another_instance_cannot_reach_this_database() -> None:
     kube = engines.of(NAMES[1])
     probe = f"pg_isready -q -h db.sudoo-{NAMES[0]}.svc.cluster.local -p 5432 -t 5"

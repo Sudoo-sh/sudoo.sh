@@ -35,7 +35,7 @@ describe("the catalogue", () => {
   test("lists every entry with its total", async () => {
     const all = await call("GET", "/marketplace/catalog");
     expect(all.status).toBe(200);
-    expect(all.total).toBe(6);
+    expect(all.total).toBe(8);
     expect((all.data as CatalogPlugin[]).map((p) => p.id)).toContain("com.sudoo.slack-alerts");
   });
 

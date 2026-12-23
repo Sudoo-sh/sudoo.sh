@@ -249,9 +249,23 @@ def test_without_the_branchs_commit_the_build_says_which_version_and_why(
 # ---------------------------------------------------------------- 6. waiting for a new branch
 
 
+def _record_waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The seconds operations.py waits for, without waiting. Only its own `time` is replaced: time.sleep itself is
+    shared by the whole process, so replacing that also records what background threads sleep."""
+    waits: list[float] = []
+
+    class Clock:
+        sleep = staticmethod(waits.append)
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(time, name)
+
+    monkeypatch.setattr(operations, "time", Clock())
+    return waits
+
+
 def test_a_new_branch_not_on_github_yet_is_tried_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[int] = []
-    waits: list[float] = []
 
     def clone(job: Job, repo: str, branch: str, target: Path) -> None:
         calls.append(1)
@@ -260,7 +274,7 @@ def test_a_new_branch_not_on_github_yet_is_tried_again(monkeypatch: pytest.Monke
             raise JobError("command failed: git clone")
 
     monkeypatch.setattr(operations.submodule_guard, "clone", clone)
-    monkeypatch.setattr(operations.time, "sleep", waits.append)
+    waits = _record_waits(monkeypatch)
     job = Job("evidence-box", "Create instance", "create", "system")
     job.step("Downloading the code")
     operations.clone_branch(job, {"repo": "https://github.com/acme/erp", "branch": "v20_x", "new_branch": True},
@@ -274,8 +288,7 @@ def test_a_new_branch_that_never_appears_says_so(monkeypatch: pytest.MonkeyPatch
         raise JobError("command failed: git clone")
 
     monkeypatch.setattr(operations.submodule_guard, "clone", clone)
-    waits: list[float] = []
-    monkeypatch.setattr(operations.time, "sleep", waits.append)
+    waits = _record_waits(monkeypatch)
     live.change({"project_new_branch_commit_tries": 2, "project_new_branch_commit_wait_seconds": 5})
     job = Job("evidence-box", "Create instance", "create", "system")
     with pytest.raises(JobError) as raised:
@@ -300,7 +313,7 @@ def test_other_failures_and_other_creations_are_not_tried_again(
         raise JobError("command failed: git clone")
 
     monkeypatch.setattr(operations.submodule_guard, "clone", clone)
-    monkeypatch.setattr(operations.time, "sleep", lambda seconds: None)
+    _record_waits(monkeypatch)
     job = Job("evidence-box", "Create instance", "create", "admin1")
     with pytest.raises(JobError):  # a person's creation: once
         operations.clone_branch(job, {"repo": "r", "branch": "x"}, tmp_path / "a")

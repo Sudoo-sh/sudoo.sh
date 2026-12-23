@@ -1698,9 +1698,7 @@ class Settings(BaseSettings):
     )
     repositories_without_project: Literal["creators", "project_managers"] = Field(
         "creators",
-        description='Who sees and uses the repositories that no project has yet: "creators" (everyone who may create '
-        'instances) or "project_managers" (only people whose panel role may manage projects). For anyone else the '
-        "panel answers as if such a repository, public or not, did not exist.",
+        description="For everyone else such a repository does not exist until it is in a project they may open.",
     )
     repository_setup_check_minutes: int = Field(
         15,

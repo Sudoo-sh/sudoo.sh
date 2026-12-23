@@ -2135,7 +2135,7 @@ const en = {
     repository_list_wait_seconds:
       "Repositories with a deploy key are in the list at once; those GitHub tells about later are added when it answers.",
     repositories_without_project:
-      "With the second choice, everyone else can neither see nor use a repository until it is in a project they may open. Managing one project is not enough: the person's panel role must allow it.",
+      "For everyone else such a repository does not exist until it is in a project they may open.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -4605,8 +4605,7 @@ const ar: typeof en = {
     repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
     repository_list_wait_seconds:
       "تظهر المستودعات ذات مفتاح النشر في القائمة فورًا، وتُضاف التي يتأخر GitHub في ذكرها حين يجيب.",
-    repositories_without_project:
-      "مع الخيار الثاني لا يرى غيرهم المستودع ولا يستخدمه إلى أن يصبح في مشروع يمكنهم فتحه. ولا تكفي إدارة مشروع واحد: يجب أن يسمح بذلك دور الشخص في اللوحة.",
+    repositories_without_project: "أما غيرهم فلا وجود للمستودع عندهم إلى أن يصبح في مشروع يمكنهم فتحه.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

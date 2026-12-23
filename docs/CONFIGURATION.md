@@ -1227,6 +1227,8 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |
 | `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
+| `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `1536` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`. |
+| `FRAPPE_BUILD_THREADS` | int | `2` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
 | `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `60` | `.env` only | Minutes building a Frappe image may take. |
 | `FRAPPE_BUILD_STALL_MINUTES` | int | `10` | `.env` only | Minutes without any work after which building a Frappe image is stopped; 0: never. |
 | `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |

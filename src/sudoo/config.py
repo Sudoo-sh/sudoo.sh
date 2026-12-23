@@ -5294,6 +5294,19 @@ class Settings(BaseSettings):
     frappe_build_memory: str = Field(
         "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
     )
+    frappe_build_node_memory_mb: int = Field(
+        1536,
+        ge=512,
+        le=65536,
+        description="Memory each step that builds web pages of a Frappe image may take, in MB, out of "
+        "FRAPPE_BUILD_MEMORY.",
+    )
+    frappe_build_threads: int = Field(
+        2,
+        ge=1,
+        le=64,
+        description="Threads the tools that build a Frappe image use. More is faster and takes more memory.",
+    )
     frappe_build_timeout_minutes: int = Field(
         60, ge=5, le=1440, description="Minutes building a Frappe image may take."
     )

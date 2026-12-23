@@ -462,7 +462,8 @@ def reveal_admin_password(name: str) -> Response:
         log("admin password reveal refused: the last change is uncertain", instance=name, ok=False)
         abort(
             409,
-            "The last change of the password may or may not have reached Odoo. No password is shown. Set a new one to finish it.",
+            f"The last change of the password may or may not have reached {frameworks.title_of(name)}. No password is "
+            "shown. Set a new one to finish it.",
         )
     except admin_credential.Pending:
         abort(409, "A change of the password is not finished. Set a new password to finish it.")

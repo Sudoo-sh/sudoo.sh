@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import credential from "@/i18n/credential";
+import { kindOf } from "@/lib/runs";
+import { NewPassword } from "./NewPassword";
 
 /** What a read gives back, kept only in this component's state: it is dropped after a short time and on leaving. */
 const HIDE_AFTER_SECONDS = 30;
@@ -44,7 +46,7 @@ function Revealed({ value, onHide }: { value: string; onHide: () => void }) {
   );
 }
 
-export function AccessTab({ instance }: { instance: Instance }) {
+export function AccessTab({ instance, openJob }: { instance: Instance; openJob: (id: string) => void }) {
   const t = useT(words).access;
   const k = useT(credential).access;
   const { data: account } = useAccount();
@@ -100,6 +102,14 @@ export function AccessTab({ instance }: { instance: Instance }) {
                 </Button>
               )}
             </dd>
+            {!instance.odoo && (
+              <>
+                <dt />
+                <dd>
+                  <NewPassword instance={instance} onStart={hide} openJob={openJob} />
+                </dd>
+              </>
+            )}
             {instance.odoo && (
               <>
                 <dt>{t.master}</dt>
@@ -158,7 +168,9 @@ export function AccessTab({ instance }: { instance: Instance }) {
                 : "—"}
             </dd>
           </dl>
-          {data?.admin_password_state === "uncertain" && <p className="sub">{k.uncertain}</p>}
+          {data?.admin_password_state === "uncertain" && (
+            <p className="sub">{k.uncertain(instance.odoo ? "Odoo" : kindOf(instance))}</p>
+          )}
           {data?.admin_password_state === "pending" && <p className="sub">{k.pending}</p>}
           {problem && (
             <p className="sub" role="alert">

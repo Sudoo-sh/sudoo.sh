@@ -5338,6 +5338,11 @@ class Settings(BaseSettings):
         description="Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still "
         "be added there by their address.",
     )
+    frappe_password_signs_out: bool = Field(
+        True,
+        description="A new administrator's password for a Frappe instance also signs out whoever is signed in as the "
+        "administrator.",
+    )
     frappe_releases_shown: int = Field(
         10, ge=1, le=100, description="Releases of each of those apps the form lists, the newest first."
     )

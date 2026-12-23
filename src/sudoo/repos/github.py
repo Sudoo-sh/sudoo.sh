@@ -328,12 +328,12 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
 def heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
     """({branch: commit sha}, default branch, error) of a repository, with git (`ls-remote`): it reads through the
     GitHub App's token, a deploy key or anonymously, whichever applies (configure_git). An empty repository has
-    no branches and no default branch. Within one check of all repositories each is read once (readings.since). `options`: for
-    git itself (guarded_git)."""
-    return readings.read(repo_id(address) or address, address, lambda: _read_heads(address, options))
+    no branches and no default branch. Within one check of all repositories each is read once (readings.since).
+    `options`: for git itself (guarded_git)."""
+    return readings.read(repo_id(address) or address, address, lambda: _read_heads(address, *options))
 
 
-def _read_heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
+def _read_heads(address: str, *options: str) -> tuple[dict[str, str], str | None, str | None]:
     github_app.sync_if_stale()
     learn_spelling(address)
     try:

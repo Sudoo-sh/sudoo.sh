@@ -99,6 +99,10 @@ class Engine(ABC):
 
     # ------------------------------------------------------------ definition
 
+    def check_access(self) -> None:  # noqa: B027 - not abstract: Docker has nothing to ask
+        """Raise JobError when the panel cannot reach the platform now: asked before something is taken apart to be
+        put there (operations.change_engine)."""
+
     @abstractmethod
     def prepare_images(self, job: Job, version: str) -> None:
         """Before a new instance of Odoo `version`: make its images available (a step of the job)."""

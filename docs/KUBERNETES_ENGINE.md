@@ -332,12 +332,12 @@ The list of nodes is always shown.
 
 A move between engines is the same backup and restore the panel uses for moves between servers:
 
-1. the instance is switched off (the downtime starts);
-2. a backup is taken on its current engine;
+1. the panel checks that it reaches the other engine; then Odoo is stopped (the downtime starts);
+2. a backup is taken on its current engine (without one, Odoo starts again where it was);
 3. what runs on the old engine is removed (containers and volumes, or the namespace); the folder, the `.env`, the
    code and the state stay;
 4. `ENGINE` is changed, the new engine's objects are written, the database starts and the backup is restored into
-   it (not neutralised: it is the same instance);
+   it (not neutralised: it is the same instance); on Docker the code's Python libraries are installed again;
 5. Odoo starts on the new engine and must answer; the gateway follows the new address.
 
 If a step fails, the new engine's objects are removed, `ENGINE` goes back, and the backup is restored on the old

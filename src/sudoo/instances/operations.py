@@ -857,7 +857,8 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     """Move the instance to another engine of this server (Docker or Kubernetes) with a backup and a restore, the
     way a move between servers works: switched off (the downtime starts), backed up, removed from its engine (its
     folder, code and state stay), created on the other engine, the backup restored (the same instance: not
-    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup."""
+    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup. Odoo is
+    stopped before the backup: what its scheduled actions wrote after it would be lost."""
     old = engines.kind_of(store.read_env(name))
     if kind == old:
         raise JobError(f"The instance runs on {kind} already.")
@@ -865,12 +866,19 @@ def change_engine(job: Job, name: str, kind: str) -> None:
         raise JobError(f"The {kind} engine is not offered on this panel (KUBERNETES_ENGINE_BETA).")
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
+    engines.named(kind).check_access()  # before the downtime
     job.expect(7)
     job.step("Switching the instance off")
     STATE.update(name, switched_off=True, paused=False)
     events.publish("instance", name)
+    engines.named(old).stop(job, name, "odoo")
     job.step("Backing up the database and files")
-    saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    try:
+        saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    except Exception:
+        job.write(f"\nThere is no backup, so the instance stays on {old}.\n")
+        _start_odoo(job, name)
+        raise
     taken = [b for b in backups.all_backups() if b["file"] in {path.name for path in saved}]
     job.note(f"Backup taken before the move: {', '.join(path.name for path in saved)}")
     job.step(f"Removing the instance from {old}")
@@ -881,7 +889,7 @@ def change_engine(job: Job, name: str, kind: str) -> None:
         job.write(f"\nThe move failed ({error!r}); putting the instance back on {old}.\n")
         job.step(f"Putting the instance back on {old}")
         _leave_engine(job, name, kind, checked=False)
-        _arrive_on_engine(job, name, old, taken)
+        _arrive_on_engine(job, name, old, taken, back=True)
         raise JobError(f"The instance could not start on {kind}; it runs on {old} again, from the backup.") from None
     job.note(f"The instance now runs on {kind}.")
 
@@ -894,9 +902,11 @@ def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
     if kind == engines.DOCKER:
         mail_catcher.detach(name)
         integrity.forget(name)  # no compose file to compare any more
+        STATE.update(name, python_site=None, python_requirements=None)  # they were in the volume that is gone
 
 
-def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]]) -> None:
+def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]], back: bool = False) -> None:
+    """Create the instance on `kind` from the backups `taken`; `back`: after a move that failed."""
     store.update_env(name, **{engines.ENV_KEY: kind})
     engine = engines.named(kind)
     engine.prepare_images(job, store.read_env(name)["ODOO_VERSION"])
@@ -909,6 +919,12 @@ def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]
     job.step("Restoring the backup")
     for backup in taken:
         backups.restore(job, name, backup, backup["db"])
+    try:
+        python_requirements.apply(job, name)  # the libraries of its code, into the new volume
+    except JobError as error:
+        if not back:
+            raise
+        job.note(f"The libraries of the code's requirements.txt could not be installed again: {error}", "warning")
     _finish_restore(job, name)  # its start takes the switched-off mark away, not earlier: the move may still fail
 
 

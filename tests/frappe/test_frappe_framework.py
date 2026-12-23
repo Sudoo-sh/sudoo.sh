@@ -9,7 +9,7 @@ from sudoo.config import FRAPPE_SERVICES, STAGES, Settings
 from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT
-from sudoo.instances import resources
+from sudoo.instances import resources, store
 from sudoo.web.v1 import resources as resources_api
 
 
@@ -61,3 +61,16 @@ def test_an_instance_without_erpnext_is_called_frappe() -> None:
     facts = resources_api.runtime("frappe", "16", None, None, ["frappe", "erpnext"])["runtime"]
     assert (facts["framework"], facts["name"]) == ("frappe", "ERPNext")
     assert resources_api.runtime("frappe", "16", None, None, ["frappe"])["runtime"]["name"] == "Frappe"
+
+
+def test_a_project_is_called_after_its_instances(monkeypatch: pytest.MonkeyPatch) -> None:
+    apps = {"books": ["frappe", "erpnext"], "shop": ["frappe", "shop"], "site": ["frappe"]}
+    monkeypatch.setattr(store, "exists", lambda name: name in apps)
+    monkeypatch.setattr(store, "read_env", lambda name: {"FRAMEWORK": "frappe", "NAME": name})
+    monkeypatch.setattr(FrappeFramework, "apps_of", lambda self, env: [{"name": app} for app in apps[env["NAME"]]])
+    said = {
+        names: frameworks.title_among("frappe", names)
+        for names in [("shop", "site"), ("books",), ("books", "shop"), (), ("being-created",)]
+    }
+    assert list(said.values()) == ["Frappe", "ERPNext", "ERPNext", "ERPNext", "ERPNext"]
+    assert frameworks.title_among("odoo", ["books"]) == "Odoo"

@@ -46,7 +46,7 @@ from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import backups, managed_names, operations, stages, store
+from sudoo.instances import backups, managed_names, operations, stages, store, undone_state
 from sudoo.projects import builds, promotion, staging
 from sudoo.repos import mirror, preflight, submodule_guard
 from sudoo.repos import modules as repository_modules
@@ -165,7 +165,7 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
     job.expect(5 + int(maintenance))
     late = settings.update_stop_before_backup and not maintenance  # it serves until it is known that modules change
     saved: list[Path] = []
-    touched = False
+    touched = started = False
     try:
         if maintenance:
             with _lock:
@@ -200,9 +200,10 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
                 operations.refresh_addons_path(job, name)
                 job.note("No module changed: no upgrade was needed.")
             job.step("Starting Odoo on the new code")
+            started = True
             operations._start_odoo(job, name, restart=True, strict=True)
         except Exception as error:
-            _put_back(job, name, old, branch, before, saved if touched else [], error)
+            _put_back(job, name, old, branch, before, saved if touched else [], started, error)
     finally:
         with _lock:
             MAINTENANCE.discard(name)
@@ -237,12 +238,16 @@ def _record(project_id: str, name: str, old: str, branch: str, user: str) -> Non
 
 
 def _put_back(
-    job: Job, name: str, old: str, branch: str, before: dict[str, str], backup: list[Any], error: Exception
-) -> None:
-    """After a failure: the earlier branch at its earlier commit, the backup when the database may have changed, and
-    Odoo started. Always raises JobError saying what happened."""
+    job: Job, name: str, old: str, branch: str, before: dict[str, str], backup: list[Any], started: bool,
+    error: Exception,
+) -> None:  # fmt: skip
+    """After a failure: the earlier branch at its earlier commit, the backup when the database may have changed (what
+    was written since Odoo `started` on the new code is kept first: instances/undone_state.py), and Odoo started.
+    Always raises JobError saying what happened."""
     job.mark_failure()
     addons = store.addons_dir(name)
+    stopped = bool(backup) and undone_state.stop(job, name)
+    kept = undone_state.keep(job, name, backup, "switch", branch) if backup and started else ""
     job.step(f"Putting production back on {old}")
     problem = ""
     try:
@@ -251,7 +256,8 @@ def _put_back(
         operations._reset_code(job, addons, before)
         store.update_env(name, GIT_BRANCH=old)
         if backup:
-            engines.of(name).stop(job, name, "odoo")
+            if not stopped:
+                engines.of(name).stop(job, name, "odoo")
             for path in backup:
                 found = backups.FILE_RE.match(path.name)
                 backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
@@ -267,5 +273,6 @@ def _put_back(
     else:
         restored = " and its backup restored" if backup else ""
         message = f"Switching production to {branch} failed ({error}); it was put back on {old}{restored}."
-    audit.record(job.user, None, "production branch switch failed", name, ok=False, detail=message[:300])
+    message += kept
+    audit.record(job.user, None, "production branch switch failed", name, ok=False, detail=message[:500])
     raise JobError(message) from error

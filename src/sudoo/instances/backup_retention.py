@@ -126,7 +126,12 @@ def plan(now: float | None = None) -> list[dict[str, Any]]:
     everything = backups.all_backups()
     newest_good: dict[str, str] = {}
     for backup in everything:  # newest first
-        if backup["kind"] in backups.RESTORABLE and backup["instance"] not in newest_good and _good(backup):
+        if (
+            backup["kind"] in backups.RESTORABLE
+            and backup["instance"] not in newest_good
+            and not backups.undone(backup["file"])  # the state of an undone update is no replacement for a good one
+            and _good(backup)
+        ):
             newest_good[backup["instance"]] = backup["file"]
     by_policy: set[str] = set()
     dailies: dict[str, list[dict[str, Any]]] = {}

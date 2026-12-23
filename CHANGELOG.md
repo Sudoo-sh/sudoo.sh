@@ -14,6 +14,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   prepared while Odoo serves, then Odoo stops and the backup is taken: nothing is lost, and the instance is also away
   while the backup is taken. Updates without an upgrade do not stop for it. A change of an instance's products, and **Use
   this branch for production** without the maintenance page, follow it too.
+- **Keep what was written after an update that is undone:** when Odoo ran on the new version but did not answer in time,
+  the backup from before the update is put back, and what was written after the update was lost. Odoo now stops first,
+  and with `UPDATE_KEEP_UNDONE_STATE` (Settings > Backups, on by default) what the instance holds is saved in a manual
+  backup with a comment. The job names it; its records do not come back by themselves. The instance is also away while
+  that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
+  before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
+  and restore tests never use such a backup: only someone who chooses it restores it.
 - **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
   failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
   version of the servers package that tries again by itself.

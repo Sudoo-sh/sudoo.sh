@@ -271,3 +271,9 @@ def test_the_week_starts_on_the_day_the_setting_names(policy: None) -> None:
     assert retention.run(NOW) == [saturday] and left() == {friday, tuesday}
     assert retention.policy()["week_start"] == "saturday"
     live.change({"backup_keep_week_start": None})
+
+
+def test_the_kept_state_of_an_undone_update_is_not_the_newest_good_backup(monkeypatch: pytest.MonkeyPatch) -> None:
+    good, kept = make("prod-a", "manual", 60), make("prod-a", "manual", 31)
+    monkeypatch.setattr(backups, "undone", lambda file: file == kept)
+    assert retention.run(NOW) == [kept] and good in left()

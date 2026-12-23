@@ -320,6 +320,32 @@ def test_backups_record_the_instance_they_were_taken_from(monkeypatch: pytest.Mo
     assert f"--lock-wait-timeout={backups.PG_DUMP_LOCK_WAIT}" in commands[0]  # a held lock cannot stall the dump
 
 
+def test_the_kept_state_of_an_undone_update_is_never_the_latest_backup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its database may be upgraded for code the instance does not have: only someone who chooses it restores it."""
+    from sudoo.instances import backup_protection, restore_test
+
+    _instance("shop", instance_id="5" * 32)
+    good = _backup("shop", "manual", age_hours=5, instance_id="5" * 32)
+    monkeypatch.setattr(backups, "_database_up", lambda job, name: None)
+
+    def fake_copy(cmd: list[str], path: Any, what: str) -> None:
+        if what == "file storage copy":
+            with tarfile.open(path, "w"):
+                pass
+        else:
+            path.write_text("-- dump\n")
+
+    monkeypatch.setattr(backups, "_run_to_file", fake_copy)
+    job = jobs.Job("shop", "Update", "update", "test")
+    (kept,) = backups.create(job, "shop", "manual", comment="After the update", undone=True)
+    assert backups.undone(kept.name) and not backups.undone(good)
+    assert [b["file"] for b in backups.own_backups("shop")] == [kept.name, good]  # listed as any other
+    assert "undone" not in backups.details(kept.name) and backups.details(kept.name)["comment"] == "After the update"
+    assert backups.latest("shop")["file"] == good  # type: ignore[index]
+    assert restore_test.latest_backup("shop")["file"] == good  # type: ignore[index]
+    assert good in backup_protection.newest(backups.all_backups())
+
+
 def test_a_deleted_instances_backups_keep_its_projects_access(
     app: Flask, admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

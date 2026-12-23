@@ -17,7 +17,7 @@ from sudoo import projects
 from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
-from sudoo.instances import backups, operations, stages, store
+from sudoo.instances import backups, disk_use, operations, restore_preview, stages, store
 from sudoo.projects import production_switch, promotion, staging
 from sudoo.storage import storage
 
@@ -55,12 +55,14 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
             if w.fail_stop:
                 raise JobError("Docker does not answer")
 
-    def create(job: Any, name: str, kind: str, comment: str = "", revision: str | None = None) -> list[Path]:
+    def create(
+        job: Any, name: str, kind: str, comment: str = "", revision: str | None = None, undone: bool = False
+    ) -> list[Path]:  # fmt: skip
         w.revisions.append(revision)
         if w.fail_backup:
             raise JobError("disk full")
         w.events.append(f"backup {kind}")
-        return [tmp_path / f"{name}__prod__20261215-101500__before-update.zip"]
+        return [tmp_path / f"{name}__prod__20261215-101500__{kind}.zip"]
 
     def start(job: Any, name: str, restart: bool = False, strict: bool = False) -> None:
         w.maintenance_seen.append(production_switch.in_maintenance(name))
@@ -181,13 +183,34 @@ def test_a_failed_backup_changes_nothing(world: World, what: str) -> None:
     assert _stage(world, "release") == stages.STAGING and not production_switch.in_maintenance("prod-1")
 
 
-def test_a_failure_after_the_upgrade_restores_the_backup(world: World) -> None:
+@pytest.fixture
+def room(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": 1})
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 100)
+
+
+def test_an_upgrade_that_fails_needs_no_second_backup(
+    world: World, room: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(job: Any, name: str, modules: list[str]) -> None:
+        raise JobError("the upgrade failed")
+
+    monkeypatch.setattr(operations, "_upgrade", fail)
+    with pytest.raises(JobError) as failed:
+        _run(world)
+    assert "backup manual" not in world.events and "Records" not in str(failed.value)
+
+
+def test_a_failure_after_the_upgrade_restores_the_backup(world: World, room: None) -> None:
     world.fail_start_once = True
     with pytest.raises(JobError) as failed:
         _run(world)
     assert world.events == [
-        "stop odoo", "backup before-update", "fetch", "upgrade acme_sale", "reset code", "stop odoo", "restore", "start",
+        "stop odoo", "backup before-update", "fetch", "upgrade acme_sale",
+        "stop odoo", "backup manual", "reset code", "restore", "start",
     ]  # fmt: skip
+    kept = "prod-1__prod__20261215-101500__manual.zip"
+    assert f"Records written after the switch are in the backup {kept}. They do not come" in str(failed.value)
     assert ["git", "-C", str(store.addons_dir("x")), "checkout", "-B", "main", OLD] in world.commands
     assert [
         "git",

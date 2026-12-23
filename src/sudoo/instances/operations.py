@@ -38,6 +38,7 @@ from sudoo.instances import (
     sleeping,
     stages,
     store,
+    undone_state,
 )
 from sudoo.instances.store import compose
 from sudoo.mailcatcher import panel as mail_catcher
@@ -1321,7 +1322,8 @@ UPDATE_BACKUP_FAILED = (
 
 def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: bool, error: Exception) -> None:
     """After an update failed: the previous code, the before-update backup when the database may have changed, and
-    Odoo on that version. Always raises JobError with a sentence that says what happened."""
+    Odoo on that version. Before that backup is put back Odoo stops, and what was written since Odoo started on the new
+    version is kept in a backup (undone_state.py). Always raises JobError with a sentence that says what happened."""
     from sudoo.core import audit
 
     job.mark_failure()  # the failed step and its log, before the rollback writes its own ("Why it failed")
@@ -1329,14 +1331,19 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
     previous = run.before["."][:7]
     target = "the latest submodules" if submodules_only else (run.target[:7] or "the latest code")
     job.write(f"\nThe update failed ({error}); putting the instance back to {previous}.\n")
+    problem = written = ""
+    restoring = run.database_touched and bool(run.backup)
+    stopped = restoring and undone_state.stop(job, name)
+    if restoring and run.stage == "starting Odoo":
+        written = undone_state.keep(job, name, run.backup, "update", target)
     job.step(f"Putting the instance back to {previous}")
-    problem = ""
     try:
         _reset_code(job, store.addons_dir(name), run.before)
         python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
-        if run.database_touched and run.backup:
+        if restoring:
             with sleeping.after_work(job, name, paused):
-                engines.of(name).stop(job, name, "odoo")
+                if not stopped:
+                    engines.of(name).stop(job, name, "odoo")
                 for path in run.backup:
                     found = backups.FILE_RE.match(path.name)
                     backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
@@ -1358,6 +1365,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
             STATE.update(name, keep_backups=kept + [path.name for path in run.backup if path.name not in kept])
     else:
         message = f"The update to {target} failed at {run.stage}; the instance was put back to {previous}."
+    message += written
     if hint:
         message += f" {hint}"
     STATE.update(

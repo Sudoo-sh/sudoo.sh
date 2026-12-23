@@ -1452,7 +1452,9 @@ again; `update` does. Two failures say nothing about the code and are tried agai
 download that failed (Odoo is not restarted then), and a backup that failed (`UPDATE_BACKUP_RETRY_TIMES`,
 `UPDATE_BACKUP_RETRY_MINUTES`). With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
 production instance, which is always updated this way. With `UPDATE_STOP_BEFORE_BACKUP` on (the default), an update that upgrades modules
-stops Odoo first and then takes the backup, after the pull.
+stops Odoo first and then takes the backup, after the pull. When Odoo had started on the new version before the update was
+put back, `UPDATE_KEEP_UNDONE_STATE` (on by default) first saves what the instance holds as a `manual` backup, and
+`error` goes on with "Records written after the update are in the backup `<file>`, kept until <date>. They do not come back by themselves."
 
 Seamless updates. On the Docker engine, an `update` whose changes need no module upgrade, of a running instance whose
 mode is `seamless` (`SEAMLESS_UPDATES_PRODUCTION`, `_STAGING`, `_DEVELOPMENT`, or the branch's build option

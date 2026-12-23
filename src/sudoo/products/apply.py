@@ -294,7 +294,7 @@ def _apply(
     job.note(f"Backup taken first: {', '.join(path.name for path in backup)}")
     renewed = {entry["id"] for entry in added} & {entry["id"] for entry in removed}  # another branch or way
     downloaded: list[dict[str, Any]] = []
-    touched = False
+    touched = started = False
     try:
         for entry in removed:
             if entry["id"] in renewed:
@@ -317,27 +317,31 @@ def _apply(
             job.note("The instance stays paused and has the products when someone opens it.")
         else:
             job.step("Starting Odoo")
+            started = True
             operations._start_odoo(job, name, restart=True, strict=True)
     except Exception as error:
-        _put_back(job, name, backup, touched, downloaded, paused, error)
+        _put_back(job, name, backup, touched, started, downloaded, paused, error)
     names = ", ".join(entry["name"] for entry in added) or "none"
     gone = ", ".join(entry["name"] for entry in removed) or "none"
     job.note(f"Products added: {names}. Products removed: {gone}.")
 
 
 def _put_back(
-    job: Job, name: str, backup: list[Path], touched: bool, downloaded: list[dict[str, Any]], paused: bool,
-    error: Exception,
+    job: Job, name: str, backup: list[Path], touched: bool, started: bool, downloaded: list[dict[str, Any]],
+    paused: bool, error: Exception,
 ) -> None:  # fmt: skip
     """After a failed step: the products downloaded taken out again, the backup restored when the database was
-    touched, Odoo started. Always raises JobError with a sentence for people."""
+    touched (what was written since Odoo `started` with the products is kept first: instances/undone_state.py), Odoo
+    started. Always raises JobError with a sentence for people."""
     from sudoo.core import audit
-    from sudoo.instances import operations
+    from sudoo.instances import operations, undone_state
 
     job.mark_failure()
     job.write(f"\nChanging the products failed ({error}); putting the instance back.\n")
-    job.step("Putting the instance back")
     problem = ""
+    stopped = touched and undone_state.stop(job, name)
+    kept = undone_state.keep(job, name, backup, "change") if touched and started else ""
+    job.step("Putting the instance back")
     try:
         for entry in downloaded:
             if entry.get("way") != "submodule":
@@ -345,7 +349,8 @@ def _put_back(
         previous = applied(name)
         STATE.update(name, products=[e for e in previous if e["id"] not in {d["id"] for d in downloaded}])
         if touched:
-            engines.of(name).stop(job, name, "odoo")
+            if not stopped:
+                engines.of(name).stop(job, name, "odoo")
             for path in backup:
                 found = backups.FILE_RE.match(path.name)
                 backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
@@ -365,5 +370,6 @@ def _put_back(
         else f"Changing the products failed ({error}), and putting the instance back failed too. The backup taken "
         f"first is kept for a restore by hand: {files}."
     )
-    audit.record(job.user, None, "products not applied", name, ok=False, detail=message[:300])
+    message += kept
+    audit.record(job.user, None, "products not applied", name, ok=False, detail=message[:500])
     raise JobError(message) from error

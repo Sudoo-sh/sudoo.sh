@@ -3,7 +3,8 @@ output and exit code): `python -m sudoo.engines.kubernetes <command>`, the count
 
     exec <instance> <odoo|db> [--stdin] -- <argv...>       in the running pod (docker exec [-i])
     run <instance> -- <argv...>                              in a new runner Job beside Odoo, with its volumes, then
-                                                             the Job is deleted (docker compose run --rm)
+                                                             the Job is deleted (docker compose run --rm); for
+                                                             `odoo`, changed code is copied into the cluster first
     copy-out <instance> <odoo> <folder>                      the folder as a tar stream whose entries start with its
                                                              own name, from a runner (docker cp <c>:<folder> -)
     logs <instance> [--tail N | --since T] [--until T] [--follow]   Odoo's log with time stamps (docker logs -t)
@@ -58,6 +59,11 @@ def _exec(client: Api, namespace: str, pod: str, container: str, argv: list[str]
         return writer
 
     return asyncio.run(streams.run(client, namespace, pod, container, argv, stdin, write(out), write(err)))
+
+
+class StandardError:
+    def write(self, text: str) -> None:
+        print(text, end="", file=sys.stderr, flush=True)
 
 
 class Runner:
@@ -159,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from sudoo.instances import store
 
+    from .engine import KubernetesEngine
+
     if not store.NAME_RE.match(args.instance):
         print("Not an instance name.", file=sys.stderr)
         return 2
@@ -173,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
             stdin = sys.stdin.buffer if args.stdin else None
             return _exec(client, namespace, pod["metadata"]["name"], args.service, command, stdin)
         if args.command == "run":
+            if command[:1] == ["odoo"]:
+                KubernetesEngine().before_odoo(StandardError(), args.instance)
             with Runner(client, args.instance) as pod_name:
                 return _exec(client, namespace, pod_name, "odoo", command, sys.stdin.buffer)
         if args.command == "copy-out":

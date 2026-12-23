@@ -327,7 +327,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.13.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.14.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -1177,7 +1177,7 @@ part and count as `manual`.
 
 | Kind | Taken | Kept |
 | :--- | :--- | :--- |
-| `manual` | **Back up now** on an instance's page. | Until someone deletes it. |
+| `manual` | **Back up now** on an instance's page; also what an instance held when an update was undone after Odoo ran on the new version (`UPDATE_KEEP_UNDONE_STATE`, below). | Until someone deletes it, or for `BACKUP_KEEP_MANUAL_DAYS` (30) with `BACKUP_RETENTION` on. The state of an undone update: always for `UPDATE_KEEP_UNDONE_DAYS` (30). |
 | `daily` | Once a day, for each instance used since its last daily backup (below). | Only the latest per instance; the new one replaces the previous. Removed when the instance is deleted. |
 | `hourly` | Every N hours, when the [backup schedule](#10-backups) of the instance's stage, project or branch says so, for each instance used since its last backup. | The newest `BACKUP_KEEP_HOURLY` (24) per instance. Removed when the instance is deleted. |
 | `deletion` | Before every deletion, automatic or by hand. If it fails, the instance is not deleted. | Until someone deletes it. |
@@ -1331,6 +1331,19 @@ Restoring, rolling back, importing a database, cancelling an Odoo upgrade and a 
 page always stop Odoo before the backup. Two things can still write while Odoo is stopped: a `psql` terminal someone has
 open, and an administrator's change to the production mail queue in the panel. Close open `psql` terminals first when it
 matters.
+
+**Writes after an update that is undone.** An upgrade can work and Odoo then not answer in time. Odoo ran on the new
+version meanwhile, so scheduled actions and visitors may have written, and the `before-update` backup that is put back
+does not have it. The panel therefore stops Odoo first and, with `UPDATE_KEEP_UNDONE_STATE=true` (the default; Settings >
+Backups), saves what the instance holds in a `manual` backup whose comment says what it is. The job's message names it.
+Its records do not come back by themselves: restore it into another instance that has the new code, and take from there
+what is missing. **Restore the latest** and restore tests skip it, because its database is upgraded for code the
+instance no longer has. It is deleted after `UPDATE_KEEP_UNDONE_DAYS` (30; `0`: only by hand), also with
+`BACKUP_RETENTION` off, by the same hourly job and with an audit log entry. It stays longer while it is the newest backup
+of its instance, or while a job runs. Copies in a backup storage are not touched: `BACKUP_STORAGE_KEEP_DAYS` ends them. The instance is also away while it is taken. When the disk has no room for it and the restore
+after it, or it fails, the job warns and the update is undone without it. A failed update leaves one such backup: an
+automatic update does not try that commit again. A production branch switch, a change of products and rehearsed upgrades
+do the same. When the panel itself was stopped in the middle of an update, no such backup is taken.
 
 **Failed updates that are tried again.** An automatic update whose code does not work is not tried again. Two failures
 say nothing about the code. When the download fails, Odoo was not stopped: the update is tried at the next check for new

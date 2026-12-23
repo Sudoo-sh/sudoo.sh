@@ -66,7 +66,7 @@ from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import gateway, gateway_link, monitor, odoo, python_requirements, stages, store
+from sudoo.instances import gateway, gateway_link, monitor, odoo, python_requirements, stages, store, update_retries
 from sudoo.repos import change_kind, submodule_guard
 from sudoo.repos.gitrepo import git, module_folders, snapshot
 
@@ -330,9 +330,8 @@ def attempt(job: Job, name: str) -> bool:
     before = snapshot(addons)
     if not target or target == before["."]:
         return False  # nothing new on GitHub, or a submodule only: the usual update says so or applies it
-    failed = STATE.get(name).get("update_failed") or {}
     rolled = STATE.get(name).get("code_rolled_back") or {}
-    if job.user == "system" and target in (failed.get("target"), rolled.get("target")):
+    if job.user == "system" and (update_retries.settled(name, target) or target == rolled.get("target")):
         return False  # the usual update says why it does not try this commit again
     job.safe_point(last=True)  # a newer push may stop it until here: the relay or the rehearsal starts now
     if seamless_upgrade.waiting_for(job, name, target):

@@ -130,17 +130,30 @@ def test_on_and_in_maintenance_by_default() -> None:
 
 def test_a_switch_stops_and_backs_up_first_then_takes_the_new_code(world: World) -> None:
     _run(world)
-    assert world.events == ["stop odoo", "backup before-update", "fetch", "upgrade acme_sale", "start"]
+    assert world.events == ["fetch", "stop odoo", "backup before-update", "upgrade acme_sale", "start"]
     assert ["git", "-C", str(store.addons_dir("x")), "checkout", "-B", "release", "origin/release"] in world.commands
     assert world.env["GIT_BRANCH"] == "release"
     assert world.maintenance_seen == [True] and not production_switch.in_maintenance("prod-1")
     assert _stage(world, "release") == stages.PRODUCTION and _stage(world, "main") is None
 
 
+@pytest.mark.parametrize("maintenance", [True, False])
+def test_a_download_that_fails_changes_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch, maintenance: bool
+) -> None:
+    def run(cmd: list[str], timeout: float | None = None, input: str | None = None) -> None:
+        raise JobError("Could not resolve host")
+
+    monkeypatch.setattr(world, "run", run)
+    with pytest.raises(JobError, match="resolve host"):
+        _run(world, maintenance=maintenance)
+    assert world.events == [] and not production_switch.in_maintenance("prod-1")  # production serves all the time
+
+
 def test_without_maintenance_the_backup_can_be_taken_while_production_serves(world: World) -> None:
     live.change({"update_stop_before_backup": False})
     _run(world, maintenance=False)
-    assert world.events == ["backup before-update", "fetch", "upgrade acme_sale", "start"]
+    assert world.events == ["fetch", "backup before-update", "upgrade acme_sale", "start"]
     assert world.maintenance_seen == [False]
 
 
@@ -166,7 +179,7 @@ def test_a_failure_before_a_late_backup_puts_the_code_back(world: World, what: s
 def test_no_changed_module_runs_no_upgrade(world: World) -> None:
     world.changed = []
     _run(world)
-    assert world.events == ["stop odoo", "backup before-update", "fetch", "addons path", "start"]
+    assert world.events == ["fetch", "stop odoo", "backup before-update", "addons path", "start"]
 
 
 @pytest.mark.parametrize("what", ["fail_stop", "fail_backup"])
@@ -175,7 +188,11 @@ def test_a_failed_backup_changes_nothing(world: World, what: str) -> None:
     with pytest.raises(JobError) as failed:
         _run(world)
     assert "backup" in str(failed.value) and "nothing was changed" in str(failed.value).lower()
-    assert world.commands == [] and world.events[0] == "stop odoo" and world.events[-1] == "start"  # it serves again
+    assert (
+        [cmd for cmd in world.commands if "fetch" not in cmd] == []
+        and world.events[:2] == ["fetch", "stop odoo"]
+        and world.events[-1] == "start"
+    )  # it serves again
     assert world.env["GIT_BRANCH"] == "main"
     assert _stage(world, "release") == stages.STAGING and not production_switch.in_maintenance("prod-1")
 
@@ -185,7 +202,7 @@ def test_a_failure_after_the_upgrade_restores_the_backup(world: World) -> None:
     with pytest.raises(JobError) as failed:
         _run(world)
     assert world.events == [
-        "stop odoo", "backup before-update", "fetch", "upgrade acme_sale", "reset code", "stop odoo", "restore", "start",
+        "fetch", "stop odoo", "backup before-update", "upgrade acme_sale", "reset code", "stop odoo", "restore", "start",
     ]  # fmt: skip
     assert ["git", "-C", str(store.addons_dir("x")), "checkout", "-B", "main", OLD] in world.commands
     assert [

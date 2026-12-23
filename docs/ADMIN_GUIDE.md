@@ -1331,6 +1331,13 @@ page always stop Odoo before the backup. Two things can still write while Odoo i
 open, and an administrator's change to the production mail queue in the panel. Close open `psql` terminals first when it
 matters.
 
+**Failed updates that are tried again.** An automatic update whose code does not work is not tried again. Two failures
+say nothing about the code. When the download fails, Odoo was not stopped: the update is tried at the next check for new
+commits, then with growing pauses, without a limit. When stopping Odoo or the backup fails, it is tried
+`UPDATE_BACKUP_RETRY_TIMES` times more (3), `UPDATE_BACKUP_RETRY_MINUTES` (15) after the failure and then after twice the
+pause before, because each try stops Odoo. The message of the last try says why it failed and that nothing more is
+tried; it is sent as every failed update is, and whoever pushed gets the e-mail then.
+
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that
 changes an instance's code first saves a `before-update` backup (database and filestore) and records the commit of
 the repository and of every submodule. When a later step fails (the new commits cannot be fast-forwarded, a submodule cannot be

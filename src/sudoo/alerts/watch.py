@@ -75,7 +75,9 @@ def on_job_end(job: jobs.Job) -> None:
                     str(failed.get("message") or job.hint or GENERAL_HINT),
                     instance=name,
                     path=path,
-                    key=f"update_failed:{name}:{failed.get('target') or job.id}:{rolled_back}",
+                    # the last try is its own alert: it says that nothing more is tried
+                    key=f"update_failed:{name}:{failed.get('target') or job.id}:{rolled_back}"
+                    + ("" if failed.get("next_try") or int(failed.get("tries") or 1) < 2 else ":last"),
                 )
             )  # fmt: skip
             return

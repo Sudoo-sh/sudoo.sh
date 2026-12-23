@@ -3,7 +3,8 @@ the branch whose code feeds it changes.
 
 Moving a branch into production (PUT .../stage) makes that branch's own instances production. This is the other
 option, offered next to it (BRANCH_PRODUCTION_SWITCH): the existing production instance switches to the branch's code.
-Nothing is written to GitHub. One job on the production instance, each step said in its log:
+Nothing is written to GitHub. One job on the production instance, each step said in its log. The branch is downloaded
+(git fetch) before the first of them, while production serves: when that fails, nothing changed.
 
     1. maintenance   BRANCH_PRODUCTION_SWITCH_MAINTENANCE (on): Odoo is stopped and visitors see the maintenance page
                      (the gateway asks in_maintenance) until the new code runs; nothing is written meanwhile
@@ -162,10 +163,12 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
     addons = store.addons_dir(name)
     old = store.read_env(name).get("GIT_BRANCH", "")
     before = snapshot(addons)
-    job.expect(5 + int(maintenance))
+    job.expect(6 + int(maintenance))
     late = settings.update_stop_before_backup and not maintenance  # it serves until it is known that modules change
     saved: list[Path] = []
     touched = False
+    job.step(f"Downloading the latest code of {branch}")
+    job.run(git(addons, "fetch", "origin", branch), timeout=900)  # production serves: a failure here changes nothing
     try:
         if maintenance:
             with _lock:
@@ -181,7 +184,6 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
                 raise JobError(f"The backup of production failed ({error}), so nothing was changed.") from error
         try:
             job.step(f"Switching the code to {branch}")
-            job.run(git(addons, "fetch", "origin", branch), timeout=900)
             job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
             job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
             submodule_guard.check_folder(addons)

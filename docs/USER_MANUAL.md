@@ -1439,7 +1439,8 @@ module upgrade fails, or Odoo does not come back after the restart), the panel p
 previous code, the database from that backup when the upgrade may have changed it, and Odoo started again. The job
 fails with a sentence like "The update to 9b1e0c4 failed at upgrading modules; the instance was put back to
 4f2a9c1." and the reason, and the instance's page shows it until an update works. Fix the code and push again, or
-click **Get latest code** to try the same commit again; automatic updates do not retry it on their own. If putting
+click **Get latest code** to try the same commit again; automatic updates do not retry it on their own,
+except when only the download or the backup failed: the message then says when. If putting
 the instance back fails too, the message says so and names the backup to restore (Overview tab, **Restore**). A
 paused instance stays paused and is backed up only when modules are upgraded. Your administrator can switch this
 off (`SAFE_UPDATES`) for instances that are not in production; **production instances are always backed up first and put

@@ -506,24 +506,204 @@ def test_change_engine_moves_with_a_backup_and_puts_it_back_when_it_fails(
     )
     monkeypatch.setattr(backups, "all_backups", lambda: [{"file": saved.name, "db": NAME}])
     monkeypatch.setattr(backups, "restore", lambda job, name, b, db: calls.append(f"restore {db}"))
-    monkeypatch.setattr(operations, "_finish_restore", lambda job, name: calls.append("start odoo"))
+    monkeypatch.setattr(operations, "_finish_restore", lambda job, name, strict=False: calls.append("start odoo"))
     monkeypatch.setattr(operations.mail_catcher, "detach", lambda name: True)
     monkeypatch.setattr(operations.integrity, "forget", lambda name: calls.append("forget docker record"))
-    moving = ["backup manual", "docker.stop", "docker.remove", "forget docker record", "kubernetes.prepare_images",
-              "kubernetes.apply", "kubernetes.up"]  # fmt: skip
+    monkeypatch.setattr(operations.python_requirements, "apply", lambda job, name: calls.append("libraries"))
+    moving = ["kubernetes.check_access", "docker.stop", "backup manual", "docker.stop", "docker.remove",
+              "forget docker record", "kubernetes.prepare_images", "kubernetes.apply", "kubernetes.up"]  # fmt: skip
     job = StepsJob()
     if fails:
         with pytest.raises(JobError, match="runs on docker again"):
             operations.change_engine(job, instance, "kubernetes")  # type: ignore[arg-type]
         assert store.read_env(instance)["ENGINE"] == "docker"
         assert calls == [*moving, "kubernetes.stop", "kubernetes.remove", "docker.prepare_images", "docker.apply",
-                         "docker.up", f"restore {NAME}", "start odoo"]  # fmt: skip
+                         "docker.up", f"restore {NAME}", "libraries", "start odoo"]  # fmt: skip
     else:
         operations.change_engine(job, instance, "kubernetes")  # type: ignore[arg-type]
         assert store.read_env(instance)["ENGINE"] == "kubernetes"
-        assert calls == [*moving, f"restore {NAME}", "start odoo"]
+        assert calls == [*moving, f"restore {NAME}", "libraries", "start odoo"]
     with pytest.raises(JobError, match="already"):
         operations.change_engine(job, instance, store.read_env(instance)["ENGINE"])  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def moving(instance: str, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """`instance` on a Docker engine that only records its calls; the Kubernetes engine is the real one."""
+    from sudoo.instances import backups, operations
+
+    calls: list[str] = []
+    operations.STATE.remove(instance)
+    store.update_env(instance, ENGINE="docker")
+    monkeypatch.setattr(engines, "offered", lambda: ["docker", "kubernetes"])
+    named, docker = engines.named, FakeEngine("docker", calls)
+    monkeypatch.setattr(engines, "named", lambda kind: docker if kind == "docker" else named(kind))
+    saved = store.folder(instance) / f"{NAME}__{NAME}__x__manual.zip"
+    monkeypatch.setattr(backups, "create", lambda job, name, kind, comment="": calls.append("backup") or [saved])
+    monkeypatch.setattr(backups, "all_backups", lambda: [{"file": saved.name, "db": NAME}])
+    monkeypatch.setattr(backups, "restore", lambda job, name, b, db: calls.append("restore"))
+    monkeypatch.setattr(operations, "_finish_restore", lambda job, name, strict=False: calls.append("start odoo"))
+    monkeypatch.setattr(operations, "_start_odoo", lambda job, name: calls.append("start odoo"))
+    monkeypatch.setattr(operations.mail_catcher, "detach", lambda name: True)
+    monkeypatch.setattr(operations.python_requirements, "apply", lambda job, name: calls.append("libraries"))
+    return calls
+
+
+def no_access() -> Any:
+    raise AccessError("No kubeconfig here.")
+
+
+def test_a_move_to_a_cluster_the_panel_cannot_reach_touches_nothing(
+    moving: list[str], instance: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    monkeypatch.setattr(engine, "api", no_access)
+    with pytest.raises(JobError, match="No kubeconfig here"):
+        operations.change_engine(StepsJob(), instance, "kubernetes")  # type: ignore[arg-type]
+    assert moving == [] and not operations.STATE.get(instance).get("switched_off")
+
+
+def test_a_move_whose_access_is_lost_on_the_way_is_put_back(
+    moving: list[str], instance: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    monkeypatch.setattr(engine.KubernetesEngine, "check_access", lambda self: None)
+    monkeypatch.setattr(engine, "api", no_access)
+    with pytest.raises(JobError, match="runs on docker again"):
+        operations.change_engine(StepsJob(), instance, "kubernetes")  # type: ignore[arg-type]
+    assert store.read_env(instance)["ENGINE"] == "docker"
+    assert moving[-5:] == ["docker.apply", "docker.up", "restore", "libraries", "start odoo"]
+
+
+def test_odoo_starts_again_when_the_backup_before_a_move_fails(
+    moving: list[str], instance: str, fake: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import backups, operations
+
+    def full(*args: Any, **kwargs: Any) -> Any:
+        raise JobError("the disk is full")
+
+    monkeypatch.setattr(backups, "create", full)
+    with pytest.raises(JobError, match="the disk is full"):
+        operations.change_engine(StepsJob(), instance, "kubernetes")  # type: ignore[arg-type]
+    assert moving == ["docker.stop", "start odoo"]
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_an_instance_that_cannot_be_stopped_for_a_move_goes_on_where_it_was(
+    moving: list[str], instance: str, fake: FakeApi, monkeypatch: pytest.MonkeyPatch, starts: bool
+) -> None:
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    def stuck(*args: Any, **kwargs: Any) -> None:
+        raise JobError("the container does not stop")
+
+    def start(job: Any, name: str) -> None:
+        moving.append("start odoo")
+        if not starts:
+            raise JobError("nor does it start")
+
+    monkeypatch.setattr(engines.named("docker"), "stop", stuck, raising=False)
+    monkeypatch.setattr(operations, "_start_odoo", start)
+    with pytest.raises(JobError, match="the container does not stop"):
+        operations.change_engine(StepsJob(), instance, "kubernetes")  # type: ignore[arg-type]
+    assert moving == ["start odoo"] and store.read_env(instance)["ENGINE"] == "docker"
+    assert not operations.STATE.get(instance)["switched_off"]
+
+
+class Unanswered:
+    """A move after which Odoo starts and lets visitors in, but does not answer in time."""
+
+    def __init__(self, instance: str, calls: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+        from sudoo.core.jobs import JobError
+        from sudoo.instances import backups, operations
+
+        self.calls, self.job, self.kept_fails = calls, StepsJob(), False
+        kube = FakeEngine("kubernetes", calls)
+        docker = engines.named("docker")
+        monkeypatch.setattr(engines, "named", lambda kind: docker if kind == "docker" else kube)
+
+        def finish(job: Any, name: str, strict: bool = False) -> None:
+            on = store.read_env(name)["ENGINE"]
+            calls.append(f"start on {on}")
+            operations.STATE.update(name, switched_off=False)
+            if on == "kubernetes" and strict:
+                raise JobError("Odoo did not answer after it was started")
+
+        def create(job: Any, name: str, kind: str, comment: str = "") -> list[Any]:
+            on = store.read_env(name)["ENGINE"]
+            calls.append(f"backup on {on}")
+            if on == "kubernetes":
+                assert operations.STATE.get(name)["switched_off"], "visitors still write"
+                if self.kept_fails:
+                    raise JobError("the disk is full")
+            return [store.folder(name) / f"{on}.zip"]
+
+        monkeypatch.setattr(operations, "_finish_restore", finish)
+        monkeypatch.setattr(backups, "create", create)
+        monkeypatch.setattr(
+            backups, "all_backups", lambda: [{"file": f"{on}.zip", "db": NAME} for on in ("docker", "kubernetes")]
+        )
+        monkeypatch.setattr(backups, "restore", lambda job, name, b, db: calls.append(f"restore {b['file']}"))
+
+
+@pytest.fixture
+def unanswered(moving: list[str], instance: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Unanswered]:
+    from sudoo.config import live
+
+    yield Unanswered(instance, moving, monkeypatch)
+    live.change({"engine_move_no_answer": None})
+
+
+def test_a_move_after_which_odoo_does_not_answer_is_kept_by_default(unanswered: Unanswered, instance: str) -> None:
+    from sudoo.instances import operations
+
+    operations.change_engine(unanswered.job, instance, "kubernetes")  # type: ignore[arg-type]
+    assert store.read_env(instance)["ENGINE"] == "kubernetes" and unanswered.calls[-1] == "start on kubernetes"
+
+
+def test_a_move_after_which_odoo_does_not_answer_can_be_undone(unanswered: Unanswered, instance: str) -> None:
+    from sudoo.config import live
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    live.change({"engine_move_no_answer": "undo"})
+    with pytest.raises(JobError, match="runs on docker again"):
+        operations.change_engine(unanswered.job, instance, "kubernetes")  # type: ignore[arg-type]
+    after = unanswered.calls[unanswered.calls.index("start on kubernetes") + 1 :]
+    assert after[:4] == ["kubernetes.stop", "backup on kubernetes", "kubernetes.stop", "kubernetes.remove"]
+    assert after[-3:] == ["restore docker.zip", "libraries", "start on docker"]  # never what arrived there
+    assert store.read_env(instance)["ENGINE"] == "docker"
+    assert any(line.startswith("note: ") and "kubernetes.zip" in line for line in unanswered.job.lines)
+
+
+def test_what_visitors_wrote_is_never_removed_without_a_backup(unanswered: Unanswered, instance: str) -> None:
+    from sudoo.config import live
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    live.change({"engine_move_no_answer": "undo"})
+    unanswered.kept_fails = True
+    with pytest.raises(JobError, match="stays on kubernetes.*the disk is full"):
+        operations.change_engine(unanswered.job, instance, "kubernetes")  # type: ignore[arg-type]
+    assert "kubernetes.remove" not in unanswered.calls and unanswered.calls[-1] == "start odoo"
+    assert store.read_env(instance)["ENGINE"] == "kubernetes"
+    assert not operations.STATE.get(instance)["switched_off"]
+
+
+def test_leaving_docker_forgets_the_libraries_of_the_volume_that_goes(moving: list[str], instance: str) -> None:
+    from sudoo.instances import operations
+
+    operations.STATE.update(instance, python_site="sha256:x", python_requirements={"key": "k"})
+    operations._leave_engine(StepsJob(), instance, "docker")  # type: ignore[arg-type]
+    state = operations.STATE.get(instance)
+    assert not state.get("python_site") and not state.get("python_requirements")
 
 
 # ---------------------------------------------------------------- the topology shared with Sudoo.sh

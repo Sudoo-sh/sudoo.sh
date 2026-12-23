@@ -419,6 +419,7 @@ const en = {
     cutover_checklist: "Cutover checklist",
     cutover_checklist_steps: "Cutover checklist steps",
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
+    engine_move_no_answer: "When Odoo does not answer after a move",
     build_failed_modules_status: "A build whose modules failed to upgrade",
     failure_log_lines: "Lines kept with a failure",
     install_python_requirements: "Install Python requirements on builds",
@@ -634,6 +635,9 @@ const en = {
     servers_offline_seconds: "Offline after (seconds)",
     servers_request_seconds: "Wait for an answer (seconds)",
     servers_wait_minutes: "Jobs wait for the panel (minutes)",
+    servers_package_retry_times: "New tries of a failed package download",
+    servers_package_retry_seconds: "First pause before a new try (seconds)",
+    servers_package_retry_max_minutes: "Longest pause between tries (minutes)",
     servers_instances_kept: "Instances kept per server",
     servers_report_kb: "Largest instance or job report (KB)",
     servers_log_entries_per_day: "Log entries per server a day",
@@ -1104,6 +1108,10 @@ const en = {
       never: "Never: invitations only",
     },
     smtp_security: { starttls: "STARTTLS (port 587)", ssl: "SSL (port 465)", none: "None" },
+    engine_move_no_answer: {
+      keep: "Leave it there, with a warning",
+      undo: "Put it back where it was",
+    },
     kubernetes_mail_egress: {
       off: "Off: no e-mail leaves",
       production: "Production instances only",
@@ -1355,6 +1363,8 @@ const en = {
     cutover_checklist_steps:
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
+    engine_move_no_answer:
+      "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one.",
     build_failed_modules_status:
       "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
     failure_log_lines:
@@ -1825,6 +1835,11 @@ const en = {
     servers_request_seconds: "How long the panel waits for an agent to answer a request.",
     servers_wait_minutes:
       "How long a job on another server waits for the main panel when it needs it (a GitHub token for private code), before it fails.",
+    servers_package_retry_times:
+      "How often a server's agent tries a failed download of its package again, before it waits for its next connection. A package refused for its signature, hash or version is not tried again.",
+    servers_package_retry_seconds:
+      "How long the agent waits before the first new try; each pause is twice the one before.",
+    servers_package_retry_max_minutes: "The longest the agent waits between two tries.",
     servers_instances_kept:
       "How many instances the panel keeps of what one server reports; the rest of a larger report is not taken.",
     servers_report_kb: "The largest description of one instance or job a server may report; a larger one is not kept.",
@@ -2963,6 +2978,7 @@ const ar: typeof en = {
     cutover_checklist: "قائمة الانتقال",
     cutover_checklist_steps: "خطوات قائمة الانتقال",
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
+    engine_move_no_answer: "عندما لا يستجيب Odoo بعد النقل",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
     failure_log_lines: "الأسطر المحفوظة مع الفشل",
     install_python_requirements: "تثبيت متطلبات Python عند البناء",
@@ -3178,6 +3194,9 @@ const ar: typeof en = {
     servers_offline_seconds: "غير متصل بعد (ثوانٍ)",
     servers_request_seconds: "انتظار الرد (ثوانٍ)",
     servers_wait_minutes: "انتظار المهام للوحة (دقائق)",
+    servers_package_retry_times: "إعادة محاولات تنزيل الحزمة بعد الفشل",
+    servers_package_retry_seconds: "المهلة الأولى قبل إعادة المحاولة (ثوانٍ)",
+    servers_package_retry_max_minutes: "أطول مهلة بين المحاولات (دقائق)",
     servers_instances_kept: "البيئات المحفوظة لكل خادم",
     servers_report_kb: "أكبر تقرير لبيئة أو مهمة (كيلوبايت)",
     servers_log_entries_per_day: "إدخالات السجل لكل خادم في اليوم",
@@ -3640,6 +3659,7 @@ const ar: typeof en = {
       never: "أبدًا: بالدعوات فقط",
     },
     smtp_security: { starttls: "STARTTLS (المنفذ 587)", ssl: "SSL (المنفذ 465)", none: "بلا تشفير" },
+    engine_move_no_answer: { keep: "تبقى حيث نُقلت، مع تنبيه", undo: "تُعاد إلى حيث كانت" },
     kubernetes_mail_egress: { off: "متوقف: لا يخرج أي بريد", production: "بيئات الإنتاج فقط", all: "كل البيئات" },
     maintenance_weekend_day: {
       mon: "الاثنين",
@@ -3875,6 +3895,8 @@ const ar: typeof en = {
     cutover_checklist_steps:
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
+    engine_move_no_answer:
+      "للنقل بين Docker وKubernetes (تجريبي)، عندما لا يستجيب Odoo خلال أربع دقائق. إعادة البيئة تعتمد على النسخة الاحتياطية المأخوذة قبل النقل: ما كتبه الزوار بعد النقل لن يكون في البيئة. لذلك تحفظه اللوحة أولًا في نسخة احتياطية ثانية، ولا تتراجع عن النقل من دونها.",
     build_failed_modules_status:
       "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
     failure_log_lines:
@@ -4310,6 +4332,10 @@ const ar: typeof en = {
     servers_request_seconds: "مدة انتظار اللوحة لرد الوكيل على طلب.",
     servers_wait_minutes:
       "مدة انتظار مهمة على خادم آخر للوحة الرئيسية حين تحتاجها (رمز GitHub لشيفرة خاصة) قبل أن تفشل.",
+    servers_package_retry_times:
+      "كم مرة يعيد وكيل الخادم محاولة تنزيل حزمته بعد الفشل، قبل أن ينتظر اتصاله التالي باللوحة. ولا تُعاد المحاولة لحزمة رُفضت بسبب توقيعها أو بصمتها أو إصدارها.",
+    servers_package_retry_seconds: "مدة انتظار الوكيل قبل أول إعادة محاولة؛ وكل مهلة ضعف التي قبلها.",
+    servers_package_retry_max_minutes: "أطول مدة ينتظرها الوكيل بين محاولتين.",
     servers_instances_kept: "عدد البيئات التي تحفظها اللوحة مما يرسله خادم واحد؛ ولا يؤخذ باقي التقرير الأكبر من ذلك.",
     servers_report_kb: "أكبر وصف لبيئة أو مهمة واحدة يرسله خادم؛ ولا يُحفظ ما هو أكبر.",
     servers_log_entries_per_day:

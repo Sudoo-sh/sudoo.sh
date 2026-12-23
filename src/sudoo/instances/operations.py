@@ -862,23 +862,25 @@ def _rollback(job: Job, name: str, snapshot: list[dict[str, Any]]) -> None:
     job.note(f"Rolled back to {', '.join(b['file'] for b in snapshot)}")
 
 
-def _finish_restore(job: Job, name: str) -> None:
+def _finish_restore(job: Job, name: str, strict: bool = False) -> None:
     """After a restore: the database gets this instance's public address again, the administrator's login is read
-    again (a rollback may bring back another one), and Odoo starts."""
+    again (a rollback may bring back another one), and Odoo starts (`strict`: and must answer in time)."""
     _record_admin_login(name, odoo.databases(name)[0])
     url = exposure.address(name)
     if url:
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)
     job.step("Starting Odoo")
-    _start_odoo(job, name)
+    _start_odoo(job, name, strict=strict)
 
 
 def change_engine(job: Job, name: str, kind: str) -> None:
     """Move the instance to another engine of this server (Docker or Kubernetes) with a backup and a restore, the
     way a move between servers works: switched off (the downtime starts), backed up, removed from its engine (its
     folder, code and state stay), created on the other engine, the backup restored (the same instance: not
-    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup."""
+    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup. Odoo is
+    stopped before the backup: what its scheduled actions wrote after it would be lost. When Odoo starts on the other
+    engine but does not answer in time, ENGINE_MOVE_NO_ANSWER decides: it stays there, or it is put back too."""
     old = engines.kind_of(store.read_env(name))
     if kind == old:
         raise JobError(f"The instance runs on {kind} already.")
@@ -886,12 +888,19 @@ def change_engine(job: Job, name: str, kind: str) -> None:
         raise JobError(f"The {kind} engine is not offered on this panel (KUBERNETES_ENGINE_BETA).")
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
+    engines.named(kind).check_access()  # before the downtime
     job.expect(7)
     job.step("Switching the instance off")
     STATE.update(name, switched_off=True, paused=False)
     events.publish("instance", name)
-    job.step("Backing up the database and files")
-    saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    try:
+        engines.named(old).stop(job, name, "odoo")
+        job.step("Backing up the database and files")
+        saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    except Exception as error:
+        job.write(f"\nNothing was moved ({error}); the instance stays on {old}.\n")
+        _go_on_where_it_is(job, name)
+        raise
     taken = [b for b in backups.all_backups() if b["file"] in {path.name for path in saved}]
     job.note(f"Backup taken before the move: {', '.join(path.name for path in saved)}")
     job.step(f"Removing the instance from {old}")
@@ -899,12 +908,47 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     try:
         _arrive_on_engine(job, name, kind, taken)
     except Exception as error:
+        if not STATE.get(name).get("switched_off"):  # Odoo ran there and visitors were let in: they may have written
+            _keep_what_arrived(job, name, kind, old)
         job.write(f"\nThe move failed ({error!r}); putting the instance back on {old}.\n")
         job.step(f"Putting the instance back on {old}")
         _leave_engine(job, name, kind, checked=False)
-        _arrive_on_engine(job, name, old, taken)
+        _arrive_on_engine(job, name, old, taken, back=True)
         raise JobError(f"The instance could not start on {kind}; it runs on {old} again, from the backup.") from None
     job.note(f"The instance now runs on {kind}.")
+
+
+def _go_on_where_it_is(job: Job, name: str) -> None:
+    """Take the switched-off mark of a move away and start the instance again. Never raises: the caller reports why the
+    move stopped."""
+    STATE.update(name, switched_off=False)  # also when the start fails: it may still run
+    events.publish("instance", name)
+    try:
+        _start_odoo(job, name)
+    except Exception as error:  # noqa: BLE001 - the first error is the one to report
+        job.note(f"Odoo could not be started again: {error}", "warning")
+
+
+def _keep_what_arrived(job: Job, name: str, kind: str, old: str) -> None:
+    """Before a move is undone after visitors were let in on `kind`: a backup of what the instance holds there. Without
+    one the move is not undone (JobError)."""
+    STATE.update(name, switched_off=True)
+    events.publish("instance", name)
+    try:
+        engines.named(kind).stop(job, name, "odoo")
+        job.step("Backing up the database and files")
+        saved = backups.create(job, name, "manual", comment=f"On {kind}, before the move back to {old}")
+    except Exception as error:
+        _go_on_where_it_is(job, name)
+        raise JobError(
+            f"Odoo did not answer on {kind} in time. The instance stays on {kind}, because what it holds there could "
+            f"not be backed up: {error}"
+        ) from None
+    job.note(
+        f"What was written on {kind} is not in the instance on {old}. It is kept in a backup of its own: "
+        f"{', '.join(path.name for path in saved)}",
+        "warning",
+    )
 
 
 def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
@@ -915,9 +959,11 @@ def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
     if kind == engines.DOCKER:
         mail_catcher.detach(name)
         integrity.forget(name)  # no compose file to compare any more
+        STATE.update(name, python_site=None, python_requirements=None)  # they were in the volume that is gone
 
 
-def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]]) -> None:
+def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]], back: bool = False) -> None:
+    """Create the instance on `kind` from the backups `taken`; `back`: after a move that failed."""
     store.update_env(name, **{engines.ENV_KEY: kind})
     engine = engines.named(kind)
     engine.prepare_images(job, store.read_env(name)["ODOO_VERSION"])
@@ -930,7 +976,14 @@ def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]
     job.step("Restoring the backup")
     for backup in taken:
         backups.restore(job, name, backup, backup["db"])
-    _finish_restore(job, name)  # its start takes the switched-off mark away, not earlier: the move may still fail
+    try:
+        python_requirements.apply(job, name)  # the libraries of its code, into the new volume
+    except JobError as error:
+        if not back:
+            raise
+        job.note(f"The libraries of the code's requirements.txt could not be installed again: {error}", "warning")
+    # its start takes the switched-off mark away, not earlier: the move may still fail
+    _finish_restore(job, name, strict=not back and settings.engine_move_no_answer == "undo")
 
 
 def expires_at(env: dict[str, str]) -> int | None:

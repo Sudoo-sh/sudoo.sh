@@ -332,16 +332,26 @@ The list of nodes is always shown.
 
 A move between engines is the same backup and restore the panel uses for moves between servers:
 
-1. the instance is switched off (the downtime starts);
-2. a backup is taken on its current engine;
+1. the panel checks that it reaches the other engine; then Odoo is stopped (the downtime starts);
+2. a backup is taken on its current engine (when Odoo cannot be stopped or the backup fails, nothing is moved
+   and Odoo starts again where it was);
 3. what runs on the old engine is removed (containers and volumes, or the namespace); the folder, the `.env`, the
    code and the state stay;
 4. `ENGINE` is changed, the new engine's objects are written, the database starts and the backup is restored into
-   it (not neutralised: it is the same instance);
-5. Odoo starts on the new engine and must answer; the gateway follows the new address.
+   it (not neutralised: it is the same instance); on Docker the code's Python libraries are installed again;
+5. Odoo starts on the new engine; the gateway follows the new address.
 
 If a step fails, the new engine's objects are removed, `ENGINE` goes back, and the backup is restored on the old
-engine. The core has this as the job `change-engine`
+engine.
+
+When Odoo starts on the new engine but does not answer within four minutes, the setting `ENGINE_MOVE_NO_ANSWER` decides:
+
+- `keep` (the default): the instance stays on the new engine and the job ends with a warning. Odoo may only be slow.
+- `undo`: the instance is put back on the old engine, from the backup taken before the move. Visitors may have written
+  something on the new engine in those minutes, and that is not in the instance any more. The panel therefore stops
+  Odoo there and makes a second backup first, which the job names. When that backup fails, the move is not undone.
+
+The core has this move as the job `change-engine`
 (`POST /api/v1/instances/<name>/actions/change-engine`, body `{"engine": "kubernetes"}`, permission
 `instances.move`). The premium package **servers** shows it in its **Move** dialog as a target "this server,
 Kubernetes" (its part: list the target, call the action, show the job); a move to another server's cluster is a move

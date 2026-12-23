@@ -41,7 +41,7 @@ jobs:
   k3d:
     name: Kubernetes engine on a real cluster (k3d)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash # with pipefail

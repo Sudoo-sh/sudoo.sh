@@ -83,6 +83,7 @@
     "Asking the marketplace about the plugin",
     "Backing up first",
     "Backing up production before the switch",
+    "Backing up the data before the update",
     "Backing up the database and files",
     "Backing up the database and files before changing the products",
     "Backing up the database and files before the change",
@@ -92,6 +93,7 @@
     "Backing up the instances the plugins can change",
     "Backing up the panel's data",
     "Backing up {}",
+    "Building the newest code",
     "Checking for new code",
     "Checking that Odoo answers",
     "Checking that it suits this panel",
@@ -139,6 +141,8 @@
     "Loading the backup of {} of {} into database {}",
     "Loading the copy into database {}",
     "Loading the starter data {}",
+    "Migrating the data to the instance's code",
+    "Migrating the data to the new code",
     "Moving the submodules to their latest version",
     "Neutralising the copied data",
     "Neutralising the imported data",
@@ -177,6 +181,7 @@
     "Restoring the backup",
     "Restoring the backup of {}",
     "Restoring the backup of {} from {}",
+    "Restoring {}",
     "Restoring {} into the temporary instance {}",
     "Rolling back to {}, before the restore",
     "Running the tests",
@@ -190,6 +195,7 @@
     "Starting Odoo on the new code",
     "Starting the database",
     "Starting the new Odoo",
+    "Starting {}",
     "Stopping Odoo",
     "Stopping the instance: its lifetime is over",
     "Switching off",
@@ -221,6 +227,7 @@
     "Using Odoo {} already on this server",
     "Waiting for Odoo to be ready",
     "Waiting for {} request(s) still running on the previous version",
+    "Waiting for {} to be ready",
     "Writing the new resources"
   ]
 }

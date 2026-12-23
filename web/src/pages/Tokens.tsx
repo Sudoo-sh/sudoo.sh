@@ -247,10 +247,10 @@ export function TokensPage() {
         >
           <div className="stack">
             <Field label={t.token}>
-              <CopyField value={made.token} block />
+              <CopyField value={made.token} block secret />
             </Field>
             <Field label={t.signingSecret}>
-              <CopyField value={made.signing_secret} block />
+              <CopyField value={made.signing_secret} block secret />
             </Field>
             <Callout tone="warning">{t.once}</Callout>
           </div>

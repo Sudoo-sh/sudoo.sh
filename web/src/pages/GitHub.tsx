@@ -1,4 +1,4 @@
-import { ArrowUpRight, Building2, Plug, Plus, RefreshCw, Trash2, Unplug, User } from "lucide-react";
+import { ArrowUpRight, Building2, CircleCheck, Plug, Plus, RefreshCw, Trash2, Unplug, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
@@ -274,80 +274,89 @@ function AppCard() {
     return (
       <div className="card">
         <div className="card-body">
-          <Skeleton height={120} />
+          <Skeleton height={24} />
         </div>
       </div>
     );
   const app = state.app;
+  // nothing it can read yet, or an account that stopped it: that is shown at once
+  const needsLook = !!app && ((!app.public && !app.installations.length) || app.installations.some((i) => i.suspended));
   return (
-    <section className="card rise" data-tour="github-app">
+    <section className="card rise" data-tour="github-app" data-testid="github-app">
       {askDialog}
-      <div className="card-head">
-        <Plug />
-        <h2>{t.title}</h2>
-        <span className="sub">{app ? t.connected : t.readOnly}</span>
-      </div>
-      <div className="card-body stack">
-        {!app ? (
-          <>
-            <p className="small muted">{t.intro}</p>
-            {state.can_manage ? (
-              <div>
-                <Button variant="primary" icon={<Plug />} onClick={() => setConnecting(true)}>
-                  {t.connect}
-                </Button>
-              </div>
+      <div className="card-body stack-sm">
+        <div className="row-wrap">
+          <Plug size={16} aria-hidden="true" />
+          <h2 className="small">{t.title}</h2>
+          {app && (
+            <Tag tone="positive" icon={<CircleCheck aria-hidden="true" />}>
+              {t.connected}
+            </Tag>
+          )}
+          <span className="small muted" style={{ flex: "1 1 260px" }}>
+            {app ? (
+              <>
+                <bdi>{app.name}</bdi> · {t.accounts(app.installations.length)}
+              </>
+            ) : state.can_manage ? (
+              t.intro
             ) : (
-              <Callout>{t.superAdmin}</Callout>
+              `${t.intro} ${t.superAdmin}`
             )}
-          </>
-        ) : (
-          <>
-            <div className="row" style={{ flexWrap: "wrap" }}>
-              <span className="small spacer">
-                <b>
-                  <bdi>{app.name}</bdi>
-                </b>{" "}
-                <span className="muted">{t.owned(app.owner.login, app.owner.type === "Organization", app.public)}</span>
-              </span>
-              <Button asChild variant="ghost" size="sm">
-                <a href={app.settings_url} target="_blank" rel="noreferrer">
-                  {t.settings} <ArrowUpRight className="flip-rtl" />
-                </a>
-              </Button>
-              {state.can_manage && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<Unplug />}
-                  loading={disconnect.isPending}
-                  onClick={() =>
-                    void confirm(t.confirmDisconnect, { action: t.disconnect, danger: true }).then((yes) => {
-                      if (yes)
-                        disconnect.mutate(undefined, {
-                          onSuccess: setRemoved,
-                          onError: (e) => toast("error", t.notDisconnected, errorText(e)),
-                        });
-                    })
-                  }
-                >
-                  {t.disconnect}
+          </span>
+          {!app && state.can_manage && (
+            <Button size="sm" onClick={() => setConnecting(true)}>
+              {t.connect}
+            </Button>
+          )}
+        </div>
+        {app && (
+          <details className="small" open={needsLook || undefined}>
+            <summary>{t.manage}</summary>
+            <div className="stack">
+              <div className="row-wrap">
+                <span className="muted" style={{ flex: "1 1 260px" }}>
+                  {t.owned(app.owner.login, app.owner.type === "Organization", app.public)}
+                </span>
+                <Button asChild variant="ghost" size="sm">
+                  <a href={app.settings_url} target="_blank" rel="noreferrer">
+                    {t.settings} <ArrowUpRight className="flip-rtl" />
+                  </a>
                 </Button>
+                {state.can_manage && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Unplug />}
+                    loading={disconnect.isPending}
+                    onClick={() =>
+                      void confirm(t.confirmDisconnect, { action: t.disconnect, danger: true }).then((yes) => {
+                        if (yes)
+                          disconnect.mutate(undefined, {
+                            onSuccess: setRemoved,
+                            onError: (e) => toast("error", t.notDisconnected, errorText(e)),
+                          });
+                      })
+                    }
+                  >
+                    {t.disconnect}
+                  </Button>
+                )}
+              </div>
+              <Installations app={app} canManage={state.can_manage} />
+              {state.can_manage && app.only_owners.length > 0 && <OtherAccounts app={app} />}
+              {!state.trigger_running && (
+                <Callout>
+                  {t.polling(
+                    <code key="c">github-app</code>,
+                    <Link key="l" to="/settings?tab=github" viewTransition>
+                      {t.settingsLink}
+                    </Link>,
+                  )}
+                </Callout>
               )}
             </div>
-            <Installations app={app} canManage={state.can_manage} />
-            {state.can_manage && app.only_owners.length > 0 && <OtherAccounts app={app} />}
-            {!state.trigger_running && (
-              <Callout>
-                {t.polling(
-                  <code key="c">github-app</code>,
-                  <Link key="l" to="/settings?tab=github" viewTransition>
-                    {t.settingsLink}
-                  </Link>,
-                )}
-              </Callout>
-            )}
-          </>
+          </details>
         )}
       </div>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
@@ -396,6 +405,7 @@ export function GitHubPage() {
       <PageHead title={all.title} tour={GITHUB_TOUR}>
         {all.lead}
       </PageHead>
+      <AppCard />
       <Repositories
         opened={
           opened ??
@@ -403,7 +413,6 @@ export function GitHubPage() {
         }
         onOpen={open}
       />
-      <AppCard />
     </Page>
   );
 }

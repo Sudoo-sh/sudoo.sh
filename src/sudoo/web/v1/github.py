@@ -37,12 +37,15 @@ import hmac
 import secrets
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
 from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import exposure, projects, triggers
+from sudoo.config import settings
 from sudoo.projects import access as project_access
 from sudoo.repos import access_check, connecting
 from sudoo.repos import github as gh
@@ -213,16 +216,81 @@ def remove_installation(number: int) -> Response:
 @blueprint.get("/github/repositories")
 @require("instances.create")
 def repositories() -> Response:
-    if not app.connected():
-        return ok([], meta={"connected": False})
-    found = _github(lambda: app.repositories(check.text(request.args, "q", max_length=100)))
+    """Every connected repository the caller may see, however it is connected, for the forms that choose one. GitHub is
+    asked only for the app's lists, and never waited for longer than REPOSITORY_LIST_WAIT_SECONDS.
+
+    Who sees what: a project's repository, whoever sees the project (never the name of another team's); one of the
+    app that no project has, everybody who may create instances; any other, whoever may manage repository access."""
+    words = check.text(request.args, "q", max_length=100).lower().split()
+    listed, complete = app.repositories(settings.repository_list_wait_seconds) if app.connected() else ([], True)
+    projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
+    channels, known = push_messages.everything(), _Known.read()
+    deploy_keys = gh.keys()
+    keys = {key["repo"]: key for key in deploy_keys}
+    from_app = {str(r["full_name"]).lower(): r for r in listed}
+    names = _names(projects_of, keys, channels, known.setups) | {rid: r["full_name"] for rid, r in from_app.items()}
+    manages, public = can("github.manage"), _own_address()
+
+    def shown(rid: str) -> bool:
+        if not all(word in rid for word in words):
+            return False
+        project = projects_of.get(rid)
+        return _sees(project) if project is not None else manages or rid in from_app
+
+    def entry(rid: str) -> dict[str, Any]:
+        state = _push_repository(rid, names[rid], channels.get(rid), public, known)
+        project, there = projects_of.get(rid), from_app.get(rid) or {}
+        at = (state["last_push"] or {}).get("at") or (keys.get(rid) or {}).get("created")
+        return {
+            "full_name": names[rid],
+            "url": f"https://github.com/{names[rid]}",
+            "private": there.get("private"),
+            "default_branch": there.get("default_branch"),
+            "description": there.get("description", ""),
+            "pushed_at": there.get("pushed_at") or (datetime.fromtimestamp(at, UTC).isoformat() if at else None),
+            "account": names[rid].split("/")[0],
+            "connected_by": "github-app" if there and rid not in keys else state["connected_by"],
+            "status": state["status"],
+            "can_connect": manages and (not project or project_access.allowed(g.user, "projects.manage", project)),
+            "project": {"id": project["id"], "name": project["name"]} if project else None,
+        }
+
+    found = sorted((entry(rid) for rid in names if shown(rid)), key=lambda r: str(r["pushed_at"] or ""), reverse=True)
     # where to change which repositories the app may read (a repository missing from the list is not among them)
     installed = [
         {"account": i["account"], "settings_url": i["settings_url"]}
         for i in app.installations()
         if i.get("settings_url")
     ]
-    return ok(found[:200], meta={"connected": True, "total": len(found), "installations": installed})
+    meta = {"connected": app.connected(), "total": len(found), "installations": installed, "complete": complete}
+    return ok(found[:200], meta=meta)
+
+
+def _has_repository(project: Mapping[str, Any]) -> bool:
+    return not projects.no_repository(project) and bool(project.get("repository_id"))
+
+
+def _sees(project: Mapping[str, Any]) -> bool:
+    """Whether the caller sees which repository `project` has (a project its client closed shows only its card)."""
+    return project_access.sees_project(g.user, project) and project_access.project_shut(g.user, project) is None
+
+
+@dataclass
+class _Known:
+    """What is remembered about every repository, read once for a whole list."""
+
+    arrived: Mapping[str, dict[str, Any]]
+    setups: Mapping[str, dict[str, Any]]
+    readings: Mapping[str, dict[str, Any]]
+
+    @classmethod
+    def read(cls) -> _Known:
+        return cls(arrivals.everything(), connecting.everything(), gh.readings_known())
+
+    @classmethod
+    def of(cls, rid: str) -> _Known:
+        found = arrivals.get(rid), connecting.get(rid), gh.reading_of(rid)
+        return cls(*({rid: doc} if doc else {} for doc in found))
 
 
 def _names(
@@ -318,10 +386,11 @@ def _push_state(channel: dict[str, Any] | None, arrived: dict[str, Any] | None, 
     return "ready" if channel.get("ok_at") else "waiting"
 
 
-def _setup_step(rid: str, state: str, arrived: dict[str, Any] | None, channel: dict[str, Any] | None) -> str | None:
+def _setup_step(
+    doc: dict[str, Any] | None, state: str, arrived: dict[str, Any] | None, channel: dict[str, Any] | None
+) -> str | None:
     """What is left of a guided setup that was begun (repos/connecting.py): "github" or "key" (the panel cannot read
     the code that way yet), "messages" (its pushes do not arrive at once yet) or nothing."""
-    doc = connecting.get(rid)
     if doc is None:
         return None
     if not doc.get("read_at"):
@@ -332,22 +401,42 @@ def _setup_step(rid: str, state: str, arrived: dict[str, Any] | None, channel: d
     return "messages" if doc["way"] == connecting.KEY and not told else None
 
 
-def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public: str) -> dict[str, Any]:
-    arrived = arrivals.get(rid)
+def _status(entry: dict[str, Any], reading: dict[str, Any] | None) -> tuple[str, str | None]:
+    """The one word for a connection, and what is wrong with it: "connected" (the code can be read; pushes that
+    arrive at once are an extra), "unfinished" (it cannot be read yet), or "attention" with a problem: unread
+    (GitHub refuses the code), refused, missed or address (the panel's changed: messages go to the old one)."""
+    if entry["setup"] in connecting.WAYS:
+        return "unfinished", None
+    if reading is not None and not reading["ok"]:
+        return "attention", "unread"
+    if entry["state"] == "failing":
+        return "attention", "refused"
+    if entry["state"] == "missed":
+        return "attention", "missed"
+    if entry["address_changed"] and entry["state"] != "working":
+        return "attention", "address"
+    return "unfinished" if entry["connected_by"] == "public" and reading is None else "connected", None
+
+
+def _push_repository(
+    rid: str, name: str, channel: dict[str, Any] | None, public: str, known: _Known | None = None
+) -> dict[str, Any]:
+    known = known or _Known.of(rid)
+    arrived = known.arrived.get(rid)
     works = arrivals.working(rid, arrived)
     state = _push_state(channel, arrived, works)
     connected_by = gh.access_via(rid)
     last = (channel or {}).get("last_push") or (
         {"at": arrived["at"], "branch": arrived["branch"]} if arrived and arrived.get("at") else None
     )
-    return {
+    entry = {
         "repo": rid,
         "name": name,
         "set_up": channel is not None,
         "address": f"{channel['base']}{push_messages.PATH}{channel['id']}" if channel else None,
         "address_changed": bool(channel and public and channel["base"] != public),
         "state": state,
-        "setup": _setup_step(rid, state, arrived, channel),
+        "setup": _setup_step(known.setups.get(rid), state, arrived, channel),
         "via": arrived.get("via") if arrived and works else None,
         "last_push": last,
         "last_refused": _refused(channel) if channel else None,
@@ -357,6 +446,8 @@ def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public
         "check_minutes": arrivals.check_minutes(rid, arrived),
         "page_url": _hook_page(name),
     }
+    status, problem = _status(entry, known.readings.get(rid))
+    return {**entry, "status": status, "problem": problem}
 
 
 def _own_address() -> str:
@@ -387,13 +478,13 @@ def list_push_messages() -> Response:
     """The repositories with a deploy key, with Instant updates, being connected, or of a project; those of a project
     only for the people who may manage it."""
     channels = push_messages.everything()
-    projects_of = {str(p["repository_id"]): p for p in projects.all_projects()
-                   if not projects.no_repository(p) and p.get("repository_id")}  # fmt: skip
+    known = _Known.read()
+    projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
     deploy_keys = gh.keys()
-    names = _names(projects_of, {key["repo"]: key for key in deploy_keys}, channels, connecting.everything())
+    names = _names(projects_of, {key["repo"]: key for key in deploy_keys}, channels, known.setups)
     public = _own_address()
     return ok(
-        [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names) if _manages(rid)],
+        [_push_repository(rid, names[rid], channels.get(rid), public, known) for rid in sorted(names) if _manages(rid)],
         meta={"address_may_change": public.endswith(".trycloudflare.com")},  # a tunnel without an account
     )
 

@@ -47,7 +47,7 @@ from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import gateway, gateway_link, odoo, seamless, stages, store
+from sudoo.instances import gateway, gateway_link, odoo, seamless, stages, store, undone_state
 from sudoo.repos.gitrepo import changed_modules, snapshot
 
 MODES = ("rehearse_then_hold", "restart")
@@ -297,8 +297,12 @@ def apply(
     except Exception as error:
         job.mark_failure()
         switch.failed()
+        kept = ""
+        if stage == "starting the new version":  # visitors were held, but scheduled actions ran
+            undone_state.stop(job, name)
+            kept = undone_state.keep(job, name, [], "update", target[:7])
         problem = put_back(job, name)
-        _failed(job, name, target, before, stage, str(error), put_back=not problem, changed=True)
+        _failed(job, name, target, before, stage, str(error), put_back=not problem, changed=True, kept=kept)
     waited = time.time() - held_at
     _release(job, name)
     switch.record["downtime_seconds"] = round(waited, 1)
@@ -437,8 +441,8 @@ def put_back(job: Job, name: str) -> str:
 
 
 def _failed(job: Job, name: str, target: str, previous: str, stage: str, error: str, put_back: bool,
-            changed: bool) -> None:  # fmt: skip
-    """update_failed, the audit log, then JobError with the sentence ("Why it failed")."""
+            changed: bool, kept: str = "") -> None:  # fmt: skip
+    """update_failed, the audit log, then JobError with the sentence ("Why it failed"). `kept`: undone_state.keep()."""
     from sudoo.core.hints import panel_hint, specific_hint
 
     hint = specific_hint("".join(job.log))
@@ -457,6 +461,7 @@ def _failed(job: Job, name: str, target: str, previous: str, stage: str, error: 
             f"The upgrade to {target[:7]} failed at {stage} ({error}), and putting {previous[:7]} back failed too; "
             "someone needs to look into the instance."
         )
+    message += kept
     if hint:
         message += f" {hint}"
     STATE.update(name, update_failed={"target": target, "message": message, "at": time.time(), "job": job.id,

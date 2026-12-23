@@ -503,6 +503,26 @@ def test_a_failed_apply_puts_the_instance_back(admin: Client, monkeypatch: pytes
     assert any(e["event"] == "products not applied" for e in storage().logs(limit=10))
 
 
+def test_what_was_written_after_a_failed_products_change_is_kept(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.instances import disk_use, restore_preview
+
+    pid = _project()
+    _instance("pr-main", "development", "main", pid)
+    _create(admin)
+    products.set_branch_products(pid, "main", ["crm-plus"], "t")
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": 1})
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 100)
+    steps = _Steps(monkeypatch, fail_at="start")  # Odoo runs with the products, but does not answer in time
+    with pytest.raises(JobError) as failed:
+        apply.apply(Job("pr-main", "Apply products", "products", "t"), "pr-main")
+    assert steps.calls == [
+        "stop", "backup", "add crm-plus", "install", "start", "stop", "backup", "restore", "start",
+    ]  # fmt: skip
+    assert "Records written after the change are in the backup" in str(failed.value)
+
+
 # ---------------------------------------------------------------- checks and manifests
 
 

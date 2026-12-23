@@ -15,6 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
   upgrade do not stop for it. A change of an instance's products, and **Use this branch for production** without the
   maintenance page, follow it too.
+- **Keep what was written after an update that is undone:** when Odoo ran on the new version but did not answer in time,
+  the backup from before the update is put back, and what was written after the update was lost. Odoo now stops first,
+  and with `UPDATE_KEEP_UNDONE_STATE` (Settings > Backups, on by default) what the instance holds is saved in a manual
+  backup with a comment. The job names it; its records do not come back by themselves. The instance is also away while
+  that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
+  before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
+  and restore tests never use such a backup: only someone who chooses it restores it. It is deleted after 30 days
+  (`UPDATE_KEEP_UNDONE_DAYS`; 0: only by hand), and the job says until when it is kept.
 - **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
   (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
   nothing more is tried.
@@ -23,10 +31,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Kubernetes (beta): an update that upgrades modules used the old code for the upgrade.** The new code reached the
   cluster only when Odoo started, after the upgrade, so new fields and views were missing in the database although the
-  update said it worked. Modules of a product or a repository connected later were not installed. Now the code and `odoo.conf` are in the cluster before
-  Odoo runs, and when they cannot be copied, nothing runs. Only instances on Kubernetes are affected, in every version
-  since 3.4.0; Docker is not. **What to do:** on each Kubernetes instance whose updates changed modules, choose **Upgrade
-  modules** with their names, or `all`. Install the missing modules of a product or repository from Apps.
+  update said it worked. Modules of a product or a repository connected later were not installed. Now the code and
+  `odoo.conf` are in the cluster before Odoo runs, and when they cannot be copied, nothing runs. Only instances on
+  Kubernetes are affected, in every version since 3.4.0; Docker is not. **What to do:** on each Kubernetes instance whose
+  updates changed modules, choose **Upgrade modules** with their names, or `all`. Install the missing modules of a
+  product or repository from Apps.
 - **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
 - **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
   picked. It was always the newest version, whatever the branch.

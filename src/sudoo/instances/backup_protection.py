@@ -32,7 +32,7 @@ def newest(found: Iterable[Mapping[str, Any]]) -> set[str]:
     for backup in found:
         rank = (float(backup["created"]), str(backup.get("stamp", "")), str(backup["file"]))
         keys = [(str(backup["instance"]), str(backup["db"]), False)]
-        if backup.get("kind", "manual") in backups.RESTORABLE:
+        if backup.get("kind", "manual") in backups.RESTORABLE and not backups.undone(str(backup["file"])):
             keys.append((str(backup["instance"]), str(backup["db"]), True))
         for key in keys:
             if key not in kept or rank > kept[key]:

@@ -69,8 +69,11 @@ def title(framework_id: str) -> str:
 
 def title_of(name: str) -> str:
     """What instance `name` runs, as people read it; "the application" when this panel does not have its framework."""
+    from sudoo.instances import store
+
     try:
-        return of(name).manifest.name
+        env = store.read_env(name)
+        return named(id_of(env)).name_of(env)
     except UnknownFramework:
         return "the application"
 

@@ -133,7 +133,9 @@ def build_with_apps(
     project: str = "",
 ) -> dict[str, Any]:
     """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance)."""
-    name, _ = naming.plan_name("", "", custom_name, version, plain=framework.manifest.id)
+    name, _ = naming.plan_name(
+        "", "", custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
+    )
     return {
         "framework": framework.manifest.id,
         "name": name,
@@ -162,6 +164,7 @@ def start(plan: dict[str, Any], user: str, fn: Callable[..., object] | None = No
     details = {key: plan[key] for key in (*SHOWN, "auto_update", "auto_upgrade", "auto_pause", "delete_after_days")}
     if "framework" in plan:
         details["framework"] = plan["framework"]
+        details["app_names"] = [app["name"] for app in plan.get("apps") or []]
     if plan["project"] and plan["branch"]:
         details["build"] = "create"  # the first build of the branch's instance (projects/builds.py)
     before: list[Any] = []

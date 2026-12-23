@@ -132,7 +132,7 @@ leaves out is one whose [capabilities](#6-capabilities) it does not list.
 
 | Group | What it covers | Odoo | Frappe (later) |
 | :--- | :--- | :--- | :--- |
-| `manifest` | id, display name, editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
+| `manifest` | id, display name (what people choose: ERPNext, whose id is `frappe`; `name_with` says what an instance with other apps is called), editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
 | `layout` | the service set, configuration files, the `.env` keys it owns, its project, container, network and volume names | `odoo` and `db`, `odoo.conf` | web, socketio, workers, scheduler, Redis, MariaDB |
 | `lifecycle` | first installation, start, readiness, stop, delete | `odoo -i base` | `bench new-site` |
 | `build` | the source layout, what a push changed, build steps, tests, what can be installed | `__manifest__.py`, `--test-enable` | `apps.txt`, `bench build` |

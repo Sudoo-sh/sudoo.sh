@@ -772,7 +772,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
     if given:
         abort(400, f"A new {title} instance cannot be given: {', '.join(given)}.")
     version = check.one_of(
-        check.text(data, "version"), framework.versions(), f"Choose a {title} version from the list."
+        check.text(data, "version"), framework.versions(), f"Choose a version of {title} from the list."
     )
     custom_name = check.custom_name(check.text(data, "name", max_length=40))
     stage = check.one_of(check.text(data, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE)

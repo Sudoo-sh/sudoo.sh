@@ -69,9 +69,12 @@ def test_it_starts_the_creation_in_a_project_of_its_own(admin: Client, started: 
     assert (shown["framework"], shown["odoo"]) == ("frappe", None)
 
 
-def test_without_a_name_it_is_named_after_the_framework(admin: Client, started: list[Any]) -> None:
+def test_without_a_name_it_is_named_after_what_it_runs(admin: Client, started: list[Any]) -> None:
     assert post(admin, name="").status_code == 202
-    assert started[0][0]["name"].startswith("frappe-16-")
+    erpnext = {**SHOP, "name": "erpnext"}
+    assert post(admin, name="", apps=[FRAPPE, erpnext]).status_code == 202
+    assert [plan["name"].split("-16-")[0] for plan, _ in started] == ["frappe", "erpnext"]
+    assert [shown["app_names"] for _, shown in started] == [["shop", "frappe"], ["frappe", "erpnext"]]
 
 
 def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> None:
@@ -92,7 +95,7 @@ def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> 
     ("changes", "says"),
     [
         ({"framework": "nothing"}, "does not offer"),
-        ({"version": "18.0"}, "Choose a Frappe version"),
+        ({"version": "18.0"}, "Choose a version of ERPNext"),
         ({"apps": []}, "Send the apps"),
         ({"apps": ["frappe"]}, "Send the apps"),
         ({"apps": [SHOP]}, "has no frappe"),

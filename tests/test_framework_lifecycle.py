@@ -245,14 +245,12 @@ def test_the_gateway_has_a_route_to_it(world: World) -> None:
     assert NAME not in json.loads(gateway_link.build_routes("service"))["instances"]
 
 
-@coupled(7, "disk use asks PostgreSQL and measures Odoo's filestore", IndexError)
 def test_measuring_its_disk(world: World) -> None:
     from sudoo.instances import disk_use
 
     assert disk_use.measure(NAME, False, True)["files"] > 0
 
 
-@coupled(10, "the API describes every instance as Odoo", KeyError)
 def test_the_api_describes_it(world: World, app: Flask) -> None:
     from sudoo.web.v1 import resources
 
@@ -260,3 +258,8 @@ def test_the_api_describes_it(world: World, app: Flask) -> None:
         found = resources.instance_resource(NAME)
     assert found["runtime"] == {"framework": "sample", "version": "1.0", "edition": None, "database": None}
     assert found["odoo"] is None and found["capabilities"] == []
+    with app.test_request_context():
+        assert resources.instance_resource(NAME, full=True)["odoo_updates"] is None
+        store.update_env(NAME, FRAMEWORK="not-installed")
+        lost = resources.instance_resource(NAME)
+    assert lost["runtime"]["framework"] == "not-installed" and lost["odoo"] is None

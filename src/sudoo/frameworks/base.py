@@ -167,6 +167,8 @@ class Framework(ABC):
     neither downloaded nor among `images`."""
     port_key: ClassVar[str] = ""
     """The .env key of the port on 127.0.0.1 the gateway sends visitors to. The panel reserves it before a creation."""
+    disk_folders: ClassVar[Mapping[str, tuple[str, str]]] = {}
+    """Where an instance keeps its data: "db" and "files", each with a service and a folder in it, to measure."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
     owner_input: ClassVar[str] = ""

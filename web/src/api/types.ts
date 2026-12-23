@@ -829,6 +829,10 @@ export interface Instance {
   /** its managed name (every plan), or null */
   managed_name?: ManagedName | null;
   odoo: { version: string; edition: "community" | "enterprise"; database: string };
+  /** what it runs, whatever that is; missing from a server of an earlier version */
+  runtime?: { framework: string; version: string; edition: string | null; database: string | null };
+  /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
+  capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
   source: "repository" | "plain";
   git: {

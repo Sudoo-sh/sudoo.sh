@@ -310,6 +310,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /odoo-apps?version=&edition=` | `instances.create` | | 200, the standard Odoo apps offered for that version and edition: `[{"name", "title", "enterprise"}]`. Name several versions (`version=17.0&version=18.0`, or `version=17.0,18.0`, at most `APPS_MAX_VERSIONS`) and each app also has `missing_in`, the chosen versions without it (an app no chosen version has is left out). `meta.max_modules`: how many modules a new instance may get; `meta.max_versions` |
 | `GET /jobs?instance=&limit=30&offset=0` | `instances.view` | | 200, recent jobs, newest first |
 | `GET /jobs/<id>` | `instances.view` | | 200, the job: its steps with their progress, notes, result and `failure`; never its technical log, which stays in the server's log (`docker logs sudoo-panel`) |
+| `GET /frameworks` | `instances.view` | | 200, what instances can run here: `[{"id": "odoo", "name": "Odoo", "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it |
 | `GET /versions` | `instances.view` | | 200, `[{"version": "19.0", "enterprise": true}, ...]` |
 | `GET /instances/<name>/domains` | `instances.view` | | 200, the instance's custom domains and how to set them up: `mode` (`off`, `acme`, `external`), `limit`, `default_url`, `target` (`{"host", "record_type"}` or `null`), `exposure`, `listener_error`, `authority` (`production`, `staging`, `custom`), `domains`: each with `domain`, `primary`, `status` (`waiting_dns`, `issuing`, `active`, `renewing`, `expiring`, `failed`), `reason`, `tls`, `dns_records` (`[{"type", "name", "value"}]`), `addresses`, `added_at`, `added_by`, `checked_at`, `next_check_at`, `renews_at`, `certificate` (`issued_at`, `expires_at`, `issuer`, `staging`), `url`, `moved_from` (the server the domain moved here from with its instance, or `null`) and `dns_pending` (`true` while a moved domain's DNS does not point at this server yet: `reason` says where to point it) ([Administrator Guide](ADMIN_GUIDE.md#19-custom-domains-and-certificates)) |
 | `POST /instances/<name>/domains` | `domains.manage` | `{"domain": "erp.client.com"}`; a production instance also `"confirm_production": true` | **201**, the domain, `Location`; 400 for a name that cannot be used, 409 when custom domains are off, the domain is taken or the instance has `DOMAINS_PER_INSTANCE` |
@@ -1078,6 +1079,8 @@ An instance:
     "project": {"id": "sales", "name": "sales", "links": {"self": "/api/v1/projects/sales"}},
     "url": "https://river-stone-apple.example.com",
     "odoo": {"version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "runtime": {"framework": "odoo", "version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "capabilities": ["connect_as", "editions", "..."],
     "source": "repository",
     "git": {
       "repository": "https://github.com/acme-co/sales",

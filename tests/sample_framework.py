@@ -14,7 +14,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, ClassVar
 
 from sudoo import frameworks
 from sudoo.config import settings
@@ -31,6 +31,7 @@ class SampleFramework(Framework):
 
     inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
     port_key = "SAMPLE_PORT"
+    disk_folders: ClassVar = {"files": ("web", DATA.lstrip("/"))}  # commands run in the service's folder here
     config_file = "settings/sample.json"
     owner_input = "SAMPLE_OWNER"
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import json
 import logging
+import re
 import shutil
 import tempfile
 import time
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
     from sudoo.core.jobs import Job
 
 log = logging.getLogger(__name__)
+
+_FULL = re.compile("No space left on device|Disk quota exceeded")
 
 SOURCES = "/opt/sudoo-apps"  # where the copies are during the build; no part of the image
 RETRY_SECONDS = 5.0
@@ -104,8 +107,15 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
     slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
     command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
     for left in range(settings.frappe_download_retries, -1, -1):
+        start = len(job.log)
         if job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0:
             break
+        if _FULL.search("".join(job.log[start:])):  # trying again does not help, and it is not the connection
+            raise JobError(
+                f"the code of {folder.name} could not be stored",
+                hint="There is no room for it on the server's disk. Delete instances or backups that are no longer "
+                "needed, then try again.",
+            )
         if not left:
             raise JobError(
                 f"the code of {folder.name} could not be downloaded",

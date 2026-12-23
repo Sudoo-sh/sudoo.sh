@@ -256,3 +256,43 @@ def test_a_copy_needs_the_right_to_restore_production(
     monkeypatch.setattr(security.access, "instance_refusal", refusal)
     assert copy_of(admin, production).status_code == 403
     assert asked == [("instances.restore", "live")] and not started
+
+
+@pytest.mark.parametrize(
+    ("chosen", "elsewhere"), [({}, False), ({"project": "own"}, False), ({"project": "other"}, True),
+                              ({"new_project": "Another"}, True)],
+)  # fmt: skip
+@pytest.mark.parametrize("downloads", [True, False])
+def test_a_copy_in_another_project_needs_the_right_to_download_productions_backups(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch,
+    chosen: dict[str, str], elsewhere: bool, downloads: bool,
+) -> None:  # fmt: skip
+    """The people of the other project would see production's data."""
+    from sudoo.web import security
+
+    if "project" in chosen:
+        other = projects.create_plain(
+            name="Other people", odoo_version="", edition="", framework="frappe", user="admin1"
+        )["id"]
+        chosen = {"project": other if chosen["project"] == "other" else store.read_env("live")["PROJECT"]}
+
+    def refusal(user: Any, permission: str, name: str) -> Any:
+        return (403, "Your role cannot do this.") if permission == "backups.manage" and not downloads else None
+
+    monkeypatch.setattr(security.access, "instance_refusal", refusal)
+    refused = elsewhere and not downloads
+    assert copy_of(admin, production, **chosen).status_code == (403 if refused else 202)
+    assert len(started) == (0 if refused else 1)
+
+
+def test_a_copy_of_a_production_without_a_project_makes_one(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.web import security
+
+    store.update_env("live", PROJECT="")
+    monkeypatch.setattr(
+        security.access, "instance_refusal",
+        lambda user, permission, name: (403, "Your role cannot do this.") if permission == "backups.manage" else None,
+    )  # fmt: skip
+    assert copy_of(admin, production).status_code == 403 and not started

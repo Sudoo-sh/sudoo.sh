@@ -91,12 +91,12 @@ export function strength(password: string, person: Person = {}): 0 | 1 | 2 | 3 |
   return Math.min(4, 1 + points) as 1 | 2 | 3 | 4;
 }
 
-/** A random password of 20 characters from an alphabet without look-alikes (0/O, 1/l/I). */
+/** A random password of 20 characters from an alphabet without look-alikes (0/O, 1/l/I), always a very strong one. */
 export function generatePassword(): string {
   const alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_.!";
   for (;;) {
     const bytes = crypto.getRandomValues(new Uint8Array(20));
     const made = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-    if (passwordAccepted(made)) return made;
+    if (strength(made) === 4) return made; // about one in 80 has letters only, which is graded lower
   }
 }

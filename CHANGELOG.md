@@ -14,6 +14,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
   taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
   upgrade do not stop for it.
+
+### Fixed
+
+- **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
+  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
+  backup fails.
+- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
+  its data belongs to, not the new one.
+
+## [3.13.1] - 2026-12-23
+
+### Added
+
 - **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
   failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
   version of the servers package that tries again by itself.
@@ -24,11 +38,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
-  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
-  backup fails.
-- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
-  its data belongs to, not the new one.
 - **Moving an instance between Docker and Kubernetes (beta):**
   - Odoo is stopped before the backup of the move. It used to go on until after it, and what its scheduled actions wrote
     in between was lost.
@@ -3080,7 +3089,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...HEAD
+[3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0

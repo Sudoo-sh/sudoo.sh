@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import examples from "./password-rules.examples.json";
 import { generatePassword, passwordAccepted, passwordProblems, strength, unmetLines, usernameFor } from "./password";
 
@@ -26,6 +26,21 @@ describe("the server's password rules", () => {
 
   it("ignores spaces around a name, as the server does", () => {
     expect(passwordProblems("green noor river 7", { names: [" Noor "] })).toEqual(["personal"]);
+  });
+
+  it("does not suggest a password of letters only", () => {
+    const draws = [
+      Array.from({ length: 20 }, (_, i) => (i * 5) % 49),
+      Array.from({ length: 20 }, (_, i) => (i * 7) % 61),
+    ];
+    const random = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      (array as Uint8Array).set(draws.shift()!);
+      return array;
+    });
+    const made = generatePassword();
+    random.mockRestore();
+    expect(draws).toEqual([]); // the first one was refused
+    expect(strength(made)).toBe(4);
   });
 
   it("makes and grades passwords it accepts", () => {

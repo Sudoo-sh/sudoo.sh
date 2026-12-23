@@ -22,7 +22,7 @@ import threading
 import time
 from typing import Any
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.core import audit, jobs
 from sudoo.instances import stages, store
 from sudoo.repos import github
@@ -56,6 +56,8 @@ def adopt(user: str = "system") -> dict[str, list[str]]:
                 continue
             repository = repository_of(name)
             if repository is None:
+                if frameworks.id_of(env) != frameworks.DEFAULT:
+                    continue  # until projects know frameworks
                 loose = projects.create_plain(
                     name=_plain_name(name), odoo_version=env["ODOO_VERSION"], edition=env.get("EDITION", "community"),
                     origin="adopted", user=user,

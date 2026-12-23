@@ -8,14 +8,14 @@ import urllib.request
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, installation
-from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
+from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
 from .manifest import CAPABILITIES, ID, NAME, SITE, VERSIONS
 from .needs import needs
 
@@ -40,6 +40,7 @@ class FrappeFramework(Framework):
     inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
     built_image = IMAGE
     port_key = PORT
+    disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
     @property
     def rules(self) -> tuple[ServiceRules, ...]:

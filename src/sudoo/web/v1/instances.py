@@ -81,7 +81,7 @@ from typing import Any, NoReturn, cast
 from flask import Blueprint, Response, abort, g, request, session
 from werkzeug.exceptions import Conflict
 
-from sudoo import accounts, addons, auth, engines, entitlements, link_deadline, projects, roles
+from sudoo import accounts, addons, auth, engines, entitlements, frameworks, link_deadline, projects, roles
 from sudoo.auth import email_code, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
@@ -1817,6 +1817,26 @@ def job(job_id: str) -> Response:
 
 
 # ---------------------------------------------------------------- versions
+
+
+@blueprint.get("/frameworks")
+@require("instances.view")
+def installed_frameworks() -> Response:
+    """What instances can run on this panel; `offered`: whether new ones can be made with it."""
+    found = [frameworks.named(framework_id) for framework_id in frameworks.installed()]
+    return ok(
+        [
+            {
+                "id": framework.manifest.id,
+                "name": framework.manifest.name,
+                "offered": framework.offered(),
+                "versions": framework.versions(),
+                "editions": list(framework.manifest.editions),
+                "capabilities": sorted(framework.manifest.capabilities),
+            }
+            for framework in found
+        ]
+    )
 
 
 @blueprint.get("/versions")

@@ -267,7 +267,7 @@ def test_a_backup_that_fails_is_tried_a_limited_number_of_times(
     monkeypatch.setattr(backups, "create", broken)
     messages = _failures(world, monkeypatch, 9)
     assert len(messages) == times + 1 and world.kinds() == ["docker", "start"] * (times + 1)
-    assert f"This was try {times + 1} of this commit, the last one" in messages[-1]
+    assert f"Its backup failed {times + 1} time" in messages[-1]
     assert all("tried again after" in message for message in messages[:-1])
     assert _head(world.addons) == before and not Polling.has_new_commits(NAME)
     world.push("newer")  # another commit starts from the beginning
@@ -278,14 +278,19 @@ def test_a_backup_that_fails_is_tried_a_limited_number_of_times(
 
 def test_the_pause_grows_and_a_failure_of_the_code_is_not_tried_again(world: World) -> None:
     from sudoo.instances import update_retries
+    from sudoo.instances.update_retries import DOWNLOAD
 
     pauses = []
     for tries in range(4):
-        STATE.update(NAME, update_failed={"target": "abc", "tries": tries})
+        STATE.update(NAME, update_failed={"target": "abc", "counts": {"backup": tries}})
         found, _ = update_retries.after_failure(NAME, "abc", "backing up the database")
         pauses.append(round((found["next_try"] - time.time()) / 60) if found["next_try"] else None)
     assert pauses == [15, 30, 60, None]
     assert update_retries.after_failure(NAME, "new", "upgrading modules") == ({"tries": 1, "next_try": None}, "")
+    for _ in range(9):  # failed downloads use up no try of the backup, and the other way round
+        STATE.update(NAME, update_failed={"target": "new", **update_retries.after_failure(NAME, "new", DOWNLOAD)[0]})
+    failed, message = update_retries.after_failure(NAME, "new", "stopping Odoo")
+    assert failed["counts"] == {"download": 9, "backup": 1} and failed["next_try"] and "tried again after" in message
     store.update_env(NAME, AUTO_UPDATE="false")  # nothing would start it again
     assert update_retries.after_failure(NAME, "new", update_retries.DOWNLOAD)[0]["next_try"] is None
 

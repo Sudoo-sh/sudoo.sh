@@ -30,9 +30,10 @@ import {
   Trash2,
   Zap,
   CircleHelp,
+  Copy,
 } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useCapacity, useInstance } from "@/api/queries";
 import { type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
@@ -96,6 +97,7 @@ export { DeleteDialog, SubmoduleDialog };
 import { ReleasesDialog } from "./instance/ReleasesDialog";
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
+import { isCopied } from "@/lib/copies";
 import { appNames, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
 
@@ -278,6 +280,7 @@ export function InstanceView({
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
   const e = useT(engineWords);
+  const navigate = useNavigate();
   const { data: offered } = useOfferedEngines(instance?.odoo?.version ?? "", !!instance?.odoo && can("instances.move"));
 
   const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
@@ -499,6 +502,15 @@ export function InstanceView({
                     {!odoo && can("instances.update") && (
                       <MenuItem disabled={busy} onSelect={item(() => setDialog("releases"))}>
                         <ArrowUpCircle /> {t.changeRelease}
+                      </MenuItem>
+                    )}
+                    {isCopied(instance) && can("instances.create") && can("instances.restore") && (
+                      <MenuItem
+                        onSelect={item(() =>
+                          navigate(`/new?copy=${encodeURIComponent(instance.name)}`, { viewTransition: true }),
+                        )}
+                      >
+                        <Copy /> {t.safeCopy}
                       </MenuItem>
                     )}
                     {!plain && (

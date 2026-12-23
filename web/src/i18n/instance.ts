@@ -32,6 +32,7 @@ const en = {
     restart: "Restart",
     getLatest: "Get latest code",
     changeRelease: "Choose another release",
+    safeCopy: "Make a safe copy",
     /** the two buttons while their job runs and for a moment after it succeeded (with the interface effects on) */
     restarting: "Restarting…",
     restarted: "Restarted",
@@ -505,6 +506,7 @@ const ar: typeof en = {
     restart: "أعد التشغيل",
     getLatest: "اجلب أحدث شيفرة",
     changeRelease: "اختر إصدارًا آخر",
+    safeCopy: "أنشئ نسخة آمنة",
     restarting: "جارٍ إعادة التشغيل…",
     restarted: "أُعيد التشغيل",
     gettingLatest: "جارٍ جلب أحدث شيفرة…",

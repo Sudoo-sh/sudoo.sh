@@ -61,11 +61,20 @@ export function RunsChoice({
   );
 }
 
-export function StageChoice({ stage, onChange }: { stage: Stage; onChange: (stage: Stage) => void }) {
+export function StageChoice({
+  stage,
+  onChange,
+  only,
+}: {
+  stage: Stage;
+  onChange: (stage: Stage) => void;
+  /** the stages offered; every one without it */
+  only?: readonly Stage[];
+}) {
   const t = useT(words);
   return (
-    <div className="grid-3" role="radiogroup" aria-label={t.stage} onKeyDown={radioGroupKeys}>
-      {STAGES.map((st) => {
+    <div className={only ? "grid-2" : "grid-3"} role="radiogroup" aria-label={t.stage} onKeyDown={radioGroupKeys}>
+      {STAGES.filter((st) => !only || only.includes(st.value)).map((st) => {
         const Icon = STAGE_ICON[st.value];
         return (
           <button

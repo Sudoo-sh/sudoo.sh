@@ -2,6 +2,9 @@
 import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 
+/** Text in either language, kept apart from the sentence around it. */
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
 const en = {
   title: "New instance",
   text: "Pick a branch, or plain Odoo, and the Odoo apps to install. Sudoo.sh downloads the code, starts Odoo with its own database, installs your modules and gives it a link.",
@@ -99,6 +102,21 @@ const en = {
   appsTime:
     "The first instance with these apps can take half an hour. The next ones with the same apps take a few minutes.",
   creatingAppsText: "The first time can take half an hour; follow it live.",
+  startWith: "Start with",
+  startEmpty: "A new, empty instance",
+  startEmptyText: "Choose the version and the apps.",
+  startCopy: "A safe copy of production",
+  startCopyText: "Production's data, version and apps.",
+  copyNone: "There is no production instance you can copy.",
+  copySource: "Production instance",
+  copySourceHint: (project: string) =>
+    project
+      ? `It goes on running while it is copied. The copy joins its project, ${isolate(project)}.`
+      : "It goes on running while it is copied.",
+  copySafe: "What reaches out is switched off before the copy starts",
+  copySafeText:
+    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
+  copyTime: "How long it takes depends on how much data production has.",
   capacity: {
     blocked: (limit: number, running: number) =>
       `This server runs at most ${limit} instances at once, and ${running} are running or starting. Pause one first.`,
@@ -200,6 +218,21 @@ const ar: typeof en = {
   nameHint: "اسم مقترح. يمكنك تغييره.",
   appsTime: "قد تستغرق أول بيئة بهذه التطبيقات نصف ساعة. وتستغرق التالية بالتطبيقات نفسها بضع دقائق.",
   creatingAppsText: "قد تستغرق المرة الأولى نصف ساعة؛ تابعها مباشرةً.",
+  startWith: "ابدأ بـ",
+  startEmpty: "بيئة جديدة فارغة",
+  startEmptyText: "اختر الإصدار والتطبيقات.",
+  startCopy: "نسخة آمنة من بيئة الإنتاج",
+  startCopyText: "بيانات بيئة الإنتاج وإصدارها وتطبيقاتها.",
+  copyNone: "لا توجد بيئة إنتاج يمكنك نسخها.",
+  copySource: "بيئة الإنتاج",
+  copySourceHint: (project) =>
+    project
+      ? `تستمر في العمل أثناء نسخها. وتنضم النسخة إلى مشروعها ${isolate(project)}.`
+      : "تستمر في العمل أثناء نسخها.",
+  copySafe: "يُوقَف ما يتصل بالخارج قبل أن تبدأ النسخة",
+  copySafeText:
+    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
+  copyTime: "تعتمد المدة على حجم بيانات بيئة الإنتاج.",
   capacity: {
     blocked: (limit, running) =>
       `يشغّل هذا الخادم ${limit} بيئات على الأكثر في وقت واحد، وعدد العاملة أو قيد التشغيل الآن ${running}. أوقف واحدة مؤقتًا أولًا.`,

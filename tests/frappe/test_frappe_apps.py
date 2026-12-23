@@ -7,7 +7,16 @@ from dataclasses import replace
 
 import pytest
 
-from sudoo.frameworks.frappe.apps import App, Recipe, app_list, apps_json, build_args, image_key, image_ref
+from sudoo.frameworks.frappe.apps import (
+    App,
+    Recipe,
+    app_list,
+    apps_json,
+    build_args,
+    image_key,
+    image_ref,
+    newest_release,
+)
 
 FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
 ERPNEXT = App("erpnext", "https://github.com/frappe/erpnext", "v16.64.0", "b" * 40)
@@ -52,15 +61,17 @@ def test_the_build_gets_a_new_cache_bust_for_new_code() -> None:
     assert image_ref(RECIPE, [FRAPPE, SHOP]).split(":")[1] in before["CACHE_BUST"]
 
 
-def test_tokens_are_in_the_build_secret_only() -> None:
-    apps = [FRAPPE, ERPNEXT, SHOP]
-    assert json.loads(apps_json(apps, {"shop": "tok3n"})) == [
-        {"url": "https://github.com/frappe/erpnext", "branch": "v16.64.0"},
-        {"url": "https://x-access-token:tok3n@git.example.com/team/shop", "branch": "main"},
+def test_the_build_reads_the_apps_from_the_panels_copies() -> None:
+    assert json.loads(apps_json([FRAPPE, ERPNEXT, SHOP], "/copies")) == [
+        {"url": "/copies/erpnext", "branch": "v16.64.0"},
+        {"url": "/copies/shop", "branch": "main"},
     ]
-    assert "tok3n" not in json.dumps(build_args(RECIPE, apps))
-    with pytest.raises(ValueError):
-        apps_json(apps, {"shop": "a@evil.example/"})
+
+
+def test_the_newest_release_is_found_by_number() -> None:
+    tags = ["v16.9.0", "v16.10.1", "v16.10.0", "v17.0.0", "v16.11.0-beta.1", "version-16", "v15.200.0"]
+    assert newest_release(tags, "16") == "v16.10.1"
+    assert newest_release(tags, "14") is None
 
 
 @pytest.mark.parametrize(

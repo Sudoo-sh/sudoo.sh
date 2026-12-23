@@ -12,15 +12,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 IMAGE = "sudoo-frappe-apps"
 RECIPE = "images/layered/Containerfile"
 SECRET = "apps_json"
-"""The build secret the recipe reads the list of apps from. A build argument would keep the tokens in the addresses
-in the image's history."""
+"""The build secret the recipe reads the list of apps from. The list the panel gives it holds nothing secret
+(images.py)."""
+
+RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 
 _COMMIT = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -31,7 +33,7 @@ _REF = re.compile(r"(?!-)(?!.*\.\.)[A-Za-z0-9._/+-]+")
 class App:
     name: str  # the Python package: "erpnext"
     url: str  # https://..., without a user or a token
-    ref: str  # the branch or tag the recipe clones; it must point at `commit` when the build starts
+    ref: str  # the branch or tag it was chosen from; the build uses `commit`, wherever that points now
     commit: str
 
     def __post_init__(self) -> None:
@@ -48,7 +50,7 @@ class App:
 
 @dataclass(frozen=True, slots=True)
 class Recipe:
-    version: str  # the tag or commit of the recipe
+    version: str  # its commit or tag
     base: str = ""  # the digests of the images it starts from, when known: they get fixes under the same tag
 
     def __post_init__(self) -> None:
@@ -86,22 +88,18 @@ def image_ref(recipe: Recipe, apps: Iterable[App]) -> str:
 
 def build_args(recipe: Recipe, apps: Iterable[App]) -> dict[str, str]:
     """The build arguments of the recipe. FRAPPE_BRANCH also names the base images, so Frappe's `ref` has to be one
-    that has them: a release (v16.68.0) or version-16. Docker does not see that a branch moved: without a new
-    CACHE_BUST it would reuse the layer with the old code."""
+    that has them: a release (v16.68.0) or version-16."""
     apps = app_list(apps)
     return {"FRAPPE_PATH": apps[0].url, "FRAPPE_BRANCH": apps[0].ref, "CACHE_BUST": image_key(recipe, apps)}
 
 
-def apps_json(apps: Iterable[App], tokens: Mapping[str, str] | None = None) -> str:
-    """The content of the build secret: every app but Frappe. `tokens`: an access token by app, for private
-    repositories; the result is then a secret itself."""
-    tokens = tokens or {}
-    rows = []
-    for app in app_list(apps)[1:]:
-        url = app.url
-        if token := tokens.get(app.name):
-            if not re.fullmatch(r"[A-Za-z0-9._~-]+", token):
-                raise ValueError(f"the token of {app.name} has characters that cannot be in an address")
-            url = url.replace("https://", f"https://x-access-token:{token}@", 1)
-        rows.append({"url": url, "branch": app.ref})
-    return json.dumps(rows)
+def apps_json(apps: Iterable[App], folder: str) -> str:
+    """The list of apps the recipe reads: every app but Frappe, from its copy in `folder` (images.py)."""
+    return json.dumps([{"url": f"{folder}/{app.name}", "branch": app.ref} for app in app_list(apps)[1:]])
+
+
+def newest_release(refs: Iterable[str], version: str) -> str | None:
+    """The newest release of a major version among tags ("v16.68.0"); None when there is none."""
+    found = [tuple(map(int, match.groups())) for ref in refs if (match := RELEASE.fullmatch(ref))]
+    newest = max((one for one in found if str(one[0]) == version), default=None)
+    return None if newest is None else "v" + ".".join(map(str, newest))

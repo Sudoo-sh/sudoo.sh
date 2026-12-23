@@ -1,0 +1,244 @@
+"""Building the image of an instance's apps, with git and Docker replaced by a record of what they were asked."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from sudoo.config import Settings
+from sudoo.core.jobs import Job, JobError
+from sudoo.engines import docker_build
+from sudoo.engines.docker_build import BuiltImage
+from sudoo.frameworks.frappe import images
+from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
+
+RECIPE = Recipe("v5.0.0+f16")
+FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
+SHOP = App("shop", "https://git.example.com/team/shop", "main", "c" * 40)
+CODE = {
+    "frappe": {"frappe/hooks.py": "", "frappe/__init__.py": '__version__ = "16.68.0"'},
+    "shop": {"shop/hooks.py": 'required_apps = ["frappe"]', "shop/__init__.py": '__version__ = "1.0"'},
+}
+
+
+class Server:
+    """Runs nothing: `git checkout` writes the files of CODE, and an image is there once it was built."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.commands: list[list[str]] = []
+        self.definition: dict[str, Any] = {}
+        self.secret = ""
+        self.images: set[str] = set()
+        self.apps = "frappe\nshop\n"
+        self.fails = False
+        self.fetches_that_fail = 0
+        monkeypatch.setattr(images, "RETRY_SECONDS", 0)
+        monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
+        monkeypatch.setattr(Job, "run_unchecked", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
+        monkeypatch.setattr(docker_build, "docker", self.docker)
+
+    def run(self, cmd: list[str], text: str | None) -> int:
+        self.commands.append(cmd)
+        if cmd[0] == "git" and "checkout" in cmd:
+            folder = Path(cmd[2])
+            (folder / ".git").mkdir()
+            for path, content in CODE.get(folder.name, {}).items():
+                (folder / path).parent.mkdir(exist_ok=True)
+                (folder / path).write_text(content)
+        if "fetch" in cmd and self.fetches_that_fail:
+            self.fetches_that_fail -= 1
+            return 128
+        if "bake" in cmd:
+            if self.fails:
+                raise JobError("command failed: docker buildx bake")
+            self.definition = json.loads(text or "")
+            target = self.definition["target"]["image"]
+            self.secret = Path(target["secret"][0].split("src=")[1]).read_text()
+            self.images |= set(target["tags"])
+        return 0
+
+    def docker(self, *args: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
+        out, code = "", 0
+        if args[:2] == ("image", "inspect"):
+            code = 0 if args[-1] in self.images else 1
+        elif args[:2] == ("image", "rm"):
+            self.images.discard(args[-1])
+        elif args[0] == "run":
+            out = self.apps
+        return subprocess.CompletedProcess(args, code, out, "")
+
+    def did(self, *words: str) -> int:
+        return sum(all(word in cmd for word in words) for cmd in self.commands)
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    return Server(monkeypatch)
+
+
+def ensure(*apps: App, **settings: Any) -> str:
+    return images.ensure(Job("shop-main", "Build", "build", "system"), RECIPE, apps, Settings(**settings))
+
+
+def test_an_image_is_built_once_for_the_same_commits(server: Server) -> None:
+    reference = ensure(FRAPPE, SHOP)
+    assert reference == image_ref(RECIPE, [FRAPPE, SHOP])
+    assert server.did("bake") == 1
+    before = len(server.commands)
+    assert ensure(SHOP, FRAPPE) == reference
+    assert len(server.commands) == before  # nothing is fetched either
+
+
+def test_the_exact_commits_are_fetched_wherever_the_branch_points(server: Server) -> None:
+    ensure(FRAPPE, SHOP)
+    assert server.did("fetch", SHOP.url, SHOP.commit) == 1
+    assert server.did("fetch", FRAPPE.url, FRAPPE.commit) == 1
+
+
+def test_the_build_gets_local_copies_and_no_address_of_a_repository(server: Server) -> None:
+    ensure(FRAPPE, SHOP)
+    text = json.dumps(server.definition) + server.secret
+    assert "https://" not in text and "git@" not in text
+    assert json.loads(server.secret) == [{"url": "/opt/sudoo-apps/shop", "branch": "main"}]
+    target = server.definition["target"]["image"]
+    assert target["args"]["FRAPPE_PATH"] == "/opt/sudoo-apps/frappe"
+    assert target["contexts"] == {"frappe/build:v16.68.0": "target:sources"}
+    # the copies are in the first stage, which is no part of the image
+    assert images.SOURCES in server.definition["target"]["sources"]["dockerfile-inline"]
+
+
+def test_the_build_has_a_memory_limit_and_reads_its_own_folder_only(server: Server) -> None:
+    ensure(FRAPPE, SHOP, frappe_build_memory="4GB")
+    create = next(cmd for cmd in server.commands if "create" in cmd)
+    assert "memory=4g" in create and "memory-swap=4g" in create and "restart-policy=no" in create
+    bake = next(cmd for cmd in server.commands if "bake" in cmd)
+    allowed = [word for word in bake if word.startswith("fs.")]
+    assert len(allowed) == 1
+    folder = Path(allowed[0].removeprefix("fs.read="))
+    assert folder.name.startswith("sudoo-frappe-") and not folder.exists()  # removed after the build
+
+
+def test_the_builder_is_removed_also_when_a_build_fails(server: Server) -> None:
+    server.fails = True
+    with pytest.raises(JobError):
+        ensure(FRAPPE, SHOP)
+    assert server.commands[-1][:3] == ["docker", "buildx", "rm"] and "--keep-state" in server.commands[-1]
+    assert server.did("prune", "10gb") == 1
+    assert server.images == set()
+
+
+def test_a_download_that_breaks_off_is_tried_again(server: Server) -> None:
+    server.fetches_that_fail = 2
+    ensure(FRAPPE, SHOP, frappe_download_timeout_seconds=30, frappe_download_retries=2)
+    assert server.did("fetch", FRAPPE.url, "http.lowSpeedTime=30") == 3
+    server.images.clear()
+    server.fetches_that_fail = 3
+    with pytest.raises(JobError, match="the code of frappe could not be downloaded"):
+        ensure(FRAPPE, SHOP, frappe_download_retries=2)
+
+
+def test_the_tools_in_the_build_give_up_on_a_download_that_stands_still(server: Server) -> None:
+    ensure(FRAPPE, SHOP, frappe_download_timeout_seconds=30, frappe_download_retries=7)
+    stage = server.definition["target"]["sources"]["dockerfile-inline"]
+    assert "UV_HTTP_TIMEOUT=30 UV_HTTP_RETRIES=7 " in stage and "YARN_NETWORK_TIMEOUT=30000" in stage
+
+
+def test_the_tools_in_the_build_take_no_more_than_the_settings_say(server: Server) -> None:
+    ensure(FRAPPE, SHOP, frappe_build_node_memory_mb=2048, frappe_build_threads=3)
+    stage = server.definition["target"]["sources"]["dockerfile-inline"]
+    assert "NODE_OPTIONS=--max-old-space-size=2048 " in stage
+    assert all(f"{name}=3 " in stage for name in ("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"))
+
+
+@pytest.mark.parametrize("name", ["frappe", "erpnext"])
+@pytest.mark.parametrize("ref", ["version-16", "develop", "v16.68.0-beta.1", "v16"])
+def test_frappe_and_erpnext_come_from_a_release(server: Server, name: str, ref: str) -> None:
+    app = App(name, f"https://github.com/frappe/{name}", ref, "b" * 40)
+    others = [] if name == "frappe" else [FRAPPE]
+    with pytest.raises(JobError, match="is not a release"):
+        ensure(app, *others)
+    assert server.commands == []
+    images.check_refs([app, *others], Settings(frappe_releases_only=False))
+
+
+def test_apps_that_do_not_fit_are_refused_before_the_build(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": 'required_apps = ["frappe/erpnext"]'})
+    with pytest.raises(JobError) as raised:
+        ensure(FRAPPE, SHOP)
+    assert raised.value.hint == "shop needs the app erpnext, which is not in the list."
+    monkeypatch.setitem(CODE, "shop", {"README.md": ""})
+    with pytest.raises(JobError) as raised:
+        ensure(FRAPPE, SHOP)
+    assert "shop is not a Frappe app" in str(raised.value.hint)
+    assert server.did("bake") == 0
+
+
+def test_an_image_with_other_apps_is_not_kept(server: Server) -> None:
+    server.apps = "frappe\nshop\nerpnext\n"
+    with pytest.raises(JobError, match="does not have the apps"):
+        ensure(FRAPPE, SHOP)
+    assert server.images == set()
+
+
+def test_required_apps() -> None:
+    assert images.required_apps('required_apps = ["erpnext", "frappe/hrms@version-16"]') == ("erpnext", "hrms")
+    assert images.required_apps('required_apps = ["https://github.com/a/till.git"]') == ("till",)
+    assert images.required_apps("app_name = 'x'") == () == images.required_apps("broken (")
+
+
+def test_a_link_out_of_the_repository_is_not_read(tmp_path: Path) -> None:
+    (tmp_path / "secret").write_text("x")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "hooks.py").symlink_to(tmp_path / "secret")
+    assert images.read_file(tmp_path / "app", "hooks.py") is None
+    assert images.read_file(tmp_path / "app", "../secret") is None
+
+
+# ------------------------------------------------------------------ cleaning up
+
+HOUR = 3600.0
+IMAGES = [BuiltImage(f"i:{age}", 1000 * HOUR - age * HOUR) for age in (1, 30, 50, 70, 90)]
+
+
+def test_only_old_unused_images_are_removed() -> None:
+    def gone(used: set[str], **settings: Any) -> list[str]:
+        return images.removable(IMAGES, used, Settings(**settings), 1000 * HOUR)
+
+    assert gone(set()) == ["i:50", "i:70", "i:90"]  # the two newest are kept
+    assert gone({"i:90", "i:1"}) == ["i:70"]  # one in use does not take the place of an unused one
+    assert gone(set(), frappe_images_keep_unused=0) == ["i:30", "i:50", "i:70", "i:90"]  # i:1 is too new
+    assert gone(set(), frappe_images_keep_unused=0, frappe_images_keep_hours=80) == ["i:90"]
+    assert gone({image.reference for image in IMAGES}, frappe_images_keep_unused=0) == []
+
+
+def test_images_of_stopped_instances_count_as_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    removed: list[str] = []
+    monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES if framework == "frappe" else [])
+    monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
+    monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
+    assert (
+        images.clean_up([{"FRAPPE_IMAGE": "i:70"}, {"ODOO_VERSION": "19.0"}], Settings()) == ["i:50", "i:90"] == removed
+    )
+
+
+def test_an_image_docker_refuses_to_remove_is_not_forced(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[tuple[str, ...]] = []
+
+    def docker(*args: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
+        asked.append(args)
+        return subprocess.CompletedProcess(args, 1, "", "image is being used by stopped container")
+
+    monkeypatch.setattr(docker_build, "docker", docker)
+    assert docker_build.remove("i:1") is False
+    assert asked == [("image", "rm", "i:1")]
+
+
+@pytest.mark.parametrize("memory", ["512m", "much", ""])
+def test_too_little_memory_for_a_build_is_refused(memory: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(frappe_build_memory=memory)

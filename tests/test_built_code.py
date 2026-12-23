@@ -15,7 +15,7 @@ from tests.sample_framework import SampleFramework, sample
 from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
-from sudoo import frameworks
+from sudoo import engines, frameworks
 from sudoo.config import live, settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
@@ -206,9 +206,9 @@ def at_backup(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch)
     seen: list[set[str]] = []
     create = backups.create
 
-    def spied(job: Job, name: str, *more: Any) -> list[Path]:
+    def spied(job: Job, name: str, *more: Any, **named: Any) -> list[Path]:
         seen.append(set(world.engine.running[NAME]))
-        saved = create(job, name, *more)
+        saved = create(job, name, *more, **named)
         if world.engine.running[NAME] & {"visitors", "worker"}:
             with inside(world, "data.txt").open("a") as data:
                 data.write("written meanwhile\n")
@@ -285,6 +285,47 @@ def test_a_backup_that_fails_leaves_a_sleeping_instance_asleep(
     with pytest.raises(ValueError, match="the backup has no data.txt"):
         work(world.job(), NAME)
     assert not world.engine.running[NAME] and STATE.get(NAME)["paused"]
+
+
+def test_nobody_writes_while_a_move_to_another_engine_is_backed_up(
+    world: World, built: BuiltSample, at_backup: list[set[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Moved(Exception):
+        pass
+
+    def leave(*_: Any, **__: Any) -> None:
+        raise Moved
+
+    monkeypatch.setattr(engines, "offered", lambda: ["docker", "kubernetes"])
+    monkeypatch.setattr(engines, "named", lambda kind: world.engine)
+    monkeypatch.setattr(world.engine, "check_access", lambda: None)
+    monkeypatch.setattr(operations, "_leave_engine", leave)
+    with pytest.raises(JobError, match="cannot run on the Kubernetes engine yet"):
+        operations.change_engine(world.job(), NAME, "kubernetes")
+    assert not at_backup and world.engine.running[NAME] == ALL  # refused before the downtime
+    monkeypatch.setattr(BuiltSample, "cluster_layout", lambda self: object())
+    with pytest.raises(Moved):
+        operations.change_engine(world.job(), NAME, "kubernetes")
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_nobody_writes_while_what_arrived_on_another_engine_is_kept(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    operations._keep_what_arrived(world.job(), NAME, "kubernetes", "docker")
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_a_backup_that_fails_before_a_move_starts_everything_again(
+    world: World, built: BuiltSample, at_backup: list[set[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any, **__: Any) -> list[Path]:
+        raise JobError("the disk is full")
+
+    monkeypatch.setattr(backups, "create", full)
+    with pytest.raises(JobError, match="the disk is full"):
+        operations._keep_what_arrived(world.job(), NAME, "kubernetes", "docker")
+    assert world.engine.running[NAME] == ALL and not STATE.get(NAME).get("switched_off")
 
 
 def test_a_paused_instance_is_paused_again(world: World, built: BuiltSample) -> None:

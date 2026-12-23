@@ -532,11 +532,13 @@ export function ProductPage() {
                   )}
                 </span>
               </Fact>
-              <Fact label={t.repository}>
-                <a className="mono xsmall" href={product.repository.url} target="_blank" rel="noreferrer">
-                  {product.repository.full_name}
-                </a>
-              </Fact>
+              {product.repository && (
+                <Fact label={t.repository}>
+                  <a className="mono xsmall" href={product.repository.url} target="_blank" rel="noreferrer">
+                    {product.repository.full_name}
+                  </a>
+                </Fact>
+              )}
               {product.category && <Fact label={t.category}>{k.categories[product.category] ?? product.category}</Fact>}
               {product.licence && <Fact label={t.licence}>{product.licence}</Fact>}
               <Fact label={t.way}>{p.ways[product.way]}</Fact>

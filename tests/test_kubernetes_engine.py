@@ -6,9 +6,13 @@ The same paths against a real k3d cluster: tests/test_kubernetes_k3d.py (SUDOO_K
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import json
+import os
 import shutil
+import subprocess
+import tarfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -17,7 +21,7 @@ from flask.testing import FlaskClient
 
 from sudoo import engines
 from sudoo.config import settings
-from sudoo.engines.kubernetes import cluster, engine, manifests, streams
+from sudoo.engines.kubernetes import cli, cluster, engine, manifests, streams
 from sudoo.engines.kubernetes.api import Access, AccessError, ApiError
 from sudoo.instances import gateway, gateway_service, store
 
@@ -134,7 +138,7 @@ def instance() -> Iterator[str]:
          "GATEWAY_PORT": 8555, "STAGE": "development", "ENGINE": "kubernetes"},
     )  # fmt: skip
     store.config_file(NAME).write_text("[options]\ndb_host = db\ndb_password = pw\n")
-    engine.write_record(NAME, addons="empty")  # nothing to copy: the add-ons folder is not a repository
+    engine.write_record(NAME, addons=engine._addons_fingerprint(store.addons_dir(NAME)))  # nothing to copy
     yield NAME
     shutil.rmtree(folder, ignore_errors=True)
 
@@ -338,8 +342,6 @@ def test_commands_go_through_the_engine_s_command_line(instance: str) -> None:
 def test_the_command_line_runs_exec_in_the_right_pod(
     fake: FakeApi, instance: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sudoo.engines.kubernetes import cli
-
     fake.apply(manifests.database(NAME, "postgres:16", {}, 1)[0])
     ran: list[tuple[str, str, str, list[str], bool]] = []
 
@@ -352,6 +354,104 @@ def test_the_command_line_runs_exec_in_the_right_pod(
     assert ran == [(NS, "db-0", "db", ["psql", "-c", "SELECT 1"], False)]
     assert cli.main(["exec", NAME, "odoo", "--", "true"]) == 1  # Odoo does not run: refused, with the reason
     assert cli.main(["exec", "../x", "db", "--", "true"]) == 2
+
+
+class Cluster:
+    """The add-ons volume, and what ran in the instance's one-off pods, with the code Odoo found there."""
+
+    def __init__(self, fake: FakeApi, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.volume: dict[str, str] = {}
+        self.ran: list[tuple[str, dict[str, str], str]] = []
+        self.copies, self.refuses = 0, False
+        self.fake = fake
+        monkeypatch.setattr(engine.subprocess, "run", self.copy)
+        monkeypatch.setattr(cli, "Runner", lambda *_: contextlib.nullcontext("runner"))
+        monkeypatch.setattr(streams, "run", self.stream)
+
+    def copy(self, command: list[str], stdin: Any, **_: Any) -> subprocess.CompletedProcess[bytes]:
+        assert command[len(engine.CLI) :][:4] == ["run", NAME, "--", "sh"]
+        self.copies += 1
+        self.volume = {}  # emptied first
+        with tarfile.open(fileobj=stdin, mode="r|") as archive:
+            found = {m.name[2:]: archive.extractfile(m).read().decode() for m in archive if m.isfile()}  # type: ignore[union-attr]
+        if self.refuses:
+            return subprocess.CompletedProcess(command, 1, b"", b"no space left")
+        self.volume = found
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    async def stream(self, api: Any, namespace: str, pod: str, container: str, argv: list[str], *_: Any) -> int:
+        conf = self.fake.objects.get(("Secret", NS, "odoo-config"), {}).get("stringData", {}).get("odoo.conf", "")
+        self.ran.append((argv[0], dict(self.volume), conf))
+        return 0
+
+
+@pytest.fixture
+def one_off(fake: FakeApi, instance: str, monkeypatch: pytest.MonkeyPatch) -> Cluster:
+    return Cluster(fake, monkeypatch)
+
+
+def test_odoo_never_runs_once_on_code_the_cluster_does_not_have_yet(one_off: Cluster) -> None:
+    code = store.addons_dir(NAME) / "sale_x" / "models.py"
+    code.parent.mkdir()
+    code.write_text("old")
+    assert cli.main(["run", NAME, "--", "odoo", "-u", "sale_x"]) == 0
+    code.write_text("new")
+    linked = store.addons_dir(NAME) / ".sudoo-products" / "p" / "mod.py"  # git ignores it
+    linked.parent.mkdir(parents=True)
+    linked.write_text("product")
+    store.config_file(NAME).write_text("[options]\naddons_path = /mnt/extra-addons/.sudoo-products/p\n")
+    assert cli.main(["run", NAME, "--", "odoo", "-u", "sale_x"]) == 0
+    assert [ran[1] for ran in one_off.ran] == [
+        {"sale_x/models.py": "old"},
+        {"sale_x/models.py": "new", ".sudoo-products/p/mod.py": "product"},
+    ]
+    assert "addons_path" in one_off.ran[1][2]  # and odoo.conf, which names the folders
+
+    assert cli.main(["run", NAME, "--", "odoo", "shell"]) == 0 and one_off.copies == 2  # nothing changed
+    linked.unlink()
+    assert cli.main(["run", NAME, "--", "sh", "-c", "true"]) == 0 and one_off.copies == 2  # not Odoo
+    assert cli.main(["run", NAME, "--", "odoo", "shell"]) == 0
+    assert one_off.ran[-1][1] == {"sale_x/models.py": "new"}
+
+
+def test_a_link_to_another_folder_is_part_of_the_code(instance: str) -> None:
+    addons = store.addons_dir(NAME)
+    for target in ("one", "two"):
+        (addons / target).mkdir()
+    (addons / "sale_x").symlink_to("one")
+    before = engine._addons_fingerprint(addons)
+    (addons / "sale_x").unlink()
+    (addons / "sale_x").symlink_to("two")
+    assert engine._addons_fingerprint(addons) != before
+
+
+def test_odoo_does_not_run_when_its_code_cannot_be_copied(one_off: Cluster, capsys: pytest.CaptureFixture[str]) -> None:
+    code = store.addons_dir(NAME) / "models.py"
+    code.write_text("old")
+    times = (code.stat().st_atime_ns, code.stat().st_mtime_ns)
+    assert cli.main(["run", NAME, "--", "odoo", "-u", "all"]) == 0
+    code.write_text("new")
+    one_off.refuses = True
+    assert cli.main(["run", NAME, "--", "odoo", "-u", "all"]) == 1 and len(one_off.ran) == 1
+    assert "no space left" in capsys.readouterr().err
+
+    one_off.refuses = False
+    code.write_text("old")  # put back: as the last copy that worked, but the volume was emptied since
+    os.utime(code, ns=times)
+    assert cli.main(["run", NAME, "--", "odoo", "shell"]) == 0 and one_off.ran[-1][1] == {"models.py": "old"}
+
+
+def test_applying_copies_the_code_before_a_new_odoo_conf_restarts_odoo(
+    one_off: Cluster, fake: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (store.addons_dir(NAME) / "models.py").write_text("new")
+    seen: list[dict[str, str]] = []
+    apply = fake.apply
+    monkeypatch.setattr(
+        fake, "apply", lambda obj: (seen.append(one_off.volume) if obj["kind"] == "Deployment" else None, apply(obj))[1]
+    )
+    engines.named("kubernetes").apply(Job(), NAME)  # type: ignore[arg-type]
+    assert seen == [{"models.py": "new"}]
 
 
 def test_exit_codes_of_the_exec_status() -> None:

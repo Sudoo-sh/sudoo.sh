@@ -10,6 +10,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from sudoo.config import memory_bytes
+from sudoo.core.jobs import JobError
+
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
@@ -64,11 +67,24 @@ class FrappeFramework(Framework):
 
         return layout(self.settings, resources.stage_of(name), values, store.folder(name) / "config")
 
+    def memory(self, stage: str) -> int:
+        services = layout(self.settings, stage, dict.fromkeys(self.inputs, "0"), Path("/")).services
+        return sum(memory_bytes(str(one.limits["mem_limit"])) for one in services if not one.once)
+
     def needs(self, source: str, paths: Iterable[str], read: Read) -> Needs:
         return needs(source, paths, read)
 
     def backup(self, name: str, stamp: str) -> Backup:
         return backup(stamp)
+
+    def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
+        from . import code
+
+        try:
+            code.named(apps, version, self.settings)
+        except JobError as error:
+            return " ".join(filter(None, (f"{str(error)[0].upper()}{str(error)[1:]}.", error.hint)))
+        return None
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
         from . import code

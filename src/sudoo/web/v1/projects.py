@@ -130,7 +130,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, session
 from werkzeug.exceptions import HTTPException
 
-from sudoo import accounts, addons, auth, projects, teams
+from sudoo import accounts, addons, auth, frameworks, projects, teams
 from sudoo.auth import codes, github_access
 from sudoo.config import settings
 from sudoo.core import events, jobs
@@ -319,7 +319,12 @@ def project_resource(
         "repository": (
             None if projects.is_plain(project) else {"full_name": repository, "url": f"https://github.com/{repository}"}
         ),
-        "odoo": {"version": project["odoo_version"], "edition": project["edition"]},
+        "framework": projects.framework_of(project),
+        "odoo": (
+            {"version": project["odoo_version"], "edition": project["edition"]}
+            if projects.framework_of(project) == frameworks.DEFAULT
+            else None
+        ),
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
         "created_by": project.get("created_by") or None,
@@ -959,6 +964,8 @@ def change_project(project_id: str) -> Response:
     if "name" in data:
         values["name"] = _name(data, required=True)
     if "odoo_version" in data or "edition" in data:
+        if projects.framework_of(found) != frameworks.DEFAULT:
+            abort(409, "This project's instances do not run Odoo.")
         values["odoo_version"], values["edition"] = _version_and_edition(data, found)
         if projects.is_workspace(found) and (values["odoo_version"], values["edition"]) != (
             found["odoo_version"],

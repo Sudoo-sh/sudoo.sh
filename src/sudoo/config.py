@@ -5306,6 +5306,9 @@ class Settings(BaseSettings):
     frappe_releases_only: bool = Field(
         True, description="Build Frappe and ERPNext from releases only (v16.68.0), never from a branch."
     )
+    frappe_apps_max: int = Field(
+        20, ge=1, le=200, description="Most apps a Frappe instance can be created with, Frappe itself included."
+    )
     frappe_build_memory: str = Field(
         "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
     )

@@ -403,6 +403,11 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Copying (.+) to (.+)$"), lambda file, where: f"نسخ {ltr(file)} إلى {ltr(where)}"),
     (re.compile(r"^Downloading and checking (.+)$"), lambda file: f"تنزيل {ltr(file)} وفحصه"),
     (re.compile(r"^Restoring (\S+)$"), lambda file: f"استعادة {ltr(file)}"),
+    (re.compile(r"^Restarting (.+)$"), lambda name: f"إعادة تشغيل {ltr(name)}"),
+    (
+        re.compile(r"^Removing (.+), its database and its files$"),
+        lambda name: f"إزالة {ltr(name)} وقاعدة بياناته وملفاته",
+    ),
     (re.compile(r"^Starting (.+)$"), lambda name: f"تشغيل {ltr(name)}"),
     (re.compile(r"^Waiting for (.+) to be ready$"), lambda name: f"انتظار جاهزية {ltr(name)}"),
     (

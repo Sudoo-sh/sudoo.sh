@@ -35,6 +35,7 @@ __all__ = [
     "of",
     "port_key",
     "services_of",
+    "title_of",
 ]
 
 
@@ -56,6 +57,14 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def title_of(name: str) -> str:
+    """What instance `name` runs, as people read it; "the application" when this panel does not have its framework."""
+    try:
+        return of(name).manifest.name
+    except UnknownFramework:
+        return "the application"
 
 
 def services_of(name: str) -> tuple[str, ...]:

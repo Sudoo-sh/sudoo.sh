@@ -11,6 +11,7 @@ every call is a command that goes around the engine.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import subprocess
@@ -156,6 +157,20 @@ def test_creating(world: World) -> None:
     assert (env["FRAMEWORK"], env["ENGINE"], env["SAMPLE_VERSION"]) == ("sample", "fake", "1.0")
     assert not [key for key in env if key.startswith(("ODOO_", "DB_")) or key == "MASTER_PASSWORD"]
     assert world.running(OTHER) and OTHER in world.exposure.exposed
+
+
+def test_the_steps_name_what_the_instance_runs(world: World) -> None:
+    said = []
+    for action in (operations.restart, operations.wake):
+        job = world.job()
+        with contextlib.suppress(Exception):  # only what it is called counts here
+            action(job, NAME)
+        said.append(job.steps[0]["title"])
+    job = world.job()
+    operations.delete(job, NAME, no_backup=True)
+    said += [step["title"] for step in job.steps]
+    assert {"Restarting Sample", "Starting Sample", "Removing Sample, its database and its files"} <= set(said)
+    assert not any("Odoo" in title for title in said)
 
 
 @pytest.mark.parametrize("start", [operations.wake, operations.restart])

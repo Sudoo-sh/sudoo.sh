@@ -75,8 +75,8 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
-from typing import Any, NoReturn, cast
+from collections.abc import Callable, Iterator, Mapping
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request, session
 from werkzeug.exceptions import Conflict
@@ -120,6 +120,9 @@ from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
 from .resources import instance_resource, job_for, job_resource
 from .responses import PREFIX, no_content, ok, page
+
+if TYPE_CHECKING:
+    from sudoo.frameworks import Framework
 
 blueprint = Blueprint("instances", __name__)
 
@@ -646,6 +649,9 @@ def quota() -> Response:
 @require("instances.create")
 def create() -> Response:
     data = check.body()
+    framework_id = check.text(data, "framework", default=frameworks.DEFAULT, max_length=40)
+    if framework_id != frameworks.DEFAULT:
+        return _create_with_apps(framework_id, data)
     repo = check.repo_address(check.text(data, "repo"), required=False)
     branch = check.branch(check.text(data, "branch", default="main"))
     version = check.one_of(check.text(data, "version"), odoo.versions(), "Choose an Odoo version from the list.")
@@ -658,31 +664,10 @@ def create() -> Response:
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
     found = projects.by_repository(github.repo_name(repo) or "") if repo else None
-    plain_id: str | None = None  # an instance of plain Odoo lives in a plain project: one that exists, or a new one
+    plain_id: str | None = None
     new_project = ""
     if not repo:
-        plain_id = check.text(data, "project", max_length=40) or None
-        new_project = projects.clean_name(check.text(data, "new_project", max_length=80))
-        if plain_id and new_project:
-            abort(400, "Choose a project for this instance, or give a name to make a new one, not both.")
-        if not plain_id and not new_project:  # no instance is left outside a project: it gets one named after it
-            base = projects.clean_name(custom_name) or "New project"
-            new_project = next(
-                n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if projects.name_owner(n) is None
-            )
-        if plain_id:
-            found = projects.get(plain_id)
-            if found is None or not projects.is_plain(found):
-                abort(404, "Choose one of your projects without a repository, or give a name to make a new one.")
-            _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}")
-        else:
-            # like an instance of a repository with no project yet: the project is made with the instance
-            refused = access.refusal(g.user, "instances.create", None)
-            if refused is not None:
-                log("refused: create a project for a new instance", ok=False, detail=refused[1])
-                abort(*refused)
-            if projects.name_owner(new_project) is not None:
-                abort(409, f"Another project is already called \u201c{new_project}\u201d. Choose another name.")
+        found, plain_id, new_project = _plain_project(data, custom_name, frameworks.DEFAULT)
     elif found is not None:  # an instance of a project's branch: the caller's access in that branch
         _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}")
     else:  # a repository with no project yet: its project is made with the instance
@@ -699,24 +684,141 @@ def create() -> Response:
     with quotas.LOCK:  # until the job is registered: from then on it counts toward the limits
         if (same := jobs.same_request(key)) is not None:  # sent twice: the first one's creation, not a second one
             return _accepted(same)
-        made: str | None = None
-        if new_project:
-            try:
-                made = projects.create_plain(
-                    name=new_project, odoo_version=version, edition=edition, user=g.user["name"]
-                )["id"]
-            except projects.ProjectError as error:
-                abort(error.status, str(error))
-            log("Create project", detail=made)
-        try:
+        with _project_for(new_project, frameworks.DEFAULT, odoo_version=version, edition=edition) as made:
             return _start_creation(
                 data, repo, branch, version, edition, custom_name, from_backup, stage,
                 project=plain_id or made, request=key,
             )  # fmt: skip
-        except BaseException:
-            if made:  # nothing was created: the project made for it goes too
-                projects.remove(made)
-            raise
+
+
+def _plain_project(
+    data: Mapping[str, Any], custom_name: str, framework_id: str
+) -> tuple[dict[str, Any] | None, str | None, str]:
+    """The project of a new instance without a repository of its own: (the project, its id, "") for one that exists, or
+    (None, None, the name) for one to make with the instance. Refused when the caller may not create in it."""
+    plain_id = check.text(data, "project", max_length=40) or None
+    new_project = projects.clean_name(check.text(data, "new_project", max_length=80))
+    if plain_id and new_project:
+        abort(400, "Choose a project for this instance, or give a name to make a new one, not both.")
+    if not plain_id and not new_project:  # no instance is left outside a project: it gets one named after it
+        base = projects.clean_name(custom_name) or "New project"
+        new_project = next(
+            n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if projects.name_owner(n) is None
+        )
+    if plain_id:
+        found = projects.get(plain_id)
+        if found is None or not projects.is_plain(found):
+            abort(404, "Choose one of your projects without a repository, or give a name to make a new one.")
+        _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}")
+        if projects.framework_of(found) != framework_id:
+            abort(
+                409, f"The instances of {found['name']} run something else. Choose another project or make a new one."
+            )
+        return found, plain_id, ""
+    # like an instance of a repository with no project yet: the project is made with the instance
+    refused = access.refusal(g.user, "instances.create", None)
+    if refused is not None:
+        log("refused: create a project for a new instance", ok=False, detail=refused[1])
+        abort(*refused)
+    if projects.name_owner(new_project) is not None:
+        abort(409, f"Another project is already called \u201c{new_project}\u201d. Choose another name.")
+    return None, None, new_project
+
+
+@contextlib.contextmanager
+def _project_for(new_project: str, framework_id: str, *, odoo_version: str, edition: str) -> Iterator[str | None]:
+    """The id of the project made for a new instance (None without `new_project`); it goes again when the creation is
+    refused."""
+    if not new_project:
+        yield None
+        return
+    try:
+        made = projects.create_plain(
+            name=new_project, odoo_version=odoo_version, edition=edition, framework=framework_id, user=g.user["name"]
+        )["id"]
+    except projects.ProjectError as error:
+        abort(error.status, str(error))
+    log("Create project", detail=made)
+    try:
+        yield made
+    except BaseException:
+        projects.remove(made)
+        raise
+
+
+NOT_FOR_APPS = ("repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup")
+"""What only an instance with a folder of code can be given."""
+
+
+def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
+    """Create an instance of a framework whose code is a set of apps, built into an image (instances/built_code.py)."""
+    try:
+        framework = frameworks.for_new(framework_id)
+    except frameworks.UnknownFramework:
+        abort(400, "This panel does not offer that framework for new instances. GET /frameworks lists what it offers.")
+    title = framework.manifest.name
+    given = [key for key in NOT_FOR_APPS if data.get(key)]
+    if given:
+        abort(400, f"A new {title} instance cannot be given: {', '.join(given)}.")
+    version = check.one_of(
+        check.text(data, "version"), framework.versions(), f"Choose a {title} version from the list."
+    )
+    custom_name = check.custom_name(check.text(data, "name", max_length=40))
+    stage = check.one_of(check.text(data, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE)
+    if developer_token() and stage != stages.DEVELOPMENT:
+        refuse_developer_token(f"create a {stage} instance", "only development instances.")
+    for key in ("auto_update", "auto_upgrade"):
+        if check.flag(data, key):
+            abort(400, f"A {title} instance does not update by itself yet: send {key} false or leave it out.")
+    if check.text(data, "server", default=servers.MAIN, max_length=20) != servers.MAIN:
+        abort(400, f"{title} instances run on the main server only.")
+    if check.text(data, "engine", default=engines.DOCKER, max_length=20) != engines.DOCKER:
+        abort(400, f"{title} instances cannot run on that engine.")
+    apps = _apps(data)
+    problem = framework.apps_problem(apps, version)
+    if problem:
+        abort(400, problem)
+    _, plain_id, new_project = _plain_project(data, custom_name, framework_id)
+    key = request_key("create", data)
+    with quotas.LOCK:
+        if (same := jobs.same_request(key)) is not None:
+            return _accepted(same)
+        with _project_for(new_project, framework_id, odoo_version="", edition="") as made:
+            project = plain_id or made
+            refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
+            waits = _refuse_over_capacity("instance creation refused (running instances)", stage, g.user["name"])
+            _refuse_over_memory(stage, project, "", "", framework)
+            _refuse_production(data, stage, project, "", "")
+            _claim_quota()
+            plan_data = planning.build_with_apps(
+                framework,
+                version=version,
+                apps=apps,
+                stage=stage,
+                user=g.user["name"],
+                switches=_switches(data, stage),
+                custom_name=custom_name,
+                project=project or "",
+            )
+            chosen = f"{title} {version}, {stage}: " + ", ".join(f"{app['name']} {app['ref']}" for app in apps)[:300]
+            return _begin(plan_data, waits, key, chosen, chosen)
+
+
+def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The apps a request names. One whose repository is a project's needs the caller's access there, as an instance
+    of that project does: the panel can read repositories the caller cannot."""
+    given = data.get("apps")
+    if not isinstance(given, list) or not given or not all(isinstance(one, dict) for one in given):
+        abort(400, "Send the apps as a list, each with its name, url and ref (a release or a branch).")
+    found = []
+    for one in given:
+        app = {key: check.text(one, key, max_length=length) for key, length in (("name", 60), ("ref", 100))}
+        app["url"] = check.repo_address(check.text(one, "url"))
+        owner = projects.by_repository(github.repo_name(app["url"]) or "")
+        if owner is not None:
+            _refuse_in_branch("instances.create", owner, app["ref"], f"use the code of {owner['id']} {app['ref']}")
+        found.append(app)
+    return found
 
 
 def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
@@ -803,30 +905,9 @@ def _start_creation(
     if server_id == servers.MAIN:  # another server's agent checks its own running instances
         waits = _refuse_over_capacity("instance creation refused (running instances)", stage, g.user["name"])
         _refuse_over_memory(stage, project, repo, branch)
-    defaults = stages.defaults(stage)
-    if stage == stages.PRODUCTION:
-        refused = stages.production_refusal() or _project_production_refusal(project, repo, branch)
-        if refused:
-            log("instance creation refused (production instances)", ok=False, detail=refused)
-            abort(409, refused)
-        if data.get("delete_after_days", 0) != 0:
-            abort(400, PRODUCTION_LIFETIME)
-        if check.flag(data, "auto_pause"):
-            abort(400, PRODUCTION_PAUSE)
-    try:
-        quotas.claim(g.user["name"])
-    except quotas.QuotaError as error:
-        g.retry_after = error.retry_after
-        log("instance creation refused (limit)", ok=False, detail=error.message)
-        abort(error.status, error.message)
-    switches = {
-        "delete_after_days": (
-            check.days(data, "delete_after_days") if "delete_after_days" in data else defaults["delete_after_days"]
-        ),
-        # automation switches: the stage's defaults (stages.defaults: the panel's AUTO_PAUSE, AUTO_UPDATE,
-        # AUTO_UPGRADE; production never pauses and gets new code only when PRODUCTION_AUTO_UPDATE says) unless sent
-        **{key: check.flag(data, key, bool(defaults[key])) for key in ("auto_update", "auto_upgrade", "auto_pause")},
-    }
+    _refuse_production(data, stage, project, repo, branch)
+    _claim_quota()
+    switches = _switches(data, stage)
     plan_data = planning.build(
         repo=repo,
         branch=branch,
@@ -844,39 +925,82 @@ def _start_creation(
         project=project,
         starter_data=starter,
     )
-    name = plan_data["name"]
     if engine != engines.DOCKER:
         plan_data["engine"] = engine
     if server_id != servers.MAIN:
         return _start_remote_creation(server_id, plan_data)
-    if waits:
-        waiting = queue.enqueue_create(plan_data, g.user["name"], g.user["name"], access.role_permissions(g.user))
-        log("Create instance (waiting for capacity)", instance=name, detail=f"Odoo {version} {edition}, {stage}")
-        return _queued(waiting)
-    job = planning.start(plan_data, g.user["name"])
-    job.request_key = request
-    log(
-        "Create instance",
-        instance=name,
-        detail=f"Odoo {version} {edition}, {stage}"
+    chosen = f"Odoo {version} {edition}, {stage}"
+    detail = (
+        chosen
         + ("" if repo else " (plain, no repository)")
         + (f" from {from_backup}" if from_backup else "")
         + (f" from a copy of {from_production}" if from_production else "")
-        + (f", modules: {', '.join(modules)[:300] or 'none'}" if modules is not None else ""),
+        + (f", modules: {', '.join(modules)[:300] or 'none'}" if modules is not None else "")
     )
+    return _begin(plan_data, waits, request, chosen, detail)
+
+
+def _begin(plan: dict[str, Any], waits: bool, request: str | None, chosen: str, detail: str) -> Response:
+    """Start the creation, or put it in the capacity queue. `chosen`, `detail`: for the audit log."""
+    name = plan["name"]
+    if waits:
+        waiting = queue.enqueue_create(plan, g.user["name"], g.user["name"], access.role_permissions(g.user))
+        log("Create instance (waiting for capacity)", instance=name, detail=chosen)
+        return _queued(waiting)
+    job = planning.start(plan, g.user["name"])
+    job.request_key = request
+    log("Create instance", instance=name, detail=detail)
     response = _accepted(job)
     response.headers["Content-Location"] = f"{PREFIX}/instances/{name}"
     return response
 
 
-def _refuse_over_memory(stage: str, project: str | None, repo: str, branch: str) -> None:
+def _refuse_production(data: Mapping[str, Any], stage: str, project: str | None, repo: str, branch: str) -> None:
+    """For a new production instance: within the limits, and neither deleted nor paused by itself."""
+    if stage != stages.PRODUCTION:
+        return
+    refused = stages.production_refusal() or _project_production_refusal(project, repo, branch)
+    if refused:
+        log("instance creation refused (production instances)", ok=False, detail=refused)
+        abort(409, refused)
+    if data.get("delete_after_days", 0) != 0:
+        abort(400, PRODUCTION_LIFETIME)
+    if check.flag(data, "auto_pause"):
+        abort(400, PRODUCTION_PAUSE)
+
+
+def _claim_quota() -> None:
+    try:
+        quotas.claim(g.user["name"])
+    except quotas.QuotaError as error:
+        g.retry_after = error.retry_after
+        log("instance creation refused (limit)", ok=False, detail=error.message)
+        abort(error.status, error.message)
+
+
+def _switches(data: Mapping[str, Any], stage: str) -> dict[str, Any]:
+    """The automation switches of a new instance: the stage's defaults (stages.defaults: the panel's AUTO_PAUSE,
+    AUTO_UPDATE, AUTO_UPGRADE; production never pauses and gets new code only when PRODUCTION_AUTO_UPDATE says) unless
+    sent."""
+    defaults = stages.defaults(stage)
+    return {
+        "delete_after_days": (
+            check.days(data, "delete_after_days") if "delete_after_days" in data else defaults["delete_after_days"]
+        ),
+        **{key: check.flag(data, key, bool(defaults[key])) for key in ("auto_update", "auto_upgrade", "auto_pause")},
+    }
+
+
+def _refuse_over_memory(
+    stage: str, project: str | None, repo: str, branch: str, framework: Framework | None = None
+) -> None:
     """409 when the memory the new instance reserves (its stage's reservations, or the limits its stage, project and
     branch give it) would take the instances' total above what this server can spare for them
     (RESOURCES_RESERVATION_CHECK)."""
     found = (
         projects.get(project) if project else (projects.by_repository(github.repo_name(repo) or "") if repo else None)
     )
-    refused = resources.creation_refusal(stage, resources.new_limits(stage, found, branch if found else ""))
+    refused = resources.creation_refusal(stage, resources.new_limits(stage, found, branch if found else ""), framework)
     if refused:
         log("instance creation refused (memory)", ok=False, detail=refused)
         abort(409, refused)

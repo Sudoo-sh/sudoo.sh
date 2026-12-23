@@ -16,7 +16,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
 import {
   keys,
@@ -24,6 +24,7 @@ import {
   useCapacity,
   useFrameworks,
   usePlan,
+  useInstances,
   useProjects,
   useQuota,
   useSettings,
@@ -76,7 +77,10 @@ export function NewInstancePage() {
   );
   // the choice of what the instance runs shows only when this panel offers more than Odoo
   const others = (useFrameworks().data ?? []).filter((f) => f.offered && f.id !== "odoo");
-  const [runs, setRuns] = useState("odoo");
+  const copyOf = useSearchParams()[0].get("copy") ?? ""; // from "Make a safe copy" on a production instance
+  const copied = useInstances().data?.find((one) => one.name === copyOf)?.runtime?.framework;
+  const [chosenRuns, setRuns] = useState("");
+  const runs = chosenRuns || copied || "odoo";
   const other = others.find((f) => f.id === runs);
   const [projectChoice, setProjectChoice] = useState(""); // "": a new project
   const [newProject, setNewProject] = useState("");
@@ -274,7 +278,7 @@ export function NewInstancePage() {
       <Page>
         <PageHead title={t.title}>{t.appsText}</PageHead>
         <RunsChoice others={others} runs={runs} onChange={setRuns} />
-        <NewInstanceWithApps key={other.id} framework={other} />
+        <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
       </Page>
     );
   return (

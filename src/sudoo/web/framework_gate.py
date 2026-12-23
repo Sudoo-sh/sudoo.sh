@@ -23,6 +23,7 @@ ALLOWED = frozenset({
     ("GET", "/logs"), ("GET", "/logs/files"), ("GET", "/logs/entries"), ("GET", "/logs/download"),
     ("GET", "/shell"), ("POST", "/shell/tickets"),
     ("GET", "/releases"), ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
+    ("POST", "/admin-password/rotate"),
 })  # fmt: skip
 
 ACTIONS = frozenset({

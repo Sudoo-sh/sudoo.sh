@@ -150,7 +150,7 @@
   "sudoo/web/v1/clients.py": 20,
   "sudoo/web/v1/connect.py": 37,
   "sudoo/web/v1/imports.py": 3,
-  "sudoo/web/v1/instances.py": 60,
+  "sudoo/web/v1/instances.py": 59,
   "sudoo/web/v1/log_stream.py": 5,
   "sudoo/web/v1/logs.py": 1,
   "sudoo/web/v1/mail_checks.py": 2,

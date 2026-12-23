@@ -263,6 +263,13 @@ Compose file and keeps the record of what was applied for any framework:
 rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
 when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
 
+**Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
+(`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is
+the exit (`engines/build_exit.py`), a proxy that connects to public addresses it checked. The exit is on that network
+for one build, and answers nowhere else. The panel holds its standard input open, so it ends with the panel, however
+that stops. Before each build the panel checks the builder's networks and routes and asks the exit for a local address;
+when that is not refused, nothing is built. `FRAPPE_BUILD_NETWORK` turns this off.
+
 **On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
 Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are
 Kubernetes objects and not made from the service set, an exception to [section 5](#5-the-hook-groups): the engine is a

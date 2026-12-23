@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import subprocess
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +14,11 @@ from pydantic import ValidationError
 
 from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
-from sudoo.engines import docker_build
+from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.frameworks.frappe import images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
+from sudoo.instances import integrity
 from sudoo.repos import guarded_git
 
 RECIPE = Recipe("v5.0.0+f16")
@@ -45,10 +47,17 @@ class Server:
         self.apps = "frappe\nshop\n"
         self.fails = False
         self.fetches_that_fail = 0
+        self.reach: list[build_network.Filter] = []
+        monkeypatch.setattr(integrity, "isolated_networks", lambda: True)
+        monkeypatch.setattr(build_network, "shut_in", self.shut_in)
         monkeypatch.setattr(images, "RETRY_SECONDS", 0)
         monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
         monkeypatch.setattr(Job, "run_unchecked", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
         monkeypatch.setattr(docker_build, "docker", self.docker)
+
+    def shut_in(self, job: Job, wanted: build_network.Filter, *_: object) -> nullcontext[None]:
+        self.reach.append(wanted)
+        return nullcontext()
 
     def run(self, cmd: list[str], text: str | None) -> int:
         self.commands.append(cmd)
@@ -217,6 +226,37 @@ def test_an_image_with_other_apps_is_not_kept(server: Server) -> None:
     with pytest.raises(JobError, match="does not have the apps"):
         ensure(FRAPPE, SHOP)
     assert server.images == set()
+
+
+def test_a_build_reaches_public_addresses_only(server: Server) -> None:
+    ensure(FRAPPE, SHOP)
+    assert server.reach == [build_network.Filter("443,80", "", "", "", "FRAPPE_BUILD_NETWORK")]
+    server.images.clear()
+    ensure(FRAPPE, SHOP, frappe_build_only_hosts="github.com", frappe_build_ports=" 443 ")
+    assert (server.reach[1].only, server.reach[1].ports) == ("github.com", "443")
+    server.images.clear()
+    ensure(FRAPPE, SHOP, frappe_build_network="open")
+    assert len(server.reach) == 2
+
+
+def test_a_server_that_cannot_shut_a_build_in_builds_nothing(
+    server: Server, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(integrity, "isolated_networks", lambda: False)
+    with pytest.raises(JobError) as raised:
+        ensure(FRAPPE, SHOP)
+    said = f"{raised.value} {raised.value.hint}"
+    assert "too old" in said and "FRAPPE_BUILD_NETWORK" in said
+    assert not any(word in said.lower() for word in ("docker", "container"))
+    assert "Docker 28" in caplog.text
+    assert server.commands == []  # not even the code was downloaded
+    ensure(FRAPPE, SHOP, frappe_build_network="open")
+
+
+@pytest.mark.parametrize("ports", ["", "https", "0", "70000"])
+def test_ports_that_are_none(ports: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(frappe_build_ports=ports)
 
 
 def test_required_apps() -> None:

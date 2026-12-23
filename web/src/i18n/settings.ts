@@ -2277,7 +2277,7 @@ const en = {
     safe_updates:
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
     update_stop_before_backup:
-      "When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it (off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. Updates without an upgrade do not stop for it.",
+      "When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it (off). The same for a change of an instance's products, and for a production branch switch without the maintenance page. Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. Updates without an upgrade do not stop for it.",
     seamless_updates_production:
       "How a code-only update of a production instance is applied on the Docker engine. Seamless: the new code starts beside the old one, is checked, and visitors switch over without a restart page. Updates that upgrade modules always restart.",
     seamless_updates_staging: "The same for staging instances.",
@@ -4753,7 +4753,7 @@ const ar: typeof en = {
     safe_updates:
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
     update_stop_before_backup:
-      "عندما يوقف التحديث Odoo لترقية الوحدات، أوقفه قبل النسخة الاحتياطية (مفعّل) لا بعدها (متوقف). متوقف: ما يكتبه الزوار من بدء النسخة حتى توقف Odoo يضيع إن فشل التحديث وأُعيدت النسخة. مفعّل: لا يضيع شيء، وتكون البيئة غير متاحة أيضًا أثناء أخذ النسخة. التحديثات التي لا ترقّي الوحدات لا تتوقف لأجلها.",
+      "عندما يوقف التحديث Odoo لترقية الوحدات، أوقفه قبل النسخة الاحتياطية (مفعّل) لا بعدها (متوقف). وكذلك عند تغيير منتجات البيئة، وعند تحويل فرع الإنتاج دون صفحة الصيانة. متوقف: ما يكتبه الزوار من بدء النسخة حتى توقف Odoo يضيع إن فشل التحديث وأُعيدت النسخة. مفعّل: لا يضيع شيء، وتكون البيئة غير متاحة أيضًا أثناء أخذ النسخة. التحديثات التي لا ترقّي الوحدات لا تتوقف لأجلها.",
     seamless_updates_production:
       "كيف يُطبّق تحديث الشيفرة فقط لبيئة إنتاج على محرك Docker. سلس: تبدأ الشيفرة الجديدة بجانب القديمة، وتُفحص، ويُنقل الزوار إليها دون صفحة إعادة تشغيل. التحديثات التي ترقّي الوحدات تعيد التشغيل دائمًا.",
     seamless_updates_staging: "الأمر نفسه لبيئات التجهيز.",

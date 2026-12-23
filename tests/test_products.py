@@ -19,7 +19,7 @@ from flask.testing import FlaskClient
 
 from conftest import sign_in
 from sudoo import accounts, products, projects, starter_data
-from sudoo.config import live
+from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
@@ -453,6 +453,40 @@ def test_the_apply_job_backs_up_first_then_changes_code_and_modules(
     steps.calls.clear()
     apply.apply(job, "pr-main")  # nothing left to change: no backup, no restart
     assert steps.calls == []
+
+
+@pytest.mark.parametrize("fail_at", ["", "backup"])
+def test_odoo_can_stop_before_the_backup_of_a_products_change(
+    admin: Client, monkeypatch: pytest.MonkeyPatch, fail_at: str
+) -> None:
+    pid = _project()
+    _instance("pr-main", "development", "main", pid)
+    _create(admin)
+    products.set_branch_products(pid, "main", ["crm-plus"], "t")
+    monkeypatch.setattr(settings, "update_stop_before_backup", True)
+    steps = _Steps(monkeypatch, fail_at=fail_at)
+    job = Job("pr-main", "Apply products", "products", "t")
+    if fail_at:
+        with pytest.raises(JobError, match="backup failed"):
+            apply.apply(job, "pr-main")
+        assert steps.calls == ["stop", "backup", "start"]  # nothing changed: it serves again
+        return
+    apply.apply(job, "pr-main")
+    assert steps.calls == ["stop", "backup", "add crm-plus", "install", "start"]
+
+
+def test_products_without_modules_do_not_stop_odoo_for_the_backup(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid = _project()
+    _instance("pr-main", "development", "main", pid)
+    _create(admin)
+    entry = {**products.plan_entry(products.get("crm-plus") or {}, "19.0"), "modules": []}
+    monkeypatch.setattr(apply, "changes", lambda name: ([entry], [entry], []))
+    monkeypatch.setattr(settings, "update_stop_before_backup", True)
+    steps = _Steps(monkeypatch)
+    apply.apply(Job("pr-main", "Apply products", "products", "t"), "pr-main")
+    assert steps.calls == ["backup", "add crm-plus", "start"]
 
 
 def test_a_failed_apply_puts_the_instance_back(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:

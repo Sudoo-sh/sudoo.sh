@@ -524,7 +524,7 @@ def test_promotion_upgrades_production_and_opens_the_rollback_window(monkeypatch
     # cancelled within the window: back to the backup, the old version and branch
     cancel = _Promotion(monkeypatch)
     upgrade_run.cancel(cancel.job("shop-prod", monkeypatch), "shop-prod")
-    assert "backup before-rollback" in cancel.steps and "restore before-upgrade" in cancel.steps
+    assert cancel.steps[:2] == ["stop odoo", "backup before-rollback"] and "restore before-upgrade" in cancel.steps
     assert cancel.steps[-1] == "started again"
     assert store.read_env("shop-prod")["ODOO_VERSION"] == "18.0"
     assert store.read_env("shop-prod")["GIT_BRANCH"] == "main"
@@ -631,7 +631,7 @@ def test_cancel_never_restores_when_the_state_cannot_be_saved(monkeypatch: pytes
 
     monkeypatch.setattr(backups, "create", failing)
     monkeypatch.setattr(upgrade_run.odoo, "answers", lambda env, timeout=2: answering)
-    with pytest.raises(JobError, match="left as it is"):
+    with pytest.raises(JobError, match="goes on as it was"):
         upgrade_run.cancel(cancel.job("shop-prod", monkeypatch), "shop-prod")
-    assert not any(step.startswith(("restore", "stop")) for step in cancel.steps)
+    assert cancel.steps == ["stop odoo", "start"]  # nothing restored, and it runs again
     assert upgrades.get("shop-prod")["state"] == "promoted"

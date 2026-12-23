@@ -1282,8 +1282,8 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
       kind: "restore",
       steps: [
         "Checking the file",
-        "Saving the current state first",
         "Stopping Odoo",
+        "Saving the current state first",
         `Importing ${upload.file_name}`,
         ...(neutralize ? ["Neutralising the imported data"] : []),
         "Starting Odoo",
@@ -6543,8 +6543,8 @@ route("POST", "/projects/:id/branches/:*branch/production-switch", ({ params, bo
       action: `Use ${branch} for production`,
       kind: "production-switch",
       steps: [
-        "Backing up production before the switch",
         ...(plan.maintenance ? ["Putting production in maintenance"] : []),
+        "Backing up production before the switch",
         `Switching the code to ${branch}`,
         "Upgrading modules",
         "Starting Odoo on the new code",

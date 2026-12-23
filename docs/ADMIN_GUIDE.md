@@ -1324,6 +1324,12 @@ then stops Odoo, takes the backup and upgrades. Nothing is lost, and the instanc
 backup. Updates without an upgrade do not stop for it, and updates that rehearse the upgrade first
 (`SEAMLESS_UPGRADE_MODE_<STAGE>=rehearse_then_hold`, on Docker) take their snapshot with Odoo stopped already.
 
+The setting also covers a change of an instance's products and a production branch switch without the maintenance page.
+Restoring, rolling back, importing a database, cancelling an Odoo upgrade and a production switch with the maintenance
+page always stop Odoo before the backup. Two things can still write while Odoo is stopped: a `psql` terminal someone has
+open, and an administrator's change to the production mail queue in the panel. Close open `psql` terminals first when it
+matters.
+
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that
 changes an instance's code first saves a `before-update` backup (database and filestore) and records the commit of
 the repository and of every submodule. When a later step fails (the new commits cannot be fast-forwarded, a submodule cannot be
@@ -3694,7 +3700,7 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
   records the upgrade branch as its production branch.
 * **The rollback window.** For `UPGRADE_ROLLBACK_MINUTES` the instance offers **Cancel the upgrade**, and the panel
   checks Odoo every 30 seconds: after two minutes without an answer (not while a job runs, not when paused or
-  switched off) it rolls back by itself and audit-logs it. A cancel saves the upgraded state first (`before-rollback`).
+  switched off) it rolls back by itself and audit-logs it. A cancel stops Odoo and saves the upgraded state first (`before-rollback`).
 * **Audit.** Every pre-check, test, promotion, failure, cancel and automatic rollback is in the audit log
   (`database upgrade: ...`) and in the upgrade's own history on the Upgrade tab.
 

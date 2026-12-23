@@ -2387,7 +2387,8 @@ class Settings(BaseSettings):
     update_stop_before_backup: bool = Field(
         False,
         description="When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it "
-        "(off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and "
+        "(off). The same for a change of an instance's products, and for a production branch switch without the "
+        "maintenance page. Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and "
         "the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. "
         "Updates without an upgrade do not stop for it.",
     )

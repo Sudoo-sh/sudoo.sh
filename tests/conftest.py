@@ -97,7 +97,9 @@ def app() -> Flask:
     from sudoo.web.v1 import stream
 
     stream.start = lambda app: None  # the live event stream is tested on its own (test_events.py)
-    event_bridge.run_as_leader = lambda: None  # its thread would call the time.sleep that a test replaced
+    # no thread that sleeps between its rounds: it would call the time.sleep that a test replaced
+    event_bridge.run_as_leader = lambda: None
+    background.start_every_process = event_bridge.install  # without the thread that writes the visits
 
     application = create_app()
     application.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)

@@ -17,6 +17,7 @@ import words from "@/i18n/restore-to-new";
 import { dateTime } from "@/lib/format";
 import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
+import type { RowAction } from "./app/row-actions";
 import { SelectBox } from "./app/select";
 import { Input } from "./ui/input";
 import { useMe } from "./Session";
@@ -27,15 +28,14 @@ export function useRestoreToNewOffered(): boolean {
   return useMe()?.restore_to_new_instance === true;
 }
 
-/** The button next to Restore. */
-export function RestoreToNewButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  const t = useT(words);
-  return (
-    <Button size="sm" variant="ghost" icon={<CopyPlus />} disabled={disabled} onClick={onClick} title={t.button}>
-      {t.buttonShort}
-    </Button>
-  );
-}
+/** "Restore to a new instance" of a backup's row: its button and its item in the row's right-click menu. */
+export const restoreToNewAction = (t: (typeof words)["en"], run: () => void): RowAction => ({
+  id: "restore-to-new",
+  label: t.button,
+  icon: <CopyPlus />,
+  run,
+  button: { words: t.buttonShort, title: t.button },
+});
 
 export function RestoreToNewDialog({
   instance,

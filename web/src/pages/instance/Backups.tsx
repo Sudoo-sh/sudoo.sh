@@ -11,12 +11,15 @@ import { BackupCommentDialog, ImportDatabaseButton } from "@/components/ImportDa
 import { ActionsHead, Button, Callout, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
-import { RestoreToNewButton, RestoreToNewDialog, useRestoreToNewOffered } from "@/components/RestoreToNew";
+import { restoreToNewAction, RestoreToNewDialog, useRestoreToNewOffered } from "@/components/RestoreToNew";
 import { RestorePreviewPanel } from "@/components/RecoveryCard";
 import { Modal } from "@/components/app/overlay";
+import { ActionButtons, actionItems, type RowAction } from "@/components/app/row-actions";
+import { RowMenu } from "@/components/app/row-menu";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import newWords from "@/i18n/restore-to-new";
 import toolWords from "@/i18n/tools";
 import { ago, bytes, count, dateTime } from "@/lib/format";
 import { commitPage } from "@/lib/git";
@@ -46,6 +49,35 @@ export function BackupsCard({
   const t = all.backups;
   const tb = useT(toolWords).backups;
   const KIND_LABEL = all.backupKinds;
+  const c = useT(common).common;
+  const n = useT(newWords);
+  const actionsOf = (b: InstanceBackup): RowAction[] => [
+    ...(can("backups.manage")
+      ? [
+          {
+            id: "download",
+            label: c.download,
+            icon: <Download />,
+            href: `/api/v1/backups/${b.file}`,
+            download: true,
+            button: { words: null, name: t.download(b.file) },
+          },
+        ]
+      : []),
+    ...(can("instances.restore")
+      ? [
+          {
+            id: "restore",
+            label: t.restore,
+            icon: <History />,
+            disabled: busy,
+            run: () => setRestoring(b),
+            button: { icon: false as const },
+          },
+          ...(odoo && toNew ? [restoreToNewAction(n, () => setCopying(b))] : []),
+        ]
+      : []),
+  ];
   return (
     <section className="card">
       <div className="card-head">
@@ -111,48 +143,38 @@ export function BackupsCard({
           </TableHeader>
           <TableBody>
             {list.map((b) => (
-              <TableRow key={b.file}>
-                <TableCell>
-                  {dateTime(b.created_at)} <span className="faint xsmall">· {ago(b.created_at)}</span>
-                </TableCell>
-                <TableCell>
-                  <Tag tone={b.kind === "daily" ? "accent" : undefined}>{KIND_LABEL[b.kind] ?? b.kind}</Tag>
-                </TableCell>
-                <TableCell className="mono small" dir="ltr">
-                  {b.revision ? (
-                    commitPage(instance.git.repository, b.revision) ? (
-                      <a href={commitPage(instance.git.repository, b.revision)!} target="_blank" rel="noreferrer">
-                        {b.revision.slice(0, 7)}
-                      </a>
+              <RowMenu key={b.file} label={c.actionsFor(dateTime(b.created_at))} items={actionItems(actionsOf(b))}>
+                <TableRow>
+                  <TableCell>
+                    {dateTime(b.created_at)} <span className="faint xsmall">· {ago(b.created_at)}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Tag tone={b.kind === "daily" ? "accent" : undefined}>{KIND_LABEL[b.kind] ?? b.kind}</Tag>
+                  </TableCell>
+                  <TableCell className="mono small" dir="ltr">
+                    {b.revision ? (
+                      commitPage(instance.git.repository, b.revision) ? (
+                        <a href={commitPage(instance.git.repository, b.revision)!} target="_blank" rel="noreferrer">
+                          {b.revision.slice(0, 7)}
+                        </a>
+                      ) : (
+                        b.revision.slice(0, 7)
+                      )
                     ) : (
-                      b.revision.slice(0, 7)
-                    )
-                  ) : (
-                    <span className="faint">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="small">
-                  <span className="backup-comment" title={b.comment ?? undefined}>
-                    <bdi>{b.comment || tb.noComment}</bdi>
-                  </span>
-                </TableCell>
-                <TableCell className="mono small">{bytes(b.size_bytes)}</TableCell>
-                <TableCell className="actions">
-                  {can("backups.manage") && (
-                    <Button asChild variant="ghost" size="sm">
-                      <a href={`/api/v1/backups/${b.file}`} download aria-label={t.download(b.file)}>
-                        <Download />
-                      </a>
-                    </Button>
-                  )}
-                  {can("instances.restore") && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRestoring(b)}>
-                      {t.restore}
-                    </Button>
-                  )}
-                  {odoo && can("instances.restore") && toNew && <RestoreToNewButton onClick={() => setCopying(b)} />}
-                </TableCell>
-              </TableRow>
+                      <span className="faint">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="small">
+                    <span className="backup-comment" title={b.comment ?? undefined}>
+                      <bdi>{b.comment || tb.noComment}</bdi>
+                    </span>
+                  </TableCell>
+                  <TableCell className="mono small">{bytes(b.size_bytes)}</TableCell>
+                  <TableCell className="actions">
+                    <ActionButtons actions={actionsOf(b)} />
+                  </TableCell>
+                </TableRow>
+              </RowMenu>
             ))}
           </TableBody>
         </Table>

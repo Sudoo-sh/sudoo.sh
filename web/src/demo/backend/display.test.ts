@@ -71,6 +71,18 @@ describe("the display settings", () => {
   });
 });
 
+describe("the right-click menu", () => {
+  const menu = async () => ((await call("GET", "/session")).body.data as { context_menu: boolean }).context_menu;
+
+  test("is on until an administrator turns it off", async () => {
+    expect(await menu()).toBe(true);
+    await call("PATCH", "/settings", { panel_context_menu: false });
+    expect(await menu()).toBe(false);
+    await call("PATCH", "/settings", { panel_context_menu: null });
+    expect(await menu()).toBe(true);
+  });
+});
+
 describe("the interface effects", () => {
   const effects = async () => ((await call("GET", "/session")).body.data as { effects: { on: boolean } }).effects;
 

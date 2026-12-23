@@ -10,14 +10,15 @@ import words from "@/i18n/expiry";
 import { extendChoices, expiringSoon, extendedLifetime, stayedStopped, urgency } from "@/lib/expiry";
 import { ago, fullDateTime } from "@/lib/format";
 import { Button } from "./app/basics";
-import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
+import { Menu, MenuItem, MenuLabel, Modal, useToast } from "./app/overlay";
+import { RowMenu, type RowItems } from "./app/row-menu";
 import { useCan } from "./Session";
 import { StageTag } from "./StageTag";
 import { Input } from "./ui/input";
 
 /** Extend by some days: the new lifetime is the one it has plus the days (the panel refuses what the limits do not
  *  allow, and says why). */
-export function Extend({ instance, choices }: { instance: Instance; choices: number[] }) {
+function useExtend(instance: Instance, choices: number[]) {
   const t = useT(words);
   const c = useT(common).common;
   const toast = useToast();
@@ -47,53 +48,68 @@ export function Extend({ instance, choices }: { instance: Instance; choices: num
   // the date the instance would end on: "+N days" counts from its current end date
   const endsOn = (add: number) =>
     instance.expires_at ? fullDateTime(new Date(instance.expires_at).getTime() + add * 86_400_000) : "";
+  const items = () => (
+    <>
+      {choices.map((n) => (
+        <MenuItem key={n} onSelect={() => run(n)}>
+          {t.addDays(n)}
+          {endsOn(n) && <span className="faint small"> · {t.until(endsOn(n))}</span>}
+        </MenuItem>
+      ))}
+      <MenuItem onSelect={() => setCustom(true)}>{t.other}</MenuItem>
+    </>
+  );
+  const dialog = custom && (
+    <Modal
+      title={t.customTitle(instance.name)}
+      description={t.customText}
+      onClose={() => setCustom(false)}
+      footer={
+        <>
+          <Button onClick={() => setCustom(false)}>{c.cancel}</Button>
+          <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => run(days)}>
+            {t.add}
+          </Button>
+        </>
+      }
+    >
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        aria-label={t.days}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && valid && run(days)}
+      />
+      {valid && endsOn(days) && <p className="small muted">{t.until(endsOn(days))}</p>}
+    </Modal>
+  );
+  return { items, dialog, saving: save.isPending };
+}
+
+/** The Extend button with its menu. */
+function ExtendMenu({ instance, items, saving }: { instance: Instance; items: RowItems; saving: boolean }) {
+  const t = useT(words);
+  return (
+    <Menu
+      trigger={() => (
+        <Button size="sm" icon={<CalendarPlus />} loading={saving} aria-label={t.extendLabel(instance.name)}>
+          {t.extend}
+        </Button>
+      )}
+    >
+      {items}
+    </Menu>
+  );
+}
+
+export function Extend({ instance, choices }: { instance: Instance; choices: number[] }) {
+  const { items, dialog, saving } = useExtend(instance, choices);
   return (
     <>
-      <Menu
-        trigger={() => (
-          <Button size="sm" icon={<CalendarPlus />} loading={save.isPending} aria-label={t.extendLabel(instance.name)}>
-            {t.extend}
-          </Button>
-        )}
-      >
-        {() => (
-          <>
-            {choices.map((n) => (
-              <MenuItem key={n} onSelect={() => run(n)}>
-                {t.addDays(n)}
-                {endsOn(n) && <span className="faint small"> · {t.until(endsOn(n))}</span>}
-              </MenuItem>
-            ))}
-            <MenuItem onSelect={() => setCustom(true)}>{t.other}</MenuItem>
-          </>
-        )}
-      </Menu>
-      {custom && (
-        <Modal
-          title={t.customTitle(instance.name)}
-          description={t.customText}
-          onClose={() => setCustom(false)}
-          footer={
-            <>
-              <Button onClick={() => setCustom(false)}>{c.cancel}</Button>
-              <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => run(days)}>
-                {t.add}
-              </Button>
-            </>
-          }
-        >
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            aria-label={t.days}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && valid && run(days)}
-          />
-          {valid && endsOn(days) && <p className="small muted">{t.until(endsOn(days))}</p>}
-        </Modal>
-      )}
+      <ExtendMenu instance={instance} items={items} saving={saving} />
+      {dialog}
     </>
   );
 }
@@ -118,25 +134,49 @@ export function ExpiryRow({ instance, at, choices }: { instance: Instance; at: n
     JSON.stringify([instance.lock ?? null, instance.client_access ?? null]),
   );
   // the same permission the change needs, narrowed by the project's access and the branch's lock
-  const mayExtend = roleCan("instances.operate") && (!allowed || allowed.includes("instances.operate"));
+  const may = (permission: "instances.operate" | "instances.logs") =>
+    roleCan(permission) && (!allowed || allowed.includes(permission));
+  const mayExtend = may("instances.operate");
+  const { items, dialog, saving } = useExtend(instance, choices);
+  const c = useT(common).common;
+  const to = `/i/${instance.name}`;
   const state = urgency(at);
   return (
-    <li className="expiry-row" data-urgency={state}>
-      <div className="expiry-name">
-        <Link to={`/i/${instance.name}`} viewTransition className="truncate">
-          {instance.name}
-        </Link>
-        <span className="sub truncate">
-          {instance.project?.name ?? t.noProject}
-          {instance.git.branch ? ` · ${instance.git.branch}` : ""}
-        </span>
-      </div>
-      <StageTag stage={instance.stage} />
-      <span className="expiry-when" title={fullDateTime(instance.expires_at)}>
-        {state === "over" ? t.passed : t.left(ago(instance.expires_at))}
-      </span>
-      {mayExtend ? <Extend instance={instance} choices={choices} /> : <span />}
-    </li>
+    <>
+      <RowMenu
+        label={c.actionsFor(instance.name)}
+        items={
+          mayExtend
+            ? () => (
+                <>
+                  <MenuLabel>{t.extend}</MenuLabel>
+                  {items()}
+                </>
+              )
+            : undefined
+        }
+        to={to}
+        address={!instance.lock || may("instances.logs") ? instance.url : null}
+      >
+        <li className="expiry-row" data-urgency={state}>
+          <div className="expiry-name">
+            <Link to={to} viewTransition data-row-link className="truncate">
+              {instance.name}
+            </Link>
+            <span className="sub truncate">
+              {instance.project?.name ?? t.noProject}
+              {instance.git.branch ? ` · ${instance.git.branch}` : ""}
+            </span>
+          </div>
+          <StageTag stage={instance.stage} />
+          <span className="expiry-when" title={fullDateTime(instance.expires_at)}>
+            {state === "over" ? t.passed : t.left(ago(instance.expires_at))}
+          </span>
+          {mayExtend ? <ExtendMenu instance={instance} items={items} saving={saving} /> : <span />}
+        </li>
+      </RowMenu>
+      {dialog}
+    </>
   );
 }
 

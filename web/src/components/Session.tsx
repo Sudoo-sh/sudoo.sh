@@ -7,6 +7,7 @@ import { setCsrfToken } from "@/api/client";
 import { useSession } from "@/api/queries";
 import type { Permission, Session } from "@/api/types";
 import { applyEffects } from "@/lib/effects";
+import { applyContextMenu } from "@/lib/row-menu";
 import { applyBrandColor, applyTextSelection } from "@/lib/theme";
 import { LoadFailed, Spinner } from "./app/basics";
 
@@ -29,6 +30,10 @@ export function RequireSession() {
     applyTextSelection(session?.text_selection);
     return () => applyTextSelection(undefined);
   }, [session?.text_selection]);
+  useEffect(() => {
+    applyContextMenu(session?.context_menu);
+    return () => applyContextMenu(undefined);
+  }, [session?.context_menu]);
   // PANEL_EFFECTS: signed out (or an older panel), the effects are on
   const effectsOff = session?.effects?.on === false;
   useEffect(() => {

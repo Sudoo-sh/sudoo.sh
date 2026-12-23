@@ -2226,6 +2226,20 @@
     "description": "Let people select and copy the text of the web app. Off (the default): page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers."
   },
   {
+    "key": "panel_context_menu",
+    "env": "PANEL_CONTEXT_MENU",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A right click on a project, a branch, an instance, a backup or another row with actions opens those actions. Off: the browser's own menu everywhere."
+  },
+  {
     "key": "visual_effects",
     "env": "VISUAL_EFFECTS",
     "value": true,

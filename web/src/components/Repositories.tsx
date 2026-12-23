@@ -11,6 +11,7 @@ import { ConnectRepository, type ConnectRepositoryProps } from "@/components/Con
 import { Button, Callout, Empty, Skeleton } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Menu, MenuItem, MenuSeparator, useToast } from "@/components/app/overlay";
+import { RowMenu } from "@/components/app/row-menu";
 import { useT } from "@/i18n";
 import words from "@/i18n/connect-repository";
 import keyWords from "@/i18n/github";
@@ -83,97 +84,96 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
   const line = (entry: PushRepository) => {
     const key = keys?.find((found) => found.repo === entry.repo);
     const next = nextStep(entry, all);
-    return (
-      <li key={entry.repo}>
-        <div className="stack-xs">
-          <span className="row-wrap">
-            <span className="mono" dir="ltr">
-              {entry.name}
-            </span>
-            <ConnectionStatus status={entry.status} />
-          </span>
-          <Details entry={entry} />
-        </div>
-        <div className="row-wrap">
-          {next && (
-            <Button
-              size="sm"
-              variant={entry.status === "connected" ? "default" : "primary"}
-              icon={next[0] === t.getPushes ? <Zap /> : <Plug />}
-              onClick={() => onOpen({ repository: entry.name, ...next[1] })}
-            >
-              {next[0]}
-            </Button>
-          )}
-          <Menu
-            trigger={() => <Button size="sm" variant="ghost" icon={<Ellipsis />} aria-label={t.more(entry.name)} />}
+    const items = () => (
+      <>
+        {(entry.connected_by !== "public" || entry.set_up) && (
+          <MenuItem onSelect={() => onOpen({ repository: entry.name, change: true })}>
+            <Repeat className="flip-rtl" /> {t.change}
+          </MenuItem>
+        )}
+        {entry.set_up && (
+          <MenuItem onSelect={() => onOpen({ repository: entry.name, renew: true })}>
+            <KeyRound /> {t.newSecret}
+          </MenuItem>
+        )}
+        {key && (
+          <MenuItem
+            onSelect={() =>
+              void navigator.clipboard.writeText(key.public_key).then(() => toast("success", all.code.copied), failed)
+            }
           >
-            {() => (
-              <>
-                {(entry.connected_by !== "public" || entry.set_up) && (
-                  <MenuItem onSelect={() => onOpen({ repository: entry.name, change: true })}>
-                    <Repeat className="flip-rtl" /> {t.change}
-                  </MenuItem>
-                )}
-                {entry.set_up && (
-                  <MenuItem onSelect={() => onOpen({ repository: entry.name, renew: true })}>
-                    <KeyRound /> {t.newSecret}
-                  </MenuItem>
-                )}
-                {key && (
-                  <MenuItem
-                    onSelect={() =>
-                      void navigator.clipboard
-                        .writeText(key.public_key)
-                        .then(() => toast("success", all.code.copied), failed)
-                    }
-                  >
-                    <Copy /> {t.copyKey}
-                  </MenuItem>
-                )}
-                {key && (
-                  <MenuItem asChild>
-                    <a href={key.github_url.replace(/\/new$/, "")} target="_blank" rel="noreferrer">
-                      <ArrowUpRight className="flip-rtl" /> {t.keyPage}
-                    </a>
-                  </MenuItem>
-                )}
-                {(entry.set_up || !key) && (
-                  <MenuItem asChild>
-                    <a href={entry.page_url} target="_blank" rel="noreferrer">
-                      <ArrowUpRight className="flip-rtl" /> {t.hookPage}
-                    </a>
-                  </MenuItem>
-                )}
-                {(entry.setup || entry.set_up || key) && <MenuSeparator />}
-                {entry.setup && (
-                  <MenuItem
-                    onSelect={() => void ask(t.confirmDismiss(entry.name), t.dismiss, stop, entry, t.dismissed)}
-                  >
-                    <X /> {t.dismiss}
-                  </MenuItem>
-                )}
-                {entry.set_up && (
-                  <MenuItem
-                    danger
-                    onSelect={() => void ask(p.confirmRemove(entry.name), p.remove, removePushes, entry, p.removed)}
-                  >
-                    <Zap /> {t.stopPushes}
-                  </MenuItem>
-                )}
-                {key && (
-                  <MenuItem
-                    danger
-                    onSelect={() => void ask(k.confirmDelete(entry.name), t.deleteKey, removeKey, entry, k.deleted)}
-                  >
-                    <Trash2 /> {t.deleteKey}
-                  </MenuItem>
-                )}
-              </>
+            <Copy /> {t.copyKey}
+          </MenuItem>
+        )}
+        {key && (
+          <MenuItem asChild>
+            <a href={key.github_url.replace(/\/new$/, "")} target="_blank" rel="noreferrer">
+              <ArrowUpRight className="flip-rtl" /> {t.keyPage}
+            </a>
+          </MenuItem>
+        )}
+        {(entry.set_up || !key) && (
+          <MenuItem asChild>
+            <a href={entry.page_url} target="_blank" rel="noreferrer">
+              <ArrowUpRight className="flip-rtl" /> {t.hookPage}
+            </a>
+          </MenuItem>
+        )}
+        {(entry.setup || entry.set_up || key) && <MenuSeparator />}
+        {entry.setup && (
+          <MenuItem onSelect={() => void ask(t.confirmDismiss(entry.name), t.dismiss, stop, entry, t.dismissed)}>
+            <X /> {t.dismiss}
+          </MenuItem>
+        )}
+        {entry.set_up && (
+          <MenuItem
+            danger
+            onSelect={() => void ask(p.confirmRemove(entry.name), p.remove, removePushes, entry, p.removed)}
+          >
+            <Zap /> {t.stopPushes}
+          </MenuItem>
+        )}
+        {key && (
+          <MenuItem
+            danger
+            onSelect={() => void ask(k.confirmDelete(entry.name), t.deleteKey, removeKey, entry, k.deleted)}
+          >
+            <Trash2 /> {t.deleteKey}
+          </MenuItem>
+        )}
+      </>
+    );
+    return (
+      <RowMenu key={entry.repo} label={t.more(entry.name)} items={items}>
+        <li>
+          <div className="stack-xs">
+            <span className="row-wrap">
+              <span className="mono" dir="ltr">
+                {entry.name}
+              </span>
+              <ConnectionStatus status={entry.status} />
+            </span>
+            <Details entry={entry} />
+          </div>
+          <div className="row-wrap">
+            {next && (
+              <Button
+                size="sm"
+                variant={entry.status === "connected" ? "default" : "primary"}
+                icon={next[0] === t.getPushes ? <Zap /> : <Plug />}
+                onClick={() => onOpen({ repository: entry.name, ...next[1] })}
+              >
+                {next[0]}
+              </Button>
             )}
-          </Menu>
-        </div>
-      </li>
+            <Menu
+              trigger={() => <Button size="sm" variant="ghost" icon={<Ellipsis />} aria-label={t.more(entry.name)} />}
+            >
+              {items}
+            </Menu>
+          </div>
+        </li>
+      </RowMenu>
     );
   };
 

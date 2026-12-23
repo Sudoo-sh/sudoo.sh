@@ -104,6 +104,8 @@ export interface Session extends Profile {
   brand_color: string;
   /** PANEL_TEXT_SELECTION: false (the default): the page text of the web app cannot be selected, except where copying is needed */
   text_selection: boolean;
+  /** PANEL_CONTEXT_MENU: a right click on a row opens its actions; false: always the browser's own menu */
+  context_menu: boolean;
   /** PANEL_EFFECTS: the web app's extra effects (missing from older panels: on) */
   effects?: { on: boolean };
   /** the visual effect that shows on the panel now (docs/PLUGINS.md section 10), and whether people who never chose

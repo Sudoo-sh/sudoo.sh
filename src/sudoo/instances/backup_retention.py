@@ -1,7 +1,11 @@
 """Local backup retention (Task 103): old backups in BACKUPS_DIR are deleted by a keep policy, never the newest good one.
 
-Off by default (BACKUP_RETENTION): until an admin turns it on, nothing is deleted, as before, and each instance keeps
-only its latest daily backup (backups.create). When on, a job deletes:
+The kept state of an undone update (a manual backup marked as such, undone_state.py) goes after UPDATE_KEEP_UNDONE_DAYS
+(30; 0: only by hand), whether retention is on or off. It stays while it may not be deleted by hand either
+(backup_protection.refusal: the newest backup of its instance).
+
+The rest is off by default (BACKUP_RETENTION): until an admin turns it on, nothing else is deleted, as before, and each
+instance keeps only its latest daily backup (backups.create). When on, a job deletes:
 
     daily                                what the keep policy does not keep (keep()): for each instance, the newest
                                          daily backup of each of the BACKUP_KEEP_DAILY (7) most recent days that have
@@ -39,7 +43,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.state import STATE
-from sudoo.instances import backups, stages, store
+from sudoo.instances import backup_protection, backups, stages, store
 
 DAY = 86400
 _MANUAL_KINDS = ("manual", "deletion")
@@ -107,9 +111,15 @@ def keep(found: Iterable[dict[str, Any]], daily: int, weekly: int, monthly: int)
     return kept
 
 
+def _undone(backup: dict[str, Any]) -> bool:
+    return backup["kind"] == "manual" and backups.undone(backup["file"])
+
+
 def days_for(backup: dict[str, Any]) -> float | None:
     """How many days this backup is kept, or None when retention never deletes it by age (daily backups follow the
     keep policy; the safety copies end with ROLLBACK_HOURS)."""
+    if _undone(backup):
+        return float(settings.update_keep_undone_days) or None
     if backup["kind"] in _MANUAL_KINDS:
         return float(settings.backup_keep_manual_days)
     if backup["kind"] == "before-upgrade" and settings.backup_keep_before_upgrade_days > 0:
@@ -121,12 +131,18 @@ def days_for(backup: dict[str, Any]) -> float | None:
 
 
 def plan(now: float | None = None) -> list[dict[str, Any]]:
-    """The backups retention would delete now, oldest first."""
+    """The backups retention would delete now, oldest first; while it is off, only kept states of undone updates."""
     now = time.time() if now is None else now
     everything = backups.all_backups()
+    protected = backup_protection.newest(everything)
     newest_good: dict[str, str] = {}
     for backup in everything:  # newest first
-        if backup["kind"] in backups.RESTORABLE and backup["instance"] not in newest_good and _good(backup):
+        if (
+            backup["kind"] in backups.RESTORABLE
+            and backup["instance"] not in newest_good
+            and not backups.undone(backup["file"])  # the state of an undone update is no replacement for a good one
+            and _good(backup)
+        ):
             newest_good[backup["instance"]] = backup["file"]
     by_policy: set[str] = set()
     dailies: dict[str, list[dict[str, Any]]] = {}
@@ -137,6 +153,11 @@ def plan(now: float | None = None) -> list[dict[str, Any]]:
         by_policy |= keep(found, **counts(_production(name)))
     doomed = []
     for backup in everything:
+        undone = _undone(backup)
+        if undone and backup_protection.refusal(backup, protected, now):
+            continue
+        if not undone and not settings.backup_retention:
+            continue
         if backup["kind"] == _POLICY_KIND:
             if backup["file"] in by_policy:
                 continue
@@ -146,7 +167,7 @@ def plan(now: float | None = None) -> list[dict[str, Any]]:
                 continue
         if newest_good.get(backup["instance"]) == backup["file"]:
             continue
-        if backup["kind"] == "before-update" and backup["file"] in set(
+        if (undone or backup["kind"] == "before-update") and backup["file"] in set(
             STATE.get(backup["instance"]).get("keep_backups") or ()
         ):
             continue
@@ -155,13 +176,13 @@ def plan(now: float | None = None) -> list[dict[str, Any]]:
 
 
 def run(now: float | None = None) -> list[str]:
-    """Delete what plan() lists, unless retention is off or a job is running; return the deleted file names."""
-    if not settings.backup_retention:
-        return []
+    """Delete what plan() lists, unless a job is running; return the deleted file names."""
     if jobs.any_unfinished() or any(jobs.busy(name) for name in store.names()):
         return []
     deleted: list[str] = []
     for backup in plan(now):
+        if jobs.any_unfinished():  # started meanwhile: it may read the next one
+            break
         path = settings.backups_dir / backup["file"]
         if not path.exists():
             continue

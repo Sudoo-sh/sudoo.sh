@@ -2402,6 +2402,43 @@ class Settings(BaseSettings):
         description="Back up an instance before an update changes its code, and put it back (code, and the database "
         "when it may have changed) when the update fails.",
     )
+    update_stop_before_backup: bool = Field(
+        True,
+        description="When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it "
+        "(off). The same for a change of an instance's products, and for a production branch switch without the "
+        "maintenance page. Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and "
+        "the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. "
+        "Updates without an upgrade do not stop for it.",
+    )
+    update_keep_undone_state: bool = Field(
+        True,
+        description="When a change is undone after Odoo ran on the new version and the backup from before it is put back, "
+        "first keep what the instance holds in a backup of its own: what was written after the change is in "
+        "it. For updates that upgrade modules, production branch switches and changes of products. The "
+        "instance is also away while that backup is taken. Too little free disk or a failed backup: a "
+        "warning, and the change is undone without it. Off: what was written after the change is lost.",
+    )
+    update_keep_undone_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="Days such a backup is kept, also while the keep policy is off; the newest backup of an instance "
+        "stays longer. Copies in a backup storage follow that storage's own days. 0: until someone deletes it.",
+    )
+    update_backup_retry_times: int = Field(
+        3,
+        ge=0,
+        le=100,
+        description="Times an automatic update is tried again after its backup failed; each try stops Odoo for a "
+        "moment. After the last one the update waits for a newer commit or a person. 0: it is not tried again.",
+    )
+    update_backup_retry_minutes: int = Field(
+        15,
+        ge=1,
+        le=1440,
+        description="Minutes before an automatic update whose backup failed is tried again; each pause is twice the one "
+        "before, at most a day.",
+    )
     seamless_updates_production: Literal["seamless", "restart"] = Field(
         "seamless",
         description="How a code-only update of a production instance (Docker) is applied: seamless (the new code "
@@ -5933,6 +5970,11 @@ EDITABLE = (
     "timezone",
     "rollback_hours",
     "safe_updates",
+    "update_stop_before_backup",
+    "update_keep_undone_state",
+    "update_keep_undone_days",
+    "update_backup_retry_times",
+    "update_backup_retry_minutes",
     "seamless_updates_production",
     "seamless_updates_staging",
     "seamless_updates_development",

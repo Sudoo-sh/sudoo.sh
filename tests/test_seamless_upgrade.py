@@ -6,6 +6,7 @@ world); Docker never runs: the rehearsal, the snapshot, the upgrade and the chec
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,7 +16,7 @@ from sudoo.config import live, settings
 from sudoo.core import audit, jobs
 from sudoo.core.state import STATE
 from sudoo.engines.docker import DockerEngine
-from sudoo.instances import operations, seamless, seamless_upgrade, store
+from sudoo.instances import backups, disk_use, operations, restore_preview, seamless, seamless_upgrade, store
 
 VIEW = ("shop/views/view.xml", "<odoo/>")  # a change that needs a module upgrade
 
@@ -209,6 +210,39 @@ def test_a_failed_live_upgrade_puts_the_snapshot_and_the_code_back(upgrade: Worl
     assert audit.latest(1)[0]["event"] == "upgrade failed, put back"
 
 
+@pytest.mark.parametrize("fails", ["start", "upgrade"])
+def test_what_the_new_version_wrote_is_kept_when_it_does_not_answer(
+    upgrade: World, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    before = _head(upgrade.addons)
+    new = upgrade.push(*VIEW)
+    kept: list[tuple[str, str, str]] = []
+
+    def create(job: jobs.Job, name: str, kind: str, comment: str = "", undone: bool = False) -> list[Path]:
+        assert undone
+        kept.append((kind, comment, _head(upgrade.addons)))
+        return [Path("kept.zip")]
+
+    def serving(job: jobs.Job, name: str) -> None:
+        raise jobs.JobError("the new version does not answer")
+
+    monkeypatch.setattr(backups, "create", create)
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": 1})
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 100)
+    if fails == "start":
+        monkeypatch.setattr(seamless_upgrade, "check_serving", serving)
+    else:
+        upgrade.upgrade_fails = True  # type: ignore[attr-defined]
+    with pytest.raises(jobs.JobError) as failed:
+        seamless.attempt(_job(), NAME)
+    assert _head(upgrade.addons) == before and ("restore snapshot", "fast") in upgrade.done
+    if fails == "start":  # scheduled actions ran, although visitors were held
+        assert kept == [("manual", f"After the update to {new[:7]}, before it was undone", new)]
+        assert "Records written after the update are in the backup kept.zip, kept until 20" in str(failed.value)
+    else:
+        assert kept == [] and "Records" not in str(failed.value)
+
+
 def test_restart_upgrade_mode_falls_back_to_the_usual_update(upgrade: World) -> None:
     live.change({"seamless_upgrade_mode_staging": "restart"})
     upgrade.push(*VIEW)
@@ -326,10 +360,6 @@ def test_the_snapshot_and_the_rehearsal_copy_commands(
 def test_without_the_fast_snapshot_the_usual_backup_is_taken(
     world: World, monkeypatch: pytest.MonkeyPatch  # noqa: F811 - the imported fixture
 ) -> None:
-    from pathlib import Path
-
-    from sudoo.instances import backups
-
     live.change({"seamless_fast_snapshot": "off"})
     monkeypatch.setattr(backups, "create", lambda job, name, kind: [Path(f"{name}__seam__1__{kind}.zip")])
     found = seamless_upgrade.take_snapshot(_job(), NAME)

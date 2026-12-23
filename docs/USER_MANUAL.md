@@ -383,12 +383,12 @@ instance when the project starts one for new branches.
 
 **Use this branch for production.** When you move a branch into production, the dialog shows two ways side by side:
 **Move this branch's own instance** (its instances become production) and **Use this branch for production**: the
-production instance keeps its database, its files and its address and takes this branch's code. It takes a backup
-first (nothing happens if that fails), shows the maintenance page meanwhile, upgrades the modules that changed, starts
-Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes back, and the
-backup too when the database changed: a database change is undone only by that backup, which loses what was written
-in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the default branch
-on GitHub too (the dialog lists the steps); the panel does not change it.
+production instance keeps its database, its files and its address and takes this branch's code. It shows the
+maintenance page, takes a backup (if that fails, Odoo starts again and nothing changes), upgrades the modules that
+changed, starts Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes
+back, and the backup too when the database changed: a database change is undone only by that backup, which loses what
+was written in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the
+default branch on GitHub too (the dialog lists the steps); the panel does not change it.
 
 The menu (**…**) next to the branch's name has its actions:
 
@@ -992,8 +992,8 @@ kind and size, and says that the database and its files go back to how they were
 replaced. Type the instance's name (and `production` as well on a production instance) and click **Restore** to
 confirm; your administrator decides which actions ask for the name (`CONFIRM_BY_TYPING`). The job:
 
-1. saves the current state as a **Before a restore** backup, so the restore can be undone,
-2. stops Odoo,
+1. stops Odoo, so that nothing is written after the next step and lost,
+2. saves the current state as a **Before a restore** backup, so the restore can be undone,
 3. replaces the database and the files with those of the backup, and sets the instance's current link in the
    database again,
 4. starts Odoo.
@@ -1439,11 +1439,16 @@ module upgrade fails, or Odoo does not come back after the restart), the panel p
 previous code, the database from that backup when the upgrade may have changed it, and Odoo started again. The job
 fails with a sentence like "The update to 9b1e0c4 failed at upgrading modules; the instance was put back to
 4f2a9c1." and the reason, and the instance's page shows it until an update works. Fix the code and push again, or
-click **Get latest code** to try the same commit again; automatic updates do not retry it on their own. If putting
+click **Get latest code** to try the same commit again; automatic updates do not retry it on their own,
+except when only the download or the backup failed: the message then says when. If putting
 the instance back fails too, the message says so and names the backup to restore (Overview tab, **Restore**). A
 paused instance stays paused and is backed up only when modules are upgraded. Your administrator can switch this
 off (`SAFE_UPDATES`) for instances that are not in production; **production instances are always backed up first and put
 back when an update fails**, whatever `SAFE_UPDATES` says.
+When Odoo already ran on the new version, someone may have written in it before the update was undone. The panel then
+first keeps that state in a backup of its own, and the message names it: "Records written after the update are in the
+backup ..., kept until 2027-01-22". They do not come back by themselves, and **Restore the latest** never chooses that
+backup. It is deleted after 30 days, unless your administrator chose another number: download it to keep it longer.
 
 **Upgrade modules.** A new field, view or data file needs the module to be upgraded in Odoo. This happens after an
 update when **Upgrade changed modules** is on. Otherwise use **Upgrade modules** in the menu, with the technical

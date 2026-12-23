@@ -407,7 +407,7 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 | `POST /projects/<id>/merge-review/pull-request` | `instances.update` in `target`; production also `projects.manage`, `"confirm_production"` and "Confirm it's you" | `{"source", "target", "title"?, "body"?}` | 201, `{"number", "url"}`: the pull request opened on GitHub (`BRANCH_MERGE_PR_BY_PANEL`; the App's Pull requests: write, re-read first). 409 when off, without the permission (`state`), or one is open already |
 | `POST /projects/<id>/merge-review/merge` | as above | `{"source", "target", "head_sha" (the reviewed commit), "confirm_production"?}` | 200, `{"merged", "sha", "message"}` (`BRANCH_MERGE_BY_PANEL`; the App's Contents: write, re-read first). 409 into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`, when the source moved since the review (`moved`), on a conflict or a branch protection refusal |
 | `GET /projects/<id>/branches/<branch>/production-switch` | `instances.view` | | 200, "Use this branch for production": `available`, `reason` (`off`, `production_already`, `no_production`, `same_branch`, `busy`), `reason_text`, `may`, `production` (`branch`, `instance`, `address`), `checklist`, `maintenance`, `warning`, `default_branch` (`url`, `steps`) |
-| `POST /projects/<id>/branches/<branch>/production-switch` | `projects.manage` in the branch and production's branch, `instances.update` on production, "Confirm it's you" | `{"confirm" (the project's name), "confirm_production": true, "promote_anyway"?}` | **202**, the job on the production instance: backup first, maintenance (`BRANCH_PRODUCTION_SWITCH_MAINTENANCE`), the branch's code, upgrade, start; a failure puts the earlier code (and the backup when the database changed) back. 409 when not available, red checklist items, or production limits |
+| `POST /projects/<id>/branches/<branch>/production-switch` | `projects.manage` in the branch and production's branch, `instances.update` on production, "Confirm it's you" | `{"confirm" (the project's name), "confirm_production": true, "promote_anyway"?}` | **202**, the job on the production instance: maintenance (`BRANCH_PRODUCTION_SWITCH_MAINTENANCE`), a backup, the branch's code, upgrade, start; a failure puts the earlier code (and the backup when the database changed) back. 409 when not available, red checklist items, or production limits |
 | `GET /projects/<id>/address` | `instances.view` | | 200, the production address: `supported`, `reason` (`off`, `exposure`, `no_production`), `may`, `instance`, `address`, `label`, `suggested`, `domain`, `redirect_days`, `risks` |
 | `POST /projects/<id>/address/check` | `projects.manage` in production's branch | `{"label"}` | 200, `{"ok", "url", "checks": [{"key" (`name`, `dns`, `routing`, `certificate`), "status", "text"}]}`; nothing saved |
 | `PUT /projects/<id>/address` | as above, `"confirm_production"` and "Confirm it's you" | `{"label", "confirm_production": true}` | 200, `{"address", "old_address", "redirect_until", "job"}` (the job updates `web.base.url`); 409 with `checks` when a check fails |
@@ -1489,8 +1489,13 @@ every submodule, the `before-update` backup when an upgrade ran or started, then
 ends `failed` and its `error` reads "The update to `<sha>` failed at `<step>`; the instance was put back to
 `<previous sha>`." followed by the explanation of the failure, when there is one; `update_failure` of the instance
 shows the same, and the audit log has an entry. An automatic update does not try a commit whose update was put back
-again; `update` does. With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
-production instance, which is always updated this way.
+again; `update` does. Two failures say nothing about the code and are tried again, which `error` says with the time: a
+download that failed (Odoo is not restarted then), and a backup that failed (`UPDATE_BACKUP_RETRY_TIMES`,
+`UPDATE_BACKUP_RETRY_MINUTES`). With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
+production instance, which is always updated this way. With `UPDATE_STOP_BEFORE_BACKUP` on (the default), an update that upgrades modules
+stops Odoo first and then takes the backup, after the pull. When Odoo had started on the new version before the update was
+put back, `UPDATE_KEEP_UNDONE_STATE` (on by default) first saves what the instance holds as a `manual` backup, and
+`error` goes on with "Records written after the update are in the backup `<file>`, kept until <date>. They do not come back by themselves."
 
 Seamless updates. On the Docker engine, an `update` whose changes need no module upgrade, of a running instance whose
 mode is `seamless` (`SEAMLESS_UPDATES_PRODUCTION`, `_STAGING`, `_DEVELOPMENT`, or the branch's build option

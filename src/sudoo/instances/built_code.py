@@ -29,7 +29,17 @@ from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
 from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import NewCode, Step
-from sudoo.instances import backups, integrity, log_lines, monitor, public_link, sleeping, stages, store
+from sudoo.instances import (
+    backups,
+    integrity,
+    log_lines,
+    monitor,
+    public_link,
+    sleeping,
+    stages,
+    store,
+    undone_state,
+)
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
 COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
@@ -369,7 +379,7 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
     env, title = store.read_env(name), framework.name_of(store.read_env(name))
     before = {key: env.get(key, "") for key in (framework.built_image, *new.values)}
     saved: list[Path] = []
-    stage, touched = "backing up the data", False
+    stage, touched, started = "backing up the data", False, False
     try:
         if safe:
             job.step("Backing up the data before the update")
@@ -385,13 +395,14 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
             _run(job, name, service, step, settings.job_command_max_hours * 3600)
         stage = f"starting {title}"
         job.step(f"Starting {title}")
+        started = True
         start(job, name, strict=safe)
     except Exception as error:
         if safe and not saved and migrate:
             _as_it_was(job, name)
         if not safe or not saved:
             raise  # nothing was changed yet, or there is nothing to put back
-        _put_back(job, name, before, saved if touched else [], saved, new.target, stage, error)
+        _put_back(job, name, before, saved if touched else [], saved, new.target, stage, error, started)
 
 
 def _use(job: Job, name: str, values: dict[str, str]) -> None:
@@ -409,10 +420,16 @@ def _put_back(
     target: str,
     stage: str,
     error: Exception,
+    started: bool,
 ) -> None:
-    """The image from before, the backup when the data may have changed, and the instance started. Always raises."""
+    """The image from before, the backup when the data may have changed, and the instance started. What was written
+    since it `started` on the new code is kept first, in a backup of its own (undone_state.py). Always raises."""
     job.mark_failure()
     job.write(f"\nThe update failed ({error}); putting the instance back.\n")
+    written = ""
+    if restore and started:  # on the new code still, which its data is of
+        undone_state.stop(job, name)  # when that fails, _load stops it again before the restore
+        written = undone_state.keep(job, name, restore, "update")
     job.step("Putting the instance back")
     problem = ""
     try:
@@ -433,6 +450,7 @@ def _put_back(
         STATE.update(name, keep_backups=kept + [file for file in files if file not in kept])
     else:
         message = f"The update failed at {stage}; the instance was put back to the code it had."
+    message += written
     STATE.update(
         name,
         update_failed={
@@ -506,7 +524,10 @@ def _sweep(job: Job) -> None:
 def restore(job: Job, name: str, file_name: str | None) -> None:
     """Put a backup of this instance back, the latest or `file_name`; what is there now is backed up first."""
     own = backups.own_backups(name)
-    wanted = [b for b in own if (b["file"] == file_name if file_name else b["kind"] in backups.RESTORABLE)]
+    if file_name:
+        wanted = [b for b in own if b["file"] == file_name]
+    else:  # never the kept state of an update that was undone: only someone who chooses it
+        wanted = [b for b in own if b["kind"] in backups.RESTORABLE and not backups.undone(b["file"])]
     if not wanted and file_name and any(b["file"] == file_name for b in backups.all_backups()):
         raise JobError(
             "this backup is of another instance, and is not restored here",

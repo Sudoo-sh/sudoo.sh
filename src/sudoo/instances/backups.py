@@ -11,7 +11,8 @@ database manager produces and accepts under "Restore":
 
 Kinds (files of earlier versions have no kind and count as "manual"):
 
-    manual          "Back up now"; kept until deleted by hand
+    manual          "Back up now", and the state of an update that was undone (undone_state.py), which goes after
+                    UPDATE_KEEP_UNDONE_DAYS (backup_retention.py); the others are kept until deleted by hand
     daily           once a day (DAILY_BACKUP_TIME in TIMEZONE) for each instance used since its last daily backup;
                     each instance keeps only its latest one (while BACKUP_RETENTION is on: those its keep policy
                     keeps, backup_retention.py), and they go when the instance is deleted
@@ -114,9 +115,12 @@ COMMENT_MAX = 200
 """Longest comment a manual backup keeps."""
 
 
-def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list[Path]:
+def create(
+    job: Job, name: str, kind: str = "manual", comment: str = "", revision: str | None = None, undone: bool = False
+) -> list[Path]:  # fmt: skip
     """Back up every database of instance `name`; return the paths of the backup files. `comment`: kept in the
-    manifest (manual backups)."""
+    manifest (manual backups). `revision`: the commit the data belongs to, when the code changed already (else the
+    one the code is at). `undone`: the state is about to be undone (instances/undone_state.py; undone())."""
     settings.backups_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     env = store.read_env(name)
     framework = frameworks.of(name)
@@ -130,8 +134,9 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         # whose backup it is once the instance is gone: its project's and branch's access keep applying to it
         "project": env.get("PROJECT", ""),
         "branch": env.get("GIT_BRANCH", "") if env.get("PROJECT") else "",
-        "revision": _revision(name),
+        "revision": _revision(name) if revision is None else revision,
         "comment": comment.strip()[:COMMENT_MAX],
+        "undone": "yes" if undone else "",
     }
     if framework.built_image:
         from sudoo.instances import built_code  # late: it uses this module
@@ -265,6 +270,7 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
                         "branch": facts.get("branch", ""),
                         **({"revision": facts["revision"]} if facts.get("revision") else {}),
                         **({"comment": facts["comment"]} if facts.get("comment") else {}),
+                        **({"undone": facts["undone"]} if facts.get("undone") else {}),
                         **({"modules": modules} if modules else {}),
                     },
                     indent=2,
@@ -365,9 +371,13 @@ def own_backups(name: str, kinds: tuple[str, ...] = KINDS) -> list[dict[str, Any
 
 
 def latest(name: str) -> dict[str, Any] | None:
-    """The newest backup that "Restore the latest backup" would put back, or None: one of the instance's own."""
+    """The newest backup that "Restore the latest backup" would put back, or None: one of the instance's own, never
+    the kept state of an update that was undone."""
     databases = odoo.databases(name)  # none: the framework has one of its own, in every backup
-    return next((b for b in own_backups(name, RESTORABLE) if not databases or b["db"] in databases), None)
+    return next(
+        (b for b in own_backups(name, RESTORABLE) if (not databases or b["db"] in databases) and not undone(b["file"])),
+        None,
+    )
 
 
 def remove_daily(name: str) -> None:
@@ -409,6 +419,12 @@ def instance_id(file_name: str) -> str | None:
     return _manifest(file_name).get("instance_id")
 
 
+def undone(file_name: str) -> bool:
+    """Whether the backup is the kept state of an update that was undone (instances/undone_state.py). Its database may
+    be upgraded for code the instance does not have, so it is restored only when someone chooses it."""
+    return _manifest(file_name).get("undone") == "yes"
+
+
 def scope(file_name: str) -> tuple[str, str] | None:
     """(project id, branch) of the instance the backup was taken from ("" and "" outside every project), recorded in
     its manifest; None for backups taken before they were recorded."""
@@ -421,7 +437,18 @@ def _manifest(file_name: str) -> dict[str, str | None]:
     path = path_of(file_name)
     if path is None:
         return dict.fromkeys(
-            ("version", "series", "edition", "instance_id", "project", "branch", "revision", "comment", "framework")
+            (
+                "version",
+                "series",
+                "edition",
+                "instance_id",
+                "project",
+                "branch",
+                "revision",
+                "comment",
+                "framework",
+                "undone",
+            )
         )
     key = (path.name, path.stat().st_mtime)
     if key not in _DETAILS:
@@ -445,6 +472,7 @@ def _manifest(file_name: str) -> dict[str, str | None]:
             "revision": _short_text(manifest.get("revision"), 64),
             "comment": _short_text(manifest.get("comment"), COMMENT_MAX),
             "framework": _short_text(manifest.get("framework"), 40),
+            "undone": _short_text(manifest.get("undone"), 3),
         }
     return _DETAILS[key]
 

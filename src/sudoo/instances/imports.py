@@ -20,10 +20,10 @@ than UNPACKED_RATIO times IMPORT_MAX_GB. The Odoo version of the dump (manifest.
 module recorded in the dump itself, version_in_sql) must be of the instance's major version: a database of another
 version is refused, with what to do instead (an upgrade).
 
-The import (import_database, a job) then works like a restore: the instance's current state is backed up first
-(before-restore: Rollback is offered for ROLLBACK_HOURS), Odoo stops, the database and the filestore are replaced,
-the copy is neutralised unless the person said otherwise (no e-mail, no scheduled actions, no payments: the default
-outside production), and Odoo starts with the instance's public address. Users keep their own passwords from the
+The import (import_database, a job) then works like a restore: Odoo stops, the instance's current state is backed up
+(before-restore: Rollback is offered for ROLLBACK_HOURS; when it fails, Odoo starts again), the database and the
+filestore are replaced, the copy is neutralised unless the person said otherwise (no e-mail, no scheduled actions, no
+payments: the default outside production), and Odoo starts with the instance's public address. Users keep their own passwords from the
 dump; none is changed (Connect as signs in as any of them, connect_as.py).
 """
 
@@ -380,12 +380,9 @@ def import_database(job: Job, name: str, upload_id: str, user: str, neutralize: 
         except ImportProblem as problem:
             raise JobError(str(problem)) from problem
         job.note(f"The dump is of Odoo {backups.series(found) or found}.")
-        job.step("Saving the current state first")
-        saved = backups.create(job, name, "before-restore")
+        saved = operations._stop_and_save(job, name, "before-restore")
         job.note(f"The state before the import is kept for {settings.rollback_hours:g} hours as "
                  f"{', '.join(p.name for p in saved)}")  # fmt: skip
-        job.step("Stopping Odoo")
-        job.run(store.compose(name, "stop", "odoo"), timeout=300)
         job.step(f"Importing {meta['file_name']}")
         _load(job, name, db, meta)
         if neutralize:

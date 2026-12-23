@@ -1126,8 +1126,8 @@ function seedBackups() {
     "Restore a backup",
     "restore",
     [
-      "Saving the current state first",
       "Stopping Odoo",
+      "Saving the current state first",
       `Restoring the backup of ${new Date(OPENED - 5 * HOUR).toUTCString().slice(5, 22)} from zahra-clinic-main`,
       "Neutralising the copied data",
       "Setting the admin password",

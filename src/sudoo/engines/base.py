@@ -138,6 +138,11 @@ class Engine(ABC):
         `recreate`: replace what runs with an older definition (else keep it running as it is); `ready`: come back once
         each of them says it is ready, for services that have such a check."""
 
+    def last_words(self, name: str, lines: int) -> dict[str, str]:
+        """The last `lines` lines of each service that ended with an error or does not answer, by its name: why a
+        start failed. {}: this engine cannot say."""
+        return {}
+
     @abstractmethod
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:
         """Stop `services` (all when none), keeping their data. Unchecked: a failure is only logged."""

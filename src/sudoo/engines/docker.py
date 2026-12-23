@@ -7,6 +7,7 @@ instances/integrity.py), `docker exec` and `docker cp` in its containers, `docke
 
 from __future__ import annotations
 
+import subprocess
 from typing import TYPE_CHECKING, Any
 
 from sudoo.core.shell import capture
@@ -68,6 +69,12 @@ class DockerTerminal:
         await docker_exec.hang_up(target, session_id, user)
 
 
+_STATE = (
+    '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.State.Status}} {{.State.ExitCode}} '
+    "{{if .State.Health}}{{.State.Health.Status}}{{end}}"
+)
+
+
 class DockerEngine(Engine):
     kind = "docker"
     supports_seamless = True
@@ -110,6 +117,23 @@ class DockerEngine(Engine):
         flags = ["-d", *(() if recreate else ("--no-recreate",)), *(("--remove-orphans",) if orphans else ())]
         flags += ["--wait"] if ready else []
         job.run(_compose(name, "up", *flags, *services), timeout=timeout)
+
+    def last_words(self, name: str, lines: int) -> dict[str, str]:
+        from sudoo.instances import store
+
+        label = f"label=com.docker.compose.project={store.project(name)}"
+        containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
+        states = capture(["docker", "inspect", "--format", _STATE, *containers]) if containers else ""
+        found = {}
+        for service, container, status, code, *health in map(str.split, states.splitlines()):
+            ended = status in ("exited", "dead") and code != "0"
+            if ended or status == "restarting" or health == ["unhealthy"]:
+                said = subprocess.run(  # what a program writes when it fails is on both outputs
+                    ["docker", "logs", "--tail", str(lines), container],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=30,
+                )  # fmt: skip
+                found[service] = said.stdout
+        return found
 
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:
         command = _compose(name, "stop", *services)

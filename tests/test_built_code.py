@@ -491,3 +491,27 @@ def test_a_failed_creation_leaves_nothing(world: World, built: BuiltSample) -> N
 def test_a_creation_from_a_backup_says_it_cannot_yet(world: World, built: BuiltSample) -> None:
     with pytest.raises(JobError, match="cannot start from a backup yet"):
         operations.create(world.job(OTHER), plan(from_backup="x.zip"))
+
+
+def test_the_job_keeps_the_last_lines_of_a_service_that_failed(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fails(job: Job, name: str, *services: str, **options: Any) -> None:
+        raise JobError("command failed: up")
+
+    monkeypatch.setattr(world.engine, "up", fails)
+    monkeypatch.setattr(
+        world.engine, "last_words", lambda name, lines: {"web": "GET /x?token=abc123\nno memory left"}, raising=False
+    )
+    job = world.job()
+    with pytest.raises(JobError, match="command failed: up"):
+        operations.restart(job, NAME)
+    log = "".join(job.log)
+    assert "The last lines of web:" in log and "no memory left" in log and "abc123" not in log
+
+    def broken(name: str, lines: int) -> dict[str, str]:
+        raise OSError("gone")
+
+    monkeypatch.setattr(world.engine, "last_words", broken, raising=False)
+    with pytest.raises(JobError, match="command failed: up"):
+        operations.restart(world.job(), NAME)

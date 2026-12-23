@@ -25,7 +25,7 @@ from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
 from sudoo.frameworks.update import NewCode, Step
-from sudoo.instances import backups, integrity, monitor, public_link, sleeping, stages, store
+from sudoo.instances import backups, integrity, log_lines, monitor, public_link, sleeping, stages, store
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
 READY_SECONDS = 300.0
@@ -84,7 +84,7 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     engine.apply(job, name)
 
     job.step("Starting the database")
-    engine.up(job, name, *install.start, timeout=900, ready=True)
+    _up(job, name, *install.start, timeout=900, ready=True)
     job.step(f"Installing {title}")
     for service, step in install.steps:
         _run_once(job, name, service, step, settings.job_command_max_hours * 3600)
@@ -106,11 +106,27 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
 # ------------------------------------------------------------------ running
 
 
+def _up(job: Job, name: str, *services: str, **options: Any) -> None:
+    """Start services. When that fails, the log of the job gets the last lines of those that failed: the engine only
+    says which one ended, and their output goes with them when they are made anew."""
+    engine = engines.of(name)
+    try:
+        engine.up(job, name, *services, **options)
+    except JobError:
+        try:
+            said = engine.last_words(name, max(settings.failure_log_lines, 1))
+        except Exception as error:  # noqa: BLE001 - what failed first is what people need to read
+            said = {"the services": f"could not be read: {error!r}"}
+        for service, text in said.items():
+            job.write(f"\nThe last lines of {service}:\n{log_lines.hide(text).strip()}\n")
+        raise
+
+
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
     engines.of(name).apply(job, name)
     exposure.ensure(name)
-    engines.of(name).up(job, name, timeout=900, orphans=True)
+    _up(job, name, timeout=900, orphans=True)
     if not sleeping.at_work(job, name):
         STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
         STATE.record_visit(name)
@@ -136,7 +152,7 @@ def wait(job: Job, name: str, strict: bool = False) -> None:
 def _only(job: Job, name: str, service: str) -> None:
     """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
     engines.of(name).stop(job, name, timeout=900)
-    engines.of(name).up(job, name, service, timeout=900)
+    _up(job, name, service, timeout=900)
 
 
 def _last_state(job: Job, name: str, kind: str) -> list[Path]:
@@ -164,7 +180,7 @@ def _as_it_was(job: Job, name: str) -> None:
             monitor.mark_stopped(name)
             return
         job.step(f"Starting {frameworks.title_of(name)}")
-        engines.of(name).up(job, name, timeout=900, orphans=True)
+        _up(job, name, timeout=900, orphans=True)
         wait(job, name)
     except Exception as error:  # noqa: BLE001 - said in the log
         job.write(f"The instance could not be started again: {error}\n")
@@ -175,7 +191,7 @@ def set_admin_password(job: Job, name: str, password: str) -> None:
     asleep = any(STATE.get(name).get(mark) for mark in sleeping.MARKS)
     service, step = frameworks.of(name).admin_password(password)
     with sleeping.after_work(job, name, asleep):
-        engines.of(name).up(job, name, service, timeout=900, recreate=False)
+        _up(job, name, service, timeout=900, recreate=False)
         _run(job, name, service, step, 600)
 
 
@@ -351,7 +367,7 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     framework, engine = frameworks.of(name), engines.of(name)
     plan = framework.backup(name, stamp)
     target = settings.backups_dir / f"{name}__{DATABASE}__{stamp}__{kind}.zip"
-    engine.up(job, name, plan.service, timeout=900, recreate=False)
+    _up(job, name, plan.service, timeout=900, recreate=False)
     about = {
         **{key: value for key, value in facts.items() if value or key in ("project", "branch")},
         "framework": framework.manifest.id, "instance": name, "created_by": "Sudoo",

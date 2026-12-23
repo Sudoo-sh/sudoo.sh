@@ -29,6 +29,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Kubernetes (beta): an update that upgrades modules used the old code for the upgrade.** The new code reached the
+  cluster only when Odoo started, after the upgrade, so new fields and views were missing in the database although the
+  update said it worked. Modules of a product or a repository connected later were not installed. Now the code and
+  `odoo.conf` are in the cluster before Odoo runs, and when they cannot be copied, nothing runs. Only instances on
+  Kubernetes are affected, in every version since 3.4.0; Docker is not. **What to do:** on each Kubernetes instance whose
+  updates changed modules, choose **Upgrade modules** with their names, or `all`. Install the missing modules of a
+  product or repository from Apps.
 - **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
 - **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
   picked. It was always the newest version, whatever the branch.

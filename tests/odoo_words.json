@@ -51,7 +51,7 @@
   "sudoo/instances/naming.py": 7,
   "sudoo/instances/odoo_updates.py": 65,
   "sudoo/instances/open_odoo.py": 19,
-  "sudoo/instances/operations.py": 125,
+  "sudoo/instances/operations.py": 122,
   "sudoo/instances/planning.py": 3,
   "sudoo/instances/profiler.py": 30,
   "sudoo/instances/python_requirements.py": 41,

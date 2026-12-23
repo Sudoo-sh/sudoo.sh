@@ -17,8 +17,8 @@ from tests.sample_framework import SampleFramework, sample
 from sudoo import frameworks
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import compose
-from sudoo.frameworks.base import Mount, ServiceSet
-from sudoo.instances import integrity, store
+from sudoo.frameworks.base import Mount, Service, ServiceRules, ServiceSet
+from sudoo.instances import built_code, integrity, operations, store
 
 NAME = "plainweb"
 RECORD = Path(__file__).parent / "golden" / "engines" / "record.json"  # written by the release before frameworks
@@ -158,6 +158,54 @@ def test_an_image_built_here_is_neither_downloaded_nor_replaced(monkeypatch: pyt
     monkeypatch.setattr(integrity, "_image", lambda reference: None)
     with pytest.raises(JobError, match="not on this server"):
         integrity.pin_images(job, NAME, pull=False)
+
+
+class ThreeServices(SampleFramework):
+    """`web` talks to `app`, which keeps its data in `db`; `side` talks to nobody."""
+
+    order = {"db": (), "app": ("db",), "web": ("app",), "side": ()}
+
+    @property
+    def rules(self) -> tuple[ServiceRules, ...]:
+        published = super().rules[0]
+        return tuple(dataclasses.replace(published, name=name, published=name == "web") for name in self.order)
+
+    def services(self, name: str, values: Any) -> ServiceSet:
+        web = super().services(name, values)
+        others = (Service(n, web.services[0].image, ("default",), after=a) for n, a in self.order.items() if n != "web")
+        return ServiceSet((*others, dataclasses.replace(web.services[0], after=self.order["web"])), web.networks)
+
+
+@pytest.mark.parametrize(
+    ("built", "changed", "again"),
+    [
+        ("", "app", ["app"]),
+        ("SAMPLE_IMAGE_REF", "app", ["app", "web"]),  # web would keep the address app had
+        ("SAMPLE_IMAGE_REF", "db", ["app", "db", "web"]),
+        ("SAMPLE_IMAGE_REF", "side", ["side"]),
+        ("SAMPLE_IMAGE_REF", "files", ["app", "db", "side", "web"]),
+    ],
+)
+def test_a_repair_recreates_what_changed(
+    monkeypatch: pytest.MonkeyPatch, built: str, changed: str, again: list[str]
+) -> None:
+    framework = ThreeServices(sample().settings)
+    monkeypatch.setitem(frameworks._REGISTRY._made, "sample", framework)
+    _apply()
+    monkeypatch.setattr(ThreeServices, "built_image", built)
+    found = [[integrity.Finding(changed, f"{changed} differs")], []]
+    commands: list[list[str]] = []
+    did: list[str] = []
+    monkeypatch.setattr(integrity, "findings", lambda name: found.pop(0))
+    monkeypatch.setattr(integrity, "stop_strangers", lambda job, name: [])
+    monkeypatch.setattr(Job, "run", lambda self, command, **more: commands.append(command))
+    monkeypatch.setattr(operations.backups, "create", lambda *args: did.append("backup") or [])
+    monkeypatch.setattr(operations, "_wait_until_ready", lambda job, name: did.append("wait"))
+    monkeypatch.setattr(built_code, "wait", lambda job, name: did.append("wait built"))
+    operations.repair(Job(NAME, "Test", "test", "tests"), NAME)
+    [command] = commands
+    assert command[command.index("--remove-orphans") + 1 :] == again
+    assert did == (["backup"] if changed == "db" else []) + ["wait built" if built else "wait"]
 
 
 def test_without_a_record_the_instance_s_own_containers_are_no_strangers(monkeypatch: pytest.MonkeyPatch) -> None:

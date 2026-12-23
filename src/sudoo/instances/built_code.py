@@ -37,13 +37,18 @@ def _secrets_folder() -> Path:
 
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
-    framework = frameworks.of(name)
     engines.of(name).apply(job, name)
     exposure.ensure(name)
     engines.of(name).up(job, name, timeout=900, orphans=True)
     if not sleeping.at_work(job, name):
         STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
         STATE.record_visit(name)
+    wait(job, name, strict)
+
+
+def wait(job: Job, name: str, strict: bool = False) -> None:
+    """Wait until the instance answers; when it does not in time: a warning, or with `strict` a failed step."""
+    framework = frameworks.of(name)
     job.step(f"Waiting for {framework.manifest.name} to be ready")
     until, env = time.monotonic() + READY_SECONDS, store.read_env(name)
     while not framework.answers(env):

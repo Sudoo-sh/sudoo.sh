@@ -9,10 +9,10 @@ import { api, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { Project } from "@/api/types";
 import { RepositoryStatus } from "@/components/ConnectRepository";
+import { RepositoryInput } from "@/components/RepositoryInput";
 import { Tour } from "@/components/Tour";
 import { Button, Callout, Field } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
-import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/project-connect";
 import { PROJECT_CONNECT_TOUR, askTour } from "@/lib/tour";
@@ -76,14 +76,15 @@ export function ProjectConnect({ project }: { project: Pick<Project, "id" | "nam
           <div className="stack">
             <p className="small muted">{t.text}</p>
             <Field label={t.repository} hint={t.hint} error={problem ?? undefined}>
-              <Input
-                dir="ltr"
-                autoFocus
+              <RepositoryInput
                 value={repository}
-                placeholder="company/repository"
-                aria-invalid={Boolean(problem) || undefined}
-                onChange={(e) => {
-                  setRepository(e.target.value);
+                invalid={Boolean(problem) || undefined}
+                onChange={(value) => {
+                  setRepository(value);
+                  setProblem(null);
+                }}
+                onPick={(found) => {
+                  setRepository(found.url);
                   setProblem(null);
                 }}
               />

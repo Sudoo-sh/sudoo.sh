@@ -1539,8 +1539,23 @@ export const pushRepository = (name: string, more: Partial<PushRepository>): Pus
   app_tells: true,
   check_minutes: 2,
   page_url: `https://github.com/${name}/settings/hooks`,
+  status: "connected",
+  problem: null,
   ...more,
 });
+/** The one status of a connection, as the server works it out (web/v1/github.py, _status). */
+export const withStatus = (entry: PushRepository): PushRepository => {
+  const found = (status: PushRepository["status"], problem: PushRepository["problem"] = null) => ({
+    ...entry,
+    status,
+    problem,
+  });
+  if (entry.setup === "github" || entry.setup === "key") return found("unfinished");
+  if (entry.state === "failing") return found("attention", "refused");
+  if (entry.state === "missed") return found("attention", "missed");
+  if (entry.connected_by === "public") return found("unfinished");
+  return found("connected");
+};
 export const pushAddress = (digit: string) => `https://panel.demo.sudoo.sh/hooks/push/${digit.repeat(32)}`;
 const BY_KEY = { connected_by: "deploy-key", app_tells: false } as const;
 export const pushRepositories: PushRepository[] = [
@@ -1573,6 +1588,7 @@ export const pushRepositories: PushRepository[] = [
     last_push: { at: (OPENED - 4 * 60 * SECOND) / 1000, branch: "staging" },
   }),
   pushRepository(`${OWNER}/website`, {}),
+  pushRepository(`${OWNER}/delivery-addons`, { connected_by: "public", app_tells: false, setup: "key" }),
 ];
 
 export const github: GitHubAppState = {

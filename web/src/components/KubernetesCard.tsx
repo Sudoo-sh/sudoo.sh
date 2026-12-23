@@ -150,7 +150,7 @@ export function KubernetesCard() {
           }
         >
           <div className="stack">
-            <CopyField value={joined.command} block />
+            <CopyField value={joined.command} block secret />
             <Callout tone="warning">
               {t.addOnce} {t.expires(dateTime(joined.expires))}
             </Callout>

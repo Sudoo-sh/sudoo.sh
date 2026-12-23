@@ -34,10 +34,11 @@ from .responses import ok
 blueprint = Blueprint("logs", __name__)
 
 
-def _chosen_log() -> str:
-    chosen = request.args.get("log", logs.ODOO_LOG)
-    if chosen not in logs.NAMES:
-        abort(400, f"Choose one of the logs: {', '.join(logs.NAMES)}.")
+def _chosen_log(name: str) -> str:
+    offered = logs.names(name)
+    chosen = request.args.get("log") or next(iter(offered), "")
+    if chosen not in offered:
+        abort(400, f"Choose one of the logs: {', '.join(offered)}.")
     return chosen
 
 
@@ -96,8 +97,7 @@ def files(name: str) -> Response:
 @blueprint.get("/instances/<name>/logs/entries")
 @require("instances.logs")
 def entries(name: str) -> Response:
-    chosen, filters = _chosen_log(), _filters()
-    existing(name)
+    chosen, filters = _chosen_log(existing(name)), _filters()
     raw_limit = request.args.get("limit", str(logs.PAGE_DEFAULT))
     if not raw_limit.isascii() or not raw_limit.isdigit() or not 1 <= int(raw_limit) <= logs.PAGE_MAX:
         abort(400, f"limit is a whole number from 1 to {logs.PAGE_MAX}.")
@@ -129,8 +129,7 @@ def entries(name: str) -> Response:
 @blueprint.get("/instances/<name>/logs/download")
 @require("instances.logs")
 def download(name: str) -> Response:
-    chosen, filters = _chosen_log(), _filters()
-    existing(name)
+    chosen, filters = _chosen_log(existing(name)), _filters()
     log("log downloaded", instance=name, detail=_describe(chosen, filters))
     lines = logs.tail(name, chosen, settings.log_download_max_lines, filters=filters)
     stamp = time.strftime("%Y%m%d-%H%M%S")

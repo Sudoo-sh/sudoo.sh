@@ -14,6 +14,10 @@ the filters of the pages (instances/logs.filters_from: `level`, `logger`, `q`, `
     event: lines   data: {"lines": [...], "ids": [...]}    id: where to resume (a time stamp)
     event: end     data: {"reason": "max_duration" | "stopped" | "slow_pattern"}
 
+An instance of another framework has a log for each of its services (instances/logs.names), all of which can be
+followed; `lines` then also has "heads": the parts (level, logger, message) of each line that starts an entry, null
+for the others.
+
 `ids` gives each line's id (Docker's time stamp, nine decimals), the id GET .../logs/entries?around= takes.
 
 The stream ends after MAX_SECONDS ("max_duration"): the client opens it again with Last-Event-ID (or ?after=<id>)
@@ -84,9 +88,11 @@ async def handle(request: web.Request) -> web.StreamResponse:
         return _problem(request, status, title, message or "Your role cannot read this instance's logs.")
     if not await loop.run_in_executor(None, store.exists, name):
         return _problem(request, 404, "Not Found", "This instance does not exist.")
-    log = request.query.get("log", logs.ODOO_LOG)
-    if log != logs.ODOO_LOG:
-        return _problem(request, 400, "Bad Request", f"Only {logs.ODOO_LOG} can be followed.")
+    offered = await loop.run_in_executor(None, logs.names, name)
+    followed = tuple(log for log in offered if log not in logs.JOB_LOGS)
+    log = request.query.get("log") or next(iter(followed), "")
+    if log not in followed:
+        return _problem(request, 400, "Bad Request", f"Only {', '.join(followed)} can be followed.")
     raw_tail = request.query.get("tail", "300")
     if not re.fullmatch(r"[0-9]{1,5}", raw_tail) or int(raw_tail) > MAX_TAIL:
         return _problem(request, 400, "Bad Request", f"tail must be a whole number from 0 to {MAX_TAIL}.")
@@ -111,9 +117,9 @@ async def handle(request: web.Request) -> web.StreamResponse:
         )
         await response.prepare(request)
         await response.write(b"retry: 2000\n\n")
-        follow = Follow(response, filters, user, session)
+        follow = Follow(response, filters, user, session, log)
         with contextlib.suppress(ConnectionResetError):  # the client went away
-            await follow.odoo(name, int(raw_tail), _resume_from(request))
+            await follow.run(name, int(raw_tail), _resume_from(request))
         return response
     finally:
         _OPEN[key] -= 1
@@ -133,7 +139,13 @@ class Follow:
         filters: logs.Filters,
         user: dict[str, str],
         session: dict[str, Any] | None,
+        log: str = logs.ODOO_LOG,
     ) -> None:
+        self.log = log
+        self.parse = logs.parser(log)
+        # what the client cannot tell from the line itself, for a log of several forms: the parts of an entry's first
+        # line, null for the lines after it
+        self.heads: list[dict[str, str] | None] | None = None if log in logs.NAMES else []
         self.response = response
         self.filters = filters
         self.user = user
@@ -151,7 +163,10 @@ class Follow:
 
     async def flush(self) -> None:
         if self.batch:
-            await self.response.write(_frame("lines", {"lines": self.batch, "ids": self.ids}, self.last_id))
+            data: dict[str, Any] = {"lines": self.batch, "ids": self.ids}
+            if self.heads is not None:
+                data["heads"], self.heads = self.heads, []
+            await self.response.write(_frame("lines", data, self.last_id))
             self.batch, self.ids = [], []
             self.sent_at = self.loop.time()
         self.filters.spent = 0.0  # a pattern's time limit holds for each batch, not for the whole stream
@@ -166,17 +181,19 @@ class Follow:
         if self.filters.empty or self.filters.keep(entry):
             self.batch.extend(entry.lines)
             self.ids.extend(self.entry_ids)
+            if self.heads is not None:
+                self.heads.extend([entry.head, *[None] * (len(entry.lines) - 1)])
         self.entry_ids = []
         if len(self.batch) >= BATCH_LINES:
             await self.flush()
 
     async def add(self, text: str, stamp: str | None) -> None:
-        if self.entry is not None and self.entry.head is not None and logs.parse_line(text) is None:
+        if self.entry is not None and self.entry.head is not None and self.parse(text) is None:
             self.entry.lines.append(text)
         else:
             await self.complete()
             line_id = logs.normal_stamp(stamp or "")
-            self.entry = logs.Entry(line_id, [text], logs.parse_line(text))
+            self.entry = logs.Entry(line_id, [text], self.parse(text))
         self.entry_ids.append(logs.normal_stamp(stamp or ""))
         if stamp is not None:
             self.entry_stamp = stamp
@@ -199,10 +216,10 @@ class Follow:
     def remaining(self) -> float:
         return self.deadline - self.loop.time()
 
-    async def odoo(self, name: str, tail: int, after: str) -> None:
+    async def run(self, name: str, tail: int, after: str) -> None:
         since = after if _STAMP_RE.match(after) else None
         proc = await asyncio.create_subprocess_exec(
-            *logs.odoo_log_command(name, tail, follow=True, since=since),
+            *logs.command(name, self.log, tail, follow=True, since=since),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
             limit=_LINE_LIMIT,
@@ -237,7 +254,7 @@ class Follow:
                 stamp, text = logs.split_stamp(raw.decode(errors="replace").rstrip("\n"))
                 if resume and logs.normal_stamp(stamp) == resume:  # --since includes the line it starts from
                     continue
-                await self.add(text, stamp or None)
+                await self.add(logs.shown(self.log, text), stamp or None)
                 if self.loop.time() - self.sent_at >= BATCH_SECONDS:
                     await self.flush()  # the entry being written stays until it is complete
         except logs.SlowPattern:

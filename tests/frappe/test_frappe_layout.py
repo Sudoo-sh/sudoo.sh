@@ -88,6 +88,9 @@ def test_the_sizes_are_settings() -> None:
     assert found["web"].limits == {"mem_limit": "2g", "cpus": 3}
     assert found["db"].limits["mem_limit"] == "1536m"  # not named: as before
     assert found["web"].environment["GUNICORN_WORKERS"] == "6"
+    assert (
+        found["web"].environment["FRAPPE_STREAM_LOGGING"] == found["worker-short"].environment["FRAPPE_STREAM_LOGGING"]
+    )
     assert "--innodb-buffer-pool-size=512M" in found["db"].command
 
 

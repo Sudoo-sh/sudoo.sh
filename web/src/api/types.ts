@@ -1,5 +1,7 @@
 // The documents of /api/v1, as docs/PANEL_API.md describes them. Times are ISO 8601 strings in UTC.
 
+import type { Effect } from "@/visual-effects/types";
+
 export type Role = "super_admin" | "admin" | "maintainer" | "developer" | "viewer" | "member" | "client";
 export type Permission =
   | "instances.view"
@@ -104,6 +106,9 @@ export interface Session extends Profile {
   text_selection: boolean;
   /** PANEL_EFFECTS: the web app's extra effects (missing from older panels: on) */
   effects?: { on: boolean };
+  /** the visual effect that shows on the panel now (docs/PLUGINS.md section 10), and whether people who never chose
+   *  see it (VISUAL_EFFECTS_DEFAULT); null for clients, missing from older panels */
+  visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
@@ -2235,6 +2240,8 @@ export interface Token {
   id: string;
   name: string;
   scope: "read" | "instances" | "developer" | "write" | "orders.write";
+  /** it also works at /mcp, by itself, without a signature */
+  mcp?: boolean;
   created: number;
   created_by: string;
   last_used: number | null;
@@ -2369,8 +2376,42 @@ export interface PushRepository {
   last_push: { at: number; branch: string } | null;
   last_refused: { at: number; reason: string } | null;
   missed: { at: number; branch: string } | null;
+  /** what is left of a guided setup that was begun (Connect a repository); null: nothing */
+  setup: "github" | "key" | "messages" | null;
+  connected_by: "github-app" | "deploy-key" | "public";
+  /** the GitHub App tells the panel about this repository's pushes: it needs no webhook of its own */
+  app_tells: boolean;
   check_minutes: number;
   page_url: string;
+}
+
+/** Connecting one repository, step by step (POST and GET /repository-setup). */
+export interface RepositorySetup {
+  repo: string;
+  name: string;
+  way: "github" | "key" | null;
+  /** choose a way; github, key: the panel cannot read the code that way yet; messages: pushes do not arrive at once */
+  step: "choose" | "github" | "key" | "messages" | "done";
+  started: boolean;
+  /** what GitHub said when it was asked just now */
+  reading: { ok: boolean; reason: string | null } | null;
+  github: {
+    action: "ready" | "choose" | "install" | "resume" | "create" | "ask" | "elsewhere" | "missing" | "unknown";
+    url: string;
+    possible: boolean;
+    app_owner: string | null;
+    owner_type: "Organization" | "User" | null;
+    public: boolean;
+  } | null;
+  /** pushes arrive at once */
+  instant: boolean;
+  key: { public_key: string; page_url: string } | null;
+  messages: PushRepository & { new_page_url: string; address_public: boolean; secret?: string };
+}
+export interface RepositorySetupMeta {
+  /** how often an open page asks by itself (0: never), and for how long */
+  check_seconds: number;
+  check_minutes: number;
 }
 
 /** The answer that shows a repository's secret, once: setting it up, or a new secret. */
@@ -2429,6 +2470,10 @@ export interface GitHubApp {
   hook_url: string | null;
   settings_url: string;
   install_url: string;
+  /** anybody can install it (only installations the panel accepted count); else only the account that owns it */
+  public: boolean;
+  /** why somebody who only manages a repository cannot install it: "private", or a permission only an owner may give */
+  only_owners: string[];
   installations: GitHubInstallation[];
 }
 
@@ -2493,15 +2538,19 @@ export interface PluginVersionInfo {
   published_at?: string | null;
 }
 
-export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible";
+export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible" | "coming_soon";
 
 /** One plugin of GET /marketplace/catalog: the hub's catalogue for this panel. */
 export interface CatalogPlugin {
   id: string;
   name: string;
   description: string;
+  /** The Arabic name and text, when the publisher gave them. */
+  name_ar?: string | null;
+  description_ar?: string | null;
   type: string;
-  tier: "free" | "paid";
+  /** null while the plugin is announced only (action "coming_soon"): it has no price yet. */
+  tier: "free" | "paid" | null;
   tags: string[];
   icon_url?: string | null;
   avg_rating: number;
@@ -2578,6 +2627,112 @@ export interface InstalledPlugin {
   update_available: boolean;
   installed_at: string | null;
   installed_by: string | null;
+}
+
+/** One effect of GET /visual-effects: installed, or offered by the marketplace. */
+export interface VisualEffectItem {
+  id: string;
+  name: { en: string; ar: string };
+  version: string | null;
+  publisher: Publisher | null;
+  tier: "free" | "paid";
+  installed: boolean;
+  on: boolean;
+  status: "showing" | "off" | "not_allowed" | "refused" | "out_of_season" | "behind" | "available" | "marketplace";
+  show: "dates" | "always";
+  strength: number;
+  /** its description, checked by the panel; null when it is not known before installing */
+  effect: Effect | null;
+  images: Record<string, string>;
+}
+
+/** One setting of a plugin, as its manifest declares it; a secret says only whether it is saved. */
+export interface PluginSetting {
+  key: string;
+  type: "string" | "integer" | "number" | "boolean" | "secret" | "choice";
+  label: string;
+  label_ar: string | null;
+  description: string;
+  description_ar: string | null;
+  choices: string[];
+  minimum: number | null;
+  maximum: number | null;
+  max_length: number;
+  required: boolean;
+  editable: boolean;
+  default: string | number | boolean | null;
+  value: string | number | boolean | null;
+  is_set: boolean | null;
+}
+
+/** GET /plugins/<id>/settings: everything an administrator decides about an installed plugin. */
+export interface PluginSettingsPage {
+  id: string;
+  name: string;
+  settings: PluginSetting[];
+  projects: { all: boolean; projects: string[] };
+  hosts: {
+    name: string;
+    host: string;
+    port: number;
+    paths: string[];
+    secret: string | null;
+    purpose: string;
+    purpose_ar: string;
+    approved: boolean;
+    fingerprint: string;
+  }[];
+  missing: string[];
+  ready: boolean;
+}
+
+/** One question to "Ask AI" (core: ask_ai/service.py). */
+export interface AskAiQuestion {
+  id: string;
+  project: string;
+  branch: string;
+  kind: "build" | "check" | "instance";
+  target: string;
+  user: string;
+  question: string;
+  language: "en" | "ar";
+  status: "running" | "done" | "stopped" | "failed";
+  /** why it stopped or failed, a code; null when it is done or stopped by itself with an answer */
+  reason: string | null;
+  step: string;
+  started_at: string;
+  finished_at: string | null;
+  answer?: {
+    outcome: "found" | "not_found" | "stopped";
+    summary: string;
+    cause: string;
+    fix: string;
+    patch: string;
+    confidence: "low" | "medium" | "high" | "";
+    files: { path: string; line: number | null; note: string }[];
+    lines: { number: number; note: string }[];
+  } | null;
+  usage?: { input_tokens: number; output_tokens: number } | null;
+}
+
+export interface AskAiState {
+  available: boolean;
+  reason: string | null;
+  helper: string | null;
+  sent_to: string[];
+  latest: AskAiQuestion | null;
+}
+
+export interface AskAiUsage {
+  plugin: string;
+  name: string;
+  month: string;
+  questions: number;
+  questions_limit: number;
+  tokens: number;
+  input_tokens: number;
+  output_tokens: number;
+  tokens_limit: number;
 }
 
 export interface PluginNotice {

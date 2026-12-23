@@ -75,6 +75,7 @@ import * as promotion from "./promotion";
 import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
+import * as askAi from "./ask-ai";
 import * as centre from "./notifications";
 import * as offsite from "./offsite";
 import * as statusPages from "./status";
@@ -125,6 +126,7 @@ import {
   type Scope,
 } from "./access";
 import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence";
+import { configureEffect, currentEffect, effectItems, EFFECTS, effectSummary, turnedOn } from "./visual-effects";
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
@@ -151,6 +153,7 @@ import {
   deployKeys,
   pushAddress,
   pushRepositories,
+  pushRepository,
   findRepo,
   github,
   PROJECT_NAMES,
@@ -309,6 +312,7 @@ export function me(): Session {
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
     effects: { on: setting("panel_effects") !== false },
+    visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
     project_list: {
       pins: setting("project_pins") !== false,
@@ -3749,6 +3753,7 @@ route("POST", "/tokens", ({ body }) => {
     id: `t${hex(7)}`,
     name,
     scope: (body.scope as "read") ?? "read",
+    mcp: body.mcp === true,
     created: Date.now() / 1000,
     created_by: ME,
     last_used: null,
@@ -4089,6 +4094,194 @@ route("DELETE", "/push-messages/:owner/:repo", ({ params }) => {
   entry.last_refused = null;
   return none();
 });
+// ---------------------------------------------------------------- Connect a repository, step by step
+// GitHub is not asked: what waits for a step there is done at the second look, as if somebody had done it.
+
+type DemoSetup = {
+  name: string;
+  way: "github" | "key" | null;
+  read: boolean;
+  told: boolean;
+  key: string;
+  looks: number;
+};
+const setups = new Map<string, DemoSetup>();
+const connectMeta = { check_seconds: 5, check_minutes: 15 };
+const demoKey = () => `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${hex(32)} sudoo-demo`;
+const setupState = (name: string, secret?: string, looked = false) => {
+  const rid = name.toLowerCase();
+  const setup = setups.get(rid);
+  const entry =
+    pushRepositories.find((found) => found.repo === rid) ??
+    pushRepository(name, { connected_by: "public", app_tells: false });
+  const owner = name.split("/")[0]!;
+  const connected = entry.connected_by !== "public";
+  const step = setup
+    ? !setup.read
+      ? setup.way!
+      : setup.way === "key" && !setup.told
+        ? "messages"
+        : "done"
+    : connected
+      ? entry.set_up || entry.app_tells
+        ? "done"
+        : "messages"
+      : "choose";
+  const way = setup?.way ?? (entry.connected_by === "deploy-key" ? "key" : connected ? "github" : null);
+  const app = github.app;
+  const here = app?.installations.find((found) => found.account.toLowerCase() === owner.toLowerCase());
+  const action = !app
+    ? can("settings.manage")
+      ? "create"
+      : "ask"
+    : here
+      ? connected && entry.connected_by === "github-app"
+        ? "ready"
+        : "choose"
+      : app.public
+        ? connected && entry.connected_by === "github-app"
+          ? "ready"
+          : "install"
+        : "elsewhere";
+  return {
+    repo: rid,
+    name,
+    way,
+    step,
+    started: !!setup,
+    reading: looked
+      ? {
+          ok: step === "done" || step === "messages",
+          reason:
+            step === "github" ? "app_waiting" : step === "key" ? "key_missing" : step === "choose" ? "private" : null,
+        }
+      : null,
+    github: {
+      action,
+      url: action === "choose" ? (here?.settings_url ?? "") : action === "install" ? app!.install_url : "",
+      possible: ["ready", "choose", "install", "create"].includes(action),
+      public: !!app?.public,
+      app_owner: app?.owner.login ?? null,
+      owner_type: app ? null : "Organization",
+    },
+    instant: step === "done",
+    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${name}/settings/keys/new` } : null,
+    messages: { ...entry, new_page_url: `${entry.page_url}/new`, address_public: true, ...(secret ? { secret } : {}) },
+  };
+};
+const repositoryRow = (name: string) => {
+  let entry = pushRepositories.find((found) => found.repo === name.toLowerCase());
+  if (!entry) {
+    entry = pushRepository(name, { connected_by: "public", app_tells: false });
+    pushRepositories.push(entry);
+  }
+  return entry;
+};
+/** The step GitHub was waited for is done. */
+const stepDone = (setup: DemoSetup) => {
+  const entry = repositoryRow(setup.name);
+  const at = deployKeys.findIndex((found) => found.repo === entry.repo);
+  if (!setup.read) {
+    setup.read = true;
+    if (setup.way === "github") {
+      if (at >= 0) deployKeys.splice(at, 1);
+      Object.assign(entry, {
+        connected_by: "github-app",
+        app_tells: true,
+        set_up: false,
+        address: null,
+        state: "off",
+        setup: null,
+      });
+      Object.assign(entry, { last_refused: null, missed: null, via: null });
+    } else {
+      if (at < 0)
+        deployKeys.push({
+          repo: entry.repo,
+          spelling: setup.name,
+          public_key: setup.key,
+          created: Date.now() / 1000,
+          github_url: `https://github.com/${setup.name}/settings/keys/new`,
+        });
+      Object.assign(entry, { connected_by: "deploy-key", app_tells: false, setup: "messages" });
+    }
+    github.deploy_keys = deployKeys.length;
+  } else {
+    setup.told = true;
+    Object.assign(entry, { state: "ready", last_refused: null, setup: null });
+  }
+};
+const pastedName = (text: string) =>
+  /^(?:\S*github\.com[/:]+)?([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(text.trim())?.[1];
+route("POST", "/repository-setup", ({ body }) => {
+  need("github.manage");
+  const name = pastedName(String(body.repo ?? ""));
+  if (!name)
+    throw new Problem(
+      400,
+      "Paste the address of a repository on GitHub, for example https://github.com/company/repository.",
+    );
+  return ok(setupState(repositoryRowName(name), undefined, true), connectMeta);
+});
+const repositoryRowName = (name: string) =>
+  pushRepositories.find((found) => found.repo === name.toLowerCase())?.name ?? name;
+route("GET", "/repository-setup/:owner/:repo", ({ params, query }) => {
+  need("github.manage");
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  const setup = setups.get(name.toLowerCase());
+  const asks = query.get("check") === "true" ? !setup?.read : !!setup?.read && repositoryRow(name).set_up;
+  if (setup && asks && ++setup.looks >= 2) {
+    setup.looks = 0;
+    stepDone(setup);
+  }
+  return ok(setupState(name, undefined, query.get("check") === "true"), connectMeta);
+});
+route("POST", "/repository-setup/:owner/:repo/way", ({ params, body }) => {
+  need("github.manage");
+  const way = body.way === "github" ? "github" : "key";
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  if (way === "github" && !github.app) throw offline("Connecting GitHub (it opens GitHub)");
+  const entry = repositoryRow(name);
+  const known = setups.get(entry.repo);
+  if (known?.way !== way || way === "github") {
+    const read = entry.connected_by === (way === "key" ? "deploy-key" : "github-app");
+    setups.set(entry.repo, { name, way, read, told: read && entry.set_up, key: demoKey(), looks: 0 });
+    entry.setup = !read ? way : way === "key" && !entry.set_up ? "messages" : null;
+  }
+  return ok(setupState(name), connectMeta);
+});
+route("POST", "/repository-setup/:owner/:repo/key", ({ params }) => {
+  need("github.manage");
+  const setup = setups.get(`${params.owner}/${params.repo}`.toLowerCase());
+  if (!setup) throw new Problem(404, "No setup of this repository is open.");
+  setup.key = demoKey();
+  return ok(setupState(setup.name), connectMeta, 201);
+});
+route("POST", "/repository-setup/:owner/:repo/messages", ({ params }) => {
+  need("github.manage");
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  const entry = repositoryRow(name);
+  const setup = setups.get(entry.repo);
+  if (setup) Object.assign(setup, { told: false, looks: 0 });
+  else setups.set(entry.repo, { name, way: "key", read: true, told: false, key: "", looks: 0 });
+  Object.assign(entry, {
+    set_up: true,
+    address: pushAddress(hex(1)),
+    state: "waiting",
+    missed: null,
+    last_refused: null,
+  });
+  Object.assign(entry, { last_push: null, via: null, setup: "messages" });
+  return ok(setupState(name, hex(64)), connectMeta, 201);
+});
+route("DELETE", "/repository-setup/:owner/:repo", ({ params }) => {
+  need("github.manage");
+  const rid = `${params.owner}/${params.repo}`.toLowerCase();
+  if (!setups.delete(rid)) throw new Problem(404, "No setup of this repository is open.");
+  const entry = pushRepositories.find((found) => found.repo === rid);
+  if (entry) entry.setup = null;
+  return none();
+});
 route("GET", "/github/app", () => {
   need("github.manage", "/api/v1/github/app");
   return ok(github, { can_manage: can("settings.manage") });
@@ -4251,7 +4444,7 @@ route("POST", "/plugins", ({ body }) => {
       "Checking its signature",
       "Backing up the panel's data",
       "Installing",
-      "Restarting the backend",
+      ...(EFFECTS[entry.id] ? [] : ["Restarting the backend"]), // an effect is data only: nothing restarts
     ],
     () => {
       const existing = plugins.findIndex((p) => p.id === entry.id);
@@ -4263,9 +4456,9 @@ route("POST", "/plugins", ({ body }) => {
         tier: entry.tier,
         description: entry.description,
         publisher: entry.publisher,
-        permissions: ["alerts.read"],
-        enabled: true,
-        status: "active" as const,
+        permissions: EFFECTS[entry.id] ? [] : ["alerts.read"],
+        enabled: !EFFECTS[entry.id] || body.turn_on === true,
+        status: !EFFECTS[entry.id] || body.turn_on === true ? ("active" as const) : ("disabled" as const),
         loaded: true,
         restart_pending: false,
         licence: null,
@@ -4276,6 +4469,7 @@ route("POST", "/plugins", ({ body }) => {
       };
       if (existing >= 0) plugins[existing] = plugin;
       else plugins.push(plugin);
+      if (plugin.enabled) turnedOn(entry.id);
       record(ME, "plugin installed", { detail: `${entry.id} ${plugin.version}` });
     },
   );
@@ -4293,12 +4487,90 @@ route("POST", "/plugins/:id/update", ({ params }) => {
     },
   );
 });
+const installedPlugin = (id: string) => {
+  need("settings.manage");
+  const plugin = plugins.find((p) => p.id === id);
+  if (!plugin) throw new Problem(404, "This plugin is not installed.");
+  return plugin;
+};
+const pluginPage = (id: string) => ok(askAi.settingsPage(id, installedPlugin(id).name));
+route("GET", "/plugins/:id/settings", ({ params }) => pluginPage(params.id!));
+route("PATCH", "/plugins/:id/settings", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  const page = askAi.settingsPage(plugin.id, plugin.name);
+  const changes = (body.settings ?? {}) as Record<string, unknown>;
+  if (page.settings.some((s) => s.type === "secret" && s.key in changes)) confirmed();
+  askAi.saveSettings(plugin.id, changes);
+  record(ME, "plugin settings changed", { detail: `${plugin.id}: ${Object.keys(changes).sort().join(", ")}` });
+  return pluginPage(plugin.id);
+});
+route("PUT", "/plugins/:id/projects", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  askAi.setProjects(plugin.id, body as { all: boolean; projects: string[] });
+  record(ME, "plugin projects changed", { detail: plugin.id });
+  return pluginPage(plugin.id);
+});
+route("PUT", "/plugins/:id/hosts/:name", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  if (body.approved === true) confirmed();
+  askAi.approveHost(plugin.id, params.name!, body.approved === true);
+  record(ME, body.approved ? "plugin address approved" : "plugin address approval withdrawn", { detail: plugin.id });
+  return pluginPage(plugin.id);
+});
+
+/** What a question is about, and whether this person may ask and it failed (src/sudoo/ask_ai/service.py). */
+function askAiAbout(params: Record<string, string | undefined>) {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  const kind = params.kind as "build" | "check" | "instance";
+  const target = params.target!;
+  let branch = "";
+  let failed = false;
+  if (kind === "instance") {
+    const instance = instances.get(target);
+    if (!instance || instance.project?.id !== project.id) throw new Problem(404, "There is no such instance.");
+    branch = instance.git.branch ?? "";
+    failed = !!instance.update_failure;
+  } else {
+    const entry = findEntry(
+      project.id,
+      target.split(".")[0]!,
+      branchList(project).map((b) => ({ name: b.name, instances: b.instances })),
+    );
+    if (!entry) throw new Problem(404, "There is no such build in this project.");
+    branch = entry.branch;
+    failed = kind === "check" || (entry.type === "build" && entry.status === "failed");
+  }
+  let may = true;
+  try {
+    needInProject(project, "instances.update", branch);
+  } catch {
+    may = false;
+  }
+  const on = plugins.some((p) => p.id === askAi.HELPER && p.enabled);
+  const about = { project: project.id, branch, kind, target };
+  return { about, state: askAi.state(about, may, failed, setting("ask_ai_enabled") === true, on) };
+}
+route("GET", "/projects/:id/ask-ai/:kind/:target", ({ params }) => ok(askAiAbout(params).state));
+route("POST", "/projects/:id/ask-ai/:kind/:target", ({ params, body }) => {
+  const { about, state } = askAiAbout(params);
+  if (!state.available) throw new Problem(409, "This cannot be asked now.");
+  record(ME, "asked AI", { detail: `${about.kind} in ${about.project} [${askAi.HELPER}]` });
+  return ok(askAi.ask(about, ME, String(body.question ?? ""), String(body.language ?? "en")));
+});
+route("POST", "/ask-ai/questions/:id/cancel", ({ params }) => ok(askAi.cancel(params.id!)));
+route("GET", "/ask-ai/usage", () => {
+  need("settings.manage");
+  return ok(askAi.spent(Number(setting("ask_ai_questions_per_month")), Number(setting("ask_ai_tokens_per_month"))));
+});
+
 route("POST", "/plugins/:id/:verb", ({ params }) => {
   need("settings.manage");
   const plugin = plugins.find((p) => p.id === params.id);
   if (!plugin) throw new Problem(404, "This plugin is not installed.");
   plugin.enabled = params.verb === "enable";
   plugin.status = plugin.enabled ? "active" : "disabled";
+  if (plugin.enabled) turnedOn(plugin.id);
   publish("plugins", "", {});
   return ok(plugin);
 });
@@ -4313,6 +4585,22 @@ route("DELETE", "/plugins/:id", ({ params }) => {
       plugins.splice(plugins.indexOf(plugin), 1);
     },
   );
+});
+route("GET", "/visual-effects", () => {
+  need("plugins.view");
+  return ok(effectItems(setting), { allowed: setting("visual_effects") !== false, marketplace: true });
+});
+route("GET", "/visual-effects/current", () => {
+  const current = currentEffect(setting);
+  if (!current) throw new Problem(404, "No visual effect shows now.");
+  return ok(current);
+});
+route("PATCH", "/visual-effects/:id", ({ params, body }) => {
+  need("settings.manage");
+  const item = configureEffect(params.id!, body, setting);
+  if (!item) throw new Problem(404, "This effect is not installed.");
+  publish("plugins", "", {});
+  return ok(item);
 });
 route("GET", "/marketplace", () => ok(marketplace));
 route("POST", "/marketplace/heartbeat", () => {
@@ -7027,6 +7315,10 @@ route("DELETE", "/servers/:id", ({ params, body }) => {
   need("servers.manage", `/api/v1/servers/${params.id}`);
   fleet.removeServer(params.id!, body);
   return none();
+});
+route("GET", "/move-targets", () => {
+  need("instances.move", "/api/v1/move-targets");
+  return ok(fleet.moveTargets());
 });
 route("POST", "/instances/:name/move", ({ params, body }) => {
   needOn(params.name!, "instances.move", `/api/v1/instances/${params.name}/move`);

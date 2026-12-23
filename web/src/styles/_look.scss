@@ -998,6 +998,10 @@
 .copy [data-slot="button"]:is([data-size="sm"], [data-size="icon-sm"]) {
   height: 24px;
 }
+// here and not in the panel's layer: the utility class "block" would win there, and the copy button would drop below
+.connect-fields .copy.block {
+  display: flex;
+}
 .toolbar [data-slot="select-trigger"]:is(.stage-filter, .pl-filter) {
   width: auto;
   min-width: 160px;

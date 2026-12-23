@@ -77,6 +77,7 @@ import { NotificationBell } from "./NotificationCentre";
 import { Notifier } from "./Notifier";
 
 import { Tour } from "./Tour";
+import { VisualEffects, VisualEffectsMenu } from "./VisualEffects";
 import { useCan, useMe } from "./Session";
 import {
   CustomiseButton,
@@ -483,6 +484,7 @@ function Sidebar() {
                   <ImageUp /> {t.changePicture}
                 </MenuItem>
               )}
+              <VisualEffectsMenu close={close} />
               <MenuSeparator />
               <MenuItem danger onSelect={signOut}>
                 <LogOut /> {t.signOut}
@@ -806,6 +808,7 @@ function ShellFrame() {
         <PlanBanner />
         {pathname !== "/maintenance" && <MaintenanceBanner />}
         <Outlet />
+        <VisualEffects />
       </div>
       <BackToTop />
       <CommandPalette />

@@ -2,9 +2,16 @@
 
     GET    /api/v1/plugins                         installed plugins: status, licence, update available
     GET    /api/v1/plugins/notices                 banners: licences ending or ended, modified plugins
-    POST   /api/v1/plugins                         install {"id", "version"?} -> 202 job (then the backend restarts)
+    POST   /api/v1/plugins                         install {"id", "version"?, "turn_on"?} -> 202 job (then the backend restarts;
+                                                   an effect needs no restart, and "turn_on" shows it at once)
     POST   /api/v1/plugins/<id>/update             install the newest version -> 202 job
     POST   /api/v1/plugins/<id>/disable|enable     switch off or on (the backend restarts) -> the plugin
+    GET    /api/v1/plugins/<id>/settings           its settings, projects and addresses (never a secret's value)
+    PATCH  /api/v1/plugins/<id>/settings           {"settings": {key: value or null}}: null is the default, or removes
+                                                   a secret; "Confirm it's you" when a secret is among them
+    PUT    /api/v1/plugins/<id>/projects           {"all": bool, "projects": [ids]}: where it is on
+    PUT    /api/v1/plugins/<id>/hosts/<name>       {"approved": bool, "fingerprint"}: may it reach this address;
+                                                   approving asks "Confirm it's you"
     DELETE /api/v1/plugins/<id>                    uninstall {"confirm": "<id>"} after a backup -> 202 job
     GET    /api/v1/marketplace                     the connection to the hub: registered, linked, lease, errors
     POST   /api/v1/marketplace/link                {"code"}: link this panel to an app.sudoo.sh account
@@ -39,14 +46,15 @@ from urllib.parse import parse_qs, urlsplit
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import accounts, plugin_manager
+from sudoo import accounts, plugin_manager, plugin_settings
 from sudoo.core import jobs
 from sudoo.hub import HubRefused, HubUnavailable, marketplace
 
 from .. import validation as check
-from ..security import log, require
+from ..security import client_ip, log, require
 from .resources import job_resource
 from .responses import PREFIX, iso, ok
+from .tokens import confirmed
 
 blueprint = Blueprint("plugins", __name__)
 
@@ -108,6 +116,8 @@ def plugin_resource(
         update = False
     loaded = rec["id"] in (plugin_manager.LOADED or set())
     running = plugin_manager.allowed(rec, now, lease_valid)[0]
+    if plugin_manager.is_effect(rec):  # nothing to load: what the web app draws follows the record at once
+        loaded = running
     return {
         "id": rec["id"],
         "name": rec.get("name", rec["id"]),
@@ -170,9 +180,10 @@ def notices() -> Response:
     return ok([{**notice, "date": iso(notice.get("date"))} for notice in plugin_manager.notices()])
 
 
-def _install_blocked() -> str | None:
-    """Why a plugin cannot be installed right now (jobs running, a restart coming), or None."""
-    if jobs.any_unfinished():  # in every worker process
+def _install_blocked(restarts: bool = True) -> str | None:
+    """Why a plugin cannot be installed right now (jobs running, a restart coming), or None. A visual effect
+    (`restarts` False) needs no restart, so running jobs do not matter to it."""
+    if restarts and jobs.any_unfinished():  # in every worker process
         running = ", ".join(sorted({j.instance for j in jobs.all_jobs() if j.status in ("queued", "running")}))
         return f"Jobs are running ({running}). Install when they have finished: the panel restarts afterwards."
     if plugin_manager.restart_pending():
@@ -180,12 +191,12 @@ def _install_blocked() -> str | None:
     return None
 
 
-def _start_install(plugin_id: str, version: str | None, title: str) -> jobs.Job:
-    if blocked := _install_blocked():
+def _start_install(plugin_id: str, version: str | None, title: str, turn_on: bool = False) -> jobs.Job:
+    if blocked := _install_blocked(restarts=not turn_on):
         abort(409, blocked)
     return jobs.start(
         plugin_manager.JOB_INSTANCE, title, "plugin-install", plugin_manager.install, plugin_id, version,
-        g.user["name"], user=g.user["name"],
+        g.user["name"], turn_on, user=g.user["name"],
     )  # fmt: skip
 
 
@@ -207,8 +218,10 @@ def install() -> Response:
     current = plugin_manager.record(plugin_id)
     if current and current["version"] == version and not current.get("tampered"):
         abort(409, f"{plugin_id} {version} is already installed.")
+    # a visual effect only: show it as soon as it is installed ("Turn on" on the Plugins page)
+    turn_on = check.flag(data, "turn_on") if "turn_on" in data else False
     log("plugin install requested", detail=f"{plugin_id} {version or 'latest'}")
-    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}"))
+    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}", turn_on))
 
 
 @blueprint.post("/plugins/<plugin_id>/update")
@@ -239,6 +252,70 @@ def disable(plugin_id: str) -> Response:
 @require("settings.manage")
 def enable(plugin_id: str) -> Response:
     return _switch(plugin_id, True)
+
+
+def _settings_answer(rec: dict[str, Any]) -> Response:
+    from sudoo.plugins import PluginError
+
+    try:
+        return ok({"id": rec["id"], "name": rec.get("name", rec["id"]), **plugin_settings.describe(rec)})
+    except PluginError as error:
+        abort(409, str(error))
+
+
+@blueprint.get("/plugins/<plugin_id>/settings")
+@require("settings.manage")
+def read_settings(plugin_id: str) -> Response:
+    return _settings_answer(_installed(plugin_id))
+
+
+@blueprint.patch("/plugins/<plugin_id>/settings")
+@require("settings.manage")
+def change_settings(plugin_id: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    changes = data.get("settings")
+    if not isinstance(changes, dict) or not changes or len(changes) > 200:
+        abort(400, 'Send the changes as {"settings": {"key": value}}.')
+    secrets = {item["key"] for item in plugin_settings.declared(rec) if item.get("type") == "secret"}
+    if secrets & set(changes):
+        confirmed("a plugin's key change")
+    try:
+        plugin_settings.save(rec, changes, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(400, str(error))
+    return _settings_answer(rec)
+
+
+@blueprint.put("/plugins/<plugin_id>/projects")
+@require("settings.manage")
+def change_projects(plugin_id: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    chosen = data.get("projects", [])
+    if not isinstance(chosen, list) or len(chosen) > 5000 or not all(isinstance(p, str) for p in chosen):
+        abort(400, "Send the projects as a list of their ids.")
+    try:
+        plugin_settings.set_projects(rec["id"], check.flag(data, "all"), chosen, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(400, str(error))
+    return _settings_answer(rec)
+
+
+@blueprint.put("/plugins/<plugin_id>/hosts/<host_name>")
+@require("settings.manage")
+def approve_host(plugin_id: str, host_name: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    value = check.flag(data, "approved")
+    if value:
+        confirmed("a plugin's address approval")
+    seen = check.text(data, "fingerprint", max_length=64)
+    try:
+        plugin_settings.approve(rec, host_name, seen, value, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(409, str(error))
+    return _settings_answer(rec)
 
 
 @blueprint.delete("/plugins/<plugin_id>")

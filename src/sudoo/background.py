@@ -558,12 +558,14 @@ def _remove_expired_snapshots() -> None:
     """Every five minutes: remove the before-restore and before-rollback backups older than ROLLBACK_HOURS, which
     ends the instance's Rollback offer. Nothing is removed while any job runs: a restore, rollback or creation may be
     about to read a snapshot (of its own instance or of another one); they are removed in a later round."""
+    from sudoo.ask_ai import service as ask_ai
     from sudoo.instances import seamless
 
     while True:
         time.sleep(SNAPSHOT_CHECK_SECONDS)
         remove_expired_snapshots()
         seamless.prune()  # the previous code of seamless updates, after SEAMLESS_KEEP_PREVIOUS_HOURS
+        ask_ai.prune()  # questions and answers, after ASK_AI_KEEP_DAYS
 
 
 def remove_expired_snapshots(now: float | None = None) -> list[str]:

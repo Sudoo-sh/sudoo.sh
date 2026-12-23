@@ -16,6 +16,12 @@ One GitHub App per panel, registered from a manifest (GitHub's "App Manifest" fl
        GitHub sends the browser back with the installation id, which the panel checks with GitHub and records.
        Several installations (a personal account and organisations) work side by side.
 
+Whose installations count: a public app can be installed by anyone on GitHub, so the panel keeps only the installations
+it accepted, and everything else here (tokens, repository lists, statuses, events) knows no others. Accepted are the ones
+on the account that owns a private app (nobody else can install it), the one a person made to connect a repository they
+may manage here (accept_for: GitHub confirms that it is on that repository's owner and was given that repository), and
+one a super admin names (accept_account). Nothing is kept about the rest.
+
 Access to code: for each installation the panel asks GitHub for an installation access token (one hour, read-only
 contents and metadata), signing the request with a JWT made from the app's private key (RS256, issued 60 seconds
 in the past, valid 9 minutes). Tokens are cached until five minutes before they expire, encrypted, in a file in
@@ -45,7 +51,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from sudoo.config import settings
-from sudoo.core import vault
+from sudoo.core import audit, vault
 from sudoo.core.shared import SharedLock
 
 API = "https://api.github.com"  # changed by the tests, which run a fake GitHub
@@ -74,11 +80,13 @@ ORG_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 CODE_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 TOKEN_MARGIN = 300  # a cached token is used until five minutes before it expires
 REPOSITORY_CACHE_SECONDS = 60
+VISIBILITY_SECONDS = 600  # whether the app is public is asked at most this often (without sign-in: 60 calls an hour)
 SYNC_SECONDS = 60  # installations are read from GitHub again at most once a minute (sync_if_stale)
 
 _lock = SharedLock("github-app", reentrant=False)  # every worker process: webhooks reach any of them
 _repositories: dict[int, tuple[float, list[dict[str, Any]]]] = {}
 _synced = 0.0  # when the installations were last read from GitHub
+_seen_visibility = 0.0  # when GitHub was last asked whether the app is public
 
 
 class GitHubError(Exception):
@@ -184,8 +192,26 @@ def describe() -> dict[str, Any] | None:
         settings_url=settings_url(data),
         install_url=install_url(data),
         installations=sorted(data.get("installations", {}).values(), key=lambda i: str(i["account"]).lower()),
+        public=is_public(data),
+        only_owners=_only_owners(data),
     )
     return public
+
+
+def is_public(data: dict[str, Any] | None = None) -> bool:
+    """Whether anybody can install the app (else only the account that owns it)."""
+    data = data if data is not None else _read()
+    return bool(data and data.get("public"))
+
+
+def _only_owners(data: dict[str, Any]) -> list[str]:
+    """Why somebody who only manages a repository cannot install the app on it: "private", and the permissions for which
+    GitHub wants an owner of the organisation ("administration", and those about the organisation, as "members").
+    Empty when they can, or when the app's permissions are not known yet."""
+    asked = data.get("permissions") or {}
+    return ([] if is_public(data) else ["private"]) + sorted(
+        name for name in asked if name in ("administration", "members") or name.startswith("organization_")
+    )
 
 
 def app_jwt() -> str:
@@ -212,22 +238,35 @@ def app_name(host: str) -> str:
 
 
 def manifest(
-    panel_url: str, hook_base: str, host: str, create_repositories: bool = False, repository_guard: bool = False
+    panel_url: str,
+    hook_base: str,
+    host: str,
+    create_repositories: bool = False,
+    repository_guard: bool = False,
+    public: bool = False,
 ) -> dict[str, Any]:
-    """The GitHub App manifest: private, read-only access to code, Commit statuses: write (builds reported on their
+    """The GitHub App manifest: private unless `public`, read-only access to code, Commit statuses: write (builds reported on their
     commits, STATUS_PERMISSIONS), Pull requests and Issues: write (pull-request previews: their events and one comment
     on each pull request with the preview's link, PULL_PERMISSIONS), e-mail addresses and organisation members: read
     (sign-in with GitHub, SIGN_IN_PERMISSIONS) with the panel's /login/github as the callback URL,
     push/create/delete/pull_request events to the panel's webhook. With `create_repositories`, also
     Administration: write, so the panel can create empty repositories for new projects in the organisations it is
     installed on (CREATE_PERMISSIONS). With `repository_guard`, also what the repository guard needs
-    (GUARD_PERMISSIONS: Administration, Contents, Pull requests and Workflows: write, Checks: read)."""
+    (GUARD_PERMISSIONS: Administration, Contents, Pull requests and Workflows: write, Checks: read).
+
+    `public`: an app that whoever manages a repository can install on it. GitHub allows that only for an app that asks
+    for no Administration and nothing about the organisation, so it goes without Members: read (GITHUB_SIGN_IN_ORGS and
+    team grants need an app that has it), and it cannot create repositories or guard them."""
+    if public and (create_repositories or repository_guard):
+        raise GitHubError("An app for repository admins cannot also create repositories or guard them.", 400)
     panel_url, hook_base = panel_url.rstrip("/"), hook_base.rstrip("/")
     permissions = {
         **PERMISSIONS, **STATUS_PERMISSIONS, **PULL_PERMISSIONS, **SIGN_IN_PERMISSIONS,
         **(CREATE_PERMISSIONS if create_repositories else {}),
         **(GUARD_PERMISSIONS if repository_guard else {}),
     }  # fmt: skip
+    if public:
+        del permissions["members"]
     return {
         "name": app_name(host),
         "url": panel_url,
@@ -240,7 +279,7 @@ def manifest(
         "callback_urls": [panel_url + SIGN_IN_CALLBACK],  # sign-in with GitHub comes back here (auth/github.py)
         "setup_url": f"{panel_url}/github/app/installed",
         "setup_on_update": True,
-        "public": False,
+        "public": public,
         "request_oauth_on_install": False,
         "default_permissions": permissions,
         "default_events": list(EVENTS),
@@ -256,7 +295,7 @@ def new_app_url(organization: str | None, state: str) -> str:
     return f"{WEB}/settings/apps/new?state={state}"
 
 
-def convert(code: str) -> dict[str, Any]:
+def convert(code: str, public: bool = False) -> dict[str, Any]:
     """Exchange the one-time code for the new app's credentials, store them encrypted, return describe()."""
     if not CODE_RE.match(code):
         raise GitHubError("The code GitHub sent back is not valid.", 400)
@@ -275,6 +314,8 @@ def convert(code: str) -> dict[str, Any]:
         "owner": {"login": str(owner.get("login", "")), "type": str(owner.get("type", "User"))},
         "created": round(time.time()),
         "hook_url": None,
+        "public": public,
+        "permissions": {str(k): str(v) for k, v in (answer.get("permissions") or {}).items()},
         "installations": {},
     }
     for field in SECRET_FIELDS:
@@ -308,12 +349,12 @@ def update_hook_url(base: str) -> bool:
 def disconnect() -> dict[str, Any] | None:
     """Forget the app: its credentials, installations and cached tokens. Returns what it was (for the links to
     uninstall and delete it on GitHub), or None."""
-    global _synced
+    global _synced, _seen_visibility
     data = describe()
     _file().unlink(missing_ok=True)
     _token_file().unlink(missing_ok=True)
     _repositories.clear()
-    _synced = 0.0
+    _synced = _seen_visibility = 0.0
     return data
 
 
@@ -334,27 +375,131 @@ def _installation_record(found: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def add_installation(installation_id: int) -> dict[str, Any]:
-    """Record an installation after GitHub confirms it belongs to this app (an unknown id answers 404)."""
-    record = record_installation(request("GET", f"/app/installations/{installation_id}", bearer=app_jwt()))
-    if record is None:
-        raise GitHubError("No GitHub App is connected.", 409)
+def _same(one: str, other: str) -> bool:
+    return bool(one) and one.lower() == other.lower()
+
+
+def _owner(data: dict[str, Any]) -> str:
+    return str((data.get("owner") or {}).get("login", ""))
+
+
+def _counts(data: dict[str, Any], number: Any, account: str) -> bool:
+    """Whether an installation is one of the panel's: accepted before, or on the owner's account of a private app."""
+    return str(number) in data.get("installations", {}) or (not is_public(data) and _same(account, _owner(data)))
+
+
+def _merged(known: dict[str, Any] | None, record: dict[str, Any]) -> dict[str, Any]:
+    """`record` with what the panel itself noted about the installation."""
+    kept: dict[str, Any] = {k: known[k] for k in ("added", "accepted") if k in known} if known else {}
+    return {**record, **kept}
+
+
+def _keep(record: dict[str, Any], accepted: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Store an installation: an accepted one, or with `accepted` ({"by", "for"}) one that is accepted now. None when it
+    is none of the panel's."""
+    with _lock:
+        data = _read()
+        if data is None or (accepted is None and not _counts(data, record["id"], record["account"])):
+            return None
+        known = data.setdefault("installations", {})
+        number = str(record["id"])
+        record = _merged(known.get(number), record)
+        if accepted is not None and number not in known:
+            record["accepted"] = {**accepted, "at": round(time.time())}
+        new = number not in known
+        known[number] = record
+        _write(data)
+    _repositories.pop(record["id"], None)
+    if accepted is not None and new:
+        what = f"{record['account']}" + (f" for {accepted['for']}" if accepted["for"] else "")
+        audit.record(accepted["by"], "", "GitHub App installation accepted", detail=what)
     return record
+
+
+def add_installation(installation_id: int, by: str = "") -> dict[str, Any]:
+    """Accept the installation a super admin made, by the id GitHub's redirect brought. The id alone proves nothing
+    (anybody can write one in the address), so it counts only on the account that owns the app; one on another account is
+    accepted for a repository (accept_for) or by its account's name (accept_account)."""
+    data = _read()
+    if data is None:
+        raise GitHubError("No GitHub App is connected.", 409)
+    record = _installation_record(request("GET", f"/app/installations/{installation_id}", bearer=app_jwt()))
+    known = _keep(record, {"by": by, "for": ""} if _same(record["account"], _owner(data)) else None)
+    if known is None:
+        raise GitHubError(
+            "This installation was not started here. Connect one of its repositories on the Code access page.", 409
+        )
+    return known
+
+
+def accept_for(full_name: str, by: str) -> dict[str, Any] | None:
+    """Accept the installation that gives the app the repository `full_name`, for somebody who may manage it here and
+    asked to connect it (callers check both). GitHub is asked about that repository alone, so the answer cannot be
+    another account's installation: whoever made it manages this repository on GitHub. None when there is none yet."""
+    data = _read()
+    owner, _, name = full_name.partition("/")
+    if data is None or not ORG_RE.fullmatch(owner) or not REPOSITORY_NAME_RE.fullmatch(name) or name in (".", ".."):
+        return None
+    try:
+        found = request("GET", f"/repos/{full_name}/installation", bearer=app_jwt())
+    except GitHubError as error:
+        if error.status == 404:
+            return None
+        raise
+    record = _installation_record(found)
+    # a repository that moved answers for its new owner: not the one that was asked about
+    if not _same(record["account"], owner) or record["suspended"]:
+        return None
+    try:  # a token for this repository only, which GitHub refuses unless the installation was given it; not kept
+        request(
+            "POST",
+            f"/app/installations/{record['id']}/access_tokens",
+            bearer=app_jwt(),
+            body={"repositories": [name], "permissions": {"metadata": "read"}},
+        )
+    except GitHubError as error:
+        if error.status in (403, 404, 422):
+            return None
+        raise
+    return _keep(record, {"by": by, "for": full_name})
+
+
+def accept_account(account: str, by: str) -> dict[str, Any]:
+    """Accept the app's installation on `account` because a super admin names it."""
+    if not ORG_RE.match(account):
+        raise GitHubError("This is not a GitHub account name.", 400)
+    kind = "orgs" if owner_type(account) == "Organization" else "users"
+    record = _installation_record(request("GET", f"/{kind}/{account}/installation", bearer=app_jwt()))
+    kept = _keep(record, {"by": by, "for": ""}) if _same(record["account"], account) else None
+    if kept is None:
+        raise GitHubError(f"The panel's app is not added to the account {account}.", 409)
+    return kept
 
 
 def record_installation(found: dict[str, Any]) -> dict[str, Any] | None:
-    """Record or update an installation as described by GitHub (a webhook's "installation" object)."""
-    record = _installation_record(found)
-    with _lock:
-        data = _read()
-        if data is None:
-            return None
-        known = data.setdefault("installations", {})
-        record["added"] = known.get(str(record["id"]), {}).get("added", record["added"])
-        known[str(record["id"])] = record
-        _write(data)
-    _repositories.pop(record["id"], None)
-    return record
+    """Update an installation as described by GitHub (a webhook's "installation" object). None, and nothing kept, when
+    it is none of the panel's."""
+    return _keep(_installation_record(found))
+
+
+def ours(payload: dict[str, Any]) -> bool:
+    """Whether an event of the app's webhook is about one of the panel's installations. Every other one is refused before
+    anything is read or written for it: a public app gets the events of everybody who installed it. While the app is
+    private (or was, the last time GitHub was asked) an event of the owner's own account counts as well."""
+    data = _read()
+    if data is None:
+        return False
+    installation = payload.get("installation") or {}
+    if str(installation.get("id") or "") in data.get("installations", {}):
+        return True
+    if is_public(data):
+        return False
+    accounts = [
+        str((installation.get("account") or {}).get("login") or ""),
+        str((payload.get("repository") or {}).get("full_name") or "").split("/")[0],
+    ]
+    named = [account for account in accounts if account]
+    return all(_same(account, _owner(data)) for account in named)
 
 
 def forget_repositories() -> None:
@@ -362,27 +507,84 @@ def forget_repositories() -> None:
     _repositories.clear()
 
 
-def sync_installations() -> list[dict[str, Any]]:
-    """Replace the recorded installations with the ones GitHub lists (installed or removed on GitHub itself, or
-    installed while GitHub's redirect never reached the panel)."""
-    global _synced
-    _synced = time.time()
-    jwt = app_jwt()
+def _read_visibility() -> None:
+    """Note whether the app is public and what it asks for: both are changed on GitHub. GitHub shows a public app to
+    everybody and does not know a private one without its key; when it does not answer, what was known stays."""
+    global _seen_visibility
+    data = _read()
+    if data is None or time.time() - _seen_visibility < VISIBILITY_SECONDS:
+        return
+    _seen_visibility = time.time()
+    facts: dict[str, Any] = {}
+    try:
+        facts["public"] = bool(request("GET", f"/apps/{data['slug']}", timeout=5))
+    except GitHubError as error:
+        if error.status == 404:
+            facts["public"] = False
+    with contextlib.suppress(GitHubError):
+        asked = (request("GET", "/app", bearer=app_jwt(), timeout=5) or {}).get("permissions")
+        if isinstance(asked, dict):
+            facts["permissions"] = {str(k): str(v) for k, v in asked.items()}
+    _note(facts)
+
+
+def _note(facts: dict[str, Any]) -> None:
+    with _lock:
+        data = _read()
+        if data is not None and any(data.get(key) != value for key, value in facts.items()):
+            _write({**data, **facts})
+
+
+def _listed(jwt: str) -> tuple[list[dict[str, Any]], bool]:
+    """Every installation GitHub lists, and whether that was all of them."""
     found: list[dict[str, Any]] = []
     for number in range(1, 11):
         page = request("GET", f"/app/installations?per_page=100&page={number}", bearer=jwt)
         found += page
         if len(page) < 100:
-            break
+            return found, True
+    return found, False
+
+
+def _accepted_again(jwt: str, numbers: list[str]) -> list[dict[str, Any]]:
+    """The accepted installations, each asked about by its number: the list of a public app is as long as strangers
+    make it."""
+    found = []
+    for number in numbers:
+        try:
+            found.append(request("GET", f"/app/installations/{int(number)}", bearer=jwt))
+        except GitHubError as error:
+            if error.status != 404:  # 404: uninstalled
+                raise
+    return found
+
+
+def sync_installations() -> list[dict[str, Any]]:
+    """Bring the panel's installations up to date with GitHub (changed or removed there and, for a private app,
+    installed while GitHub's redirect never reached the panel)."""
+    global _synced
+    _synced = time.time()
+    _read_visibility()
+    jwt = app_jwt()
+    before = _read() or {}
+    if is_public(before):
+        found, complete = _accepted_again(jwt, list(before.get("installations", {}))), True
+    else:
+        found, complete = _listed(jwt)
+        if any(not _same(str((i.get("account") or {}).get("login", "")), _owner(before)) for i in found):
+            _note({"public": True})  # somebody else has it: it cannot be private any more
+    records = [_installation_record(i) for i in found]
     with _lock:
         data = _read()
         if data is None:
             raise GitHubError("No GitHub App is connected.", 409)
         known = data.get("installations", {})
-        fresh = {str(i["id"]): _installation_record(i) for i in found}
-        for key, record in fresh.items():  # keep when the panel first saw an installation
-            record["added"] = known.get(key, {}).get("added", record["added"])
-        data["installations"] = fresh
+        fresh = {
+            str(r["id"]): _merged(known.get(str(r["id"])), r) for r in records if _counts(data, r["id"], r["account"])
+        }
+        # one accepted while GitHub was asked, or not reached in a list that did not end, stays
+        asked = before.get("installations", {})
+        data["installations"] = {**{k: v for k, v in known.items() if k not in asked or not complete}, **fresh}
         _write(data)
     _repositories.clear()
     return sorted(data["installations"].values(), key=lambda i: str(i["account"]).lower())
@@ -531,6 +733,45 @@ def installation_repositories(installation: dict[str, Any]) -> list[dict[str, An
     return cached[1]
 
 
+def covers(full_name: str) -> bool:
+    """Whether the app may read the repository `full_name`: it is installed on its owner and was given it (a public
+    repository that anyone can read does not count). Raises GitHubError when GitHub cannot say."""
+    owner = full_name.split("/")[0].lower()
+    found = next((i for i in installations() if str(i["account"]).lower() == owner and not i.get("suspended")), None)
+    if found is None:
+        return False
+    if found.get("repository_selection") != "all":
+        return full_name.lower() in {str(r["full_name"]).lower() for r in installation_repositories(found)}
+    try:
+        request("GET", f"/repos/{full_name}", bearer=installation_token(int(found["id"])))
+    except GitHubError as error:
+        if error.status in (403, 404):
+            return False
+        raise
+    return True
+
+
+_owner_types: dict[str, str] = {}
+
+
+def owner_type(owner: str) -> str | None:
+    """What the GitHub account `owner` is, "Organization" or "User", from its public profile. None when GitHub does
+    not say (no such account, a hidden one, or GitHub cannot be reached)."""
+    known = _owner_types.get(owner.lower())
+    if known is None:
+        try:
+            answer = request("GET", f"/users/{owner}", timeout=5)
+        except GitHubError:
+            return None
+        known = str((answer or {}).get("type", ""))
+        if known not in ("Organization", "User"):
+            return None
+        if len(_owner_types) > 500:
+            _owner_types.clear()
+        _owner_types[owner.lower()] = known
+    return known
+
+
 def repositories(query: str = "") -> list[dict[str, Any]]:
     """Repositories readable through the installations, newest push first, filtered by `query` (in the name)."""
     found: list[dict[str, Any]] = []
@@ -573,7 +814,7 @@ def explain(full_name: str) -> dict[str, str] | None:
     app_owner = str((data.get("owner") or {}).get("login", ""))
     found = next((i for i in installations() if str(i["account"]).lower() == owner.lower()), None)
     if found is None:
-        if app_owner.lower() != owner.lower():
+        if app_owner.lower() != owner.lower() and not is_public(data):
             return {
                 "reason": "app_owned_elsewhere",
                 "message": f"The panel's app belongs to the account {app_owner}. A private app can only be added to "

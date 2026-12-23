@@ -92,6 +92,7 @@ from sudoo.instances import (
     capacity,
     cutover,
     deploy_queue,
+    logs,
     naming,
     odoo,
     odoo_apps,
@@ -526,7 +527,10 @@ def odoo_log(name: str) -> Response:
     lines = check.whole_number(
         request.args.get("lines", str(settings.log_view_lines)), "lines", minimum=1, maximum=5000
     )
-    return ok({"text": odoo.recent_log(existing(name), lines) or ""})
+    offered = logs.names(existing(name))
+    if offered is not logs.NAMES:
+        return ok({"text": "".join(logs.tail(name, offered[0], lines)).rstrip() if offered else ""})
+    return ok({"text": odoo.recent_log(name, lines) or ""})
 
 
 # ---------------------------------------------------------------- creating

@@ -20,14 +20,30 @@ from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines.base import Engine, Observation, Terminal
-from sudoo.frameworks.base import Framework, Image, Manifest, Mount, Network, Port, Service, ServiceRules, ServiceSet
+from sudoo.frameworks.base import (
+    Framework,
+    Image,
+    Manifest,
+    Mount,
+    Network,
+    Port,
+    Service,
+    ServiceRules,
+    ServiceSet,
+    Shell,
+)
 from sudoo.instances import store
 
 DATA = "/srv/data"  # the sample's data folder, inside its web service
 
 
 class SampleFramework(Framework):
-    manifest = Manifest(id="sample", name="Sample", services=("web",))
+    manifest = Manifest(id="sample", name="Sample", services=("web",), logs=("web", "worker"))
+
+    shells = (
+        Shell("shell", "web", "sample", folder="/srv", help=(("sample check", "Look at it"),)),
+        Shell("console", "web", "sample", ("sample", "console")),
+    )
 
     inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
     port_key = "SAMPLE_PORT"

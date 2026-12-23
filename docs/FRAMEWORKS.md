@@ -179,8 +179,17 @@ A capability is a name in the framework's manifest. The panel offers only what i
 and the API answers 404 with a problem document that says the framework does not support it.
 
 The endpoints of an instance (`/instances/<name>/...`) were written for Odoo. For any other framework only those listed
-in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet: logs,
-the shell, resources, access rules, changing the administrator's password.
+in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet:
+resources, access rules.
+
+Logs: `Manifest.logs` names the services whose output people may read, and each is a log of its own (`web.log`). Their
+lines have several forms (`instances/log_lines.py`); a line's time is the one the engine gave it, and the values of
+parameters that open something (`key`, `token`, `password`...) are masked in addresses.
+
+Shells: `Framework.shells` names what can be opened (a terminal, the application's console, its database), where and as
+whom. The rules, tickets, limits and recordings are the panel's (`webshell/policy.py`), and none of them runs as root.
+`Shell.database_help` holds the terminal's commands that are listed only to people who may open the database. A terminal
+reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-does-not-protect-against)).
 
 | Capability | What it turns on |
 | :--- | :--- |

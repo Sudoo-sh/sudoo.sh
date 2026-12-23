@@ -8,6 +8,9 @@ Targets (what the Shell tab offers):
     psql         psql on the instance's database, in its database container                instances.database_shell
                  (SHELL_PSQL_ROLES; in production SHELL_PSQL_PRODUCTION_ROLES too)
 
+In an instance of another framework, what the framework names (Framework.shells): of "shell", "console" (as odoo-shell)
+and "database" (as psql). None of them runs as root.
+
 Rules, in order: shells are switched on (SHELL_ENABLED); the caller is a person in the panel, never an API token;
 their role has the target's permission (roles.permissions, which applies SHELL_ROLES); the instance exists; their
 access in its project gives that permission and its branch is not locked against them (projects/access.py); a
@@ -25,8 +28,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sudoo import projects, roles
+from sudoo import frameworks, projects, roles
 from sudoo.config import settings
+from sudoo.frameworks.base import Shell
 from sudoo.instances import odoo, stages, store
 from sudoo.projects import access
 
@@ -34,7 +38,8 @@ from . import welcome
 
 TARGETS = ("shell", "odoo-shell", "psql")
 SERVICE = {"shell": "odoo", "odoo-shell": "odoo", "psql": "db"}
-PERMISSION = {"shell": "instances.shell", "odoo-shell": "instances.shell", "psql": "instances.database_shell"}
+PERMISSION = {"shell": "instances.shell", "odoo-shell": "instances.shell", "psql": "instances.database_shell",
+              "console": "instances.shell", "database": "instances.database_shell"}  # fmt: skip
 CONTAINER_USER = {"odoo": "odoo", "db": "postgres"}  # who a shell runs as, in each container
 ODOO_CONFIG = "/etc/odoo/odoo.conf"  # odoo.py mounts the instance's config folder there
 # lower priority than Odoo itself, so a heavy command in a shell does not slow the instance's visitors
@@ -75,14 +80,36 @@ def recorded(production: bool, root: bool) -> bool:
     return mode == "all" or (mode == "production" and (production or root))
 
 
+def targets(name: str) -> tuple[str, ...]:
+    """What the instance has to open, for those who may."""
+    return TARGETS if _default(name) else tuple(shell.target for shell in _shells(name))
+
+
+def _default(name: str) -> bool:
+    return not store.exists(name) or frameworks.id_of(store.read_env(name)) == frameworks.DEFAULT
+
+
+def _shells(name: str) -> tuple[Shell, ...]:
+    try:
+        return frameworks.of(name).shells
+    except frameworks.UnknownFramework:
+        return ()
+
+
+def _choose(offered: tuple[str, ...]) -> Refused:
+    words = [f'"{target}"' for target in offered]
+    text = f"Choose {', '.join(words[:-1])} or {words[-1]}." if len(words) > 1 else "This instance has no such shell."
+    return Refused(400, "target", text)
+
+
 def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False, confirmed: bool = False) -> Plan:
     """The shell `user` may open, or Refused."""
     if not settings.shell_enabled:
         raise Refused(403, "disabled", "Shells are switched off on this panel.")
     if user.get("token_id"):
         raise Refused(403, "token", "A shell is opened by a person in the panel, not with an API token.")
-    if target not in TARGETS:
-        raise Refused(400, "target", 'Choose "shell", "odoo-shell" or "psql".')
+    if target not in PERMISSION:
+        raise _choose(TARGETS)
     if PERMISSION[target] not in access.reach_permissions(user):
         needed = roles.PERMISSIONS[PERMISSION[target]].lower()
         raise Refused(403, "permission", f"Your role cannot do this ({needed}). {settings.contact_sentence()}")
@@ -92,6 +119,9 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
     if refused is not None:
         status, message = refused
         raise Refused(status, "missing" if status == 404 else "locked" if "locked" in message else "access", message)
+    if target not in targets(name):
+        raise _choose(targets(name))
+    default = _default(name)
     env = store.read_env(name)
     production = stages.is_production(env)
     if production:
@@ -99,11 +129,11 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
             raise Refused(403, "production-off", "Shells in production instances are switched off on this panel.")
         if settings.shell_production == "super_admins" and user["role"] != "super_admin":
             raise Refused(403, "production-super-admins", "Only super admins open shells in production instances.")
-        if target == "psql" and not _psql_in_production(user, name):
+        if PERMISSION[target] == "instances.database_shell" and not _psql_in_production(user, name):
             raise Refused(
                 403,
                 "production-psql",
-                f"Your role does not open psql in production instances. {settings.contact_sentence()}",
+                f"Your role does not open {'psql' if default else 'the database'} in production instances. {settings.contact_sentence()}",
             )
         if not confirmed:
             raise Refused(
@@ -113,12 +143,16 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
                 '("confirm_production": true).',
             )
     if as_root:
+        if not default:
+            raise Refused(403, "root-off", "This instance has no shell as root.")
         if target != "shell":
             raise Refused(400, "root-target", "Only the Odoo terminal can run as root.")
         if not settings.shell_root:
             raise Refused(403, "root-off", "Root shells are switched off on this panel.")
         if user["role"] != "super_admin":
             raise Refused(403, "root-super-admins", "Only super admins open root shells.")
+    if not default:
+        return _other(user, name, env, target, production)
     service = SERVICE[target]
     database = env.get("DB_NAME", "")
     shell_env: tuple[tuple[str, str], ...] = ()
@@ -143,6 +177,39 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
         stage=stages.of(env),
         env=shell_env,
     )
+
+
+def _other(user: dict[str, str], name: str, env: dict[str, str], target: str, production: bool) -> Plan:
+    """The shell as the framework of the instance describes it."""
+    shell = next(shell for shell in _shells(name) if shell.target == target)
+    framework, more = frameworks.of(name), {}
+    if not shell.command:
+        runs = f"{framework.name_of(env)} {framework.version_of(env)}"
+        commands = shell.help + (shell.database_help if _opens_database(user, name) else ())
+        more = welcome.other_environment(name, env, runs, shell.folder, commands)
+    return Plan(
+        instance=name,
+        target=target,
+        service=shell.service,
+        container=store.container(name, shell.service),
+        container_user=shell.user,
+        argv=("sh", "-c", NICE, "sudoo-shell", *(shell.command or ("sh", "-c", welcome.START))),
+        workdir=shell.folder,
+        root=False,
+        production=production,
+        recorded=bool(user.get("support")) or recorded(production, False),
+        stage=stages.of(env),
+        env=tuple(more.items()),
+    )
+
+
+def _opens_database(user: dict[str, str], name: str) -> bool:
+    """Whether the terminal lists the commands for the database. The list only: a terminal reaches the application's
+    data in any case (docs/SECURITY.md)."""
+    try:
+        return bool(plan(user, name, "database", confirmed=True))
+    except Refused:
+        return False
 
 
 def _psql_in_production(user: dict[str, str], name: str) -> bool:

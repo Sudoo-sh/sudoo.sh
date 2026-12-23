@@ -2924,7 +2924,7 @@ export interface Domains {
 
 // ---------------------------------------------------------------- web shell (GET /api/v1/instances/<name>/shell)
 
-export type ShellTarget = "shell" | "odoo-shell" | "psql";
+export type ShellTarget = "shell" | "odoo-shell" | "psql" | "console" | "database";
 export type ShellChoice =
   { allowed: true; user: string; recorded: boolean } | { allowed: false; code: string; reason: string };
 export interface ShellOptions {
@@ -2932,7 +2932,8 @@ export interface ShellOptions {
   production: boolean;
   running: boolean;
   status: string;
-  targets: Record<ShellTarget, ShellChoice>;
+  /** what this instance has to open; which ones depends on what it runs */
+  targets: Partial<Record<ShellTarget, ShellChoice>>;
   root: { allowed: true; recorded: boolean } | { allowed: false; code: string; reason: string };
   limits: { idle_minutes: number; max_minutes: number; per_user: number; per_instance: number };
   open: number;

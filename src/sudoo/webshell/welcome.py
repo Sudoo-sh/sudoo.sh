@@ -4,6 +4,7 @@ offers, not only in the web app.
 
     welcome.bash   the start file bash reads instead of ~/.bashrc (it reads ~/.bashrc itself first)
     rc()           that file with the banner drawn in (truecolour, 256 colours and no colour)
+    welcome_other.bash, other_environment()   the same for an instance of another framework
     environment()  what the panel adds to the process's environment: the start file (SUDOO_RC), what it shows
                    (SUDOO_*), the database for psql (PG*), the instance's name as HOSTNAME and pip's own settings
                    (PIP_*: pip installs for Odoo's user, in the instance's volume, without flags)
@@ -18,7 +19,7 @@ are never shown: the prompt names the instance and shows the code's folder as ~.
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from sudoo.instances import stages
@@ -94,14 +95,14 @@ def _ansi_c(text: str) -> str:
 
 
 @functools.cache
-def rc() -> str:
+def rc(template_name: str = "welcome.bash") -> str:
     """The start file, with the banner in each of its three forms."""
     drawn = [f"_sudoo_banner_width={len(banner_cells()[0])}"]
     for mode, name in (("24", "_sudoo_banner_24"), ("256", "_sudoo_banner_256"), ("plain", "_sudoo_banner_plain")):
         drawn.append(f"{name}=(\n" + "".join(f"    {_ansi_c(line)}\n" for line in banner(mode)) + ")")
     from sudoo.instances.python_requirements import CONSTRAINTS_PY  # the same list the builds give pip
 
-    template = (Path(__file__).resolve().parent / "welcome.bash").read_text()
+    template = (Path(__file__).resolve().parent / template_name).read_text()
     constraints = f"_sudoo_constraints_py={_ansi_c(CONSTRAINTS_PY)}"
     return template.replace("# @BANNER@", "\n".join(drawn)).replace("# @CONSTRAINTS@", constraints)
 
@@ -152,4 +153,19 @@ def environment(
         "PIP_NO_WARN_SCRIPT_LOCATION": "1",
         "PIP_DISABLE_PIP_VERSION_CHECK": "1",
         "SUDOO_PIP_PROTECT": "1" if pip_protect else "0",
+    }
+
+
+def other_environment(
+    name: str, env: Mapping[str, str], runs: str, folder: str, commands: Iterable[tuple[str, str]]
+) -> dict[str, str]:
+    """The variables of a terminal in an instance that `runs` something else; its code is in `folder`."""
+    return {
+        "SUDOO_RC": rc("welcome_other.bash"),
+        "SUDOO_INSTANCE": name,
+        "SUDOO_STAGE": stages.of(env),
+        "SUDOO_RUNS": _plain(runs),
+        "SUDOO_CODE": folder,
+        "SUDOO_HELP": "\n".join(f"{command}\t{does}" for command, does in commands),
+        "HOSTNAME": name,
     }

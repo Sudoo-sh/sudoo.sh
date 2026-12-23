@@ -138,11 +138,26 @@ class ServiceRules:
 
 
 @dataclass(frozen=True, slots=True)
+class Shell:
+    """Something people may open in a running instance (webshell/policy.py, which has the rules)."""
+
+    target: str  # "shell": a terminal; "console": the application's own; "database": its database
+    service: str
+    user: str  # who it runs as there; never root
+    command: tuple[str, ...] = ()  # (): the terminal, which the panel starts itself
+    folder: str = "/"  # where it starts, shown as ~
+    help: tuple[tuple[str, str], ...] = ()  # commands worth knowing in the terminal, and what each does
+    database_help: tuple[tuple[str, str], ...] = ()  # the same, listed only to people who may open "database" too
+
+
+@dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
     name: str  # as people read it: what they choose for a new instance
     services: tuple[str, ...]  # what an instance is made of; the first is the one visitors reach
     editions: tuple[str, ...] = ()  # () when there is only one
+    logs: tuple[str, ...] = ()
+    """The services whose output people may read, the one they look at first in front. An instance may be without one."""
     capabilities: frozenset[str] = frozenset()
     runs_on: str = ""
     """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
@@ -178,6 +193,8 @@ class Framework(ABC):
 
     def __init__(self, config: Settings) -> None:
         self.settings = config
+
+    shells: tuple[Shell, ...] = ()
 
     def supports(self, capability: str) -> bool:
         if capability not in CAPABILITIES:

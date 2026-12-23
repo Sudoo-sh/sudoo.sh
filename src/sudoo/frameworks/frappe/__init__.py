@@ -13,12 +13,12 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
-from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
+from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet, Shell
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, admin_password, installation
-from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
+from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, USER, layout, write_secrets
 from .manifest import CAPABILITIES, ID, NAME, RUNS_ON, SITE, VERSIONS
 from .needs import needs
 
@@ -42,8 +42,24 @@ class FrappeFramework(Framework):
         runs_on=RUNS_ON,
         # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
         services=("proxy", "web", "live", "cache", "queue", "db"),
+        logs=("web", "worker", "worker-short", "worker-long", "scheduler", "live", "proxy", "db"),
         capabilities=CAPABILITIES,
     )
+
+    shells = (
+        Shell(
+            "shell", "web", USER, folder=BENCH,
+            help=(
+                (f"bench --site {SITE} list-apps", "The installed apps and their versions"),
+                (f"bench --site {SITE} console", "A Python console on this instance's data"),
+                (f"bench --site {SITE} clear-cache", "Forget what is cached"),
+                (f"bench --site {SITE} doctor", "The background jobs that wait and who works on them"),
+            ),
+            database_help=((f"bench --site {SITE} mariadb", "SQL on this instance's database, signed in already"),),
+        ),
+        Shell("console", "web", USER, ("bench", "--site", SITE, "console"), BENCH),
+        Shell("database", "web", USER, ("bench", "--site", SITE, "mariadb"), BENCH),
+    )  # fmt: skip
 
     inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
     built_image = IMAGE

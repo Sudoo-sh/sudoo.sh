@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+
 ## [3.13.1] - 2026-12-23
 
 ### Added

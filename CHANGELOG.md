@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
   connects one without leaving the form and chooses it.
 - The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
+- **Who sees repositories that are in no project:** a new setting, `REPOSITORIES_WITHOUT_PROJECT`. As before, everyone who
+  may create instances sees them. With `project_managers` only people whose panel role may manage projects see and use
+  them; for everyone else, by name too, the panel answers as if the repository did not exist.
 
 ### Changed
 

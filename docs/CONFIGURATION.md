@@ -354,6 +354,7 @@ reached.
 | `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
 | `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
 | `REPOSITORY_LIST_WAIT_SECONDS` | int | `2` | **live** | Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not answered by then is added when it does; repositories with a deploy key are there at once. 0 to 30. |
+| `REPOSITORIES_WITHOUT_PROJECT` | str | `creators` | **live** | Who sees and uses the repositories that no project has yet: `creators` (everyone who may create instances) or `project_managers` (only people whose panel role may manage projects). For anyone else the panel answers as if such a repository, public or not, did not exist. One of `creators`, `project_managers`. |
 
 ---
 

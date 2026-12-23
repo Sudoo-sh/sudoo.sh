@@ -1696,6 +1696,12 @@ class Settings(BaseSettings):
         description="Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not "
         "answered by then is added when it does; repositories with a deploy key are there at once.",
     )
+    repositories_without_project: Literal["creators", "project_managers"] = Field(
+        "creators",
+        description='Who sees and uses the repositories that no project has yet: "creators" (everyone who may create '
+        'instances) or "project_managers" (only people whose panel role may manage projects). For anyone else the '
+        "panel answers as if such a repository, public or not, did not exist.",
+    )
     repository_setup_check_minutes: int = Field(
         15,
         ge=1,
@@ -5590,6 +5596,7 @@ EDITABLE = (
     "push_look_again_ceiling",
     "repository_setup_check_seconds",
     "repository_list_wait_seconds",
+    "repositories_without_project",
     "repository_setup_check_minutes",
     "metrics_interval_seconds",
     "container_list_seconds",

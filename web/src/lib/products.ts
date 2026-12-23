@@ -55,7 +55,7 @@ export function draftOf(product: Product | null, meta: Pick<ProductsMeta, "way" 
     name: product.name,
     description: product.description,
     logo: product.logo,
-    repository: product.repository.full_name,
+    repository: product.repository?.full_name ?? "",
     path: product.path,
     modules: [...product.modules],
     versions: [...product.versions],

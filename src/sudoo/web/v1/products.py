@@ -44,10 +44,11 @@ from sudoo.products import apply as products_apply
 from sudoo.products import catalog
 from sudoo.products import status as product_status
 from sudoo.projects import access
+from sudoo.repos import github
 from sudoo.sales import placement
 
 from .. import validation as check
-from ..security import can, log, require
+from ..security import can, log, refuse_repository, require
 from . import instances as instances_api
 from . import projects as projects_api
 from .resources import job_resource
@@ -93,6 +94,8 @@ def product_resource(product: Mapping[str, Any], detail: bool = False) -> dict[s
     for version in found["checks"].values():
         version["at"] = iso(version["at"])
     found["used_by"] = _installed(str(product["id"]))
+    if g.get("user") and access.repository_refusal(g.user, str(product["repository"])) is not None:
+        found["repository"] = None  # REPOSITORIES_WITHOUT_PROJECT: the product, without telling where it comes from
     if detail:
         found["description_html"] = catalog.safe_markdown(found["long_description"])[: catalog.DESCRIPTION_HTML_MAX]
         found["description_html_ar"] = catalog.safe_markdown(found["long_description_ar"])[
@@ -138,6 +141,7 @@ def list_products() -> Response:
 def create_product() -> Response:
     _enabled()
     data = check.body()
+    _refuse_its_repository(data)
     read = None
     try:
         if data.get("from_manifest") is True:
@@ -152,6 +156,12 @@ def create_product() -> Response:
     log("product created", detail=f"{product['id']}: {product['name']}, {product['repository']}, "
         f"{', '.join(product['versions'])}, {product['way']}"[:300])  # fmt: skip
     return created(product_resource(product, detail=True), f"{PREFIX}/products/{product['id']}")
+
+
+def _refuse_its_repository(data: Mapping[str, Any]) -> None:
+    """The repository a product is made from is the caller's to use (one that is no address is refused later)."""
+    if github.repo_name(str(data.get("repository") or "")):
+        refuse_repository(str(data["repository"]))
 
 
 def _read_repository(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -182,7 +192,7 @@ def read_product(product_id: str) -> Response:
 def refresh_product(product_id: str) -> Response:
     """Read the product's repository again: every version branch's manifest and checks (the "Checked" status)."""
     _enabled()
-    _product(product_id)
+    _refuse_its_repository(_product(product_id))
     try:
         product, warnings = products.refresh(product_id, g.user["name"])
     except products.ProductError as error:
@@ -288,6 +298,7 @@ def change_product(product_id: str) -> Response:
     data = check.body()
     if not data:
         abort(400, f"Send one or more of: {', '.join(products.FIELDS)}.")
+    _refuse_its_repository(data)
     try:
         product, changed = products.change(product_id, data, g.user["name"])
     except products.ProductError as error:

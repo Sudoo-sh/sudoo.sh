@@ -53,7 +53,7 @@ from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, require, shows_technical_details
+from ..security import can, log, refuse_repository, require, shows_technical_details
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -220,7 +220,8 @@ def repositories() -> Response:
     asked only for the app's lists, and never waited for longer than REPOSITORY_LIST_WAIT_SECONDS.
 
     Who sees what: a project's repository, whoever sees the project (never the name of another team's); one of the
-    app that no project has, everybody who may create instances; any other, whoever may manage repository access."""
+    app that no project has, everybody who may create instances; any other, whoever may manage repository access.
+    With REPOSITORIES_WITHOUT_PROJECT "project_managers" those of no project are only for people who manage projects."""
     words = check.text(request.args, "q", max_length=100).lower().split()
     listed, complete = app.repositories(settings.repository_list_wait_seconds) if app.connected() else ([], True)
     projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
@@ -230,12 +231,13 @@ def repositories() -> Response:
     from_app = {str(r["full_name"]).lower(): r for r in listed}
     names = _names(projects_of, keys, channels, known.setups) | {rid: r["full_name"] for rid, r in from_app.items()}
     manages, public = can("github.manage"), _own_address()
+    free = project_access.uses_free_repositories(g.user)
 
     def shown(rid: str) -> bool:
         if not all(word in rid for word in words):
             return False
         project = projects_of.get(rid)
-        return _sees(project) if project is not None else manages or rid in from_app
+        return _sees(project) if project is not None else free and (manages or rid in from_app)
 
     def entry(rid: str) -> dict[str, Any]:
         state = _push_repository(rid, names[rid], channels.get(rid), public, known)
@@ -260,7 +262,7 @@ def repositories() -> Response:
     installed = [
         {"account": i["account"], "settings_url": i["settings_url"]}
         for i in app.installations()
-        if i.get("settings_url")
+        if free and i.get("settings_url")
     ]
     meta = {"connected": app.connected(), "total": len(found), "installations": installed, "complete": complete}
     return ok(found[:200], meta=meta)
@@ -318,13 +320,16 @@ def name_of(rid: str, written: str = "") -> str:
 @blueprint.get("/deploy-keys")
 @require("github.manage")
 def list_keys() -> Response:
-    return ok(gh.keys())
+    listed = gh.keys()
+    return ok([key for key in listed if project_access.repository_refusal(g.user, key["repo"]) is None])
 
 
 @blueprint.post("/deploy-keys")
 @require("github.manage")
 def create_key() -> Response:
-    rid, public_key = gh.create_key(check.repo_reference(check.text(check.body(), "repo")))
+    reference = check.repo_reference(check.text(check.body(), "repo"))
+    refuse_repository(reference)
+    rid, public_key = gh.create_key(reference)
     log("deploy key created", detail=rid)
     access_check.forget()
     return created(
@@ -337,6 +342,8 @@ def create_key() -> Response:
 @require("github.manage")
 def delete_key(owner: str, repo: str) -> Response:
     rid = gh.repo_id(f"https://github.com/{owner}/{repo}")
+    if rid is not None:
+        refuse_repository(rid)
     if rid is None or not gh.has_key(rid):
         abort(404, "There is no deploy key for this repository.")
     gh.delete_key(rid)
@@ -363,10 +370,13 @@ def _manages(rid: str) -> bool:
     """Whether the caller may manage the project of repository `rid` (one no project has: whoever may manage
     repository access)."""
     project = projects.by_repository(rid)
-    return project is None or project_access.allowed(g.user, "projects.manage", project)
+    if project is None:
+        return project_access.uses_free_repositories(g.user)
+    return project_access.allowed(g.user, "projects.manage", project)
 
 
 def _refuse_unless_managed(rid: str) -> None:
+    refuse_repository(rid)
     if not _manages(rid):
         log("refused: instant updates", detail=rid, ok=False)
         abort(403, "Only people who may manage this repository's project can do this.")
@@ -532,7 +542,9 @@ def panel_address_for_messages() -> str:
 @blueprint.get("/repositories/branches")
 @require("instances.view")
 def branches() -> Response:
-    names, default, error = gh.branches(check.repo_address(check.text(request.args, "url")))
+    address = check.repo_address(check.text(request.args, "url"))
+    refuse_repository(address)
+    names, default, error = gh.branches(address)
     if error:
         abort(400, error)
     return ok({"branches": names, "default": default})
@@ -542,7 +554,9 @@ def branches() -> Response:
 @require("instances.view")
 def access() -> Response:
     branch = check.branch(check.text(request.args, "branch"), required=False)
-    report = gh.access_report(check.repo_address(check.text(request.args, "url")), branch)
+    address = check.repo_address(check.text(request.args, "url"))
+    refuse_repository(address)
+    report = gh.access_report(address, branch)
     return ok(
         {"repositories": report, "all_ok": all(entry["ok"] for entry in report)},
         meta={"can_manage_keys": can("github.manage"), "github_app": app.connected()},
@@ -566,6 +580,7 @@ def access_before_create() -> Response:
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
+    refuse_repository(address)
     home = projects.by_repository(gh.repo_name(address) or "")
     refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
     if refused is not None:

@@ -122,8 +122,8 @@ export const TEMPLATES_TOUR: TourDef = {
 export const GITHUB_TOUR: TourDef = {
   id: "github-page",
   steps: [
-    { id: "github-keys", target: "github-keys", doc: "manual/02-connect-github-first-project.md" },
     { id: "github-app", target: "github-app", doc: "manual/02-connect-github-first-project.md" },
+    { id: "github-keys", target: "github-keys", doc: "manual/02-connect-github-first-project.md" },
   ],
 };
 

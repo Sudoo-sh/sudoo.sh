@@ -1,0 +1,133 @@
+name: Kubernetes
+
+# The Kubernetes engine (beta) against a real cluster: tests/test_kubernetes_k3d.py on a throw-away k3s, made by k3d in
+# the runner's Docker and gone with it. Not a required check.
+#
+# The panel's access (its ServiceAccount, rights and admission policy) and the cluster's Pod Security defaults are the
+# ones of the installer: k3s-prepare.sh out of the published installer of a pinned release. A change of them is therefore
+# tested once a release brings it (raise RELEASE and INSTALLER_SHA256 then, and K3S_IMAGE with the installer's k3s).
+#
+# Everything downloaded is pinned: the files by SHA-256, the images of the cluster by digest. No secret is used.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays, 03:17 UTC, on main
+  pull_request:
+    paths:
+      - src/sudoo/engines/**
+      - src/sudoo/frameworks/**
+      - tests/test_kubernetes_k3d.py
+      - tests/k3d_upgrade.py
+      - .github/workflows/kubernetes.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kubernetes-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE: v3.12.1
+  INSTALLER_SHA256: 9eee470743c5f0b32c31f68b17ce99d4ca6233edcf8b167c106eaf107326cdb7
+  K3D_VERSION: v5.9.0
+  K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+  K3D_IMAGE_TOOLS: ghcr.io/k3d-io/k3d-tools:5.9.0@sha256:c57abce697e66feeb826922718738fe186b47779312d49d4e51e6fb9b8a6f34d
+  K3S_IMAGE: rancher/k3s:v1.36.6-k3s1@sha256:88d3fac10eb4a429d3c5275f4868fe4b13620f6bbca5bdb5dca0627ac76ae2a0
+
+jobs:
+  k3d:
+    name: Kubernetes engine on a real cluster (k3d)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash # with pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # with the tags: the last release is made from this repository
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install the project and its development tools
+        run: uv sync --frozen
+
+      - name: Download k3d and the release's installer, and check them
+        run: |
+          mkdir -p "$RUNNER_TEMP/k3d/config"
+          cd "$RUNNER_TEMP/k3d"
+          get() { curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$1" "$2"; }
+          get k3d "https://github.com/k3d-io/k3d/releases/download/$K3D_VERSION/k3d-linux-amd64"
+          get sudoo-install.sh "https://github.com/Sudoo-sh/sudoo.sh/releases/download/$RELEASE/sudoo-install.sh"
+          printf '%s  %s\n' "$K3D_SHA256" k3d "$INSTALLER_SHA256" sudoo-install.sh | sha256sum --check --strict
+          chmod +x k3d
+          # the installer is not run: k3s-prepare.sh is copied out of it, and the Pod Security defaults out of that
+          awk "/<<'SUDOO_K3S_PREPARE'\$/ {on = 1; next} /^SUDOO_K3S_PREPARE\$/ {on = 0} on" \
+            sudoo-install.sh >k3s-prepare.sh
+          awk "/pod-security.yaml\" <<'YAML'\$/ {on = 1; next} /^YAML\$/ {on = 0} on" \
+            k3s-prepare.sh >config/pod-security.yaml
+          grep -q 'enforce: restricted' config/pod-security.yaml
+          bash k3s-prepare.sh print-manifests >access.yaml
+          grep -q 'name: sudoo-panel-scope' access.yaml
+
+      - name: Start the cluster
+        # as the installer sets k3s up, as far as it matters here; k3s's own network policy controller stays on
+        run: |
+          "$RUNNER_TEMP/k3d/k3d" cluster create sudoo-ci --image "$K3S_IMAGE" --no-lb --api-port 127.0.0.1:6550 \
+            --kubeconfig-update-default=false --wait --timeout 240s \
+            --volume "$RUNNER_TEMP/k3d/config:/etc/sudoo-k3s:ro@server:0" \
+            --k3s-arg '--disable=traefik@server:0' \
+            --k3s-arg '--disable=servicelb@server:0' \
+            --k3s-arg '--secrets-encryption@server:0' \
+            --k3s-arg '--kube-apiserver-arg=admission-control-config-file=/etc/sudoo-k3s/pod-security.yaml@server:0' \
+            --k3s-arg '--kube-apiserver-arg=anonymous-auth=false@server:0'
+
+      - name: Give the panel its access
+        run: |
+          kubectl() { docker exec -i k3d-sudoo-ci-server-0 kubectl "$@"; }
+          kubectl wait --for=condition=Ready node --all --timeout=120s
+          kubectl apply -f - <"$RUNNER_TEMP/k3d/access.yaml"
+          token="" ca=""
+          for _ in $(seq 30); do # the cluster fills both in a moment after the namespace is there
+            token=$(kubectl -n sudoo-system get secret sudoo-panel-token -o jsonpath='{.data.token}' | base64 -d) || true
+            ca=$(kubectl -n sudoo-system get configmap kube-root-ca.crt -o jsonpath='{.data.ca\.crt}' | base64 -w0) || true
+            [ -n "$token" ] && [ -n "$ca" ] && break
+            sleep 1
+          done
+          [ -n "$token" ] && [ -n "$ca" ] || { echo "::error::The panel's token or the cluster's CA is missing"; exit 1; }
+          echo "::add-mask::$token"
+          umask 077
+          jq -n --arg token "$token" --arg ca "$ca" '{
+            apiVersion: "v1", kind: "Config", "current-context": "sudoo",
+            clusters: [{name: "k3s", cluster: {server: "https://127.0.0.1:6550", "certificate-authority-data": $ca}}],
+            users: [{name: "sudoo-panel", user: {token: $token}}],
+            contexts: [{name: "sudoo", context: {cluster: "k3s", user: "sudoo-panel"}}]
+          }' >"$RUNNER_TEMP/k3d/kubeconfig.json"
+
+      - name: Test the engine on the cluster
+        env:
+          SUDOO_K3D_TESTS: "1"
+        run: |
+          SUDOO_K3D_KUBECONFIG="$RUNNER_TEMP/k3d/kubeconfig.json" \
+            uv run --frozen pytest -v --durations=10 tests/test_kubernetes_k3d.py
+
+      - name: Make an instance with the last release, then apply it with this code
+        # the last release this code contains: on feature branches the one merged last
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)
+          echo "::notice::Compared with $tag"
+          git worktree add --detach "$RUNNER_TEMP/release" "$tag"
+          mkdir -p "$RUNNER_TEMP/odoo/manager"
+          export ODOO_ROOT="$RUNNER_TEMP/odoo" KUBERNETES_KUBECONFIG="$RUNNER_TEMP/k3d/kubeconfig.json"
+          (cd "$RUNNER_TEMP/release" && uv sync --frozen --no-dev &&
+            uv run --frozen --no-dev python "$GITHUB_WORKSPACE/tests/k3d_upgrade.py" make "$RUNNER_TEMP/state.json")
+          uv run --frozen python tests/k3d_upgrade.py apply "$RUNNER_TEMP/state.json"
+
+      - name: What the cluster looked like
+        if: failure()
+        run: |
+          docker exec k3d-sudoo-ci-server-0 kubectl get pods,events --all-namespaces -o wide || true
+          docker logs --tail 60 k3d-sudoo-ci-server-0 || true

@@ -43,11 +43,13 @@ export interface ConnectRepositoryProps {
   /** a form behind this dialog must stay: GitHub opens in another tab */
   keepPage?: boolean;
   onReady?: (repository: string) => void;
+  /** the code can be read (its pushes may still not arrive at once) */
+  onReadable?: (repository: string) => void;
   onClose: () => void;
 }
 
 export function ConnectRepository(props: ConnectRepositoryProps) {
-  const { repository, renew, asked, keepPage, onReady, onClose } = props;
+  const { repository, renew, asked, keepPage, onReady, onReadable, onClose } = props;
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
@@ -65,6 +67,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const looked = useRef(""); // the address `setup` is about
   const ready = useRef(onReady);
   ready.current = onReady;
+  const readable = useRef(onReadable);
+  readable.current = onReadable;
 
   const take = useCallback(
     (answer: Answer) => {
@@ -72,7 +76,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
       setSetup(found);
       if (answer.meta) setMeta(answer.meta as unknown as RepositorySetupMeta);
       if (found.messages.secret) setSecret(found.messages.secret);
-      for (const key of ["push-messages", "deploy-keys", "github-app"])
+      for (const key of ["push-messages", "deploy-keys", "github-app", "github-repositories"])
         void client.invalidateQueries({ queryKey: [key] });
       return found;
     },
@@ -123,7 +127,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     !!setup && (step === "github" || step === "key" || (step === "messages" && !!setup.messages.set_up)),
     async () => {
       if (!setup) return;
-      take(await api.page<RepositorySetup>(`${pathOf(setup.repo)}${step === "messages" ? "" : "?check=true"}`));
+      take(await api.page<RepositorySetup>(`${pathOf(setup.name)}${step === "messages" ? "" : "?check=true"}`));
     },
     meta.check_seconds,
     meta.check_minutes,
@@ -132,7 +136,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const done = step === "done";
   useEffect(() => {
     if (done && setup) ready.current?.(setup.name);
-  }, [done, setup?.name]);
+    if ((done || step === "messages") && setup) readable.current?.(setup.name);
+  }, [done, step, setup?.name]);
 
   // a new step is read out and has the focus
   const heading = useRef<HTMLHeadingElement>(null);
@@ -191,7 +196,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     const tab = way === "github" && github?.action !== "ready" ? openTab() : null;
     void attempt(async () => {
       try {
-        const found = take(await send(`${pathOf(setup!.repo)}/way`, { way }));
+        const found = take(await send(`${pathOf(setup!.name)}/way`, { way }));
         setChoosing(false);
         if (way === "github") await goToGitHub(found, tab);
       } catch (error) {
@@ -205,8 +210,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const made = useRef(false);
   const makeSecret = (again: boolean) =>
     attempt(async () => {
-      if (!setup!.started && setup!.way !== "github") await send(`${pathOf(setup!.repo)}/way`, { way: "key" });
-      take(await send(`${pathOf(setup!.repo)}/messages`, again ? { new_secret: true } : {}));
+      if (!setup!.started && setup!.way !== "github") await send(`${pathOf(setup!.name)}/way`, { way: "key" });
+      take(await send(`${pathOf(setup!.name)}/messages`, again ? { new_secret: true } : {}));
     });
   useEffect(() => {
     if (step !== "messages" || made.current || secret || !setup) return;
@@ -359,7 +364,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
               title={t.code.fill}
               rows={[
                 { name: "Title", value: "Sudoo.sh" },
-                { name: "Key", value: setup.key.public_key },
+                { name: "Key", value: setup.key.public_key, hidden: true },
                 { name: "Allow write access", off: t.code.leave },
               ]}
               press="Add key"
@@ -374,7 +379,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
                 size="sm"
                 icon={<RefreshCw />}
                 loading={busy}
-                onClick={() => void attempt(async () => take(await send(`${pathOf(setup.repo)}/key`)))}
+                onClick={() => void attempt(async () => take(await send(`${pathOf(setup.name)}/key`)))}
               >
                 {t.code.another}
               </Button>
@@ -432,7 +437,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
                   rows={[
                     { name: "Payload URL", value: setup.messages.address ?? "" },
                     { name: "Content type", plain: "application/json" },
-                    { name: "Secret", value: secret },
+                    { name: "Secret", value: secret, hidden: true },
                     { name: "Which events", plain: JUST_PUSH },
                   ]}
                   press={renew ? "Update webhook" : "Add webhook"}
@@ -648,7 +653,7 @@ function Choices<T extends string>({
   );
 }
 
-type FieldRow = { name: string; value?: string; plain?: string; off?: string };
+type FieldRow = { name: string; value?: string; hidden?: boolean; plain?: string; off?: string };
 
 /** A small picture of GitHub's form: its own field names in their order, what goes into each, and its button. */
 function Fields({ title, rows, press }: { title: string; rows: FieldRow[]; press: string }) {
@@ -663,7 +668,7 @@ function Fields({ title, rows, press }: { title: string; rows: FieldRow[]; press
             <dd>
               {row.value !== undefined ? (
                 <span role="group" aria-label={t.copy(row.name)}>
-                  <CopyField value={row.value} block />
+                  <CopyField value={row.value} block secret={row.hidden} />
                 </span>
               ) : row.off ? (
                 <span className="row">

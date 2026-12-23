@@ -4,6 +4,7 @@
 
 import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
+  GitHubRepository,
   Alert,
   AccessLevel,
   AccountRequest,
@@ -153,6 +154,7 @@ import {
   deployKeys,
   pushAddress,
   pushRepositories,
+  withStatus,
   pushRepository,
   findRepo,
   github,
@@ -4059,7 +4061,7 @@ const withSecret = (entry: (typeof pushRepositories)[number]) => ({
 });
 route("GET", "/push-messages", () => {
   need("github.manage", "/api/v1/push-messages");
-  return ok(pushRepositories, { address_may_change: false });
+  return ok(pushRepositories.map(withStatus), { address_may_change: false });
 });
 route("POST", "/push-messages", ({ body }) => {
   need("github.manage");
@@ -4108,6 +4110,8 @@ type DemoSetup = {
 const setups = new Map<string, DemoSetup>();
 const connectMeta = { check_seconds: 5, check_minutes: 15 };
 const demoKey = () => `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${hex(32)} sudoo-demo`;
+for (const entry of pushRepositories.filter((found) => found.setup === "key"))
+  setups.set(entry.repo, { name: entry.name, way: "key", read: false, told: false, key: demoKey(), looks: 0 });
 const setupState = (name: string, secret?: string, looked = false) => {
   const rid = name.toLowerCase();
   const setup = setups.get(rid);
@@ -4165,7 +4169,7 @@ const setupState = (name: string, secret?: string, looked = false) => {
       owner_type: app ? null : "Organization",
     },
     instant: step === "done",
-    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${rid}/settings/keys/new` } : null,
+    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${name}/settings/keys/new` } : null,
     messages: { ...entry, new_page_url: `${entry.page_url}/new`, address_public: true, ...(secret ? { secret } : {}) },
   };
 };
@@ -4201,7 +4205,7 @@ const stepDone = (setup: DemoSetup) => {
           spelling: setup.name,
           public_key: setup.key,
           created: Date.now() / 1000,
-          github_url: `https://github.com/${entry.repo}/settings/keys/new`,
+          github_url: `https://github.com/${setup.name}/settings/keys/new`,
         });
       Object.assign(entry, { connected_by: "deploy-key", app_tells: false, setup: "messages" });
     }
@@ -4318,19 +4322,41 @@ route("DELETE", "/github/app/installations/:id", ({ params }) => {
 route("GET", "/github/repositories", ({ query }) => {
   need("instances.create");
   const words = (query.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  const list = REPOS.filter((r) =>
-    words.every((w) => `${OWNER}/${r.name} ${r.description}`.toLowerCase().includes(w)),
-  ).map((r) => ({
-    full_name: `${OWNER}/${r.name}`,
-    url: repoUrl(r.name),
-    private: true,
-    default_branch: r.defaultBranch,
-    description: r.description,
-    pushed_at: iso(OPENED - r.pushedAgo),
-    account: OWNER,
-  }));
-  return ok(github.connected ? list : [], {
+  const manages = can("github.manage");
+  const used = new Map([...projects.values()].map((p) => [p.repository.toLowerCase(), p] as const));
+  const fromApp = new Map((github.connected ? REPOS : []).map((r) => [`${OWNER}/${r.name}`.toLowerCase(), r] as const));
+  const rows = new Map(
+    pushRepositories
+      .filter((entry) => github.connected || entry.connected_by !== "github-app")
+      .map((entry) => [entry.repo, withStatus(entry)]),
+  );
+  const list = [...new Set([...fromApp.keys(), ...rows.keys()])]
+    .filter((rid) => words.every((w) => rid.includes(w)))
+    .filter((rid) => (used.has(rid) ? seesProject(used.get(rid)!.access) : fromApp.has(rid) || manages))
+    .map((rid): GitHubRepository => {
+      const there = fromApp.get(rid);
+      const row = rows.get(rid);
+      const project = used.get(rid);
+      const name = row?.name ?? `${OWNER}/${there!.name}`;
+      return {
+        full_name: name,
+        url: `https://github.com/${name}`,
+        private: there ? true : null,
+        default_branch: there?.defaultBranch ?? null,
+        description: there?.description ?? "",
+        pushed_at: there ? iso(OPENED - there.pushedAgo) : row?.last_push ? iso(row.last_push.at * 1000) : null,
+        account: name.split("/")[0]!,
+        connected_by: row?.connected_by ?? "github-app",
+        status: row?.status ?? "connected",
+        can_connect: manages,
+        project: project ? { id: project.id, name: project.name } : null,
+      };
+    })
+    .sort((a, b) => (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""));
+  return ok(list, {
     connected: github.connected,
+    total: list.length,
+    complete: true,
     installations: (github.app?.installations ?? []).map((i) => ({ account: i.account, settings_url: i.settings_url })),
   });
 });

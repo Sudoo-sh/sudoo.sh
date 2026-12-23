@@ -12,7 +12,7 @@
 3. GitHub shows the new app already filled in. Press **Create GitHub App**. GitHub brings you back and the panel says "GitHub App created".
 4. Click **Install on GitHub**, choose **All repositories** or **Only select repositories**, and press **Install**.
 5. Open **Projects** and click **New project**.
-6. Under **Repository** either **Link a repository** (search the repositories the app can read, or paste its address) or **Create a new repository** (the panel creates a new, empty, private repository in an organisation the app is installed on). (Figure 2)
+6. Under **Repository** either **Link a repository** (choose a connected repository from the list, or paste its address) or **Create a new repository** (the panel creates a new, empty, private repository in an organisation the app is installed on). (Figure 2)
 7. Check the project's name and the Odoo version and edition new instances get. Click **Create project**.
 
 ## Give a project without a repository one later
@@ -44,7 +44,7 @@ From the demo with invented sample data. Nothing shown is a real account.
 *Figure 2. New project: link or create a repository. Shown in step 6.*
 
 ## What you see when it worked
-Code access lists the account under **Installed on**. The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
+Code access lists the account under **Installed on** (open **Accounts and settings**). The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
 
 ## Common problems
 - **Create a new repository is refused:** the app lacks the **Administration: write** permission. The page says what to do on GitHub (an owner of the organisation accepts the change), then click **Check again**.

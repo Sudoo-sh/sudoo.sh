@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kubernetes (beta): missing Python libraries are said.** `requirements.txt` is not installed there yet. A move of an
+  instance whose code needs such libraries ended as a success although its modules could not work. It is now refused
+  before anything stops, and the message names the libraries; `ENGINE_MOVE_WITHOUT_LIBRARIES` (Settings > Instances)
+  allows it. An update there ends with a warning that names what is missing.
+
+## [3.14.0] - 2026-12-23
+
 ### Added
 
 - **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
@@ -29,10 +38,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Kubernetes (beta): missing Python libraries are said.** `requirements.txt` is not installed there yet. A move of an
-  instance whose code needs such libraries ended as a success although its modules could not work. It is now refused
-  before anything stops, and the message names the libraries; `ENGINE_MOVE_WITHOUT_LIBRARIES` (Settings > Instances)
-  allows it. An update there ends with a warning that names what is missing.
 - **Kubernetes (beta): an update that upgrades modules used the old code for the upgrade.** The new code reached the
   cluster only when Odoo started, after the upgrade, so new fields and views were missing in the database although the
   update said it worked. Modules of a product or a repository connected later were not installed. Now the code and
@@ -3119,7 +3124,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...HEAD
+[3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0
 [3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1

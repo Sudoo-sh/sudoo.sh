@@ -763,7 +763,7 @@ An account:
 | `GET /deploy-keys` | `github.manage` | | 200, deploy keys |
 | `POST /deploy-keys` | `github.manage` | `{"repo"}` | **201**, the public key and the GitHub page to add it on |
 | `DELETE /deploy-keys/<owner>/<repo>` | `github.manage` | | **204** |
-| `GET /push-messages` | `github.manage` | | 200, Instant updates: the repositories with a deploy key, with Instant updates or of a project (a project's only with `projects.manage` in it, for all four calls): `{"repo", "name", "set_up", "address", "address_changed", "state", "via", "last_push", "last_refused", "missed", "check_minutes", "page_url"}`. `state`: `off`, `waiting` (no message yet), `ready` (the first message came), `working` (pushes arrive; `via`: `repository`, `app` or `shared`), `missed` (a check found a change no message announced) or `failing` (the last message was refused). `last_refused.reason`: `signature`, `repository`, `too_large`, `too_old`, `unreadable`, `too_many` or `branch_exists`. `meta.address_may_change`. Never a secret |
+| `GET /push-messages` | `github.manage` | | 200, Instant updates: the repositories with a deploy key, with Instant updates or of a project (a project's only with `projects.manage` in it, for all four calls): `{"repo", "name", "set_up", "address", "address_changed", "state", "via", "last_push", "last_refused", "missed", "check_minutes", "page_url", "status", "problem"}`. `status`: `connected`, `unfinished` or `attention`, then with `problem`: `unread` (GitHub refuses the code), `refused`, `missed` or `address`. `state`: `off`, `waiting` (no message yet), `ready` (the first message came), `working` (pushes arrive; `via`: `repository`, `app` or `shared`), `missed` (a check found a change no message announced) or `failing` (the last message was refused). `last_refused.reason`: `signature`, `repository`, `too_large`, `too_old`, `unreadable`, `too_many` or `branch_exists`. `meta.address_may_change`. Never a secret |
 | `POST /push-messages` | `github.manage` | `{"repo"}` | **201**, the same with `secret` (shown only in this answer) and `new_page_url`; 409 when it is set up already |
 | `POST /push-messages/<owner>/<repo>/secret` | `github.manage` | | 200, a new `secret`, shown once; the old one stops working at once |
 | `DELETE /push-messages/<owner>/<repo>` | `github.manage` | | **204** |
@@ -782,7 +782,7 @@ An account:
 | `POST /github/app/installations` | `settings.manage` | `{"installation_id"}` from GitHub's redirect to `/github/app/installed`, or `{"account"}`: accept the app's installation on this account | **201**, the installation, after GitHub confirms it; 409 for an `installation_id` on another account than the app's owner |
 | `POST /github/app/installations/sync` | `settings.manage` | | 200, the [accepted installations](ADMIN_GUIDE.md#whose-installations-count) as they are on GitHub now |
 | `DELETE /github/app/installations/<id>` | `settings.manage` | | **204**, forgotten by the panel (uninstall it on GitHub too) |
-| `GET /github/repositories?q=` | `instances.create` | | 200, repositories readable through the app, newest push first, filtered by words of `q` (at most 200); `meta.connected`, and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
+| `GET /github/repositories?q=` | `instances.create` | | 200, every connected repository the caller may see, through the app or with a deploy key, newest push first, filtered by words of `q` (at most 200, `meta.total` counts all). One of a project only for people who see the project; one without a project that the app does not list only with `github.manage`. `meta.connected` (an app is), `meta.complete` (`false`: GitHub had not answered everything within `REPOSITORY_LIST_WAIT_SECONDS`; ask again), and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
 
 The GitHub App in `GET /github/app` (`app` is `null` while none is connected; secrets are never returned):
 
@@ -821,8 +821,13 @@ A repository in `GET /github/repositories`:
 
 ```json
 {"full_name": "acme/sales", "url": "https://github.com/acme/sales", "private": true, "default_branch": "main",
- "description": "Sales customisations", "pushed_at": "2026-11-12T08:30:00Z", "account": "acme"}
+ "description": "Sales customisations", "pushed_at": "2026-11-12T08:30:00Z", "account": "acme",
+ "connected_by": "github-app", "status": "connected", "can_connect": true, "project": {"id": "sales", "name": "Sales"}}
 ```
+
+`connected_by` is `github-app`, `deploy-key` or `public`; `private` and `default_branch` are `null` when only GitHub's app could
+tell them (`GET /repositories/branches` tells the default branch). `project` is the one that uses it, or `null`. Keys,
+secrets and webhook addresses are never in this answer.
 
 When GitHub refuses or cannot be reached, these endpoints answer 502 with GitHub's message (never 401, which would
 mean the caller's own session ended).

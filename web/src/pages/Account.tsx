@@ -146,7 +146,7 @@ function Setup({
             <div className="stack-sm" style={{ flex: 1, minWidth: 220 }}>
               <b>{t.scan}</b>
               <span className="small muted">{t.byHand}</span>
-              <CopyField value={started.secret ?? ""} />
+              <CopyField value={started.secret ?? ""} secret />
               <b style={{ marginTop: 10 }}>{t.typeCode}</b>
             </div>
           </div>

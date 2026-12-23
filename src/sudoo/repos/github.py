@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from sudoo.core.hints import friendly_hint
 from sudoo.core.shell import capture
 from sudoo.repos import git_ssh, github_app, key_files, readings
 from sudoo.repos.gitrepo import git
+from sudoo.storage import Document, storage
 
 REPO_ID_RE = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+$")
 ADDRESS_RE = re.compile(r"^(https://github\.com/|git@github\.com:)[\w.-]+/[\w.-]+/?$")
@@ -39,6 +41,12 @@ BRANCH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}$")  # never starts w
 
 SPELLINGS_KEPT = 10  # ways of writing one repository's name that git knows its deploy key for
 _spelling_lock = threading.RLock()
+READINGS = "repository_readings"  # repository -> {"ok", "at"}: whether git could read it, since when
+_NO_ACCESS = re.compile(
+    r"Permission denied|Repository not found|does not exist|not have access|could not read Username|"
+    r"Authentication failed|returned error: 40[134]|SAML SSO|single sign-on",
+    re.IGNORECASE,
+)
 
 
 def valid_branch(name: str) -> bool:
@@ -154,6 +162,7 @@ def learn_spelling(address: str) -> None:
 def delete_key(rid: str) -> None:
     for extension in (".key", ".pub", ".name"):
         key_file(rid, extension).unlink(missing_ok=True)
+    storage().delete(READINGS, rid)
     configure_git()
 
 
@@ -263,6 +272,32 @@ def _problem(address: str, log: str) -> str:
     return found["message"] if found else friendly_hint(log)
 
 
+def readings_known() -> dict[str, Document]:
+    """What the last readings of the repositories in use told (note_reading)."""
+    return storage().all(READINGS)
+
+
+def reading_of(rid: str) -> Document | None:
+    return storage().get(READINGS, rid)
+
+
+def note_reading(rid: str | None, ok: bool, log: str = "") -> None:
+    """Remember that GitHub gave or refused the code of `rid`, a repository with a deploy key or a project. Written only
+    when it changed; GitHub not answering says nothing about the access."""
+    if rid is None or (not ok and not _NO_ACCESS.search(log)):
+        return
+    before = reading_of(rid)
+    if (before is not None and before.get("ok") == ok) or not _in_use(rid):
+        return
+    storage().change(READINGS, rid, lambda _: {"ok": ok, "at": time.time()})
+
+
+def _in_use(rid: str) -> bool:
+    from sudoo import projects  # projects read their repositories with this module
+
+    return has_key(rid) or projects.by_repository(rid) is not None
+
+
 def branches(address: str) -> tuple[list[str], str | None, str | None]:
     """(branches, default branch, error) of a repository: through the GitHub App's API when it covers the
     repository, else with git (deploy key or anonymous)."""
@@ -308,6 +343,7 @@ def _read_heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
         )
     except subprocess.TimeoutExpired:
         return {}, None, "GitHub did not answer in time."
+    note_reading(repo_id(address), result.returncode == 0, result.stderr)
     if result.returncode != 0:
         return {}, None, _problem(address, result.stderr)
     found: dict[str, str] = {}

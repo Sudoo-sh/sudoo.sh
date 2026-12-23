@@ -354,6 +354,7 @@ reached.
 | `PUSH_LOOK_AGAIN_CEILING` | int | `10` | **live** | Instant updates: over the limit, messages are still examined for a signed push up to this many times PUSH_MESSAGES_PER_MINUTE a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check. 1 to 20. |
 | `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
 | `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
+| `REPOSITORY_LIST_WAIT_SECONDS` | int | `2` | **live** | Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not answered by then is added when it does; repositories with a deploy key are there at once. 0 to 30. |
 
 ---
 

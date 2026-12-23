@@ -17,9 +17,9 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import { repositoryShortName } from "@/lib/naming";
+import { RepositoryInput } from "@/components/RepositoryInput";
 import { RepositoryStatus } from "@/components/ConnectRepository";
 import { useDebounced } from "@/lib/debounced";
-import { RepositoryPicker } from "../NewInstance";
 
 export function UpgradeDialog({ onClose, onRun }: { onClose: () => void; onRun: (modules: string) => void }) {
   const [modules, setModules] = useState("");
@@ -131,7 +131,6 @@ export function ConnectDialog({
   onRun: (body: Record<string, unknown>) => void;
 }) {
   const [repo, setRepo] = useState("");
-  const [picking, setPicking] = useState(false);
   const [branch, setBranch] = useState("");
   const [branches, setBranches] = useState<string[] | null>(null);
   const [error, setError] = useState("");
@@ -184,26 +183,16 @@ export function ConnectDialog({
       <div className="stack">
         <Field label={t.repository} error={error} hint={branches ? t.found(branches.length) : t.hint}>
           <div className="stack-sm">
-            <Input
-              dir="ltr"
-              autoFocus
-              placeholder="https://github.com/acme/odoo-addons"
+            <RepositoryInput
               value={repo}
-              aria-invalid={!!error}
-              onChange={(e) => setRepo(e.target.value)}
-              onFocus={() => setPicking(true)}
-              onBlur={() => setPicking(false)}
+              invalid={!!error}
+              onChange={setRepo}
+              onPick={(r) => {
+                setRepo(r.url);
+                setBranch(r.default_branch ?? "");
+              }}
+              onConnected={() => setConnected((n) => n + 1)}
             />
-            {picking && (
-              <RepositoryPicker
-                typed={repo.trim()}
-                onPick={(r) => {
-                  setRepo(r.url);
-                  setBranch(r.default_branch);
-                  setPicking(false);
-                }}
-              />
-            )}
             <RepositoryStatus address={repo} onReady={() => setConnected((n) => n + 1)} />
           </div>
         </Field>

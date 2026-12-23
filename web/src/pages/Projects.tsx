@@ -43,6 +43,7 @@ import cardWords from "@/i18n/project-cards";
 import type { Permission, Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
+import { RepositoryInput } from "@/components/RepositoryInput";
 import { RepositoryStatus } from "@/components/ConnectRepository";
 import { GitHubCheckCard } from "@/components/GitHubCheckCard";
 import { ProjectAuditLink } from "@/components/ProjectAuditLink";
@@ -110,7 +111,6 @@ import { ProjectAddress } from "@/components/ProjectAddress";
 import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
-import { RepositoryPicker } from "./NewInstance";
 import { useClearDissolve } from "@/components/app/effects";
 
 function useInstanceMap() {
@@ -955,7 +955,6 @@ export function NewProjectPage() {
   const { data: versions } = useVersions();
   const [mode, setMode] = useState<"link" | "create">("link");
   const [repository, setRepository] = useState("");
-  const [picking, setPicking] = useState(false);
   const [owner, setOwner] = useState("");
   const [repoName, setRepoName] = useState("");
   const [isPrivate, setPrivate] = useState(true);
@@ -1064,24 +1063,7 @@ export function NewProjectPage() {
             {mode === "link" ? (
               <Field className="full" label={t.repository} hint={t.repositoryHint}>
                 <div className="stack-sm">
-                  <Input
-                    dir="ltr"
-                    autoFocus
-                    placeholder="https://github.com/acme/odoo-addons"
-                    value={repository}
-                    onChange={(e) => setRepository(e.target.value)}
-                    onFocus={() => setPicking(true)}
-                    onBlur={() => setPicking(false)}
-                  />
-                  {picking && (
-                    <RepositoryPicker
-                      typed={repository.trim()}
-                      onPick={(r) => {
-                        setRepository(r.url);
-                        setPicking(false);
-                      }}
-                    />
-                  )}
+                  <RepositoryInput value={repository} onChange={setRepository} onPick={(r) => setRepository(r.url)} />
                   <RepositoryStatus address={repository} />
                 </div>
               </Field>

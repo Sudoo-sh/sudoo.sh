@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Right-click menu:** a right click on a project, a branch, an instance, a backup, an account, a repository or a plugin
+  opens the same actions as its **...** menu or its buttons, with **Open in new tab**, **Copy link** and **Copy address**
+  where they apply. The Menu key and **Shift+F10** open it too. The browser's own menu stays on text fields, selected
+  text, code, logs, the terminal and links, and always with **Shift** held. `PANEL_CONTEXT_MENU` (Settings > General, on
+  by default) turns it off.
 - **Kubernetes (beta): Python libraries of the code.** `requirements.txt` files are installed there too, with the same
   settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
   instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,

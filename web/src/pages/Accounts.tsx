@@ -44,6 +44,7 @@ import { RoleSelect } from "@/components/RoleSelect";
 import { firstTab, shownTabs, tabCounts, tabOf, withoutRequiredFactor, type AccountTab } from "@/lib/account-tabs";
 import { useConfirm } from "@/components/app/confirm";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
+import { RowMenu, type RowItems } from "@/components/app/row-menu";
 import { ago, fullDateTime } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { generatePassword, type Person } from "@/lib/password";
@@ -536,86 +537,89 @@ function InvitationRow({
   const t = useT(words).accounts;
   const i = useT(words).invite;
   const name = [v.first_name, v.last_name].filter(Boolean).join(" ");
+  const items: RowItems = (close) => (
+    <>
+      <MenuItem
+        onSelect={() => {
+          close();
+          onResend();
+        }}
+      >
+        <Send /> {i.resend}
+      </MenuItem>
+      {v.link && (
+        <MenuItem asChild>
+          <Link to={v.link} onClick={close}>
+            <ExternalLink /> {i.openLink}
+          </Link>
+        </MenuItem>
+      )}
+      <MenuSeparator />
+      <MenuItem
+        danger
+        onSelect={() => {
+          close();
+          onRevoke();
+        }}
+      >
+        <XCircle /> {i.revoke}
+      </MenuItem>
+    </>
+  );
   return (
-    <TableRow className="invited">
-      <TableCell>
-        <div className="row" style={{ gap: 12 }}>
-          <span className="avatar invited-avatar" aria-hidden="true">
-            <MailPlus size={15} />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <div className="truncate">{name ? <bdi>{name}</bdi> : <bdi dir="ltr">{v.email}</bdi>}</div>
-            {name && (
-              <div className="xsmall faint truncate">
-                <bdi dir="ltr">{v.email}</bdi>
-              </div>
-            )}
+    <RowMenu label={t.actionsFor(v.email)} items={manageable ? items : undefined}>
+      <TableRow className="invited">
+        <TableCell>
+          <div className="row" style={{ gap: 12 }}>
+            <span className="avatar invited-avatar" aria-hidden="true">
+              <MailPlus size={15} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div className="truncate">{name ? <bdi>{name}</bdi> : <bdi dir="ltr">{v.email}</bdi>}</div>
+              {name && (
+                <div className="xsmall faint truncate">
+                  <bdi dir="ltr">{v.email}</bdi>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </TableCell>
-      <TableCell>
-        <Tag tone={v.role === "super_admin" ? "accent" : undefined}>{all.roles[v.role] ?? v.role_label}</Tag>
-      </TableCell>
-      <TableCell className="small faint">—</TableCell>
-      <TableCell className="small">
-        {v.expired ? (
-          <Tag tone="negative">{i.expired}</Tag>
-        ) : (
-          <span className="invited-state">
-            <Tag tone="caution">{i.invited}</Tag>{" "}
-            <time className="muted" dateTime={v.expires_at} title={fullDateTime(v.expires_at)}>
-              {i.expiresAt(ago(v.expires_at))}
-            </time>
-          </span>
-        )}
-        {v.sent_count > 1 && <div className="xsmall faint">{i.sentTimes(v.sent_count)}</div>}
-      </TableCell>
-      <TableCell className="actions">
-        {manageable && (
-          <Menu
-            trigger={(toggle) => (
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<MoreHorizontal />}
-                onClick={toggle}
-                aria-label={t.actionsFor(v.email)}
-              />
-            )}
-          >
-            {(close) => (
-              <>
-                <MenuItem
-                  onSelect={() => {
-                    close();
-                    onResend();
-                  }}
-                >
-                  <Send /> {i.resend}
-                </MenuItem>
-                {v.link && (
-                  <MenuItem asChild>
-                    <Link to={v.link} onClick={close}>
-                      <ExternalLink /> {i.openLink}
-                    </Link>
-                  </MenuItem>
-                )}
-                <MenuSeparator />
-                <MenuItem
-                  danger
-                  onSelect={() => {
-                    close();
-                    onRevoke();
-                  }}
-                >
-                  <XCircle /> {i.revoke}
-                </MenuItem>
-              </>
-            )}
-          </Menu>
-        )}
-      </TableCell>
-    </TableRow>
+        </TableCell>
+        <TableCell>
+          <Tag tone={v.role === "super_admin" ? "accent" : undefined}>{all.roles[v.role] ?? v.role_label}</Tag>
+        </TableCell>
+        <TableCell className="small faint">—</TableCell>
+        <TableCell className="small">
+          {v.expired ? (
+            <Tag tone="negative">{i.expired}</Tag>
+          ) : (
+            <span className="invited-state">
+              <Tag tone="caution">{i.invited}</Tag>{" "}
+              <time className="muted" dateTime={v.expires_at} title={fullDateTime(v.expires_at)}>
+                {i.expiresAt(ago(v.expires_at))}
+              </time>
+            </span>
+          )}
+          {v.sent_count > 1 && <div className="xsmall faint">{i.sentTimes(v.sent_count)}</div>}
+        </TableCell>
+        <TableCell className="actions">
+          {manageable && (
+            <Menu
+              trigger={(toggle) => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<MoreHorizontal />}
+                  onClick={toggle}
+                  aria-label={t.actionsFor(v.email)}
+                />
+              )}
+            >
+              {items}
+            </Menu>
+          )}
+        </TableCell>
+      </TableRow>
+    </RowMenu>
   );
 }
 
@@ -856,6 +860,94 @@ export function AccountsPage() {
   const t = useT(words).accounts;
   const manageable = (u: User) => u.role !== "super_admin" || me.role === "super_admin";
 
+  /** what can be done with an account: in its "..." menu and in the menu a right click on its row opens */
+  const itemsOf =
+    (u: User): RowItems =>
+    (close) => (
+      <>
+        <MenuItem
+          onSelect={() => {
+            close();
+            setEditing(u);
+          }}
+        >
+          <Pencil /> {t.edit}
+        </MenuItem>
+        {u.name !== me.user && (
+          <>
+            <MenuItem
+              onSelect={() => {
+                close();
+                setResetting(u);
+              }}
+            >
+              <KeyRound /> {t.setPassword}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                setDevicesOf(u);
+              }}
+            >
+              <MonitorSmartphone /> {devicesWords.title}
+            </MenuItem>
+            {u.github && (
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  unlink.mutate(u.name, {
+                    onSuccess: (done) => done !== null && toast("success", s.unlinked(u.name)),
+                    onError: fail(s.notUnlinked),
+                  });
+                }}
+              >
+                <GitHubMark /> {s.unlink}
+              </MenuItem>
+            )}
+            <MenuItem
+              onSelect={() => {
+                close();
+                setSwitching(u);
+              }}
+            >
+              {u.disabled ? <Power /> : <PowerOff />} {u.disabled ? a.enable : a.disable}
+            </MenuItem>
+            <MenuItem
+              disabled={!u.second_factors.length}
+              onSelect={() => {
+                close();
+                resetFactors.mutate(u.name, {
+                  onSuccess: (done) => done !== null && toast("success", t.factorsRemoved(u.name)),
+                  onError: fail(t.notRemoved),
+                });
+              }}
+            >
+              <ShieldOff /> {t.removeFactors}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              danger
+              onSelect={() => {
+                close();
+                void confirm(t.confirmDelete(u.display_name), {
+                  action: all.common.delete,
+                  danger: true,
+                }).then((yes) => {
+                  if (yes)
+                    remove.mutate(u.name, {
+                      onSuccess: (done) => done !== null && toast("success", t.deleted(u.name)),
+                      onError: fail(t.notDeleted),
+                    });
+                });
+              }}
+            >
+              <Trash2 /> {t.delete}
+            </MenuItem>
+          </>
+        )}
+      </>
+    );
+
   return (
     <Page>
       <PageHead
@@ -926,161 +1018,79 @@ export function AccountsPage() {
             </TableHeader>
             <TableBody>
               {(current === "invited" ? [] : users.filter((u) => tabOf(u, current))).map((u, index) => (
-                <TableRow
-                  key={u.name}
-                  className={u.disabled ? "disabled-account" : undefined}
-                  data-tour={index === 0 ? "accounts-rows" : undefined}
-                >
-                  <TableCell>
-                    <div className="row" style={{ gap: 12 }}>
-                      <Avatar name={u.display_name || u.name} picture={u.picture_url} />
-                      <div style={{ minWidth: 0 }}>
-                        <div className="truncate">
-                          <bdi>{u.display_name}</bdi>
-                          {u.name === me.user && <span className="faint">{t.you}</span>}
+                <RowMenu key={u.name} label={t.actionsFor(u.name)} items={manageable(u) ? itemsOf(u) : undefined}>
+                  <TableRow
+                    className={u.disabled ? "disabled-account" : undefined}
+                    data-tour={index === 0 ? "accounts-rows" : undefined}
+                  >
+                    <TableCell>
+                      <div className="row" style={{ gap: 12 }}>
+                        <Avatar name={u.display_name || u.name} picture={u.picture_url} />
+                        <div style={{ minWidth: 0 }}>
+                          <div className="truncate">
+                            <bdi>{u.display_name}</bdi>
+                            {u.name === me.user && <span className="faint">{t.you}</span>}
+                          </div>
+                          <div className="xsmall faint truncate">
+                            {u.email ? <bdi dir="ltr">{u.email}</bdi> : <span className="mono">{u.name}</span>}
+                          </div>
+                          {(u.sub_address_of || (current === "sub_addresses" && u.sub_address)) && (
+                            <SubAddressMark
+                              text={u.sub_address_of ? a.subAddressOf(u.sub_address_of) : a.subAddressLooks}
+                              label={a.subAddressTag}
+                            />
+                          )}
                         </div>
-                        <div className="xsmall faint truncate">
-                          {u.email ? <bdi dir="ltr">{u.email}</bdi> : <span className="mono">{u.name}</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Tag tone={u.role === "super_admin" ? "accent" : undefined}>
+                        {all.roles[u.role] ?? u.role_label}
+                      </Tag>
+                      {u.disabled && (
+                        <span style={{ marginInlineStart: 6 }}>
+                          <Tag tone="negative">{a.disabledTag}</Tag>
+                        </span>
+                      )}
+                      {u.disabled && u.disabled_reason && (
+                        <div className="xsmall faint">{a.disabledBecause(u.disabled_reason)}</div>
+                      )}
+                      {u.must_change_password && <span className="xsmall faint">{t.pendingPassword}</span>}
+                      {u.github && (
+                        <div className="xsmall faint row" style={{ gap: 4 }}>
+                          <GitHubMark size={12} /> <bdi dir="ltr">@{u.github.login}</bdi>
                         </div>
-                        {(u.sub_address_of || (current === "sub_addresses" && u.sub_address)) && (
-                          <SubAddressMark
-                            text={u.sub_address_of ? a.subAddressOf(u.sub_address_of) : a.subAddressLooks}
-                            label={a.subAddressTag}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Tag tone={u.role === "super_admin" ? "accent" : undefined}>
-                      {all.roles[u.role] ?? u.role_label}
-                    </Tag>
-                    {u.disabled && (
-                      <span style={{ marginInlineStart: 6 }}>
-                        <Tag tone="negative">{a.disabledTag}</Tag>
-                      </span>
-                    )}
-                    {u.disabled && u.disabled_reason && (
-                      <div className="xsmall faint">{a.disabledBecause(u.disabled_reason)}</div>
-                    )}
-                    {u.must_change_password && <span className="xsmall faint">{t.pendingPassword}</span>}
-                    {u.github && (
-                      <div className="xsmall faint row" style={{ gap: 4 }}>
-                        <GitHubMark size={12} /> <bdi dir="ltr">@{u.github.login}</bdi>
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="small">
-                    {u.second_factors.length ? (
-                      u.second_factors.map((f) => t.factors[f] ?? f).join(t.separator)
-                    ) : u.second_factor_required && !u.disabled ? (
-                      <Tag tone="caution">{a.noSecondFactorTag}</Tag>
-                    ) : (
-                      <span className="faint">{t.noFactor}</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="small muted">{ago(u.last_sign_in_at)}</TableCell>
-                  <TableCell className="actions">
-                    {manageable(u) && (
-                      <Menu
-                        trigger={(toggle) => (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<MoreHorizontal />}
-                            onClick={toggle}
-                            aria-label={t.actionsFor(u.name)}
-                          />
-                        )}
-                      >
-                        {(close) => (
-                          <>
-                            <MenuItem
-                              onSelect={() => {
-                                close();
-                                setEditing(u);
-                              }}
-                            >
-                              <Pencil /> {t.edit}
-                            </MenuItem>
-                            {u.name !== me.user && (
-                              <>
-                                <MenuItem
-                                  onSelect={() => {
-                                    close();
-                                    setResetting(u);
-                                  }}
-                                >
-                                  <KeyRound /> {t.setPassword}
-                                </MenuItem>
-                                <MenuItem
-                                  onSelect={() => {
-                                    close();
-                                    setDevicesOf(u);
-                                  }}
-                                >
-                                  <MonitorSmartphone /> {devicesWords.title}
-                                </MenuItem>
-                                {u.github && (
-                                  <MenuItem
-                                    onSelect={() => {
-                                      close();
-                                      unlink.mutate(u.name, {
-                                        onSuccess: (done) => done !== null && toast("success", s.unlinked(u.name)),
-                                        onError: fail(s.notUnlinked),
-                                      });
-                                    }}
-                                  >
-                                    <GitHubMark /> {s.unlink}
-                                  </MenuItem>
-                                )}
-                                <MenuItem
-                                  onSelect={() => {
-                                    close();
-                                    setSwitching(u);
-                                  }}
-                                >
-                                  {u.disabled ? <Power /> : <PowerOff />} {u.disabled ? a.enable : a.disable}
-                                </MenuItem>
-                                <MenuItem
-                                  disabled={!u.second_factors.length}
-                                  onSelect={() => {
-                                    close();
-                                    resetFactors.mutate(u.name, {
-                                      onSuccess: (done) => done !== null && toast("success", t.factorsRemoved(u.name)),
-                                      onError: fail(t.notRemoved),
-                                    });
-                                  }}
-                                >
-                                  <ShieldOff /> {t.removeFactors}
-                                </MenuItem>
-                                <MenuSeparator />
-                                <MenuItem
-                                  danger
-                                  onSelect={() => {
-                                    close();
-                                    void confirm(t.confirmDelete(u.display_name), {
-                                      action: all.common.delete,
-                                      danger: true,
-                                    }).then((yes) => {
-                                      if (yes)
-                                        remove.mutate(u.name, {
-                                          onSuccess: (done) => done !== null && toast("success", t.deleted(u.name)),
-                                          onError: fail(t.notDeleted),
-                                        });
-                                    });
-                                  }}
-                                >
-                                  <Trash2 /> {t.delete}
-                                </MenuItem>
-                              </>
-                            )}
-                          </>
-                        )}
-                      </Menu>
-                    )}
-                  </TableCell>
-                </TableRow>
+                      )}
+                    </TableCell>
+                    <TableCell className="small">
+                      {u.second_factors.length ? (
+                        u.second_factors.map((f) => t.factors[f] ?? f).join(t.separator)
+                      ) : u.second_factor_required && !u.disabled ? (
+                        <Tag tone="caution">{a.noSecondFactorTag}</Tag>
+                      ) : (
+                        <span className="faint">{t.noFactor}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="small muted">{ago(u.last_sign_in_at)}</TableCell>
+                    <TableCell className="actions">
+                      {manageable(u) && (
+                        <Menu
+                          trigger={(toggle) => (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={<MoreHorizontal />}
+                              onClick={toggle}
+                              aria-label={t.actionsFor(u.name)}
+                            />
+                          )}
+                        >
+                          {itemsOf(u)}
+                        </Menu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                </RowMenu>
               ))}
               {(current === "invited" ? (invited?.invitations ?? []) : []).map((v) => (
                 <InvitationRow

@@ -787,6 +787,11 @@ class Settings(BaseSettings):
         description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
         "selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     )
+    panel_context_menu: bool = Field(
+        True,
+        description="A right click on a project, a branch, an instance, a backup or another row with actions opens "
+        "those actions. Off: the browser's own menu everywhere.",
+    )
     panel_effects: bool = Field(
         True,
         description="The extra interface effects of the web app (a card tilting under the pointer, labels and figures "
@@ -5618,6 +5623,7 @@ EDITABLE = (
     "ui_customisation_name_max",
     "ui_customisation_import_confirm",
     "panel_text_selection",
+    "panel_context_menu",
     "panel_effects",
     "visual_effects",
     "visual_effects_default",

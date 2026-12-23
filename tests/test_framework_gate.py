@@ -80,11 +80,11 @@ def test_the_actions_every_instance_has(admin: Client, world: World, monkeypatch
 def test_who_may_not_see_it_is_not_told(admin: Client, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     asked = []
 
-    def visible(user: Any, names: list[str]) -> list[str]:
-        asked.append(names)
-        return []
+    def sees(user: Any, name: str) -> bool:
+        asked.append(name)
+        return False
 
-    monkeypatch.setattr(framework_gate.access, "visible_instances", visible)
+    monkeypatch.setattr(framework_gate.access, "sees_instance", sees)
     answer = admin[0].get(f"/api/v1/instances/{NAME}/upgrade")
-    assert asked and "do not support" not in str(answer.json)
+    assert NAME in asked and "do not support" not in str(answer.json)
     assert store.exists(NAME)

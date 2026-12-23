@@ -265,10 +265,16 @@ enforce them; the ResourceQuota counts them).
 ## 9. Code and add-ons
 
 The panel keeps cloning and updating each instance's repository in `<ODOO_ROOT>/instances/<name>/addons`, with its
-GitHub App or deploy keys, exactly as for Docker: credentials never enter the cluster. After every change of the code,
-and before every start, the panel copies the checkout (without `.git`) into the `addons` volume through a runner Job
-(a `tar` stream over exec). Odoo mounts that volume read-only at the same path as with Docker
+GitHub App or deploy keys, exactly as for Docker: credentials never enter the cluster. Before every start, and before
+Odoo runs once (a module's upgrade or installation, a shell), the panel copies the checkout (without `.git`) into the
+`addons` volume when it changed, through a runner Job (a `tar` stream over exec), and `odoo.conf` into its Secret. When
+the copy fails, Odoo does not run. Odoo mounts that volume read-only at the same path as with Docker
 (`/mnt/extra-addons`), so `addons_path` in `odoo.conf` is the same.
+
+Up to 3.13.1 the code was copied only when Odoo started: an update that upgraded modules ran the upgrade with the code
+from before it, and Odoo then started on the new code. To repair an instance updated that way, choose **Upgrade modules**
+in its menu, with the names of the modules that changed or `all`. The panel cannot tell which instances need it: Odoo
+records a module's version, and most changes of code do not change that.
 
 An init container doing its own `git clone` was considered and set aside for now: it would need the repository's
 credentials inside the cluster, and the panel's update, rollback and submodule logic would have to be repeated there.

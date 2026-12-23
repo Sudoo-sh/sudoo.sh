@@ -16,9 +16,10 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/shell";
 import { dateTime, duration, elapsed } from "@/lib/format";
+import { kindOf } from "@/lib/runs";
 import { ShellPlayer, ShellTerminal } from "./ShellTerminal";
 
-const TARGETS: ShellTarget[] = ["shell", "odoo-shell", "psql"];
+const TARGETS: ShellTarget[] = ["shell", "odoo-shell", "psql", "console", "database"];
 const PHONE = "(max-width: 767px) and (pointer: coarse)";
 
 function usePhone() {
@@ -54,13 +55,14 @@ export function ShellTab({ instance }: { instance: Instance }) {
       </div>
     );
 
-  const allowed = TARGETS.filter((name) => options.targets[name].allowed);
+  const allowed = TARGETS.filter((name) => options.targets[name]?.allowed);
   const chosen = allowed.includes(target) ? target : allowed[0];
   const choice = chosen ? options.targets[chosen] : null;
+  const runs = instance.odoo ? undefined : kindOf(instance); // its name, when it is not Odoo
   const rootAllowed = chosen === "shell" && options.root.allowed;
   const recordedFor = (what: { target: ShellTarget; asRoot: boolean }) => {
     const found = what.asRoot ? options.root : options.targets[what.target];
-    return found.allowed && found.recorded;
+    return !!found?.allowed && found.recorded;
   };
   const recorded = choice?.allowed && recordedFor({ target: chosen!, asRoot: rootAllowed && asRoot });
 
@@ -84,6 +86,7 @@ export function ShellTab({ instance }: { instance: Instance }) {
         key={opened.key}
         instance={instance.name}
         stage={instance.stage}
+        runs={runs}
         showUser={can("shells.supervise")}
         target={opened.target}
         asRoot={opened.asRoot}
@@ -110,10 +113,13 @@ export function ShellTab({ instance }: { instance: Instance }) {
             <Segmented
               value={chosen}
               onChange={setTarget}
-              options={allowed.map((name) => ({ value: name, label: <span dir="ltr">{t.targets[name]}</span> }))}
+              options={allowed.map((name) => ({
+                value: name,
+                label: <span dir={runs ? "auto" : "ltr"}>{t.targets[name]}</span>,
+              }))}
             />
           )}
-          <p className="muted">{t.targetHints[chosen]}</p>
+          <p className="muted">{chosen === "shell" && runs ? t.terminalOf(runs) : t.targetHints[chosen]}</p>
           {rootAllowed && (
             <div className="shell-root">
               <Switch checked={asRoot} onChange={setAsRoot} label={t.asRoot} />

@@ -29,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+- **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
+  picked. It was always the newest version, whatever the branch.
 - **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
   to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
   backup fails.

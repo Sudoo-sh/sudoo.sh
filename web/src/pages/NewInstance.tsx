@@ -37,6 +37,7 @@ import words from "@/i18n/new-instance";
 import moduleWords from "@/i18n/modules";
 import engineWords from "@/i18n/kubernetes";
 import { PremiumSlot } from "@/premium/components";
+import { versionOfBranch } from "@/lib/branch-version";
 import { ago, number } from "@/lib/format";
 import { useDebounced } from "@/lib/debounced";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
@@ -67,7 +68,7 @@ export function NewInstancePage() {
   const [newProject, setNewProject] = useState("");
   // the name field shows the suggested name (GET /instance-plan without a name) until someone types in it
   const [nameEdited, setNameEdited] = useState(false);
-  const [version, setVersion] = useState("");
+  const [pickedVersion, setPickedVersion] = useState(""); // "": the branch's, else the newest one
   const [edition, setEdition] = useState<"community" | "enterprise">("community");
   const [installModules, setInstallModules] = useState(true);
   const [demo, setDemo] = useState(false);
@@ -98,9 +99,9 @@ export function NewInstancePage() {
       setLifetime((current) => current ?? Number(setting("delete_after_days") ?? 30));
     }
   }, [settings]);
-  useEffect(() => {
-    if (versions?.length && !version) setVersion(versions[versions.length - 1]!.version);
-  }, [versions, version]);
+  const offered = versions?.map((v) => v.version) ?? [];
+  const branchVersion = plain ? undefined : versionOfBranch(branch, offered);
+  const version = pickedVersion || branchVersion || (offered[offered.length - 1] ?? "");
 
   useEffect(() => {
     setBranches(null);
@@ -453,7 +454,10 @@ export function NewInstancePage() {
               <h2>Odoo</h2>
             </div>
             <div className="card-body stack">
-              <Field label={t.version} hint={t.versionHint}>
+              <Field
+                label={t.version}
+                hint={branchVersion && branchVersion === version ? t.versionFromBranch : t.versionHint}
+              >
                 {versions ? (
                   <div
                     className="segmented"
@@ -473,7 +477,7 @@ export function NewInstancePage() {
                           index,
                           versions.some((other) => other.version === version),
                         )}
-                        onClick={() => setVersion(v.version)}
+                        onClick={() => setPickedVersion(v.version)}
                         title={v.enterprise ? t.communityAndEnterprise : "Community"}
                       >
                         <span className="mono">{v.version}</span>

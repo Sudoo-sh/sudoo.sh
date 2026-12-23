@@ -1,0 +1,52 @@
+"""What the API does for an instance of another framework than the default one: only what is listed here. Everything under
+/instances/<name> was written for the default one and reads its database, its files or its settings; an endpoint joins the list
+once it works for any framework, and until then it answers 404 (docs/FRAMEWORKS.md, section 6)."""
+
+from __future__ import annotations
+
+from flask import Flask, abort, g, request
+
+from sudoo import frameworks
+from sudoo.instances import store
+from sudoo.projects import access
+
+from .v1.responses import PREFIX
+
+INSTANCE = f"{PREFIX}/instances/<name>"
+
+ALLOWED = frozenset({
+    ("GET", ""), ("PATCH", ""), ("DELETE", ""),
+    ("GET", "/metrics"), ("GET", "/metrics/history"),
+    ("GET", "/domains"), ("POST", "/domains"), ("PATCH", "/domains/<domain>"), ("DELETE", "/domains/<domain>"),
+    ("POST", "/domains/<domain>/check"),
+    ("GET", "/ownership"), ("PUT", "/owner"), ("GET", "/responsibility"),
+    ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
+})  # fmt: skip
+
+ACTIONS = frozenset({
+    "start", "restart", "pause", "switch-off", "update", "backup", "restore", "rollback", "repair", "delete",
+})  # fmt: skip
+
+
+def install(app: Flask) -> None:
+    app.before_request(_refuse_what_is_not_listed)
+
+
+def _refuse_what_is_not_listed() -> None:
+    rule, given = request.url_rule, request.view_args or {}
+    if rule is None or not rule.rule.startswith(INSTANCE) or not g.get("user"):
+        return
+    name = str(given.get("name"))
+    if not store.exists(name) or not access.visible_instances(g.user, [name]):
+        return  # the endpoint says so, as for any instance
+    framework_id = frameworks.id_of(store.read_env(name))
+    if framework_id == frameworks.DEFAULT:
+        return
+    method = "GET" if request.method == "HEAD" else request.method
+    if (method, rule.rule.removeprefix(INSTANCE)) in ALLOWED or given.get("action") in ACTIONS:
+        return
+    try:
+        title = frameworks.named(framework_id).manifest.name
+    except frameworks.UnknownFramework:
+        title = framework_id
+    abort(404, f"{title} instances do not support this.")

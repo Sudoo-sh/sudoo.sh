@@ -178,6 +178,10 @@ list, and for nothing else.
 A capability is a name in the framework's manifest. The panel offers only what is listed: the web app hides the rest,
 and the API answers 404 with a problem document that says the framework does not support it.
 
+The endpoints of an instance (`/instances/<name>/...`) were written for Odoo. For any other framework only those listed
+in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet: logs,
+the shell, resources, access rules, changing the administrator's password.
+
 | Capability | What it turns on |
 | :--- | :--- |
 | `editions` | more than one edition (Community, Enterprise) |

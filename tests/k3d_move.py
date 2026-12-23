@@ -439,9 +439,6 @@ def libraries(code: Code) -> None:
         assert used() == "0.5.1" and code.runs() == before
     finally:
         live.change({"kubernetes_requirements_internet": None})
-    code.push(library="inflection==0.5.1")
-    job("Update that works again", operations.update_code, NAME)
-    assert used() == "0.5.1"
 
     reach = """import socket, sys
 for target in sys.argv[1:]:

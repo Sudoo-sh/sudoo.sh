@@ -196,6 +196,7 @@ def ensure(job: Job, recipe: Recipe, apps: Iterable[App], settings: Settings) ->
             definition(recipe, apps, recipe_folder, sources, secret, settings),
             [work],
             memory=settings.frappe_build_memory,
+            memory_setting="FRAPPE_BUILD_MEMORY",
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
             stall=settings.frappe_build_stall_minutes * 60,

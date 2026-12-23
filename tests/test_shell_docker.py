@@ -22,6 +22,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import enrol_totp, grant_fresh
 
 from sudoo.config import live
 from sudoo.instances import odoo, store
@@ -86,17 +87,27 @@ def test_the_engine_api_runs_resizes_and_hangs_up() -> None:
     assert "sleep 300" not in after and "sleep 301" not in after and "sleep infinity" in after
 
 
+def test_an_account_without_an_authenticator_gets_no_shell(admin: Client) -> None:
+    live.change({"shell_requires_2fa": True})  # the default
+    client, headers = admin
+    refused = client.post(f"/api/v1/instances/{NAME}/shell/tickets", json={"target": "shell"}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "second_factor_required"
+
+
 def test_from_ticket_to_closed_socket_with_a_real_container(
     app: Flask, admin: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """With an authenticator and a fresh "Confirm it's you", as SHELL_REQUIRES_2FA asks for."""
     from sudoo.web.v1.events import make_app
 
     # the test image has no "odoo" user and no add-ons folder
     monkeypatch.setitem(policy.CONTAINER_USER, "odoo", "1000")
     monkeypatch.setattr(odoo, "CUSTOM_ADDONS_MOUNT", "/tmp")
 
-    live.change({"shell_root": False})
+    live.change({"shell_root": False, "shell_requires_2fa": True})
     client, headers = admin
+    enrol_totp("admin1")
+    grant_fresh(client, "admin1")
     answer = client.post(f"/api/v1/instances/{NAME}/shell/tickets", json={"target": "shell"}, headers=headers)
     assert answer.status_code == 201, answer.get_json()
     ticket = answer.get_json()["data"]["ticket"]

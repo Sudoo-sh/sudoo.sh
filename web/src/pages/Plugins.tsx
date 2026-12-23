@@ -59,6 +59,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
+import { RowMenu, type RowItems } from "@/components/app/row-menu";
 import { getLocale, useT, words } from "@/i18n";
 import common from "@/i18n/common";
 import settingsWords from "@/i18n/plugin-settings";
@@ -901,109 +902,117 @@ function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; b
             const phase = p.licence?.phase
               ? ([t.phase[p.licence.phase] ?? p.licence.phase, PHASE[p.licence.phase]] as const)
               : null;
+            const items: RowItems = (close) => (
+              <>
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    navigate(`/plugins/installed/${p.id}`, { viewTransition: true });
+                  }}
+                >
+                  {openSettings}
+                </MenuItem>
+                {p.enabled ? (
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      void switchTo(p, false);
+                    }}
+                  >
+                    {t.switchOff}
+                  </MenuItem>
+                ) : (
+                  <MenuItem
+                    disabled={p.status === "modified"}
+                    onSelect={() => {
+                      close();
+                      void switchTo(p, true);
+                    }}
+                  >
+                    {t.switchOn}
+                  </MenuItem>
+                )}
+                <MenuSeparator />
+                <MenuItem
+                  danger
+                  onSelect={() => {
+                    close();
+                    setRemoving(p);
+                  }}
+                >
+                  <Trash2 /> {t.uninstall}
+                </MenuItem>
+              </>
+            );
             return (
-              <TableRow key={p.id}>
-                <TableCell>
-                  <div className="row">
-                    <PluginIcon plugin={p} />
-                    <div style={{ minWidth: 0 }}>
-                      <div className="truncate">
-                        <bdi>{p.name}</bdi>
-                      </div>
-                      <div className="xsmall faint">
-                        <PublisherBadge publisher={p.publisher} />
+              <RowMenu
+                key={p.id}
+                label={c.actionsFor(p.name)}
+                items={manage && !busy ? items : undefined}
+                to={manage ? `/plugins/installed/${p.id}` : undefined}
+              >
+                <TableRow>
+                  <TableCell>
+                    <div className="row">
+                      <PluginIcon plugin={p} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="truncate">
+                          <bdi>{p.name}</bdi>
+                        </div>
+                        <div className="xsmall faint">
+                          <PublisherBadge publisher={p.publisher} />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </TableCell>
-                <TableCell className="nowrap">
-                  <span className="mono small">v{p.version}</span>
-                  {p.update_available && manage && (
-                    <>
-                      {" "}
-                      <Button size="sm" variant="soft" disabled={busy} onClick={() => update(p)}>
-                        {t.updateTo(p.latest_version ?? "")}
-                      </Button>
-                    </>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Status
-                    status={p.restart_pending ? "starting" : cls}
-                    label={p.restart_pending ? t.waitingRestart : label}
-                  />
-                </TableCell>
-                <TableCell className="small">
-                  {p.tier === "free" ? (
-                    <span className="faint">{t.free}</span>
-                  ) : (
-                    <div className="stack-sm" style={{ gap: 2, alignItems: "flex-start" }}>
-                      {phase && <Tag tone={phase[1]}>{phase[0]}</Tag>}
-                      {p.licence?.expires_at && (
-                        <span className="xsmall faint">
-                          {t.ends(day(p.licence.expires_at))}
-                          {p.licence.grace_until ? t.stops(day(p.licence.grace_until)) : ""}
-                        </span>
-                      )}
-                      {p.licence?.perpetual && <span className="xsmall faint">{t.oneTime}</span>}
-                    </div>
-                  )}
-                </TableCell>
-                <TableCell className="actions">
-                  {manage && (
-                    <Menu
-                      trigger={(toggle) => (
-                        <Button size="sm" variant="ghost" onClick={toggle} disabled={busy}>
-                          {t.manage}
+                  </TableCell>
+                  <TableCell className="nowrap">
+                    <span className="mono small">v{p.version}</span>
+                    {p.update_available && manage && (
+                      <>
+                        {" "}
+                        <Button size="sm" variant="soft" disabled={busy} onClick={() => update(p)}>
+                          {t.updateTo(p.latest_version ?? "")}
                         </Button>
-                      )}
-                    >
-                      {(close) => (
-                        <>
-                          <MenuItem
-                            onSelect={() => {
-                              close();
-                              navigate(`/plugins/installed/${p.id}`, { viewTransition: true });
-                            }}
-                          >
-                            {openSettings}
-                          </MenuItem>
-                          {p.enabled ? (
-                            <MenuItem
-                              onSelect={() => {
-                                close();
-                                void switchTo(p, false);
-                              }}
-                            >
-                              {t.switchOff}
-                            </MenuItem>
-                          ) : (
-                            <MenuItem
-                              disabled={p.status === "modified"}
-                              onSelect={() => {
-                                close();
-                                void switchTo(p, true);
-                              }}
-                            >
-                              {t.switchOn}
-                            </MenuItem>
-                          )}
-                          <MenuSeparator />
-                          <MenuItem
-                            danger
-                            onSelect={() => {
-                              close();
-                              setRemoving(p);
-                            }}
-                          >
-                            <Trash2 /> {t.uninstall}
-                          </MenuItem>
-                        </>
-                      )}
-                    </Menu>
-                  )}
-                </TableCell>
-              </TableRow>
+                      </>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Status
+                      status={p.restart_pending ? "starting" : cls}
+                      label={p.restart_pending ? t.waitingRestart : label}
+                    />
+                  </TableCell>
+                  <TableCell className="small">
+                    {p.tier === "free" ? (
+                      <span className="faint">{t.free}</span>
+                    ) : (
+                      <div className="stack-sm" style={{ gap: 2, alignItems: "flex-start" }}>
+                        {phase && <Tag tone={phase[1]}>{phase[0]}</Tag>}
+                        {p.licence?.expires_at && (
+                          <span className="xsmall faint">
+                            {t.ends(day(p.licence.expires_at))}
+                            {p.licence.grace_until ? t.stops(day(p.licence.grace_until)) : ""}
+                          </span>
+                        )}
+                        {p.licence?.perpetual && <span className="xsmall faint">{t.oneTime}</span>}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="actions">
+                    {manage && (
+                      <Menu
+                        trigger={(toggle) => (
+                          <Button size="sm" variant="ghost" onClick={toggle} disabled={busy}>
+                            {t.manage}
+                          </Button>
+                        )}
+                      >
+                        {items}
+                      </Menu>
+                    )}
+                  </TableCell>
+                </TableRow>
+              </RowMenu>
             );
           })}
         </TableBody>

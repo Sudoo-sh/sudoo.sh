@@ -104,6 +104,7 @@ import { STAGE_ICON, STAGE_LABEL, StageTag } from "@/components/StageTag";
 import { Button, Callout, Empty, Field, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
+import { RowMenu, type RowItems } from "@/components/app/row-menu";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import clientWords from "@/i18n/clients";
@@ -279,6 +280,8 @@ function SideRow({
   selected,
   movable,
   onPick,
+  items,
+  address,
 }: {
   branch: ProjectBranch;
   state: BranchState;
@@ -287,7 +290,12 @@ function SideRow({
   selected: boolean;
   movable: boolean;
   onPick: () => void;
+  /** the actions of its right-click menu: those of the branch's "..." menu */
+  items: RowItems;
+  /** its Odoo, for those who may see the address */
+  address: string | null;
 }) {
+  const label = useT(words).workspace.branchActions(branch.name);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: branch.name,
     data: { stage: branch.stage },
@@ -302,22 +310,24 @@ function SideRow({
   // a link stays a link for screen readers; the drag is described by aria-describedby (the instructions)
   const { role: _role, ...dragAttributes } = attributes;
   return (
-    <Link
-      ref={ref}
-      to={to}
-      viewTransition
-      draggable={false}
-      className="ws-row"
-      aria-current={selected ? "page" : undefined}
-      data-deleted={branch.on_github === false || undefined}
-      data-dragging={isDragging || undefined}
-      data-merge-over={(drop.isOver && !isDragging) || undefined}
-      data-movable={movable || undefined}
-      onClick={onPick}
-      {...(movable ? { ...dragAttributes, ...listeners } : {})}
-    >
-      <RowBody branch={branch} state={state} version={version} />
-    </Link>
+    <RowMenu label={label} items={items} to={to} address={address}>
+      <Link
+        ref={ref}
+        to={to}
+        viewTransition
+        draggable={false}
+        className="ws-row"
+        aria-current={selected ? "page" : undefined}
+        data-deleted={branch.on_github === false || undefined}
+        data-dragging={isDragging || undefined}
+        data-merge-over={(drop.isOver && !isDragging) || undefined}
+        data-movable={movable || undefined}
+        onClick={onPick}
+        {...(movable ? { ...dragAttributes, ...listeners } : {})}
+      >
+        <RowBody branch={branch} state={state} version={version} />
+      </Link>
+    </RowMenu>
   );
 }
 
@@ -370,19 +380,24 @@ function SideGroup({
 
 // ---------------------------------------------------------------- the branch's menu
 
-function BranchMenu({
-  project,
-  branch,
-  instance,
-  backups,
-  onDialog,
-}: {
+interface BranchMenuProps {
   project: ProjectDetail;
   branch: ProjectBranch;
   instance: Instance | undefined;
   backups: number | null;
   onDialog: (dialog: BranchDialog) => void;
-}) {
+}
+
+/** What can be done with a branch, for the instance shown: in the "..." menu beside its name and in the menu a right
+ *  click on its row opens. */
+function BranchMenuItems({
+  project,
+  branch,
+  instance,
+  backups,
+  onDialog,
+  close,
+}: BranchMenuProps & { close: () => void }) {
   const t = useT(words).page;
   const w = useT(words).workspace;
   const l = useT(teamWords);
@@ -397,169 +412,167 @@ function BranchMenu({
   const others = STAGES.filter((s) => s !== branch.stage);
   const view = (tab: string) => branchPath(project.id, branch.name, tab, instance?.name);
   return (
-    <Menu
-      trigger={(toggle) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Ellipsis />}
-          onClick={toggle}
-          aria-label={w.branchActions(branch.name)}
-          title={w.branchActions(branch.name)}
-        />
+    <>
+      {instance && can("instances.logs") && (
+        <MenuItem asChild>
+          <Link to={view("logs")} viewTransition onClick={close}>
+            <ScrollText /> {t.logs}
+          </Link>
+        </MenuItem>
       )}
-    >
-      {(close) => (
+      {instance && (
+        <MenuItem asChild>
+          <Link to={view("backups")} viewTransition onClick={close}>
+            <Archive /> {backups ? count(backups, "backup") : w.backups}
+          </Link>
+        </MenuItem>
+      )}
+      {branch.on_github !== false &&
+        project.branches_list.some((b) => b.name !== branch.name && b.on_github !== false) && (
+          <MenuItem
+            onSelect={() => {
+              close();
+              onDialog({
+                kind: "compare",
+                branch,
+                base:
+                  project.branches_list.find((b) => b.stage === "production" && b.name !== branch.name)?.name ??
+                  project.branches_list.find((b) => b.name !== branch.name)!.name,
+              });
+            }}
+          >
+            <GitCompareArrows /> {pw.compare.menu}
+          </MenuItem>
+        )}
+      {branch.on_github !== false &&
+        project.branches_list.some((b) => b.name !== branch.name && b.on_github !== false) && (
+          <MenuItem
+            onSelect={() => {
+              close();
+              onDialog({ kind: "merge", branch });
+            }}
+          >
+            <GitMerge /> {f.menu.mergeInto}
+          </MenuItem>
+        )}
+      {branch.on_github !== false && can("branches.create") && (
+        <MenuItem
+          onSelect={() => {
+            close();
+            onDialog({ kind: "fork", branch });
+          }}
+        >
+          <GitBranchPlus /> {f.menu.fork}
+        </MenuItem>
+      )}
+      {branch.stage === "staging" && (
+        <MenuItem
+          onSelect={() => {
+            close();
+            onDialog({ kind: "promotion", branch });
+          }}
+        >
+          <ListChecks /> {pw.check.menu}
+        </MenuItem>
+      )}
+      {instance && branch.stage === "staging" && can("instances.restore") && (
+        <MenuItem
+          onSelect={() => {
+            close();
+            onDialog({ kind: "rebuild", branch, instance: instance.name });
+          }}
+        >
+          <RotateCcw /> {t.rebuild}
+        </MenuItem>
+      )}
+      {can("projects.manage") && (
         <>
-          {instance && can("instances.logs") && (
-            <MenuItem asChild>
-              <Link to={view("logs")} viewTransition onClick={close}>
-                <ScrollText /> {t.logs}
-              </Link>
-            </MenuItem>
-          )}
-          {instance && (
-            <MenuItem asChild>
-              <Link to={view("backups")} viewTransition onClick={close}>
-                <Archive /> {backups ? count(backups, "backup") : w.backups}
-              </Link>
-            </MenuItem>
-          )}
-          {branch.on_github !== false &&
-            project.branches_list.some((b) => b.name !== branch.name && b.on_github !== false) && (
+          <MenuSeparator />
+          <MenuLabel>{t.moveTo}</MenuLabel>
+          {others.map((stage) => {
+            const Icon = STAGE_ICON[stage];
+            return (
+              <MenuItem
+                key={stage}
+                onSelect={() => {
+                  close();
+                  onDialog({ kind: "stage", branch, stage });
+                }}
+              >
+                <Icon /> {STAGE_LABEL[stage]}
+              </MenuItem>
+            );
+          })}
+        </>
+      )}
+      {!branch.instances.length && can("instances.create") && branch.on_github !== false && (
+        <MenuItem
+          onSelect={() => {
+            close();
+            onDialog({ kind: "create", branch });
+          }}
+        >
+          <Plus /> {t.createInstance}
+        </MenuItem>
+      )}
+      {roleCan("projects.access") && (branch.lock ? mayUnlock : can("projects.access")) && (
+        <>
+          <MenuSeparator />
+          {branch.lock ? (
+            <>
               <MenuItem
                 onSelect={() => {
                   close();
-                  onDialog({
-                    kind: "compare",
-                    branch,
-                    base:
-                      project.branches_list.find((b) => b.stage === "production" && b.name !== branch.name)?.name ??
-                      project.branches_list.find((b) => b.name !== branch.name)!.name,
-                  });
+                  onDialog({ kind: "lock", branch });
                 }}
               >
-                <GitCompareArrows /> {pw.compare.menu}
+                <Lock /> {l.lock.changeLock}
               </MenuItem>
-            )}
-          {branch.on_github !== false &&
-            project.branches_list.some((b) => b.name !== branch.name && b.on_github !== false) && (
               <MenuItem
                 onSelect={() => {
                   close();
-                  onDialog({ kind: "merge", branch });
+                  onDialog({ kind: "unlock", branch });
                 }}
               >
-                <GitMerge /> {f.menu.mergeInto}
+                <LockOpen /> {l.lock.unlock}
               </MenuItem>
-            )}
-          {branch.on_github !== false && can("branches.create") && (
-            <MenuItem
-              onSelect={() => {
-                close();
-                onDialog({ kind: "fork", branch });
-              }}
-            >
-              <GitBranchPlus /> {f.menu.fork}
-            </MenuItem>
-          )}
-          {branch.stage === "staging" && (
-            <MenuItem
-              onSelect={() => {
-                close();
-                onDialog({ kind: "promotion", branch });
-              }}
-            >
-              <ListChecks /> {pw.check.menu}
-            </MenuItem>
-          )}
-          {instance && branch.stage === "staging" && can("instances.restore") && (
-            <MenuItem
-              onSelect={() => {
-                close();
-                onDialog({ kind: "rebuild", branch, instance: instance.name });
-              }}
-            >
-              <RotateCcw /> {t.rebuild}
-            </MenuItem>
-          )}
-          {can("projects.manage") && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>{t.moveTo}</MenuLabel>
-              {others.map((stage) => {
-                const Icon = STAGE_ICON[stage];
-                return (
-                  <MenuItem
-                    key={stage}
-                    onSelect={() => {
-                      close();
-                      onDialog({ kind: "stage", branch, stage });
-                    }}
-                  >
-                    <Icon /> {STAGE_LABEL[stage]}
-                  </MenuItem>
-                );
-              })}
             </>
-          )}
-          {!branch.instances.length && can("instances.create") && branch.on_github !== false && (
+          ) : (
             <MenuItem
               onSelect={() => {
                 close();
-                onDialog({ kind: "create", branch });
+                onDialog({ kind: "lock", branch });
               }}
             >
-              <Plus /> {t.createInstance}
-            </MenuItem>
-          )}
-          {roleCan("projects.access") && (branch.lock ? mayUnlock : can("projects.access")) && (
-            <>
-              <MenuSeparator />
-              {branch.lock ? (
-                <>
-                  <MenuItem
-                    onSelect={() => {
-                      close();
-                      onDialog({ kind: "lock", branch });
-                    }}
-                  >
-                    <Lock /> {l.lock.changeLock}
-                  </MenuItem>
-                  <MenuItem
-                    onSelect={() => {
-                      close();
-                      onDialog({ kind: "unlock", branch });
-                    }}
-                  >
-                    <LockOpen /> {l.lock.unlock}
-                  </MenuItem>
-                </>
-              ) : (
-                <MenuItem
-                  onSelect={() => {
-                    close();
-                    onDialog({ kind: "lock", branch });
-                  }}
-                >
-                  <Lock /> {l.lock.lock}
-                </MenuItem>
-              )}
-            </>
-          )}
-          {instance && can("instances.delete") && (
-            <MenuItem
-              danger
-              onSelect={() => {
-                close();
-                onDialog({ kind: "delete", instance });
-              }}
-            >
-              <Trash2 /> {t.deleteInstance}
+              <Lock /> {l.lock.lock}
             </MenuItem>
           )}
         </>
       )}
+      {instance && can("instances.delete") && (
+        <MenuItem
+          danger
+          onSelect={() => {
+            close();
+            onDialog({ kind: "delete", instance });
+          }}
+        >
+          <Trash2 /> {t.deleteInstance}
+        </MenuItem>
+      )}
+    </>
+  );
+}
+
+function BranchMenu(props: BranchMenuProps) {
+  const label = useT(words).workspace.branchActions(props.branch.name);
+  return (
+    <Menu
+      trigger={(toggle) => (
+        <Button size="sm" variant="ghost" icon={<Ellipsis />} onClick={toggle} aria-label={label} title={label} />
+      )}
+    >
+      {(close) => <BranchMenuItems {...props} close={close} />}
     </Menu>
   );
 }
@@ -1264,20 +1277,33 @@ export function ProjectWorkspace({
                         onNew={stage === "production" ? undefined : () => setNewBranch(stage)}
                       >
                         {listed.length ? (
-                          listed.map((branch) => (
-                            <SideRow
-                              key={branch.name}
-                              branch={branch}
-                              state={stateOf(branch)}
-                              version={
-                                membersOf(branch)[0]?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)
-                              }
-                              to={branchPath(project.id, branch.name)}
-                              selected={branch.name === current?.name}
-                              movable={branchCan(branch, "projects.manage")}
-                              onPick={() => setOpen(false)}
-                            />
-                          ))
+                          listed.map((branch) => {
+                            const instance = membersOf(branch)[0];
+                            const open = !branch.lock || branchCan(branch, "instances.logs");
+                            return (
+                              <SideRow
+                                key={branch.name}
+                                branch={branch}
+                                state={stateOf(branch)}
+                                version={instance?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)}
+                                to={branchPath(project.id, branch.name)}
+                                selected={branch.name === current?.name}
+                                movable={branchCan(branch, "projects.manage")}
+                                onPick={() => setOpen(false)}
+                                address={(open && instance?.url) || null}
+                                items={(close) => (
+                                  <BranchMenuItems
+                                    project={project}
+                                    branch={branch}
+                                    instance={instance}
+                                    backups={instance ? (backupCounts?.get(instance.name) ?? null) : null}
+                                    onDialog={setDialog}
+                                    close={close}
+                                  />
+                                )}
+                              />
+                            );
+                          })
                         ) : (
                           // an empty group says where a dragged branch can go; the outline says it for the others
                           <p className={dragging && dragging.stage !== stage ? "ws-empty ws-drop-hint" : "ws-empty"}>

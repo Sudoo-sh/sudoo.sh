@@ -250,15 +250,8 @@ export function Menu({
         collisionPadding={8}
         className="menu"
         onKeyDown={legacyArrows}
-        onCloseAutoFocus={(event) => {
-          // back to the button that opened it
-          event.preventDefault();
-          const button = anchor.current?.querySelector<HTMLElement>("button, a");
-          // unless a menu item opened a dialog (one this menu is not inside): the dialog has the focus then, and keeps it
-          const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
-          if (dialogs.some((dialog) => !dialog.contains(anchor.current))) return;
-          button?.focus({ preventScroll: true });
-        }}
+        // back to the button that opened it
+        onCloseAutoFocus={(event) => focusBack(event, anchor.current?.querySelector<HTMLElement>("button, a"))}
       >
         {children(close)}
       </DropdownMenuContent>
@@ -266,6 +259,15 @@ export function Menu({
   );
 }
 const noop = () => {};
+
+/** As a menu closes: the focus goes back to what opened it. Unless an item opened a dialog (one the menu is not
+ *  inside): the dialog has the focus then, and keeps it. */
+export function focusBack(event: Event, opener: HTMLElement | null | undefined) {
+  event.preventDefault();
+  const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
+  if (dialogs.some((dialog) => !dialog.contains(opener ?? null))) return;
+  opener?.focus({ preventScroll: true });
+}
 
 /** The arrow keys in a menu of plain buttons and links (premium packages built before MenuItem): Radix moves only
  *  between its own items, so here they move between those. */

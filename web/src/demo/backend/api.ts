@@ -313,6 +313,7 @@ export function me(): Session {
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
+    context_menu: setting("panel_context_menu") !== false,
     effects: { on: setting("panel_effects") !== false },
     visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,

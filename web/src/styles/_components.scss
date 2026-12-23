@@ -670,6 +670,18 @@
 .menu-anchor {
   display: inline-flex;
 }
+// where a right click opened a row's menu (components/app/row-menu.tsx): a point of the window
+.row-menu-point {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+// a role without any action on the row leaves the line after its links with nothing under it
+[data-slot="dropdown-menu-separator"]:is(:last-child, :first-child),
+[data-slot="dropdown-menu-separator"] + [data-slot="dropdown-menu-separator"] {
+  display: none;
+}
 
 // buttons and links put straight in a menu (premium packages built before MenuItem): drawn as its items
 .menu {

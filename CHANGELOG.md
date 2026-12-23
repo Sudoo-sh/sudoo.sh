@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Password rules are ticked while typing:** wherever a new password is chosen (first run, an invitation, changing a
+  password, and an account's password typed by an administrator) the panel lists the server's rules and ticks each one as
+  it is met. A rule that is not met says so once the field is left, not on the first letter. The rules have not changed.
+
+### Fixed
+
+- The page counted an emoji in a new password as two characters, and did not know the user name of an account that does
+  not exist yet, so it could accept a password the server then refused.
+- The new password fields have their label for screen readers.
+
 ## [3.12.0] - 2026-12-22
 
 ### Added

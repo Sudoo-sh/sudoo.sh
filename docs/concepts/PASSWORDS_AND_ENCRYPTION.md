@@ -119,8 +119,9 @@ Length matters far more than odd characters. A short sentence is easy to remembe
 | `green tea at 7 on the balcony` | Good: 29 characters, easy to remember. |
 | `Xq7-mB2r-Lp9w-Tc4z` | Good: random; keep it in a password manager. |
 
-The panel refuses passwords shorter than 12 characters, with fewer than 6 different characters, containing the user
-name or a common word.
+The panel refuses passwords shorter than 12 or longer than 128 characters, with fewer than 6 different characters, with a
+character four times in a row, with a sequence such as `12345`, or containing a common word or the account's name, user
+name or e-mail address. The page lists these rules and ticks each one as you type; the server checks them again.
 
 ---
 

@@ -12,7 +12,7 @@ FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from sudoo import plugins
 from sudoo.registry import Registry
@@ -76,6 +76,17 @@ def title_of(name: str) -> str:
         return named(id_of(env)).name_of(env)
     except UnknownFramework:
         return "the application"
+
+
+def title_among(framework_id: str, names: Iterable[str]) -> str:
+    """What a project of this framework is said to run: what its instances `names` are called when that is the same for
+    all of them, else the framework's own name."""
+    from sudoo.instances import store
+
+    if framework_id == DEFAULT:
+        return title(framework_id)
+    found = {title_of(name) for name in names if store.exists(name)}
+    return found.pop() if len(found) == 1 else title(framework_id)
 
 
 def services_of(name: str) -> tuple[str, ...]:

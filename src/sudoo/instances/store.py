@@ -128,6 +128,9 @@ ADMIN_PENDING = "ODOO_ADMIN_PASSWORD_PENDING"
 # set (a time) just before the database step of a change begins and cleared only by the whole promote write: while it
 # is there the database may hold the new password or the old one, and nobody can tell which from here
 ADMIN_ATTEMPT = "ODOO_ADMIN_PASSWORD_ATTEMPT"
+# when (Unix time) the panel last changed the password, of an instance whose framework says how it is set: a backup from
+# before holds an older one (instances/built_code.py)
+ADMIN_CHANGED = "ADMIN_PASSWORD_CHANGED_AT"
 # encrypted values of an unfinished rotation that could not be read back: kept byte for byte, never shown, so an
 # operator can still try them; a bounded number of slots (instances/admin_credential.py)
 ADMIN_RECOVERY = ("ODOO_ADMIN_PASSWORD_RECOVERY_1", "ODOO_ADMIN_PASSWORD_RECOVERY_2")

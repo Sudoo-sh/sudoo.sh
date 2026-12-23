@@ -17,7 +17,7 @@ from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
-from .install import address, installation
+from .install import address, admin_password, installation
 from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
 from .manifest import CAPABILITIES, ID, NAME, RUNS_ON, SITE, VERSIONS
 from .needs import needs
@@ -111,6 +111,9 @@ class FrappeFramework(Framework):
 
         names = [app.name for app in code.from_env(env) if app.name != "frappe"]
         return installation(names, password, self.settings.timezone)
+
+    def admin_password(self, password: str) -> tuple[str, Step]:
+        return admin_password(password, self.settings.frappe_password_signs_out)
 
     def address(self, url: str) -> tuple[str, Step]:
         return address(url)

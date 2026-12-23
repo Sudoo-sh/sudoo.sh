@@ -4,6 +4,7 @@ with commands that really run, on the engine of the tests."""
 from __future__ import annotations
 
 import json
+import time
 import zipfile
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
@@ -17,11 +18,12 @@ from tests.test_framework_lifecycle import world as world
 
 from sudoo import engines, frameworks
 from sudoo.config import live, settings
+from sudoo.core import vault
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
 from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
-from sudoo.instances import backups, built_code, integrity, monitor, operations, store
+from sudoo.instances import admin_credential, backups, built_code, integrity, monitor, operations, store
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -58,6 +60,9 @@ class BuiltSample(SampleFramework):
 
     def address(self, url: str) -> tuple[str, Step]:
         return "web", Step(("sh", "-c", 'echo "$1" > address.txt', "-", url))
+
+    def admin_password(self, password: str) -> tuple[str, Step]:
+        return "web", Step(("sh", "-c", f"cat > password.txt; {self.fails or 'true'}"), password + "\n")
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("sh", "-c", f"echo migrated >> data.txt; {self.fails or 'true'}"))
@@ -333,6 +338,70 @@ def test_a_paused_instance_is_paused_again(world: World, built: BuiltSample) -> 
     operations.update_code(world.job(), NAME)
     assert env()[0] == "built:2" and not world.running() and STATE.get(NAME)["paused"]
     assert inside(world, "data.txt").read_text().endswith("migrated\n")
+
+
+@pytest.fixture
+def password(world: World, built: BuiltSample) -> str:
+    """The administrator's password of the instance, as a creation leaves it."""
+    store.update_env(NAME, **{store.ADMIN_SEALED: vault.encrypt("first-one", store.admin_password_label(NAME))})
+    return "first-one"
+
+
+def test_the_administrator_gets_a_new_password(world: World, password: str) -> None:
+    job = world.job()
+    admin_credential.rotate(job, NAME)
+    new = admin_credential.reveal(NAME)
+    assert new != password and len(new) >= 24
+    assert inside(world, "password.txt").read_text() == new + "\n"
+    assert new not in "".join(job.log) + json.dumps(job.result) and world.engine.running[NAME] == {"web"}
+
+
+def test_a_password_that_may_not_have_arrived_is_not_shown(world: World, built: BuiltSample, password: str) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError):
+        admin_credential.rotate(world.job(), NAME)
+    with pytest.raises(admin_credential.Uncertain):
+        admin_credential.reveal(NAME)
+    tried = inside(world, "password.txt").read_text()
+    built.fails = ""
+    admin_credential.rotate(world.job(), NAME)  # the same one again, which ends the doubt
+    assert admin_credential.reveal(NAME) + "\n" == tried
+
+
+@pytest.mark.parametrize("mark", ["paused", "switched_off"])
+def test_a_new_password_leaves_a_sleeping_instance_asleep(world: World, password: str, mark: str) -> None:
+    operations.pause(world.job(), NAME)
+    STATE.update(NAME, paused=mark == "paused", switched_off=mark == "switched_off")
+    admin_credential.rotate(world.job(), NAME)
+    assert admin_credential.reveal(NAME) != password
+    assert not world.engine.running[NAME] and STATE.get(NAME)[mark]
+
+
+def test_the_shown_password_works_after_an_older_backup_is_restored(world: World, password: str) -> None:
+    operations.backup(world.job(), NAME)
+    [saved] = backups.of_instance(NAME)
+    operations.restore(world.job(), NAME, saved["file"])
+    assert not inside(world, "password.txt").exists()  # nothing was changed since: people may have set their own
+    admin_credential.rotate(world.job(), NAME)
+    store.update_env(NAME, **{store.ADMIN_CHANGED: int(time.time()) + 5})  # as if the backup were older
+    inside(world, "password.txt").unlink()
+    operations.restore(world.job(), NAME, saved["file"])
+    assert inside(world, "password.txt").read_text() == admin_credential.reveal(NAME) + "\n"
+
+
+def test_a_restore_goes_on_when_the_password_cannot_be_set(world: World, built: BuiltSample, password: str) -> None:
+    operations.backup(world.job(), NAME)
+    [saved] = backups.of_instance(NAME)
+    admin_credential.rotate(world.job(), NAME)
+    store.update_env(NAME, **{store.ADMIN_CHANGED: int(time.time()) + 5})  # as if the backup were older
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(BuiltSample, "admin_password", lambda self, new: ("web", Step(("false",))))
+    job = world.job()
+    try:
+        operations.restore(job, NAME, saved["file"])
+    finally:
+        monkey.undo()
+    assert world.engine.running[NAME] == {"web"} and "set a new one" in str(job.notes)
 
 
 def test_a_backup_and_its_restore(world: World, built: BuiltSample) -> None:

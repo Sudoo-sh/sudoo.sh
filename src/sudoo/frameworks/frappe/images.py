@@ -42,11 +42,15 @@ COPY --chown=frappe:frappe . {folder}
 """
 
 
-def download_limits(settings: Settings) -> dict[str, str]:
-    """How long uv, pip and yarn wait for a download that does not move, and how often they try again. The first stage
-    sets them, so the recipe's build stage has them and the image does not."""
+def build_limits(settings: Settings) -> dict[str, str]:
+    """How long uv, pip and yarn wait for a download that does not move, how often they try again, and how much Node and
+    the build tools take: left alone, ERPNext's pages need more than FRAPPE_BUILD_MEMORY. The first stage sets them, so
+    the recipe's build stage has them and the image does not."""
     seconds, again = settings.frappe_download_timeout_seconds, str(settings.frappe_download_retries)
+    threads = str(settings.frappe_build_threads)
     return {
+        "NODE_OPTIONS": f"--max-old-space-size={settings.frappe_build_node_memory_mb}",
+        **dict.fromkeys(("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"), threads),
         "UV_HTTP_TIMEOUT": str(seconds),
         "UV_HTTP_RETRIES": again,
         "PIP_DEFAULT_TIMEOUT": str(seconds),
@@ -154,7 +158,7 @@ def definition(
     apps = app_list(apps)
     args = build_args(recipe, apps) | {"FRAPPE_PATH": f"{SOURCES}/frappe"}
     base = f"frappe/build:{args['FRAPPE_BRANCH']}"  # the first stage of the recipe starts from it
-    limits = " ".join(f"{key}={value}" for key, value in download_limits(settings).items())
+    limits = " ".join(f"{key}={value}" for key, value in build_limits(settings).items())
     labels = {
         docker_build.LABEL_FRAMEWORK: ID,
         "sh.sudoo.frappe.apps": json.dumps({app.name: app.commit for app in apps}, sort_keys=True),
@@ -211,6 +215,7 @@ def ensure(
             definition(recipe, apps, recipe_folder, sources, secret, settings),
             [work],
             memory=settings.frappe_build_memory,
+            memory_setting="FRAPPE_BUILD_MEMORY",
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
             stall=settings.frappe_build_stall_minutes * 60,

@@ -44,7 +44,16 @@ class Builder:
 
 
 def build(stall: float) -> None:
-    docker_build.build(Job("shop", "Build", "build", "x"), {}, [], memory="3g", cache_gb=1, timeout=60, stall=stall)
+    docker_build.build(
+        Job("shop", "Build", "build", "x"),
+        {},
+        [],
+        memory="3g",
+        memory_setting="THE_LIMIT",
+        cache_gb=1,
+        timeout=60,
+        stall=stall,
+    )
 
 
 def repeat(work: Work | None) -> Iterator[Work | None]:
@@ -79,6 +88,24 @@ def test_it_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
     builder = Builder(monkeypatch, repeat(Work(5, 1.0)), ends_after=0.3)
     build(stall=0)
     assert not builder.stopped.is_set()
+
+
+@pytest.mark.parametrize(
+    "says",
+    [
+        # what a real build said, with a download that was tried again before it
+        "warning: network timeout, trying again\n  status: 137,\nERROR: target image: failed to solve: "
+        "ResourceExhausted: process ... did not complete successfully: cannot allocate memory\n",
+        "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n",
+    ],
+)
+def test_a_build_that_needs_more_memory_says_which_setting(monkeypatch: pytest.MonkeyPatch, says: str) -> None:
+    builder = Builder(monkeypatch, slowly(), ends_after=0)
+    builder.says = says
+    with pytest.raises(JobError, match=r"needed more memory than it may take \(3g\)") as raised:
+        build(stall=60)
+    shown = f"{raised.value} {raised.value.hint}".lower()
+    assert "the_limit" in shown and not any(word in shown for word in ("docker", "buildx", "container"))
 
 
 def test_a_failed_download_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> None:

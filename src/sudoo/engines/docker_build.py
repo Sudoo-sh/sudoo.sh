@@ -42,6 +42,10 @@ _DOWNLOAD_FAILED = re.compile(
     re.IGNORECASE,
 )
 
+_OUT_OF_MEMORY = re.compile(
+    r"ResourceExhausted|cannot allocate memory|heap out of memory|exit code: 137|status: 137", re.IGNORECASE
+)
+
 _ONE_AT_A_TIME = SharedLock("image-build")
 
 
@@ -122,12 +126,13 @@ def build(
     folders: Iterable[Path],
     *,
     memory: str,
+    memory_setting: str,
     cache_gb: int,
     timeout: float,
     stall: float = 0,
 ) -> None:
     """Build what `definition` describes and load it into this server's Docker. `folders`: those the build may read,
-    and nothing else of the server. `stall`: seconds without any work after which it is ended. One build at a time: two would need twice the memory.
+    and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `stall`: seconds without any work after which it is ended. One build at a time: two would need twice the memory.
     """
     with _ONE_AT_A_TIME:
         # an earlier builder may be left from a panel that was stopped, or have another limit; its cache is kept
@@ -150,7 +155,14 @@ def build(
                         input=json.dumps(definition),
                     )  # fmt: skip
                 except JobError as error:
-                    raise _plain(error, watch.stalled, stall, "".join(job.log[start:][-200:])) from error
+                    log = "".join(job.log[start:][-200:])
+                    if not watch.stalled and isinstance(error, CommandFailed) and _OUT_OF_MEMORY.search(log):
+                        raise JobError(
+                            f"the build needed more memory than it may take ({memory})",
+                            hint=f"An administrator can allow more with the setting {memory_setting}, if the server has it "
+                            "to spare.",
+                        ) from error
+                    raise _plain(error, watch.stalled, stall, log) from error
         finally:
             job.run_unchecked(
                 ["docker", "buildx", "prune", "--builder", BUILDER, "--force", "--max-used-space", f"{cache_gb}gb"],

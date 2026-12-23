@@ -19,7 +19,7 @@ from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, installation
 from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
-from .manifest import CAPABILITIES, ID, NAME, SITE, VERSIONS
+from .manifest import CAPABILITIES, ID, NAME, RUNS_ON, SITE, VERSIONS
 from .needs import needs
 
 if TYPE_CHECKING:
@@ -35,6 +35,7 @@ class FrappeFramework(Framework):
     manifest = Manifest(
         id=ID,
         name=NAME,
+        runs_on=RUNS_ON,
         # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
         services=("proxy", "web", "live", "cache", "queue", "db"),
         capabilities=CAPABILITIES,
@@ -127,6 +128,9 @@ class FrappeFramework(Framework):
         from . import images
 
         return images.clean_up(envs, self.settings)
+
+    def name_with(self, apps: Iterable[str]) -> str:
+        return NAME if "erpnext" in apps else RUNS_ON
 
     def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
         from . import code

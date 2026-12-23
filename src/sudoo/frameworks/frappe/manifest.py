@@ -9,7 +9,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 ID = "frappe"
-NAME = "Frappe"
+NAME = "ERPNext"
+"""What people choose and read. An instance without the erpnext app is called after the framework (RUNS_ON)."""
+RUNS_ON = "Frappe"
 SITE = "site.internal"
 """The name of the one site of an instance. It never changes, so a new address does not rename the site; the proxy
 sends it with every request (layout.py)."""

@@ -45,4 +45,4 @@ def _refuse_what_is_not_listed() -> None:
     method = "GET" if request.method == "HEAD" else request.method
     if (method, rule.rule.removeprefix(INSTANCE)) in ALLOWED or given.get("action") in ACTIONS:
         return
-    abort(404, f"{frameworks.title(framework_id)} instances do not support this.")
+    abort(404, f"{frameworks.title_of(name)} instances do not support this.")

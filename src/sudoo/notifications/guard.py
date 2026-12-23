@@ -51,10 +51,11 @@ class Target:
     address: str  # the checked IP address the connection goes to
 
 
-def _allowed() -> tuple[set[str], list[ipaddress.IPv4Network | ipaddress.IPv6Network]]:
+def listed(text: str) -> tuple[set[str], list[ipaddress.IPv4Network | ipaddress.IPv6Network]]:
+    """The host names and the networks of a comma-separated setting."""
     hosts: set[str] = set()
     networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
-    for part in settings.notification_allowed_hosts.split(","):
+    for part in text.split(","):
         part = part.strip().lower()
         if not part:
             continue
@@ -109,7 +110,7 @@ def parse(url: str) -> tuple[str, int, str]:
 def resolve(url: str) -> Target:
     """Check `url` and resolve its host; the address to connect to. Raises Refused."""
     host, port, path = parse(url)
-    hosts, networks = _allowed()
+    hosts, networks = listed(settings.notification_allowed_hosts)
     try:
         literal: IPAddress | None = ipaddress.ip_address(host.strip("[]"))
     except ValueError:

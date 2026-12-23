@@ -21,6 +21,7 @@ ALLOWED = frozenset({
     ("POST", "/domains/<domain>/check"),
     ("GET", "/ownership"), ("PUT", "/owner"), ("GET", "/responsibility"),
     ("GET", "/releases"), ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
+    ("POST", "/admin-password/rotate"),
 })  # fmt: skip
 
 ACTIONS = frozenset({

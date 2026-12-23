@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import subprocess
 from pathlib import Path
@@ -16,6 +17,7 @@ from sudoo.engines import docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.frameworks.frappe import images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
+from sudoo.repos import guarded_git
 
 RECIPE = Recipe("v5.0.0+f16")
 FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
@@ -24,6 +26,12 @@ CODE = {
     "frappe": {"frappe/hooks.py": "", "frappe/__init__.py": '__version__ = "16.68.0"'},
     "shop": {"shop/hooks.py": 'required_apps = ["frappe"]', "shop/__init__.py": '__version__ = "1.0"'},
 }
+
+
+@pytest.fixture(autouse=True)
+def public_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No host name is looked up here."""
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("93.184.216.34")])
 
 
 class Server:

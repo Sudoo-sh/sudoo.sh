@@ -17,8 +17,7 @@ from typing import TYPE_CHECKING, Any
 from sudoo.config import Settings
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
-from sudoo.repos import github
-from sudoo.repos.submodule_guard import PROTOCOLS
+from sudoo.repos import github, guarded_git
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
@@ -61,14 +60,14 @@ def named(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -
 
 def chosen(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> tuple[App, ...]:
     """The apps somebody chose, each at the commit its branch or tag is at now."""
-    return tuple(replace(app, commit=_commit_of(app)) for app in named(apps, version, settings))
+    return tuple(replace(app, commit=_commit_of(app, settings)) for app in named(apps, version, settings))
 
 
 def offered(version: str, settings: Settings) -> list[dict[str, Any]]:
     """The apps of FRAPPE_OFFERED_APPS with their newest releases of `version`, for the form that creates an instance.
     `problem` says why an app has none. Frappe is part of every instance."""
     with ThreadPoolExecutor(max_workers=4) as pool:
-        read = list(pool.map(_tags, settings.frappe_offered.values()))
+        read = list(pool.map(lambda url: _tags(url, settings), settings.frappe_offered.values()))
     return [
         {
             "name": name,
@@ -85,14 +84,18 @@ _TAGS: dict[str, tuple[float, list[str]]] = {}  # address: when they were read, 
 TAGS_SECONDS = 600
 
 
-def _tags(url: str) -> tuple[list[str], str | None]:
+def _tags(url: str, settings: Settings) -> tuple[list[str], str | None]:
     """The tags of a repository, read at most every ten minutes, and why they could not be read."""
     kept = _TAGS.get(url)
     if kept and time.monotonic() - kept[0] < TAGS_SECONDS:
         return kept[1], None
     try:
+        allowed = guarded_git.options(url, settings.frappe_app_allowed_hosts)
+    except JobError as error:
+        return [], f"{str(error)[:1].upper()}{str(error)[1:]}."
+    try:
         listed = subprocess.run(
-            ["git", *PROTOCOLS, "ls-remote", "--refs", "--tags", "--", url],
+            ["git", *allowed, "ls-remote", "--refs", "--tags", "--", url],
             capture_output=True, text=True, errors="replace", timeout=40,
         )  # fmt: skip
     except subprocess.TimeoutExpired:
@@ -104,16 +107,17 @@ def _tags(url: str) -> tuple[list[str], str | None]:
     return tags, None
 
 
-def _commit_of(app: App) -> str:
+def _commit_of(app: App, settings: Settings) -> str:
+    allowed = guarded_git.options(app.url, settings.frappe_app_allowed_hosts)
     if not RELEASE.fullmatch(app.ref):
-        heads, _, error = github.heads(app.url)
+        heads, _, error = github.heads(app.url, allowed)
         if error or app.ref not in heads:
             raise JobError(f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
         return heads[app.ref]
     tag = f"refs/tags/{app.ref}"
     try:
         listed = subprocess.run(
-            ["git", *PROTOCOLS, "ls-remote", "--", app.url, tag, tag + "^{}"],
+            ["git", *allowed, "ls-remote", "--", app.url, tag, tag + "^{}"],
             capture_output=True, text=True, errors="replace", timeout=60,
         )  # fmt: skip
     except subprocess.TimeoutExpired as error:
@@ -138,13 +142,13 @@ def first_code(job: Job, apps: Iterable[Mapping[str, str]], version: str, settin
     )
 
 
-def newest(apps: Iterable[App]) -> tuple[App, ...]:
+def newest(apps: Iterable[App], settings: Settings) -> tuple[App, ...]:
     found = []
     for app in apps:
         if RELEASE.fullmatch(app.ref):
             found.append(app)
             continue
-        heads, _, error = github.heads(app.url)
+        heads, _, error = github.heads(app.url, guarded_git.options(app.url, settings.frappe_app_allowed_hosts))
         if error or app.ref not in heads:
             raise JobError(f"the newest code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
         found.append(replace(app, commit=heads[app.ref]))
@@ -157,7 +161,7 @@ def recipe(version: str, settings: Settings) -> Recipe:
 
 def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings) -> NewCode | None:
     old = from_env(env)
-    return _between(job, old, newest(old), version, settings)
+    return _between(job, old, newest(old, settings), version, settings)
 
 
 def _number(release: str) -> tuple[int, ...]:
@@ -170,7 +174,7 @@ def newer_releases(env: Mapping[str, str], settings: Settings) -> list[dict[str,
     version, the newest first. `problem` says why they could not be read."""
     apps = [app for app in from_env(env) if RELEASE.fullmatch(app.ref)]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        read = list(pool.map(_tags, [app.url for app in apps]))
+        read = list(pool.map(lambda app: _tags(app.url, settings), apps))
     return [
         {
             "name": app.name,
@@ -220,7 +224,9 @@ def at_releases(
     job: Job, env: Mapping[str, str], wanted: Mapping[str, str], version: str, settings: Settings
 ) -> NewCode | None:
     old = from_env(env)
-    new = tuple(replace(app, commit=_commit_of(app)) if app.name in wanted else app for app in moved(old, wanted))
+    new = tuple(
+        replace(app, commit=_commit_of(app, settings)) if app.name in wanted else app for app in moved(old, wanted)
+    )
     return _between(job, old, new, version, settings)
 
 

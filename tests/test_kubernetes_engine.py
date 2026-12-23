@@ -361,14 +361,23 @@ class Cluster:
 
     def __init__(self, fake: FakeApi, monkeypatch: pytest.MonkeyPatch) -> None:
         self.volume: dict[str, str] = {}
+        self.pods: list[str] = []
         self.ran: list[tuple[str, dict[str, str], str]] = []
         self.copies, self.refuses = 0, False
+        self.switched: list[tuple[list[str], dict[str, str]]] = []
+        self.refuses_libraries = False
         self.fake = fake
         monkeypatch.setattr(engine.subprocess, "run", self.copy)
-        monkeypatch.setattr(cli, "Runner", lambda *_: contextlib.nullcontext("runner"))
+        monkeypatch.setattr(cli, "Runner", self.runner)
         monkeypatch.setattr(streams, "run", self.stream)
 
-    def copy(self, command: list[str], stdin: Any, **_: Any) -> subprocess.CompletedProcess[bytes]:
+    def runner(self, *_: Any, pip: bool = False) -> contextlib.AbstractContextManager[str]:
+        return contextlib.nullcontext("pip" if pip else "runner")
+
+    def copy(self, command: list[str], stdin: Any = None, **_: Any) -> subprocess.CompletedProcess[bytes]:
+        if "sudoo-requirements" in command:
+            self.switched.append((command[command.index("sudoo-requirements") + 1 :][:2], dict(self.volume)))
+            return subprocess.CompletedProcess(command, int(self.refuses_libraries), b"", b"not installed")
         assert command[len(engine.CLI) :][:4] == ["run", NAME, "--", "sh"]
         self.copies += 1
         self.volume = {}  # emptied first
@@ -380,6 +389,7 @@ class Cluster:
         return subprocess.CompletedProcess(command, 0, b"", b"")
 
     async def stream(self, api: Any, namespace: str, pod: str, container: str, argv: list[str], *_: Any) -> int:
+        self.pods.append(pod)
         conf = self.fake.objects.get(("Secret", NS, "odoo-config"), {}).get("stringData", {}).get("odoo.conf", "")
         self.ran.append((argv[0], dict(self.volume), conf))
         return 0
@@ -412,6 +422,79 @@ def test_odoo_never_runs_once_on_code_the_cluster_does_not_have_yet(one_off: Clu
     assert cli.main(["run", NAME, "--", "sh", "-c", "true"]) == 0 and one_off.copies == 2  # not Odoo
     assert cli.main(["run", NAME, "--", "odoo", "shell"]) == 0
     assert one_off.ran[-1][1] == {"sale_x/models.py": "new"}
+
+
+def test_odoo_gets_new_libraries_with_the_new_code(one_off: Cluster) -> None:
+    (store.addons_dir(NAME) / "models.py").write_text("new")
+    engine.KubernetesEngine().next_libraries(NAME, "abc")
+    one_off.refuses_libraries = True
+    assert (
+        cli.main(["run", NAME, "--", "odoo", "-u", "all"]) == 1 and one_off.ran == []
+    )  # Odoo does not run without them
+    one_off.refuses_libraries = False
+    for _ in range(2):  # switched once
+        assert cli.main(["run", NAME, "--", "odoo", "-u", "all"]) == 0
+    assert one_off.switched == [(["activate", "abc"], {"models.py": "new"})] * 2
+
+
+def test_pip_runs_in_a_pod_of_its_own_under_the_policy_of_now(one_off: Cluster, fake: FakeApi) -> None:
+    from sudoo.config import live
+
+    def policy() -> dict[str, Any]:
+        assert cli.main(["pip", NAME, "--", "sh", "-c", "true"]) == 0
+        found: dict[str, Any] = fake.objects[("NetworkPolicy", NS, "pip-to-index")]["spec"]
+        assert found["podSelector"] == {"matchLabels": {"sudoo.sh/role": "pip"}} and found["policyTypes"] == ["Egress"]
+        return found
+
+    try:
+        [rule] = policy()["egress"]
+        assert rule["ports"] == [{"protocol": "TCP", "port": 443}]
+        live.change({"kubernetes_requirements_internet": False})
+        assert policy()["egress"] == []
+        live.change({"kubernetes_requirements_addresses": "10.0.0.0/8", "kubernetes_requirements_ports": "8443"})
+        [rule] = policy()["egress"]
+        assert rule["ports"] == [{"protocol": "TCP", "port": 8443}]  # an index of one's own, but never the pods
+        assert rule["to"] == [{"ipBlock": {"cidr": "10.0.0.0/8", "except": ["10.42.0.0/23"]}}]
+    finally:
+        live.change(dict.fromkeys(live.overrides()))
+    assert one_off.pods == ["pip"] * 3 and one_off.copies == 0
+
+
+def test_pip_reaches_public_addresses_only() -> None:
+    import ipaddress
+
+    from sudoo.config import settings
+
+    nodes = [{"spec": {"podCIDR": "9.42.0.0/24"},
+              "status": {"addresses": [{"type": "ExternalIP", "address": "8.9.10.11"},
+                                       {"type": "Hostname", "address": "server-0"}]}}]  # fmt: skip
+    [rule] = manifests.pip_policy(NAME, nodes, settings)["spec"]["egress"]
+    blocks = [to["ipBlock"] for to in rule["to"]]
+
+    def reached(address: str) -> bool:
+        ip = ipaddress.ip_address(address)
+        return any(
+            ip in ipaddress.ip_network(b["cidr"]) and not any(ip in ipaddress.ip_network(e) for e in b["except"])
+            for b in blocks
+        )
+
+    assert all(map(reached, ("151.101.0.223", "8.9.10.12", "2a04:4e42::223")))
+    for address in ("10.43.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "127.0.0.1", "224.0.0.1",
+                    "9.42.0.7", "8.9.10.11", "fd00::1", "fe80::1", "::1", "2002:a00:1::"):  # fmt: skip
+        assert not reached(address), address
+
+
+def test_the_pip_pod_sees_only_the_folder_of_the_libraries() -> None:
+    job = manifests.pip_job(NAME, "odoo-pip-1", "odoo:18.0", {}, 900)
+    template = job["spec"]["template"]
+    assert template["metadata"]["labels"]["sudoo.sh/role"] == "pip" and job["spec"]["activeDeadlineSeconds"] == 900
+    [container] = template["spec"]["containers"]
+    assert container["volumeMounts"] == [
+        {"name": "data", "mountPath": "/var/lib/odoo/.local", "subPath": ".local"},
+        {"name": "tmp", "mountPath": "/tmp"},
+    ]
+    assert [volume["name"] for volume in template["spec"]["volumes"]] == ["data", "tmp"] and "env" not in container
+    assert template["spec"]["automountServiceAccountToken"] is False
 
 
 def test_a_link_to_another_folder_is_part_of_the_code(instance: str) -> None:
@@ -671,7 +754,7 @@ def test_a_move_that_would_lose_libraries_touches_nothing(
     from sudoo.core.jobs import JobError
     from sudoo.instances import operations
 
-    def refuse(job: Any, name: str) -> None:
+    def refuse(name: str, kind: str) -> None:
         raise JobError("libraries would be missing: hijridate")
 
     monkeypatch.setattr(engine.KubernetesEngine, "check_access", lambda self: None)

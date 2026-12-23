@@ -9683,20 +9683,6 @@
     "description": "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one."
   },
   {
-    "key": "engine_move_without_libraries",
-    "env": "ENGINE_MOVE_WITHOUT_LIBRARIES",
-    "value": false,
-    "env_value": false,
-    "changed_in_panel": false,
-    "editable": true,
-    "applies": "now",
-    "pending_restart": false,
-    "secret": false,
-    "type": "boolean",
-    "minimum": null,
-    "description": "Allow a move to Kubernetes (beta) although Python libraries the instance's code needs would be missing there; its modules that use them then do not work. Off: such a move is refused before anything stops."
-  },
-  {
     "key": "build_failed_modules_status",
     "env": "BUILD_FAILED_MODULES_STATUS",
     "value": "warning",
@@ -9835,6 +9821,48 @@
     "type": "boolean",
     "minimum": null,
     "description": "pip may not replace a library that the Odoo image already has (in another version): the versions in the image are given to pip as constraints, so Odoo keeps the libraries it was tested with."
+  },
+  {
+    "key": "kubernetes_requirements_internet",
+    "env": "KUBERNETES_REQUIREMENTS_INTERNET",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let Kubernetes instances download the Python libraries their code asks for (requirements.txt) from public addresses. Only the pod that installs them may, never the instance itself, and never private addresses or the cluster's. Off: such a build fails and says so, unless the libraries come from the address ranges below."
+  },
+  {
+    "key": "kubernetes_requirements_ports",
+    "env": "KUBERNETES_REQUIREMENTS_PORTS",
+    "value": "443",
+    "env_value": "443",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The ports that pod may connect to, separated by commas."
+  },
+  {
+    "key": "kubernetes_requirements_addresses",
+    "env": "KUBERNETES_REQUIREMENTS_ADDRESSES",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "More address ranges that pod may connect to, separated by commas, such as 10.20.0.0/24 for a package index of your own."
   },
   {
     "key": "build_preflight",

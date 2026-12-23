@@ -157,6 +157,16 @@ class Engine(ABC):
         """script_cmd for a script that downloads Python libraries, where that needs another command."""
         return self.script_cmd(name, script, *args)
 
+    switches_with_code = False  # an installed set of Python libraries is used from next_libraries(), with the code
+
+    def next_libraries(self, name: str, key: str) -> None:
+        """Use the installed set `key` of Python libraries when the instance's code is next brought in."""
+        raise NotImplementedError(f"the {self.kind} engine switches Python libraries at once")
+
+    def can_download(self) -> bool:
+        """Whether pip_cmd can reach a package index at all."""
+        return True
+
     @abstractmethod
     def odoo_image(self, env: Mapping[str, str]) -> str:
         """The image the Odoo of the instance with these settings runs on."""

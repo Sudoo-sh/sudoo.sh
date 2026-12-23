@@ -6,12 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- **Kubernetes (beta): missing Python libraries are said.** `requirements.txt` is not installed there yet. A move of an
-  instance whose code needs such libraries ended as a success although its modules could not work. It is now refused
-  before anything stops, and the message names the libraries; `ENGINE_MOVE_WITHOUT_LIBRARIES` (Settings > Instances)
-  allows it. An update there ends with a warning that names what is missing.
+- **Kubernetes (beta): Python libraries of the code.** `requirements.txt` files are installed there too, with the same
+  settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
+  instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
+  `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
 
 ## [3.14.0] - 2026-12-23
 

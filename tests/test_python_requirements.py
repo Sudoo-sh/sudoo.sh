@@ -4,10 +4,8 @@ build's failure when pip fails, the per-project switch, and the user site made b
 
 from __future__ import annotations
 
-import re
 import shutil
 import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,8 +16,9 @@ from sudoo.config import live
 from sudoo.core import failure, jobs
 from sudoo.core.hints import specific_hint
 from sudoo.core.state import STATE
+from sudoo.engines.kubernetes import engine
 from sudoo.instances import operations, python_requirements, store
-from sudoo.projects import build_options, builds
+from sudoo.projects import build_options
 
 NAME = "reqs"
 
@@ -158,7 +157,6 @@ class Ran:
     def __init__(self) -> None:
         self.commands: list[tuple[list[str], str | None, float | None]] = []
         self.fail_with = ""
-        self.says = ""  # what a command that works prints
 
     def modes(self) -> list[str]:
         return [cmd[cmd.index("sudoo-requirements") + 1] for cmd, _, _ in self.commands]
@@ -180,7 +178,6 @@ def instance(monkeypatch: pytest.MonkeyPatch) -> Iterator[Ran]:
         if ran.fail_with:
             self.write(ran.fail_with)
             raise jobs.JobError("command failed: docker compose run ...")
-        self.write(ran.says)
 
     monkeypatch.setattr(jobs.Job, "run", run)
     yield ran
@@ -190,11 +187,6 @@ def instance(monkeypatch: pytest.MonkeyPatch) -> Iterator[Ran]:
 
 def _job() -> jobs.Job:
     return jobs.Job(NAME, "Get latest code", "update", "admin1")
-
-
-def _done(job: jobs.Job) -> jobs.Job:
-    job.status = "success"
-    return job
 
 
 def test_a_build_installs_the_code_requirements_in_one_container_and_records_them(instance: Ran) -> None:
@@ -329,82 +321,68 @@ def test_switched_off_on_the_panel_or_for_a_projects_branch(instance: Ran) -> No
         projects.remove(project["id"])
 
 
-def test_kubernetes_names_the_libraries_that_are_missing(instance: Ran) -> None:
-    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\nrequests\n"})
+def _on_kubernetes(files: dict[str, str]) -> None:
+    _write(store.addons_dir(NAME), files)
     store.update_env(NAME, ENGINE="kubernetes")
-    instance.says = "Missing library: hijridate\nMissing library: lxml (the code asks for >=99, 5.2.1 is there)\n"
+
+
+def test_on_kubernetes_pip_gets_its_own_pod_and_the_libraries_wait_for_the_code(instance: Ran) -> None:
+    _on_kubernetes({"requirements.txt": "hijridate\n"})
+    prepared = python_requirements.apply(_job(), NAME)
+    assert prepared is not None and instance.modes() == ["site", "install"]
+    (site, _, _), (pip, given, _) = instance.commands
+    assert "run" in site and "pip" not in site[: site.index("--")] and pip[pip.index("--") - 2] == "pip"
+    assert given == "# requirements.txt\nhijridate\n" and not any(arg == "hijridate" for arg in pip)
+    assert engine.read_record(NAME)["next_libraries"] == prepared.key
+    python_requirements.apply(_job(), NAME)
+    assert instance.modes() == ["site", "install", "install"]  # the folder is made once
+
+    (store.addons_dir(NAME) / "requirements.txt").unlink()
+    removed = python_requirements.apply(_job(), NAME)
+    assert removed is not None and removed.empty and len(instance.commands) == 3  # nothing to download
+    assert engine.read_record(NAME)["next_libraries"] == "none"
+
+
+def test_a_failed_download_on_kubernetes_changes_nothing_and_says_why(instance: Ran) -> None:
+    _on_kubernetes({"requirements.txt": "hijridate\n"})
+    STATE.update(NAME, python_site="odoo:18.0")
+    engine.write_record(NAME, next_libraries="")
+    instance.fail_with = "ERROR: No matching distribution found for hijridate\n"
+    live.change({"kubernetes_requirements_internet": False})
     job = _job()
-    assert python_requirements.apply(job, NAME) is None
-    ((cmd, given, _),) = instance.commands
-    assert cmd[cmd.index("run") : cmd.index("run") + 5] == ["run", NAME, "--", "sh", "-c"]
-    assert given == "# requirements.txt\nhijridate\nrequests\n"
-    ((note),) = [n for n in job.notes if n["level"] == "warning"]
-    assert "hijridate, lxml (the code asks for >=99, 5.2.1 is there)" in note["text"]
-    assert builds.outcome(_done(job), "update")[:2] == ("warning", note["text"])
+    with pytest.raises(jobs.JobError):
+        python_requirements.apply(job, NAME)
+    assert "KUBERNETES_REQUIREMENTS_INTERNET" in "".join(job.log)
+    assert engine.read_record(NAME)["next_libraries"] == "" and "python_requirements" not in STATE.get(NAME)
 
 
-def test_missing_libraries_come_before_the_count_of_odoos_warnings(instance: Ran) -> None:
-    job = _done(_job())
-    job.write("2026-12-23 11:37:37,642 7 WARNING db odoo.modules.module: Missing `license` key in manifest\n")
-    assert "in Odoo's log" in builds.outcome(job, "update")[1]
-    python_requirements.say_missing(job, ["hijridate"])
-    assert "hijridate" in builds.outcome(job, "update")[1]
-
-
-def test_kubernetes_says_nothing_when_every_library_is_there(instance: Ran) -> None:
-    store.update_env(NAME, ENGINE="kubernetes")
-    assert python_requirements.apply(_job(), NAME) is None and instance.commands == []  # no requirements at all
-    _write(store.addons_dir(NAME), {"requirements.txt": "requests\n"})
-    job = _job()
-    assert python_requirements.apply(job, NAME) is None and len(instance.commands) == 1 and job.notes == []
-
-
-def test_a_check_that_fails_does_not_fail_the_update_and_says_so(instance: Ran) -> None:
+def test_a_move_to_where_the_libraries_cannot_be_downloaded_is_refused(instance: Ran) -> None:
+    live.change({"kubernetes_requirements_internet": False})
+    python_requirements.refuse_move(NAME, "kubernetes")  # no requirements
     _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
-    store.update_env(NAME, ENGINE="kubernetes")
-    instance.fail_with = "no runner\n"
-    job = _job()
-    python_requirements.apply(job, NAME)
-    ((note),) = job.notes
-    assert note["level"] == "warning" and "could not be checked" in note["text"]
+    python_requirements.refuse_move(NAME, "docker")
+    with pytest.raises(jobs.JobError, match="was not moved"):
+        python_requirements.refuse_move(NAME, "kubernetes")
+    live.change({"kubernetes_requirements_addresses": "10.20.0.0/24"})  # an index of one's own
+    python_requirements.refuse_move(NAME, "kubernetes")
+    live.change({"kubernetes_requirements_addresses": "", "install_python_requirements": False})
+    python_requirements.refuse_move(NAME, "kubernetes")  # they are not installed on Docker either
 
 
-def test_a_move_that_would_lose_libraries_is_refused_unless_allowed(instance: Ran) -> None:
-    python_requirements.refuse_move(_job(), NAME)
-    assert instance.commands == []  # no requirements: nothing to check
-    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
-    python_requirements.refuse_move(_job(), NAME)
-    ((cmd, _, _),) = instance.commands
-    assert "--entrypoint" in cmd and cmd[-1] == "image"  # what the volume holds stays behind: not counted
-    instance.says = "Missing library: hijridate\n"
-    with pytest.raises(jobs.JobError, match="hijridate") as refused:
-        python_requirements.refuse_move(_job(), NAME)
-    assert not re.search(r"docker|git|/", str(refused.value), re.I)
-    live.change({"engine_move_without_libraries": True})
-    python_requirements.refuse_move(_job(), NAME)
-
-
-def test_the_check_names_what_is_not_there() -> None:
-    asked = """# requirements.txt
-pytest
-Py.Test-Missing>=1
-flask>=1 --hash=sha256:00
-flask>=999
-nothere ; python_version < "3"
-https://example.com/x.tar.gz#egg=from-address
-https://example.com/no-name.tar.gz
---no-binary :all:
-"""
-    ran = subprocess.run(
-        [sys.executable, "-c", python_requirements.MISSING_PY], input=asked, capture_output=True, text=True
-    )
-    found = python_requirements.MISSING_LINE.findall(ran.stdout)
-    assert ran.returncode == 0 and [line.split(" ")[0] for line in found] == [
-        "Py.Test-Missing",
-        "flask",
-        "from-address",
-    ]
-    assert "asks for >=999" in found[1]
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("kubernetes_requirements_ports", ""),
+        ("kubernetes_requirements_ports", "443,x"),
+        ("kubernetes_requirements_ports", "70000"),
+        ("kubernetes_requirements_addresses", "pypi.org"),
+        ("kubernetes_requirements_addresses", "169.254.169.254"),
+        ("kubernetes_requirements_addresses", "0.0.0.0/0"),
+    ],
+)
+def test_ports_and_ranges_are_checked(key: str, value: str) -> None:
+    with pytest.raises(ValueError):
+        live.change({key: value})
 
 
 def test_the_user_site_is_made_once_per_odoo_image_before_odoo_starts(instance: Ran) -> None:

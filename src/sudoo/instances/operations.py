@@ -9,7 +9,8 @@ import re
 import secrets
 import shutil
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -799,12 +800,31 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
     job.note(f"Restored {chosen['file']}" + (f" into database {db}" if db != chosen["db"] else ""))
 
 
-def _stop_and_save(job: Job, name: str, kind: str, required: bool = True) -> list[Path]:
-    """Before the data is replaced: stop Odoo, then back up the current state, so that nothing is written after the
-    backup and lost. When that fails the instance goes on as it was (a sleeping one sleeps) and the error is raised;
-    not `required`: a backup that fails is only noted."""
+@contextmanager
+def _or_as_it_was(job: Job, name: str) -> Iterator[None]:
+    """Stopping Odoo and saving the state before the instance's data or code changes: when that fails the instance goes
+    on as it was (a sleeping one sleeps) and the error is raised."""
     paused = _paused(name)
     try:
+        yield
+    except Exception as error:
+        job.mark_failure()
+        job.write(f"\nNothing was changed ({error}); the instance goes on as it was.\n")
+        try:
+            if paused:
+                engines.of(name).stop(job, name)
+            else:
+                _start_odoo(job, name)
+        except Exception as again:  # noqa: BLE001 - the first error is the one to report
+            job.note(f"The instance could not be put back as it was: {again}", "warning")
+        raise
+
+
+def _stop_and_save(job: Job, name: str, kind: str, required: bool = True) -> list[Path]:
+    """Before the data is replaced: stop Odoo, then back up the current state, so that nothing is written after the
+    backup and lost. When that fails the instance goes on as it was; not `required`: a backup that fails is only
+    noted."""
+    with _or_as_it_was(job, name):
         job.step("Stopping Odoo")
         engines.of(name).stop(job, name, "odoo")
         job.step("Saving the current state first")
@@ -814,18 +834,7 @@ def _stop_and_save(job: Job, name: str, kind: str, required: bool = True) -> lis
             if required:
                 raise
             job.note(f"The current state could not be saved first ({error}); rolling back anyway.", "warning")
-            return []
-    except Exception as error:
-        job.mark_failure()
-        job.write(f"\nNothing was replaced ({error}); the instance goes on as it was.\n")
-        try:
-            if paused:
-                engines.of(name).stop(job, name)
-            else:
-                _start_odoo(job, name)
-        except Exception as again:  # noqa: BLE001 - the first error is the one to report
-            job.note(f"The instance could not be put back as it was: {again}", "warning")
-        raise
+    return []
 
 
 def rollback(job: Job, name: str) -> None:

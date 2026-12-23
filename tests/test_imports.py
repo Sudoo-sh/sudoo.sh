@@ -22,6 +22,7 @@ from conftest import sign_in
 from sudoo import accounts
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs
+from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import backups, imports, store
 
@@ -291,3 +292,37 @@ def test_backup_action_takes_a_comment(admin: Client, started: list[tuple[Any, t
     answer = client.post("/api/v1/instances/imp/actions/backup", json={"comment": "before go-live"}, headers=headers)
     assert answer.status_code == 202, answer.get_json()
     assert started[-1][1] == ("imp", "manual", "before go-live")
+
+
+@pytest.mark.parametrize("failing", [False, True])
+def test_the_state_before_an_import_is_saved_with_odoo_stopped(monkeypatch: pytest.MonkeyPatch, failing: bool) -> None:
+    from sudoo.instances import connect_as, operations
+
+    done: list[str] = []
+
+    def create(job: Job, name: str, kind: str = "manual") -> list[Any]:
+        done.append(f"backup {kind}")
+        if failing:
+            raise JobError("the disk is full")
+        return []
+
+    meta = {"id": "x", "format": "sql", "file_name": "old.sql"}
+    monkeypatch.setattr(imports, "get", lambda *args: meta)
+    monkeypatch.setattr(imports, "check_file", lambda *args: {"version": "18.0"})
+    monkeypatch.setattr(imports, "check_version", lambda *args: None)
+    monkeypatch.setattr(imports, "remove", lambda upload_id: None)
+    monkeypatch.setattr(imports, "_load", lambda *args: done.append("load"))
+    monkeypatch.setattr(backups, "_database_up", lambda job, name: None)
+    monkeypatch.setattr(backups, "create", create)
+    monkeypatch.setattr(connect_as, "forget", lambda name: None)
+    monkeypatch.setattr(operations, "_finish_restore", lambda job, name: done.append("start"))
+    monkeypatch.setattr(operations, "_start_odoo", lambda job, name: done.append("start"))
+    job = Job("imp", "Import a database", "restore", "t")
+    monkeypatch.setattr(job, "run", lambda cmd, **options: done.append(" ".join(cmd[-2:])))
+    if failing:
+        with pytest.raises(JobError, match="the disk is full"):
+            imports.import_database(job, "imp", "x", "t", False)
+        assert done == ["stop odoo", "backup before-restore", "start"]  # nothing replaced, and it serves again
+        return
+    imports.import_database(job, "imp", "x", "t", False)
+    assert done == ["stop odoo", "backup before-restore", "load", "start"]

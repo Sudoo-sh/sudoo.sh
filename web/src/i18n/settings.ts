@@ -2279,7 +2279,7 @@ const en = {
     safe_updates:
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
     update_stop_before_backup:
-      "When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it (off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. Updates without an upgrade do not stop for it.",
+      "When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it (off). The same for a change of an instance's products, and for a production branch switch without the maintenance page. Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. Updates without an upgrade do not stop for it.",
     update_backup_retry_times:
       "Times an automatic update is tried again after its backup failed; each try stops Odoo for a moment. After the last one the update waits for a newer commit or a person. 0: it is not tried again.",
     update_backup_retry_minutes:
@@ -4761,7 +4761,7 @@ const ar: typeof en = {
     safe_updates:
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
     update_stop_before_backup:
-      "عندما يوقف التحديث Odoo لترقية الوحدات، أوقفه قبل النسخة الاحتياطية (مفعّل) لا بعدها (متوقف). متوقف: ما يكتبه الزوار من بدء النسخة حتى توقف Odoo يضيع إن فشل التحديث وأُعيدت النسخة. مفعّل: لا يضيع شيء، وتكون البيئة غير متاحة أيضًا أثناء أخذ النسخة. التحديثات التي لا ترقّي الوحدات لا تتوقف لأجلها.",
+      "عندما يوقف التحديث Odoo لترقية الوحدات، أوقفه قبل النسخة الاحتياطية (مفعّل) لا بعدها (متوقف). وكذلك عند تغيير منتجات البيئة، وعند تحويل فرع الإنتاج دون صفحة الصيانة. متوقف: ما يكتبه الزوار من بدء النسخة حتى توقف Odoo يضيع إن فشل التحديث وأُعيدت النسخة. مفعّل: لا يضيع شيء، وتكون البيئة غير متاحة أيضًا أثناء أخذ النسخة. التحديثات التي لا ترقّي الوحدات لا تتوقف لأجلها.",
     update_backup_retry_times:
       "عدد مرات إعادة محاولة التحديث التلقائي بعد فشل نسخته الاحتياطية؛ كل محاولة توقف Odoo للحظات. بعد المحاولة الأخيرة ينتظر التحديث إيداعًا أحدث أو تدخّل شخص. 0: لا تُعاد المحاولة.",
     update_backup_retry_minutes:

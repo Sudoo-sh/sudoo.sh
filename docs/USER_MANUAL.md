@@ -383,12 +383,12 @@ instance when the project starts one for new branches.
 
 **Use this branch for production.** When you move a branch into production, the dialog shows two ways side by side:
 **Move this branch's own instance** (its instances become production) and **Use this branch for production**: the
-production instance keeps its database, its files and its address and takes this branch's code. It takes a backup
-first (nothing happens if that fails), shows the maintenance page meanwhile, upgrades the modules that changed, starts
-Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes back, and the
-backup too when the database changed: a database change is undone only by that backup, which loses what was written
-in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the default branch
-on GitHub too (the dialog lists the steps); the panel does not change it.
+production instance keeps its database, its files and its address and takes this branch's code. It shows the
+maintenance page, takes a backup (if that fails, Odoo starts again and nothing changes), upgrades the modules that
+changed, starts Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes
+back, and the backup too when the database changed: a database change is undone only by that backup, which loses what
+was written in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the
+default branch on GitHub too (the dialog lists the steps); the panel does not change it.
 
 The menu (**…**) next to the branch's name has its actions:
 

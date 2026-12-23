@@ -13,7 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
   then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
   taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
-  upgrade do not stop for it.
+  upgrade do not stop for it. A change of an instance's products, and **Use this branch for production** without the
+  maintenance page, follow it too.
 - **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
   (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
   nothing more is tried.
@@ -30,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   check for new code, then with growing pauses, and Odoo is not restarted. It used to wait for a newer commit or a person.
 - The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
   its data belongs to, not the new one.
+- **Importing a database, cancelling an Odoo upgrade, and Use this branch for production** with the maintenance page stop
+  Odoo before their backup, so nothing written meanwhile is missing from it. When that backup fails, Odoo starts again.
+- **Use this branch for production** downloads the branch before it stops anything. A download that fails changes nothing.
 
 ## [3.13.1] - 2026-12-23
 

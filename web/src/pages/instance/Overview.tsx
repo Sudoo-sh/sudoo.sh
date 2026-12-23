@@ -204,13 +204,11 @@ export function Overview({
                   <dt>{t.apps}</dt>
                   <dd>
                     {(instance.apps ?? []).map((app) => (
-                      <div key={app.name} className="truncate" dir="ltr">
+                      <div key={app.name} dir="ltr" title={app.commit}>
                         <a href={app.url} target="_blank" rel="noreferrer">
                           {app.name}
                         </a>{" "}
-                        <span className="mono xsmall muted">
-                          {app.ref} · {app.commit.slice(0, 7)}
-                        </span>
+                        <span className="mono xsmall muted">{app.ref}</span>
                       </div>
                     ))}
                   </dd>

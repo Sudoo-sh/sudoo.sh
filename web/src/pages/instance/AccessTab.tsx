@@ -76,7 +76,7 @@ export function AccessTab({ instance }: { instance: Instance }) {
     <div className="stack">
       <div className="card">
         <div className="card-head">
-          <h2>{t.title}</h2>
+          <h2>{instance.odoo ? t.title : t.signIn}</h2>
           <span className="spacer" />
           <span className="sub">{t.recorded}</span>
         </div>
@@ -96,7 +96,7 @@ export function AccessTab({ instance }: { instance: Instance }) {
                   icon={<KeyRound />}
                   onClick={() => void read("admin")}
                 >
-                  {k.showAdmin}
+                  {instance.odoo ? k.showAdmin : k.showAdministrator}
                 </Button>
               )}
             </dd>

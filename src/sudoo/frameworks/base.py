@@ -276,6 +276,10 @@ class Framework(ABC):
         """How the data of a new instance is made; `password`: the administrator's."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
 
+    def admin_password(self, password: str) -> tuple[str, Step]:
+        """The service that gives the administrator this password, and how; the password on its standard input only."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
     def address(self, url: str) -> tuple[str, Step]:
         """The service that is told the instance's public address, for the links in its e-mails, and how."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")

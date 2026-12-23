@@ -1233,6 +1233,7 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
 | `FRAPPE_OFFERED_APPS` | text | `frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext` | `.env` only | Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still be added there by their address. |
+| `FRAPPE_PASSWORD_SIGNS_OUT` | bool | `true` | `.env` only | A new administrator's password for a Frappe instance also signs out whoever is signed in as the administrator. |
 | `FRAPPE_RELEASES_SHOWN` | int | `10` | `.env` only | Releases of each of those apps the form lists, the newest first. |
 | `FRAPPE_APPS_MAX` | number | `20` | `.env` only | Most apps a Frappe instance can be created with, Frappe itself included. |
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |

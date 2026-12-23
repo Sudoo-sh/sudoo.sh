@@ -216,6 +216,7 @@ const en = {
     general: "Project",
     generalText:
       "The name people read, and the Odoo version and edition new instances of its branches get. Instances that exist keep theirs.",
+    generalTextOther: "The name people read.",
     name: "Name",
     version: "Odoo version",
     edition: "Edition",
@@ -581,6 +582,7 @@ const ar: typeof en = {
     general: "المشروع",
     generalText:
       "الاسم الذي يقرؤه الناس، وإصدار Odoo ونسخته اللذان تأخذهما البيئات الجديدة لفروعه. وتحتفظ البيئات الموجودة بما لديها.",
+    generalTextOther: "الاسم الذي يقرؤه الناس.",
     name: "الاسم",
     version: "إصدار Odoo",
     edition: "النسخة",

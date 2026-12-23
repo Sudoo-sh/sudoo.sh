@@ -789,7 +789,7 @@ function ProjectPage({ id }: { id: string }) {
                     <bdi dir="ltr" className="mono truncate">
                       {i.name}
                     </bdi>
-                    {i.odoo && <Tag mono>{i.odoo}</Tag>}
+                    {i.odoo ? <Tag mono>{i.odoo}</Tag> : i.runs && <Tag>{i.runs}</Tag>}
                     <span className="spacer" />
                     {project.given.shell && i.status === "online" && (
                       <Button size="sm" variant="ghost" asChild>
@@ -801,7 +801,7 @@ function ProjectPage({ id }: { id: string }) {
                     {i.url && (
                       <Button size="sm" asChild>
                         <a href={i.url} target="_blank" rel="noreferrer">
-                          {t.openOdoo} <ArrowUpRight className="flip-rtl" />
+                          {i.runs ? t.openOther : t.openOdoo} <ArrowUpRight className="flip-rtl" />
                         </a>
                       </Button>
                     )}

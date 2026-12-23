@@ -15,11 +15,14 @@ import { dateTime } from "@/lib/format";
  *  only while CONFIRM_PRODUCTION_RESTART is on). */
 export function StopProductionDialog({
   name,
+  runs,
   action,
   onClose,
   onRun,
 }: {
   name: string;
+  /** what the instance runs: "Odoo" */
+  runs: string;
   action: "pause" | "switch-off" | "restart";
   onClose: () => void;
   onRun: () => void;
@@ -30,7 +33,7 @@ export function StopProductionDialog({
   const shown = {
     pause: { verb: all.head.pause, title: t.pauseTitle(name), text: t.pauseText, icon: <Pause /> },
     "switch-off": { verb: all.head.switchOff, title: t.switchOffTitle(name), text: t.switchOffText, icon: <Power /> },
-    restart: { verb: all.head.restart, title: t.restartTitle(name), text: t.restartText, icon: <RotateCw /> },
+    restart: { verb: all.head.restart, title: t.restartTitle(name), text: t.restartText(runs), icon: <RotateCw /> },
   }[action];
   return (
     <Modal

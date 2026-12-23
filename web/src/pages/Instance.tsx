@@ -99,7 +99,7 @@ import { ReleasesDialog } from "./instance/ReleasesDialog";
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
 import { isCopied } from "@/lib/copies";
-import { appNames, kindOf, runsOdoo, versionOf } from "@/lib/runs";
+import { appNames, applicationOf, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
 
 const BACKUP_RIGHTS: Permission[] = ["backups.manage", "instances.operate", "instances.restore"];
@@ -801,11 +801,18 @@ export function InstanceView({
         />
       )}
       {dialog === "delete" && (
-        <DeleteDialog name={name} production={production} after={afterDelete} onClose={() => setDialog(null)} />
+        <DeleteDialog
+          name={name}
+          runs={applicationOf(instance)}
+          production={production}
+          after={afterDelete}
+          onClose={() => setDialog(null)}
+        />
       )}
       {(dialog === "pause" || dialog === "switch-off" || dialog === "restart") && (
         <StopProductionDialog
           name={name}
+          runs={applicationOf(instance)}
           action={dialog}
           onClose={() => setDialog(null)}
           onRun={() => act(dialog, { pause: j.pause, "switch-off": j.switchOff, restart: j.restart }[dialog])}

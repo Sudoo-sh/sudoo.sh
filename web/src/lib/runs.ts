@@ -22,6 +22,21 @@ export const projectVersion = (project: Pick<Project, "odoo">): string => projec
 export const projectKind = (project: Pick<Project, "odoo" | "framework_name">): string =>
   project.odoo ? editionName(project.odoo.edition) : (project.framework_name ?? "");
 
+/** What an instance runs, as it is called in a sentence: "Odoo", or the other framework's name. */
+export const applicationOf = (instance: Instance): string => (instance.odoo ? "Odoo" : kindOf(instance));
+
+/** The version of a project of another framework, "" for Odoo's: that of `member`, its production or else its first
+ *  instance ("" without any). */
+export const otherVersion = (project: Pick<Project, "odoo">, member: Instance | null | undefined): string =>
+  project.odoo || !member ? "" : versionOf(member);
+
+/** What a project runs, with its version: "Odoo 18.0", "ERPNext 16". */
+export const projectRuns = (
+  project: Pick<Project, "odoo" | "framework_name">,
+  member: Instance | null | undefined,
+): string =>
+  project.odoo ? `Odoo ${project.odoo.version}` : `${projectKind(project)} ${otherVersion(project, member)}`.trim();
+
 const editionName = (edition: string) => (edition === "enterprise" ? "Enterprise" : "Community");
 
 /** The apps of an instance built from apps, in one line: "frappe, erpnext". */

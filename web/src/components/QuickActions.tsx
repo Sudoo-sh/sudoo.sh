@@ -9,7 +9,7 @@ import dashboard from "@/i18n/dashboard";
 import { DeleteDialog } from "@/pages/Instance";
 import { Button } from "./app/basics";
 import { Extend, useExtendChoices } from "./ExpiringSoon";
-import { runsOdoo } from "@/lib/runs";
+import { applicationOf, runsOdoo } from "@/lib/runs";
 import { useCan } from "./Session";
 
 /** The few things done most often to an instance, right on its card: only those the person may do (the role, narrowed
@@ -54,6 +54,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
       {deleting && (
         <DeleteDialog
           name={instance.name}
+          runs={applicationOf(instance)}
           production={instance.stage === "production"}
           onClose={() => setDeleting(false)}
         />

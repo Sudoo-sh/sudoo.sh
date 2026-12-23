@@ -82,6 +82,7 @@ import {
   ProjectCardSkeleton,
   ProjectTable,
   PROJECT_COLUMNS,
+  productionOf,
   searchRows,
   sortRows,
   useListSettings,
@@ -112,7 +113,7 @@ import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { useClearDissolve } from "@/components/app/effects";
-import { projectKind, projectVersion } from "@/lib/runs";
+import { otherVersion, projectKind, projectVersion } from "@/lib/runs";
 
 function useInstanceMap() {
   const { data } = useLiveInstances();
@@ -584,7 +585,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <h2>{s.general}</h2>
               </div>
               <div className="card-body stack">
-                <p className="small muted">{s.generalText}</p>
+                <p className="small muted">{project.odoo ? s.generalText : s.generalTextOther}</p>
                 <div className="form-grid">
                   <ProjectNameField
                     label={s.name}
@@ -639,25 +640,29 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <div className="settings-list card-flush">
                   {flag("auto_development")}
                   {days("max_auto_development")}
-                  <OptionRow
-                    label={s.new_branch_version}
-                    hint={s.hint_new_branch_version}
-                    own={"new_branch_version" in own}
-                    onReset={() => setOption("new_branch_version", null)}
-                  >
-                    <SelectBox
-                      value={String(value("new_branch_version"))}
-                      disabled={!editable}
-                      onValueChange={(v) => setOption("new_branch_version", v as ProjectOptions["new_branch_version"])}
+                  {project.odoo && (
+                    <OptionRow
+                      label={s.new_branch_version}
+                      hint={s.hint_new_branch_version}
+                      own={"new_branch_version" in own}
+                      onReset={() => setOption("new_branch_version", null)}
                     >
-                      <option value="modules">{s.version_from_modules}</option>
-                      <option value="project">{s.version_from_project}</option>
-                    </SelectBox>
-                  </OptionRow>
+                      <SelectBox
+                        value={String(value("new_branch_version"))}
+                        disabled={!editable}
+                        onValueChange={(v) =>
+                          setOption("new_branch_version", v as ProjectOptions["new_branch_version"])
+                        }
+                      >
+                        <option value="modules">{s.version_from_modules}</option>
+                        <option value="project">{s.version_from_project}</option>
+                      </SelectBox>
+                    </OptionRow>
+                  )}
                   {choice("staging_on_push", ["rebuild", "keep_data"])}
                   {choice("branch_deleted", ["keep", "archive", "delete"])}
                   {choice("branch_create_start_instance", ["true", "development_only", "false"])}
-                  {flag("upgrade_test_on_push")}
+                  {project.odoo && flag("upgrade_test_on_push")}
                   {flag("email_pusher")}
                 </div>
               </div>
@@ -672,13 +677,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               onChoose={(choice) => setOption("odoo_auto_update", choice)}
             />
           ),
-          "project-settings:build-defaults": <ProjectBuildDefaults project={project} meta={meta} editable={editable} />,
+          "project-settings:build-defaults": project.odoo && (
+            <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
+          ),
           "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
             <SubmoduleProjects project={project} editable={editable} />
           ),
-          "project-settings:masking": <ProjectMasking project={project.id} editable={editable} />,
-          "project-settings:resources": <ProjectResources project={project} meta={meta} />,
-          "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
+          "project-settings:masking": project.odoo && <ProjectMasking project={project.id} editable={editable} />,
+          "project-settings:resources": project.odoo && <ProjectResources project={project} meta={meta} />,
+          "project-settings:open-odoo": project.odoo && <ProjectOpenOdoo project={project} />,
           "project-settings:backup-schedule": <ProjectBackupSchedule project={project} />,
           "project-settings:deploy-windows": project.kind !== "plain" && !project.workspace && (
             <ProjectDeployWindows project={project} />
@@ -694,11 +701,11 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               editable={can("projects.manage")}
             />
           ),
-          "project-settings:starter-data": <ProjectStarterData project={project} />,
-          "project-settings:staging-refresh": <StagingRefresh project={project} />,
+          "project-settings:starter-data": project.odoo && <ProjectStarterData project={project} />,
+          "project-settings:staging-refresh": project.odoo && <StagingRefresh project={project} />,
           "project-settings:move": <ProjectMove project={project} />,
-          "project-settings:odoosh-move": <OdooshMove project={project} />,
-          "project-settings:odoosh-ssh": <OdooshSsh project={project} />,
+          "project-settings:odoosh-move": project.odoo && <OdooshMove project={project} />,
+          "project-settings:odoosh-ssh": project.odoo && <OdooshSsh project={project} />,
           "project-settings:pr-previews": <PullRequestPreviews project={project} />,
           "project-settings:lifetimes": (
             <section className="card">
@@ -798,6 +805,7 @@ export function ProjectPage() {
   const more = useT(common).common.more;
   const c = useT(clientWords).staff;
   const [refreshing, setRefreshing] = useState(false);
+  const instances = useInstanceMap();
   useSubCrumb(data?.project.name ?? null);
   usePageTitleParts(branch ? [branch] : null); // a branch's page: "main · Acme · Projects · Sudoo.sh"
   useLastTab(id, pageTab, branch, tab, data);
@@ -838,6 +846,8 @@ export function ProjectPage() {
       </Page>
     );
   const { project, meta } = data;
+  const members = project.instances.names.flatMap((name) => instances.get(name) ?? []);
+  const version = projectVersion(project) || otherVersion(project, productionOf(members).instance ?? members[0]);
   const mayManageAccess = meta.permissions ? meta.permissions.includes("projects.access") : can("projects.access");
   const mayManageBackups = meta.permissions ? meta.permissions.includes("backups.manage") : can("backups.manage");
   const mayManage = meta.permissions ? meta.permissions.includes("projects.manage") : can("projects.manage");
@@ -882,10 +892,10 @@ export function ProjectPage() {
               {project.repository.full_name}
             </bdi>
           )}
-          {project.odoo && <Tag mono>{project.odoo.version}</Tag>}
+          {version && <Tag mono>{version}</Tag>}
           <Tag>{projectKind(project)}</Tag>
           <ProjectAuditLink project={project.id} />
-          <PlainInstances names={project.plain_instances} />
+          <PlainInstances names={project.plain_instances} odoo={!!project.odoo} />
         </span>
       </PageHead>
       <OverflowLinks

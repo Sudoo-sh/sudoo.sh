@@ -2,7 +2,6 @@
   "sudoo/__init__.py": 4,
   "sudoo/accounts.py": 1,
   "sudoo/ai_support/sandbox.py": 4,
-  "sudoo/alerts/watch.py": 3,
   "sudoo/api_tokens.py": 1,
   "sudoo/ask_ai/evidence.py": 2,
   "sudoo/ask_ai/files.py": 3,

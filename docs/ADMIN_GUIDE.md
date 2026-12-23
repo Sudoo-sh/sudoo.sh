@@ -50,6 +50,8 @@ domains and certificates, off-site copies of backups.
 38. [Code checks](#38-code-checks)
 39. [Customise the interface](#39-customise-the-interface)
 40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
+41. [Plugin settings and MCP](#41-plugin-settings-and-mcp)
+42. [Ask AI](#42-ask-ai)
 
 ---
 
@@ -325,7 +327,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.11.7` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.12.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -644,8 +646,31 @@ A few settings in **Settings, General** change what people see (all apply at onc
 | `OVERVIEW_RECENT_ACTIVITY` | off | The last audit events at the bottom of the Overview, for those who may read the audit log. The Audit log page is not affected. |
 | `ACCOUNT_PICTURES`, `ACCOUNT_PICTURE_MAX_KB`, `ACCOUNT_PICTURE_MIN_PX`, `ACCOUNT_PICTURE_MAX_PX` | on, 512, 64, 1024 | Profile pictures: each person sets their own (PNG, JPEG, WebP or an SVG without scripts or outside links; square, the size in KB and the pixels on a side as set here). Off: the panel shows, sends and accepts none, and the stored pictures stay. Administrators can remove someone's picture (`DELETE /api/v1/accounts/<name>/picture`, audit-logged) but never set it. |
 | `PANEL_EFFECTS` | on | The extra interface effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a person's device always turns them off for that person. |
+| `VISUAL_EFFECTS`, `VISUAL_EFFECTS_DEFAULT`, `VISUAL_EFFECTS_STRENGTH` | on, on, 100 | Visual effects such as snow or leaves: whether they are allowed, whether people who have not chosen see them, and their usual strength ([Visual effects](#visual-effects)). |
 | `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
 | `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
+
+### Visual effects
+
+A visual effect decorates the whole panel for a season: snow that falls and settles on the cards, or autumn leaves. It
+is a marketplace plugin that holds only a description (numbers and colours); the panel draws it. No effect is installed
+or turned on by itself.
+
+1. Open **Plugins**, **Visual effects**. Each effect has a small preview.
+2. Press **Turn on**. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+3. Under **Options**, choose whether it shows on its own dates or all year, and its strength in percent.
+
+**Turn off** hides it at once. When several effects are on, the one turned on last shows. Only a super admin can turn
+effects on or off; clients never see them.
+
+Each person decides for themselves, too: the account menu has **Pause the visual effect** and **Turn off visual
+effects**, and **My account**, **Visual effects** has the same choice (moving, still or off). A person whose device asks
+for reduced motion gets the still version: settled snow and frost, nothing falling.
+
+An effect never covers text, fields, buttons, charts, logs, menus or dialogs. It stops while the browser tab is hidden
+or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it. To allow no effects at
+all, turn off **Visual effects** in **Settings**, **General**. All the limits are in
+[CONFIGURATION](CONFIGURATION.md) (`VISUAL_EFFECTS_*`).
 
 ### Instance passwords
 
@@ -867,6 +892,7 @@ Do not restart or recreate the connectors by hand: their links would change.
 │   ├── keys/github-app.json                 the GitHub App: id, slug, installations; its private key,
 │   │                                        webhook secret and client secret ENCRYPTED (mode 600)
 │   ├── keys/deploy/<owner>__<repo>.key      deploy key, ENCRYPTED (mode 600)
+│   ├── keys/setup/deploy/                   a new key GitHub has not accepted yet, ENCRYPTED (mode 600)
 │   ├── keys/deploy/<owner>__<repo>.pub      its public part (what is added on GitHub)
 │   ├── keys/deploy/<owner>__<repo>.name     the repository name as written on GitHub
 │   └── documentation, code                  none: they ship inside the release (the documentation of the running
@@ -1663,10 +1689,45 @@ What the app may do, and nothing more:
 | Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. With `BRANCH_MERGE_BY_PANEL` on (off by default), the merge review's **Merge** uses it too, for one call: `POST /repos/{owner}/{repo}/merges` of the reviewed commit (GitHub's REST reference lists Contents: write for it); never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
 | Optional: Pull requests: write for the merge review | With `BRANCH_MERGE_PR_BY_PANEL` on (off by default), the merge review's **Open a pull request** calls `POST /repos/{owner}/{repo}/pulls` (Pull requests: write) with a token limited to that one repository and permission. Without it, or with the setting off, the review links to GitHub's own pre-filled pull request page, where people merge with their own rights. Each button appears only where GitHub reports the permission, read again before each call. The panel never changes the repository's default branch: after **Use this branch for production** it shows the steps. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
-| Visibility | Private: only the account that owns it can install it |
+| Visibility | Public when made by **Connect a repository** (whoever manages a repository can add it; the panel uses only [what it accepted](#whose-installations-count)); private when made with **Connect GitHub**: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
 
+### Whose installations count
+
+Anyone on GitHub can install a public app. The panel uses an installation only when one of these is true, and every
+other one is ignored: no code is read, no repository listed, its events are answered without being handled, and nothing
+about it is stored.
+
+* It gives the app a repository that someone who may manage it in the panel is connecting with **Connect with GitHub**.
+  The panel asks GitHub about that repository itself; an installation number in a link proves nothing.
+* A super admin accepted the account by name (`POST /api/v1/github/app/installations` with `{"account"}`).
+* The app is private and the installation is on the account that owns it, or the panel used it already before.
+
+An accepted installation keeps counting when repositories are added to it or removed from it on GitHub. Who sees a
+project's repository in the panel does not change: only people who may manage the project.
+
+GitHub lets a repository admin install an app when it asks for no Administration and for nothing about the organisation,
+and the organisation has not turned this off. Otherwise GitHub offers **Request**: an owner of the organisation
+approves, and the repository is ready by itself. The app made by **Connect a repository** therefore has no
+**Members: read**: sign-in for members of an organisation (`GITHUB_SIGN_IN_ORGS`), access by GitHub team, creating
+repositories and the repository guard need an app made with **Connect GitHub** under the organisation.
+
+### Using an app from before for other accounts
+
+An app that is connected already keeps working and needs no change. It is private. To add it to repositories of other
+accounts, open its settings on GitHub (**Code access**, **GitHub App**, **App settings**):
+
+1. **Advanced**, **Make public**.
+2. So that people who manage only a repository can add it: **Permissions and events**, set **Organization permissions**,
+   **Members** and **Repository permissions**, **Administration** to **No access**. What stops working then is in the
+   paragraph above. Leave them when an owner of each organisation adds the app.
+
+The panel notices within ten minutes. GitHub does not let an app become private again while other accounts have it.
+
 ### Which account should own the app
+
+For an app that everyone can add, this does not matter: it belongs to whoever created it. If that person leaves, transfer
+it on GitHub (**Advanced**, **Transfer ownership**). The rest of this section is about a private app.
 
 A private GitHub App can be installed **only on the account that owns it**. An app created on your personal account
 can never read the repositories of your company's organisation, and an app created under the organisation cannot
@@ -1721,7 +1782,7 @@ instance), it says what applies, with a button to fix it:
 
 | Message begins with | What it means | What to do |
 | :--- | :--- | :--- |
-| The panel's GitHub App belongs to &lt;account&gt; | The repository's owner is another account; a private app cannot be installed there | Reconnect the app under that organisation ([Which account should own the app](#which-account-should-own-the-app)), or use a deploy key |
+| The panel's GitHub App belongs to &lt;account&gt; | The repository's owner is another account; a private app cannot be installed there | [Make the app public](#using-an-app-from-before-for-other-accounts), reconnect it under that organisation ([Which account should own the app](#which-account-should-own-the-app)), or use a deploy key |
 | The GitHub App is not installed on &lt;owner&gt; | The app belongs to that account but has no installation there | **Install on &lt;owner&gt;** |
 | The GitHub App's installation on &lt;owner&gt; is suspended | Someone suspended it on GitHub | Unsuspend it in the installation's settings on GitHub |
 | The GitHub App is installed on &lt;owner&gt;, but &lt;repository&gt; is not among the repositories it may read | The installation has **Only select repositories** | **Choose repositories** and add it |
@@ -1777,7 +1838,8 @@ is not downloaded, and the message says what to change in `.gitmodules` ([Securi
   memory only. Without these permissions previews still work from the webhook, without the comment
   ([Pull-request previews](#pull-request-previews)).
 
-A repository that still has a deploy key keeps using it. Delete the key to switch that repository to the app.
+A repository that still has a deploy key keeps using it. **Change how it's connected** in the menu of its line on **Code
+access** switches it to the app, and removes the key once the app can read the repository.
 
 ### Creating repositories for new projects
 
@@ -3033,6 +3095,24 @@ On a rebuild the branch's latest code is downloaded first, then the repository's
 copy are upgraded, so staging shows production's data with the branch's code. A rebuild replaces the staging
 instance's database and files without a backup of them: staging data is meant to be thrown away. Use
 `PROJECT_STAGING_ON_PUSH=keep_data` (or a project's own option) when testers keep work in staging.
+
+### Connect a repository
+
+One dialog connects a repository, from **Code access** and wherever the panel says that it cannot read one
+([User manual](USER_MANUAL.md#connect-a-repository)). It offers two ways, one at a time for a repository: with the GitHub App,
+or with a deploy key and then the repository's own webhook. Who may do it: `github.manage`, and for a project's
+repository also `projects.manage` in that project. Creating the GitHub App, which the first use of **Connect with GitHub** on a
+panel does, stays with super admins (`settings.manage`); others are told to ask one, and can use a deploy key. The
+app belongs to the account of the person who creates it and can be added to any repository by its admin;
+[only what was connected here counts](#whose-installations-count).
+
+* A new key waits in `keys/setup` until GitHub accepts it, so it never takes the place of access that works.
+* While the dialog waits for a step on GitHub it looks every `REPOSITORY_SETUP_CHECK_SECONDS` (5; 0: only **Check now**),
+  for at most `REPOSITORY_SETUP_CHECK_MINUTES` (15), and never while the page is hidden.
+* A private app cannot be added to other accounts than its owner's: for their repositories the dialog offers the deploy
+  key ([how to change that](#using-an-app-from-before-for-other-accounts)).
+* The app tells about pushes only while `UPDATE_TRIGGERS` names `github-app` (the default). Without it the dialog says that
+  pushes are found by the regular check.
 
 ### Instant updates and how often repositories are checked
 
@@ -4730,6 +4810,55 @@ Kubernetes engine, requirements are not installed yet: the build carries a note.
 * **Costs.** `SERVER_MONTHLY_COST` (0: hidden), `COST_CURRENCY` and `COST_PER_ENVIRONMENT`.
 
 ---
+
+## 41. Plugin settings and MCP
+
+**A plugin's settings.** Open **Plugins, Installed**, then **Manage, Settings** next to the plugin (needs
+`settings.manage`). The page has three parts:
+
+1. **Settings:** what the plugin needs. A secret is saved encrypted and never shown again; type a new one to replace it.
+2. **Addresses it may reach:** the plugin reaches none until you approve it. After an update, a new or changed address
+   asks again.
+3. **Projects:** the plugin is off until you turn it on for a project, or for every project.
+
+**MCP** lets a person's own assistant program use the panel with that person's rights.
+
+1. Install an MCP plugin, and turn it on for the projects it may be used in.
+2. Turn on **Settings, Marketplace, Allow MCP** (`MCP_ENABLED`).
+3. Create an API token with **Allow it for MCP**. Choose the smallest scope that is enough: **Read only** cannot change
+   anything.
+4. Give the program the panel's address followed by `/mcp`, and the token.
+
+An assistant that runs on the internet (not on your own computer) can use the panel only when the panel's address can be
+reached from the internet.
+
+Anyone who has such a token can use it without a signature, so revoke it when it is no longer needed. Every request is
+in the audit log, marked `MCP`. Changes to production that ask a person to confirm are refused; make them in the panel.
+
+## 42. Ask AI
+
+**Ask AI** is a button where a build, a check or an instance failed. An installed plugin explains what went wrong. It is
+off by default.
+
+**Before you turn it on:** each question sends the failure, excerpts of its log and excerpts of the branch's code to the
+provider the plugin uses, under your own contract with that provider. The panel hides what it recognises as a secret
+first, but **it cannot guarantee that none is left**.
+
+1. Install the plugin. On its settings page, enter the provider's key, approve the provider's address and turn the plugin
+   on for the projects that may use it.
+2. Turn on **Settings, Marketplace, Offer Ask AI** (`ASK_AI_ENABLED`).
+3. Set the monthly budget (`ASK_AI_TOKENS_PER_MONTH`) and who may ask (`ASK_AI_WHO`: developers and above, by default).
+
+The plugin's settings page shows the month's questions and tokens. The panel counts them from the provider's answers;
+the provider's own bill is what counts for payment. When the budget is used up, running questions stop and new ones wait
+until the next month (UTC).
+
+An answer is written by AI and can be wrong. It is shown as plain text and nothing is changed because of it. Questions
+and answers are kept for `ASK_AI_KEEP_DAYS` (30) and are visible to people who may ask about the same branch. The
+audit log records who asked about what, each request's size and status, and the tokens, never the text or the key.
+
+This is separate from [AI explanation of failed builds](#34-ai-explanation-of-failed-builds-optional), which needs no
+plugin.
 
 ## Known limitations
 

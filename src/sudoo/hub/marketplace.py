@@ -603,15 +603,16 @@ def _list(answer: client.Answer) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 def catalog(query: dict[str, str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The catalogue for this panel: each plugin with `plans`, `latest_version`, `compatible_version`,
-    `installed_version`, `license` and `action` (install, update, installed, buy, renew, incompatible)."""
-    path = f"{PANEL}/catalog?{urlencode(query)}" if query else f"{PANEL}/catalog"
-    return _list(_for_panel("GET", path))
+    `installed_version`, `license` and `action` (install, update, installed, buy, renew, incompatible, coming_soon).
+    `announced=true` says this panel knows plugins that are announced and not available yet (`availability`
+    "coming_soon", no price); the hub leaves them out otherwise."""
+    return _list(_for_panel("GET", f"{PANEL}/catalog?{urlencode({**query, 'announced': 'true'})}"))
 
 
 def plugin(plugin_id: str) -> dict[str, Any]:
     """The public page of one plugin: permissions, screenshots, plans."""
     register()
-    data = client.get(f"/api/v1/catalog/{plugin_id}")
+    data = client.get(f"/api/v1/catalog/{plugin_id}?announced=true")
     if not isinstance(data, dict):
         raise HubUnavailable("The marketplace sent an answer the panel does not understand.")
     return data

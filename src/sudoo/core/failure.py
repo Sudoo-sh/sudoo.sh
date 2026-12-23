@@ -68,20 +68,45 @@ _TOKENS = re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,
 _IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b")
 _LONG_ID = re.compile(r"\b(?:sha256:)?[0-9a-f]{64}\b")
 _PANEL_NAMES = re.compile(r"\bsudoo-run-[\w-]+|\bsudoo-(?:panel|web|gateway|connector)[\w-]*")
-# where a repository's files are: the instance's clone on the server, or its mount inside Odoo's container
-_REPO_ROOTS = re.compile(r"(?:/[^\s'\":]*?/instances/[A-Za-z0-9_-]+/addons/|/mnt/extra-addons/|/mnt/repository/)")
-_ODOO_SOURCES = re.compile(r"/usr/lib/python3[^\s'\":]*/(?:site|dist)-packages/(odoo/)")
-_ENTERPRISE = re.compile(r"/[^\s'\":]*?/enterprise[^/\s'\":]*/")
+# Paths shortened to the part people know: (how a path starts, the whole pattern, what is put instead). None of them
+# contains a space, a quote or a colon, so each is looked for within one path (_PATH) and tried only where it can
+# start first: when it does not match there, it matches nowhere later in that path (shorten_paths).
+_PATH = re.compile(r"[^\s'\":]+")
+_PATHS = [
+    # where a repository's files are: the instance's clone on the server, or its mount inside Odoo's container
+    ("/", re.compile(r"/[^\s'\":]*?/instances/[A-Za-z0-9_-]+/addons/"), ""),
+    ("/usr/lib/python3", re.compile(r"/usr/lib/python3[^\s'\":]*/(?:site|dist)-packages/(?=odoo/)"), ""),
+    ("/", re.compile(r"/[^\s'\":]*?/enterprise[^/\s'\":]*/"), "enterprise/"),
+]
+_MOUNTS = re.compile(r"/mnt/(?:extra-addons|repository)/")
 _SERVER_PATH = re.compile(r"(?<![\w.~])/(?:opt|home|root|srv|var|tmp|etc|usr|mnt|data|dev|run|proc)(?:/[^\s'\":,)]*)?")
+
+
+def shorten_paths(line: str) -> str:
+    """`line` with the paths of _PATHS and _MOUNTS shortened. A path is read once by each rule, so a very long line
+    costs no more per character than a short one."""
+    for number, (first, pattern, put) in enumerate(_PATHS):
+
+        def shorten(
+            found: re.Match[str], first: str = first, pattern: re.Pattern[str] = pattern, put: str = put
+        ) -> str:
+            path, done, kept = found[0], 0, []
+            while (start := path.find(first, done)) >= 0 and (match := pattern.match(path, start)):
+                kept += [path[done:start], put]
+                done = match.end()
+            return "".join([*kept, path[done:]])
+
+        line = _PATH.sub(shorten, line)
+        if number == 0:
+            line = _MOUNTS.sub("", line)
+    return line
 
 
 def clean(line: str) -> str:
     """One line as people may read it: secrets masked, the server's paths, addresses and container names removed."""
     line = redact(line.rstrip())
     line = _TOKENS.sub("********", line)
-    line = _REPO_ROOTS.sub("", line)
-    line = _ODOO_SOURCES.sub(r"\1", line)
-    line = _ENTERPRISE.sub("enterprise/", line)
+    line = shorten_paths(line)
     line = _SERVER_PATH.sub("<server path>", line)
     line = _IP.sub("<address>", line)
     line = _LONG_ID.sub("<id>", line)

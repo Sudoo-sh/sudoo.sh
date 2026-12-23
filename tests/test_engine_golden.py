@@ -229,9 +229,10 @@ def test_what_the_monitor_reads_from_kubernetes(
     kube.apply(RecordingJob(), NAME)
     for replaced, value in {
         "capture": "", "_container_figures": {}, "_host_memory": (16 * 1024**3, 1024**3), "_host_cpu_percent": 0.0,
-        "_host_uptime": 1, "_started_at": {}, "_git_details": ("", ""), "disk_usage": {}, "panel_footprint": {},
+        "_host_uptime": 1, "_git_details": ("", ""), "disk_usage": {}, "panel_footprint": {},
     }.items():  # fmt: skip
         monkeypatch.setattr(monitor, replaced, lambda *a, _value=value, **k: _value)
+    monkeypatch.setattr(monitor.containers, "look", dict)  # no container of Docker's
     monkeypatch.setattr(monitor.odoo, "answers", lambda env: True)
     monkeypatch.setattr(monitor.store, "names", lambda: [NAME])
     monkeypatch.setattr(monitor.metrics, "sample", lambda host, usage, panel=None: None)

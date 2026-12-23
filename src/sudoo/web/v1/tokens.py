@@ -1,7 +1,8 @@
 """API tokens.
 
     GET    /api/v1/tokens         tokens (never their secrets)
-    POST   /api/v1/tokens         create: {"name", "scope"}; token and signing secret in this answer only -> 201
+    POST   /api/v1/tokens         create: {"name", "scope", "mcp"?}; token and signing secret in this answer only -> 201
+                                  ("mcp": true also lets it in at /mcp, there without a signature)
     DELETE /api/v1/tokens/<id>    revoke -> 204
 
 A "write" token acts as an administrator, a "read" token as a viewer, an "instances" token as a connected app
@@ -37,7 +38,7 @@ def list_tokens() -> Response:
     return ok(api_tokens.all_tokens())
 
 
-def _confirmed(what: str) -> None:
+def confirmed(what: str) -> None:
     """A person in a browser session needs the confirmation window; an API token (not a person) is not asked."""
     user = g.user["name"]
     if g.user.get("token_id") or user.startswith("api:") or not session.get("csrf"):
@@ -51,13 +52,14 @@ def _confirmed(what: str) -> None:
 @require("tokens.manage")
 def create_token() -> Response:
     data = check.body()
-    _confirmed("API token creation")
+    confirmed("API token creation")
     name = check.text(data, "name", max_length=40)
     scope = check.one_of(
         check.text(data, "scope"),
         api_tokens.SCOPES,
         "Choose the scope read, instances, developer, write, orders.write, support.ask or support.read.",
     )
+    mcp = check.flag(data, "mcp")
     owner = access.person(g.user) if g.user.get("token_id") else g.user["name"]
     if not owner:
         abort(403, "This API token has no account behind it any more: it cannot create tokens.")
@@ -68,19 +70,19 @@ def create_token() -> Response:
         with grant_gate.committing(
             api_tokens.TOKENS, None, "token", "token creation with credentials" if credentials else "token creation"
         ):
-            token, signing_secret = api_tokens.create(name, scope, owner)
+            token, signing_secret = api_tokens.create(name, scope, owner, mcp)
     except ValueError as error:
         abort(400, str(error))
-    log("API token created", detail=f"{name} ({scope})")
+    log("API token created", detail=f"{name} ({scope}{', MCP' if mcp else ''})")
     token_id = token.split("_")[1]
-    made = {"id": token_id, "name": name, "scope": scope, "token": token, "signing_secret": signing_secret}
+    made = {"id": token_id, "name": name, "scope": scope, "mcp": mcp, "token": token, "signing_secret": signing_secret}
     return created(made, f"{PREFIX}/tokens/{token_id}")
 
 
 @blueprint.delete("/tokens/<token_id>")
 @require("tokens.manage")
 def revoke_token(token_id: str) -> Response:
-    _confirmed("API token revocation")
+    confirmed("API token revocation")
     try:
         name = api_tokens.revoke(token_id)
     except KeyError:

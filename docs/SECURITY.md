@@ -468,8 +468,12 @@ Being clear about limits is part of security.
 
 The panel's GitHub App ([Administrator guide](ADMIN_GUIDE.md#15-the-github-app)) is built for least privilege:
 
+* **Strangers' installations are ignored.** A public app can be installed by anyone, and GitHub signs their events like all
+  others. The panel stores and uses only [accepted installations](ADMIN_GUIDE.md#whose-installations-count); an event of any
+  other is answered before anything is read, stored, logged or asked of GitHub. An installation is accepted only for a
+  repository GitHub itself says it covers, on that repository's owner, for a person who may manage it in the panel.
 * **Read-only.** The manifest asks for `contents: read` and `metadata: read` only, and every installation token is
-  requested with exactly those permissions. The app is private (`public: false`). Installations can be limited to
+  requested with exactly those permissions. An app made with **Connect GitHub** is private (`public: false`). Installations can be limited to
   selected repositories on GitHub.
 * **Writing a branch is optional and narrow.** The manifest still asks for `contents: read`. Creating a branch from
   the panel works only when the owner has granted the app Contents: write on that repository. The panel then asks

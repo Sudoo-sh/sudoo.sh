@@ -945,6 +945,7 @@ const en = {
     ui_customisation_name_max: "Longest new name, characters",
     ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
+    panel_context_menu: "Right-click menu",
     visual_effects: "Visual effects",
     visual_effects_default: "On for people who have not chosen",
     visual_effects_strength: "Usual strength, percent",
@@ -1595,6 +1596,8 @@ const en = {
       "Importing a layout from a file asks to confirm it's you first. Changing it asks you to confirm it's you too.",
     panel_text_selection:
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    panel_context_menu:
+      "On: a right click on a project, a branch, an instance, a backup or another row with actions opens those actions. The browser's own menu stays on text fields, code, logs, links and selected text, and with Shift held. Off: always the browser's menu.",
     account_pictures:
       "On: people can set a profile picture from the account menu, shown beside their name. Off: none is shown or accepted; those set are kept.",
     account_picture_max_kb: "Largest profile picture file, in KB.",
@@ -3510,6 +3513,7 @@ const ar: typeof en = {
     ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
     ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    panel_context_menu: "قائمة الزر الأيمن",
     visual_effects: "المؤثرات المرئية",
     visual_effects_default: "تعمل لمن لم يختر",
     visual_effects_strength: "القوة المعتادة بالنسبة المئوية",
@@ -4118,6 +4122,8 @@ const ar: typeof en = {
       "يطلب استيراد تخطيط من ملف تأكيد هويتك أولًا. ويطلب تغيير هذا الخيار تأكيد هويتك أيضًا.",
     panel_text_selection:
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
+    panel_context_menu:
+      "عند التشغيل: يفتح النقر بالزر الأيمن على مشروع أو فرع أو بيئة أو نسخة احتياطية أو أي صف له إجراءات قائمةَ إجراءاته. وتبقى قائمة المتصفح في حقول النص والشيفرة والسجلات والروابط والنص المحدد، ومع الضغط على Shift. عند الإيقاف: قائمة المتصفح دائمًا.",
     account_pictures:
       "عند التشغيل: يضع كل شخص صورة لملفه الشخصي من قائمة الحساب وتظهر بجانب اسمه. عند الإيقاف: لا تُعرض صورة ولا تُقبل؛ وتبقى المحفوظة.",
     account_picture_max_kb: "أكبر حجم لملف صورة الملف الشخصي بالكيلوبايت.",

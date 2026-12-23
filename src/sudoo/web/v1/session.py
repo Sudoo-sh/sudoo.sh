@@ -85,6 +85,7 @@ def me() -> dict[str, Any]:
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
+        "context_menu": settings.panel_context_menu,  # PANEL_CONTEXT_MENU: a right click on a row opens its actions
         "effects": {"on": settings.panel_effects},  # PANEL_EFFECTS: the web app's extra effects
         # VISUAL_EFFECTS: the effect that shows now (a plugin), or null; it says nothing to a client account
         "visual_effects": visual_effects.summary() if g.user["role"] != roles.CLIENT else None,

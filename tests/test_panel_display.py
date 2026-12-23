@@ -15,9 +15,9 @@ Client = Any
 
 @pytest.fixture(autouse=True)
 def defaults() -> Iterator[None]:
-    live.change({"overview_recent_activity": None, "panel_text_selection": None})
+    live.change({"overview_recent_activity": None, "panel_text_selection": None, "panel_context_menu": None})
     yield
-    live.change({"overview_recent_activity": None, "panel_text_selection": None})
+    live.change({"overview_recent_activity": None, "panel_text_selection": None, "panel_context_menu": None})
 
 
 def test_both_settings_are_off_by_default_and_live() -> None:
@@ -51,6 +51,12 @@ def test_the_overview_entries_need_the_audit_permission(operator: Client) -> Non
     for value in (False, True):
         live.change({"overview_recent_activity": value})
         assert operator[0].get("/api/v1/overview/activity").status_code == 403
+
+
+def test_the_right_click_menu_is_on_by_default_and_live(admin: Client) -> None:
+    assert admin[0].get("/api/v1/session").get_json()["data"]["context_menu"] is True
+    live.change({"panel_context_menu": False})
+    assert admin[0].get("/api/v1/session").get_json()["data"]["context_menu"] is False
 
 
 def test_the_session_tells_the_web_app_about_text_selection(admin: Client) -> None:

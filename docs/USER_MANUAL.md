@@ -171,6 +171,18 @@ By default super admins and administrators must use a second factor. A super adm
   saved stops working, ask the administrator for the new one
   ([when an address changes](concepts/PUBLIC_ADDRESSES.md#6-when-an-address-changes)).
 
+### The right-click menu
+
+A right click on a project, a branch, an instance, a backup, an account, a repository or a plugin opens the same actions
+as its **...** menu or its buttons: what your role does not allow is not there, and what asks first still asks. Where the
+row has a page or an address, **Open in new tab**, **Copy link** and **Copy address** come first.
+
+With the keyboard, move to the row's link or button and press the Menu key or **Shift+F10**.
+
+The browser's own menu stays on text fields, selected text, code, logs, the terminal, other links, pictures and the empty
+parts of the page, and after a long press on a touch screen. Hold **Shift** while you right-click to get it anywhere. An
+administrator can turn the panel's menu off (**Settings > General > Right-click menu**).
+
 ---
 
 ## 2. Projects

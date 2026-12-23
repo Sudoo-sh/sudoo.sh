@@ -8,8 +8,10 @@ import { Link } from "react-router";
 import { useInstances } from "@/api/queries";
 import type { DemoRequest } from "@/api/sales";
 import { Button, Empty, Skeleton, Tag } from "@/components/app/basics";
+import { RowMenu } from "@/components/app/row-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n";
+import common from "@/i18n/common";
 import words from "@/i18n/demo-instances";
 import { demoInstanceRows } from "@/lib/demo-instances";
 import { dateTime } from "@/lib/format";
@@ -25,6 +27,7 @@ const TONE: Record<string, "positive" | "caution" | "negative" | "accent" | unde
 
 export function DemoInstances({ requests }: { requests: DemoRequest[] }) {
   const t = useT(words);
+  const c = useT(common).common;
   const { data: instances, isPending } = useInstances();
   if (isPending)
     return (
@@ -59,58 +62,65 @@ export function DemoInstances({ requests }: { requests: DemoRequest[] }) {
         </TableHeader>
         <TableBody>
           {rows.map(({ name, instance, request, product }) => (
-            <TableRow key={name}>
-              <TableCell>
-                {instance ? (
-                  <Link className="mono" to={`/i/${encodeURIComponent(name)}`}>
-                    {name}
-                  </Link>
-                ) : (
-                  <span className="mono muted">{name}</span>
-                )}
-                {request && (
-                  <div className="xsmall faint">
-                    {t.forRequest(request.company ? `${request.name} · ${request.company}` : request.name)}
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className="small">
-                {product && <bdi>{request?.solution || product}</bdi>}
-                {instance?.project && (
-                  <div className="xsmall faint">
-                    <Link to={`/projects/${instance.project.id}`}>
-                      <bdi>{instance.project.name}</bdi>
+            <RowMenu
+              key={name}
+              label={c.actionsFor(name)}
+              to={instance && `/i/${encodeURIComponent(name)}`}
+              address={instance?.expired_at ? null : instance?.url}
+            >
+              <TableRow>
+                <TableCell>
+                  {instance ? (
+                    <Link className="mono" data-row-link to={`/i/${encodeURIComponent(name)}`}>
+                      {name}
                     </Link>
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className="small">
-                {instance ? (
-                  <>
-                    <Tag tone={instance.expired_at ? undefined : TONE[instance.status]}>
-                      {instance.expired_at ? t.ended : (t.status[instance.status] ?? instance.status)}
-                    </Tag>
-                    {instance.status === "paused" && !instance.expired_at && (
-                      <div className="xsmall faint">{t.wakes}</div>
-                    )}
-                  </>
-                ) : (
-                  <Tag>{t.gone}</Tag>
-                )}
-              </TableCell>
-              <TableCell className="small hide-sm nowrap">
-                {instance ? (instance.expires_at ? dateTime(instance.expires_at) : t.never) : "—"}
-              </TableCell>
-              <TableCell className="actions">
-                {instance?.url && !instance.expired_at && (
-                  <Button asChild size="sm" variant="soft">
-                    <a href={instance.url} target="_blank" rel="noreferrer" aria-label={t.openLabel(name)}>
-                      <ExternalLink aria-hidden /> {t.open}
-                    </a>
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
+                  ) : (
+                    <span className="mono muted">{name}</span>
+                  )}
+                  {request && (
+                    <div className="xsmall faint">
+                      {t.forRequest(request.company ? `${request.name} · ${request.company}` : request.name)}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="small">
+                  {product && <bdi>{request?.solution || product}</bdi>}
+                  {instance?.project && (
+                    <div className="xsmall faint">
+                      <Link to={`/projects/${instance.project.id}`}>
+                        <bdi>{instance.project.name}</bdi>
+                      </Link>
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="small">
+                  {instance ? (
+                    <>
+                      <Tag tone={instance.expired_at ? undefined : TONE[instance.status]}>
+                        {instance.expired_at ? t.ended : (t.status[instance.status] ?? instance.status)}
+                      </Tag>
+                      {instance.status === "paused" && !instance.expired_at && (
+                        <div className="xsmall faint">{t.wakes}</div>
+                      )}
+                    </>
+                  ) : (
+                    <Tag>{t.gone}</Tag>
+                  )}
+                </TableCell>
+                <TableCell className="small hide-sm nowrap">
+                  {instance ? (instance.expires_at ? dateTime(instance.expires_at) : t.never) : "—"}
+                </TableCell>
+                <TableCell className="actions">
+                  {instance?.url && !instance.expired_at && (
+                    <Button asChild size="sm" variant="soft">
+                      <a href={instance.url} target="_blank" rel="noreferrer" aria-label={t.openLabel(name)}>
+                        <ExternalLink aria-hidden /> {t.open}
+                      </a>
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            </RowMenu>
           ))}
         </TableBody>
       </Table>

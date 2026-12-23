@@ -387,7 +387,13 @@ export function ProjectsPage() {
         </div>
       ) : shown.length ? (
         view === "list" ? (
-          <ProjectTable rows={shown} query={query} sort={sort} onSort={setSort} />
+          <ProjectTable
+            rows={shown}
+            query={query}
+            sort={sort}
+            onSort={setSort}
+            onTags={mayTag ? setTagging : undefined}
+          />
         ) : (
           <div className="pl-grid stagger">
             {shown.map((row, index) => (

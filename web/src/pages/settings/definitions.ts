@@ -50,6 +50,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "default_language",
           "tours_enabled",
           "panel_text_selection",
+          "panel_context_menu",
           "panel_effects",
           "account_pictures",
           "account_picture_max_kb",

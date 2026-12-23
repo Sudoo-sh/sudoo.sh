@@ -648,6 +648,7 @@ A few settings in **Settings, General** change what people see (all apply at onc
 | `PANEL_EFFECTS` | on | The extra interface effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a person's device always turns them off for that person. |
 | `VISUAL_EFFECTS`, `VISUAL_EFFECTS_DEFAULT`, `VISUAL_EFFECTS_STRENGTH` | on, on, 100 | Visual effects such as snow or leaves: whether they are allowed, whether people who have not chosen see them, and their usual strength ([Visual effects](#visual-effects)). |
 | `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
+| `PANEL_CONTEXT_MENU` | on | A right click on a project, a branch, an instance, a backup or another row with actions opens those actions ([User manual, The right-click menu](USER_MANUAL.md#the-right-click-menu)). Off: the browser's own menu everywhere. |
 | `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
 
 ### Visual effects

@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
   (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
   nothing more is tried.
+- **Right-click menu:** a right click on a project, a branch, an instance, a backup, an account, a repository or a plugin
+  opens the same actions as its **...** menu or its buttons, with **Open in new tab**, **Copy link** and **Copy address**
+  where they apply. The Menu key and **Shift+F10** open it too. The browser's own menu stays on text fields, selected
+  text, code, logs, the terminal and links, and always with **Shift** held. `PANEL_CONTEXT_MENU` (Settings > General, on
+  by default) turns it off.
 
 ### Fixed
 

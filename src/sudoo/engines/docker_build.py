@@ -18,12 +18,15 @@ import subprocess
 import threading
 import time
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.core.jobs import CommandFailed, JobError
 from sudoo.core.shared import SharedLock
+
+from . import build_network
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
@@ -130,53 +133,66 @@ def build(
     cache_gb: int,
     timeout: float,
     stall: float = 0,
+    network: build_network.Filter | None = None,
 ) -> None:
     """Build what `definition` describes and load it into this server's Docker. `folders`: those the build may read,
-    and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `stall`: seconds without any work after which it is ended. One build at a time: two would need twice the memory.
+    and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `stall`:
+    seconds without any work after which it is ended. `network`: what it may reach (engines/build_network.py); None:
+    whatever this server can. One build at a time: two would need twice the memory.
     """
     with _ONE_AT_A_TIME:
         # an earlier builder may be left from a panel that was stopped, or have another limit; its cache is kept
         job.run_unchecked(["docker", "buildx", "rm", "--keep-state", "--force", BUILDER], timeout=120)
-        try:
-            job.run(
-                ["docker", "buildx", "create", "--name", BUILDER, "--driver", "docker-container",
-                 "--driver-opt", f"memory={memory}", "--driver-opt", f"memory-swap={memory}",
-                 "--driver-opt", "restart-policy=no"],
-                timeout=120,
-            )  # fmt: skip
-            allowed = [part for folder in folders for part in ("--allow", f"fs.read={folder}")]
-            start = len(job.log)
-            with Watch(job, stall) as watch:
-                try:
-                    job.run(
-                        ["docker", "buildx", "bake", "--builder", BUILDER, "--file", "-", "--load",
-                         "--progress", "plain", *allowed],
-                        timeout=timeout,
-                        input=json.dumps(definition),
-                    )  # fmt: skip
-                except JobError as error:
-                    log = "".join(job.log[start:][-200:])
-                    if not watch.stalled and isinstance(error, CommandFailed) and _OUT_OF_MEMORY.search(log):
-                        raise JobError(
-                            f"the build needed more memory than it may take ({memory})",
-                            hint=f"An administrator can allow more with the setting {memory_setting}, if the server has it "
-                            "to spare.",
-                        ) from error
-                    raise _plain(error, watch.stalled, stall, log) from error
-        finally:
-            job.run_unchecked(
-                ["docker", "buildx", "prune", "--builder", BUILDER, "--force", "--max-used-space", f"{cache_gb}gb"],
-                timeout=600,
-            )
-            job.run_unchecked(["docker", "buildx", "rm", "--keep-state", "--force", BUILDER], timeout=120)
+        with build_network.shut_in(job, network, timeout + 1800, docker) if network else nullcontext() as way:
+            try:
+                job.run(
+                    ["docker", "buildx", "create", "--name", BUILDER, "--driver", "docker-container",
+                     "--driver-opt", f"memory={memory}", "--driver-opt", f"memory-swap={memory}",
+                     "--driver-opt", "restart-policy=no", *(way.builder_options() if way else ())],
+                    timeout=120,
+                )  # fmt: skip
+                if way:
+                    job.run(["docker", "buildx", "inspect", "--bootstrap", BUILDER], timeout=600)
+                    way.verify(CONTAINER, docker)
+                allowed = [part for folder in folders for part in ("--allow", f"fs.read={folder}")]
+                start = len(job.log)
+                with Watch(job, stall) as watch:
+                    try:
+                        job.run(
+                            ["docker", "buildx", "bake", "--builder", BUILDER, "--file", "-", "--load",
+                             "--progress", "plain", *allowed],
+                            timeout=timeout,
+                            input=json.dumps(way.through(definition) if way else definition),
+                        )  # fmt: skip
+                    except JobError as error:
+                        log = "".join(job.log[start:][-200:])
+                        if not watch.stalled and isinstance(error, CommandFailed) and _OUT_OF_MEMORY.search(log):
+                            raise JobError(
+                                f"the build needed more memory than it may take ({memory})",
+                                hint=f"An administrator can allow more with the setting {memory_setting}, if the server has it "
+                                "to spare.",
+                            ) from error
+                        raise _plain(error, watch.stalled, stall, log, way.refused if way else ()) from error
+            finally:
+                job.run_unchecked(
+                    ["docker", "buildx", "prune", "--builder", BUILDER, "--force", "--max-used-space", f"{cache_gb}gb"],
+                    timeout=600,
+                )
+                job.run_unchecked(["docker", "buildx", "rm", "--keep-state", "--force", BUILDER], timeout=120)
 
 
-def _plain(error: JobError, stalled: bool, seconds: float, log: str) -> JobError:
+def _plain(error: JobError, stalled: bool, seconds: float, log: str, refused: Iterable[str] = ()) -> JobError:
     """A failed build in words that say what to do."""
     again = "Check the server's internet connection and try again; what was built so far is kept where possible."
     if stalled:
         return JobError(
             f"the build was stopped: nothing was downloaded or computed for {round(seconds / 60)} minutes", hint=again
+        )
+    if isinstance(error, CommandFailed) and (asked := ", ".join(list(refused)[:5])):
+        return JobError(
+            f"the build failed after it asked for addresses it may not reach: {asked}",
+            hint="An app may not use this server's own network while it is built. An administrator can allow a host "
+            "that is needed.",
         )
     if isinstance(error, CommandFailed) and _DOWNLOAD_FAILED.search(log):
         return JobError("the build could not download everything it needs", hint=again)

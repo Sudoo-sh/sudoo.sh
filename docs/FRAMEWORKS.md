@@ -271,6 +271,13 @@ of a restore run in containers of their own. What reaches out is switched off in
 application sees the data, and is counted again at the end. A failure removes the copy. A backup of production is never
 restored into another instance.
 
+**Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
+(`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is
+the exit (`engines/build_exit.py`), a proxy that connects to public addresses it checked. The exit is on that network
+for one build, and answers nowhere else. The panel holds its standard input open, so it ends with the panel, however
+that stops. Before each build the panel checks the builder's networks and routes and asks the exit for a local address;
+when that is not refused, nothing is built. `FRAPPE_BUILD_NETWORK` turns this off.
+
 **On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
 Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are
 Kubernetes objects and not made from the service set, an exception to [section 5](#5-the-hook-groups): the engine is a

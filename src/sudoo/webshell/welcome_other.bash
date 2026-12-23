@@ -9,6 +9,7 @@ exec 9<&- # the descriptor this file came through
 unset SUDOO_RC
 # shellcheck disable=SC1091
 [ -r /etc/bash.bashrc ] && . /etc/bash.bashrc
+export NVM_SYMLINK_CURRENT=false # else nvm, where ~/.bashrc loads it, makes a link anew: the image is read-only
 # shellcheck disable=SC1091
 [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"
 

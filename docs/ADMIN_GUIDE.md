@@ -1651,6 +1651,20 @@ anything; a ! is a warning. `sudo sudoo-install check` runs them all without cha
 | "These containers changed meanwhile" | The installer does not touch instances or connectors; the panel itself may have started or paused an instance. Check `docker ps`. |
 | "No earlier version is kept on this server." | A rollback needs an update made by this installer; install a given version with `update --version X`. |
 
+### A Frappe image is not built (being built)
+
+While an image is built, the code of its apps runs on this server. The panel therefore shuts the build in: it reaches
+public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
+
+| Message | Reason | What to do |
+| :--- | :--- | :--- |
+| this server's software is too old to keep it away from the server's own network | Docker is older than 28; `docker logs sudoo-panel` says so too | Upgrade Docker Engine to 28 or later from Docker's repository |
+| it could not be kept away from this server's own network | The networks, or what checks the addresses, did not start, or the check before the build failed | `docker logs sudoo-panel` has the reason. Often there is no free address range for a new network (`docker network ls`) |
+| the build failed after it asked for addresses it may not reach | An app downloads from inside your network, or from another port | Allow the host in `FRAPPE_BUILD_ALLOWED_HOSTS` or the port in `FRAPPE_BUILD_PORTS` |
+
+`FRAPPE_BUILD_ONLY_HOSTS` allows a list of hosts and nothing else. `FRAPPE_BUILD_NETWORK=open` turns the protection
+off: any app can then connect to whatever this server can, other instances included.
+
 ---
 
 ## 14. Changing how the server is reached

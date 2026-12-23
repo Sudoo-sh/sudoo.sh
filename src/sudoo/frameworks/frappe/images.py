@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import json
+import logging
 import shutil
 import tempfile
 import time
@@ -19,9 +20,9 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sudoo.config import Settings
+from sudoo.config import Settings, memory_bytes
 from sudoo.core.jobs import JobError
-from sudoo.engines import docker_build
+from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
@@ -31,6 +32,8 @@ from .manifest import ID, app_info, problems
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
+
+log = logging.getLogger(__name__)
 
 SOURCES = "/opt/sudoo-apps"  # where the copies are during the build; no part of the image
 RETRY_SECONDS = 5.0
@@ -43,6 +46,13 @@ COPY --chown=frappe:frappe . {folder}
 """
 
 
+def _node_memory(settings: Settings) -> int:
+    """In MB, for each Node process: several run at once, and what is not Node's heap needs the rest of the build's."""
+    return settings.frappe_build_node_memory_mb or max(
+        512, memory_bytes(settings.frappe_build_memory) * 2 // 5 // 1024**2
+    )
+
+
 def build_limits(settings: Settings) -> dict[str, str]:
     """How long uv, pip and yarn wait for a download that does not move, how often they try again, and how much Node and
     the build tools take: left alone, ERPNext's pages need more than FRAPPE_BUILD_MEMORY. The first stage sets them, so
@@ -50,7 +60,7 @@ def build_limits(settings: Settings) -> dict[str, str]:
     seconds, again = settings.frappe_download_timeout_seconds, str(settings.frappe_download_retries)
     threads = str(settings.frappe_build_threads)
     return {
-        "NODE_OPTIONS": f"--max-old-space-size={settings.frappe_build_node_memory_mb}",
+        "NODE_OPTIONS": f"--max-old-space-size={_node_memory(settings)}",
         **dict.fromkeys(("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"), threads),
         "UV_HTTP_TIMEOUT": str(seconds),
         "UV_HTTP_RETRIES": again,
@@ -155,6 +165,29 @@ def check_sources(apps: Iterable[App], sources: Path) -> None:
 # ------------------------------------------------------------------ building
 
 
+def network(settings: Settings) -> build_network.Filter | None:
+    """What a build may reach (FRAPPE_BUILD_NETWORK), None: whatever this server can. Raises JobError on a server that
+    cannot keep a build away from its own network."""
+    from sudoo.instances import integrity  # late: it uses the frameworks
+
+    if settings.frappe_build_network == "open":
+        return None
+    if not integrity.isolated_networks():
+        log.warning("Frappe images are not built: FRAPPE_BUILD_NETWORK=filtered needs Docker 28 or later")
+        raise JobError(
+            "the build was not started: this server's software is too old to keep it away from the server's own network",
+            hint="An administrator can update it (the admin guide says to which version), or allow builds without this "
+            "protection with the setting FRAPPE_BUILD_NETWORK.",
+        )
+    return build_network.Filter(
+        ports=settings.frappe_build_ports,
+        allowed=settings.frappe_build_allowed_hosts,
+        only=settings.frappe_build_only_hosts,
+        image=settings.frappe_build_exit_image,
+        setting="FRAPPE_BUILD_NETWORK",
+    )
+
+
 def definition(
     recipe: Recipe, apps: Iterable[App], recipe_folder: Path, sources: Path, secret: Path, settings: Settings
 ) -> dict[str, Any]:
@@ -202,6 +235,7 @@ def ensure(
     if docker_build.present(reference):
         job.write(f"The image with these apps is on this server already: {reference}\n")
         return reference
+    reach = network(settings)  # before anything is downloaded
     with tempfile.TemporaryDirectory(prefix="sudoo-frappe-") as temporary:
         work = Path(temporary)
         sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
@@ -219,10 +253,13 @@ def ensure(
             definition(recipe, apps, recipe_folder, sources, secret, settings),
             [work],
             memory=settings.frappe_build_memory,
-            memory_setting="FRAPPE_BUILD_MEMORY",
+            # with a limit of its own, Node takes no more however much the build may take
+            memory_setting="FRAPPE_BUILD_MEMORY"
+            + (", and FRAPPE_BUILD_NODE_MEMORY_MB with it" if settings.frappe_build_node_memory_mb else ""),
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
             stall=settings.frappe_build_stall_minutes * 60,
+            network=reach,
         )
     _check_image(reference, [app.name for app in apps])
     return reference

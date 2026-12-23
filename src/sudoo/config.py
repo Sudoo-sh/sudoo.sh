@@ -4916,7 +4916,7 @@ class Settings(BaseSettings):
             raise ValueError("at most 50 addresses")
         return ",".join(dict.fromkeys(addresses))
 
-    @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts")
+    @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
         import ipaddress
@@ -5355,18 +5355,39 @@ class Settings(BaseSettings):
     frappe_apps_max: int = Field(
         20, ge=1, le=200, description="Most apps a Frappe instance can be created with, Frappe itself included."
     )
+    frappe_build_network: Literal["filtered", "open"] = Field(
+        "filtered",
+        description="What the code of apps may reach while a Frappe image is built. filtered: public addresses only, "
+        "never this server, its instances or its network (needs Docker 28 or later); open: whatever this server can.",
+    )
+    frappe_build_ports: str = Field("443,80", description="Ports a filtered build may connect to, comma-separated.")
+    frappe_build_allowed_hosts: str = Field(
+        "",
+        description="Host names or networks (comma-separated, such as packages.internal or 10.0.0.0/8) a filtered "
+        "build may reach although they are private. Cloud metadata services and link-local addresses are never reached.",
+    )
+    frappe_build_only_hosts: str = Field(
+        "",
+        description="The only hosts a filtered build may reach, with those below them (comma-separated: github.com "
+        "also means codeload.github.com). Empty: every public host.",
+    )
+    frappe_build_exit_image: str = Field(
+        "",
+        description="Image that runs the exit of a filtered build; empty: the panel's own. Only for a panel that does "
+        "not run from its image.",
+    )
     frappe_build_memory: str = Field(
         "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
     )
     frappe_build_node_memory_mb: int = Field(
-        1536,
-        ge=512,
+        0,
+        ge=0,
         le=65536,
         description="Memory each step that builds web pages of a Frappe image may take, in MB, out of "
-        "FRAPPE_BUILD_MEMORY.",
+        "FRAPPE_BUILD_MEMORY; 0: two fifths of it.",
     )
     frappe_build_threads: int = Field(
-        2,
+        1,
         ge=1,
         le=64,
         description="Threads the tools that build a Frappe image use. More is faster and takes more memory.",
@@ -5534,6 +5555,14 @@ class Settings(BaseSettings):
                 )
             pairs[name] = memory
         return ",".join(f"{name}={memory}" for name, memory in pairs.items())
+
+    @field_validator("frappe_build_ports")
+    @classmethod
+    def _frappe_build_ports(cls, value: str) -> str:
+        ports = [part.strip() for part in value.split(",") if part.strip()]
+        if not ports or not all(port.isdecimal() and 0 < int(port) < 65536 for port in ports):
+            raise ValueError("must be port numbers separated by commas, for example 443,80")
+        return ",".join(ports)
 
     @field_validator("frappe_build_memory")
     @classmethod

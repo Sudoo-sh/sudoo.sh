@@ -159,7 +159,7 @@ _CLEANING = (
     ),
     Step(
         "scripts", Phase.CLEAN, "Switch off server scripts",
-        "They can call any service, and FRAPPE_STAGING_OUTGOING lets this copy reach other networks.",
+        "They are code of their own and can call any service, as soon as the copy may reach other networks.",
         (Turn("Server Script", {"disabled": 1}),), keep="scripts",
     ),
 )  # fmt: skip
@@ -214,7 +214,7 @@ def plan(settings: Settings) -> tuple[Step, ...]:
         Step("close_network", Phase.PREPARE, "Close the way out of the instance's network",
              "Whatever the cleaning does not know about cannot leave either."),
     )  # fmt: skip
-    cleaning = [step for step in _CLEANING if step.keep not in keep and (step.id != "scripts" or outgoing)]
+    cleaning = [step for step in _CLEANING if step.keep not in keep]
     if settings.frappe_staging_mask_personal_data:
         cleaning.append(_MASKING)
     after = [
@@ -240,13 +240,13 @@ _COPIED = ("max_file_size",)
 passwords of other services, and apps add their own."""
 
 
-def site_config(production: Mapping[str, object], settings: Settings) -> dict[str, object]:
-    """The site_config.json of the copy, apart from its own database name and password. Without an encryption key
+def site_config(production: Mapping[str, object], settings: Settings, stage: str = "staging") -> dict[str, object]:
+    """The site_config.json of a copy of `stage`, apart from its own database name and password. Without an encryption key
     Frappe makes a new one."""
     keep = settings.frappe_staging_kept
     result: dict[str, object] = {key: production[key] for key in _COPIED if key in production}
     result["mute_emails"] = 0 if "email" in keep else 1
-    result["pause_scheduler"] = 0 if settings.frappe_scheduler_staging else 1
+    result["pause_scheduler"] = 0 if getattr(settings, f"frappe_scheduler_{stage}") else 1
     if "secrets" in keep and "encryption_key" in production:
         result["encryption_key"] = production["encryption_key"]
     return result

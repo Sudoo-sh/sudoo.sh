@@ -3,6 +3,8 @@ one leaves nothing. No job runs: starting one is recorded."""
 
 from __future__ import annotations
 
+import json
+import shutil
 from collections.abc import Iterator
 from typing import Any
 
@@ -185,3 +187,72 @@ def test_the_apps_the_form_lists(admin: Client, started: list[Any], monkeypatch:
     assert admin[0].get("/api/v1/frameworks/other/apps?version=16").status_code == 404
     monkeypatch.setattr(frappe, "CREATABLE", False)
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
+
+
+@pytest.fixture
+def production(admin: Client, started: list[Any]) -> Iterator[str]:
+    """A production instance of Frappe in a project of its own."""
+    assert post(admin, name="live").status_code == 202
+    plan, _ = started.pop()
+    store.folder("live").mkdir(parents=True)
+    (store.folder("live") / "docker-compose.yml").write_text("services: {}\n")
+    commits = [{**one, "commit": "a" * 40} for one in plan["apps"]]
+    store.write_env(
+        "live",
+        {"FRAMEWORK": "frappe", "FRAPPE_VERSION": "16", "FRAPPE_APPS": json.dumps(commits), "STAGE": "production",
+         "PROJECT": plan["project"], "GIT_BRANCH": "", "CREATED_BY": "admin1"},
+    )  # fmt: skip
+    yield "live"
+    shutil.rmtree(store.folder("live"))
+
+
+def copy_of(client: Client, source: str, **changes: Any) -> Any:
+    body = {"framework": "frappe", "copy_of": source, "name": "try", "stage": "staging", **changes}
+    return client[0].post("/api/v1/instances", json=body, headers=client[1])
+
+
+@pytest.mark.parametrize("stage", ["staging", "development"])
+def test_a_safe_copy_has_the_code_and_the_project_of_production(
+    admin: Client, started: list[Any], production: str, stage: str
+) -> None:
+    answer = copy_of(admin, production, stage=stage)
+    assert answer.status_code == 202, answer.json
+    ((plan, shown),) = started
+    assert (plan["copy_of"], plan["stage"], plan["version"]) == ("live", stage, "16")
+    assert plan["project"] == store.read_env("live")["PROJECT"]
+    assert {(one["name"], one["ref"]) for one in plan["apps"]} == {("shop", "main"), ("frappe", "v16.68.0")}
+    assert "copy_of" not in shown or shown["copy_of"] == "live"
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({"stage": "production"}, 400), ({"apps": [FRAPPE]}, 400), ({"version": "16"}, 400),
+        ({"copy_of": "nothere"}, 404), ({"copy_of": "../live"}, 404),
+    ],
+)  # fmt: skip
+def test_what_cannot_be_copied(
+    admin: Client, started: list[Any], production: str, changes: dict[str, Any], status: int
+) -> None:
+    assert copy_of(admin, production, **changes).status_code == status and not started
+
+
+def test_only_production_is_copied(admin: Client, started: list[Any], production: str) -> None:
+    store.update_env("live", STAGE="staging")
+    assert copy_of(admin, production).status_code == 409 and not started
+
+
+def test_a_copy_needs_the_right_to_restore_production(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.web import security
+
+    asked = []
+
+    def refusal(user: Any, permission: str, name: str) -> Any:
+        asked.append((permission, name))
+        return (403, "Your role cannot do this.") if permission == "instances.restore" else None
+
+    monkeypatch.setattr(security.access, "instance_refusal", refusal)
+    assert copy_of(admin, production).status_code == 403
+    assert asked == [("instances.restore", "live")] and not started

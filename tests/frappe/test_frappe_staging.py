@@ -43,16 +43,13 @@ def test_the_order() -> None:
 
 def test_everything_that_reaches_out_is_off_by_default() -> None:
     assert {"secrets", "email", "notifications", "webhooks", "automations", "payments", "integrations",
-            "sign_ins"} <= set(ids())  # fmt: skip
+            "sign_ins", "scripts"} <= set(ids())  # fmt: skip
     assert "open_network" not in ids()
     assert "personal_data" not in ids()
-    # nothing leaves the network, so scripts can be tested
-    assert "scripts" not in ids()
 
 
-def test_an_open_network_switches_scripts_off_and_opens_only_after_the_check() -> None:
+def test_the_network_opens_only_after_the_check() -> None:
     names = ids(frappe_staging_outgoing=True)
-    assert "scripts" in names
     assert names.index("close_network") < names.index("check") < names.index("open_network") < names.index("start")
 
 

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
 
+from .copies import SafeCopy
 from .data import Backup, Restore
 from .update import Installation, Needs, NewCode, Read, Step
 
@@ -167,6 +168,11 @@ class Framework(ABC):
     built_image: ClassVar[str] = ""
     """Which of `inputs` names an image built on this server, for this instance's code: no registry has it, so it is
     neither downloaded nor among `images`."""
+    data_services: ClassVar[tuple[str, ...]] = ()
+    """What holds an instance's data and runs none of the application's code."""
+    copying_key: ClassVar[str] = ""
+    """Which of `inputs` marks a copy of another instance that is not safe yet (copies.py): `services` then gives it no
+    network with a way out, and nothing but `data_services` is started."""
     port_key: ClassVar[str] = ""
     """The .env key of the port on 127.0.0.1 the gateway sends visitors to. The panel reserves it before a creation."""
     disk_folders: ClassVar[Mapping[str, tuple[str, str]]] = {}
@@ -302,6 +308,15 @@ class Framework(ABC):
     def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
         """The instance's code with these apps at these releases, built; None when it is what it has already."""
         raise NotImplementedError
+
+    def same_code(self, env: Mapping[str, str]) -> NewCode:
+        """The code the instance with this .env runs, for a copy of it: `values` as in `first_code`."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def safe_copy(self, env: Mapping[str, str], stage: str, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+        """How a new instance takes the data of another without being able to act for it. `env`: the .env of the other
+        one, `stage`: the new one's; `stamp`, `secrets`: as for `restore`."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not make copies")
 
     def migration(self) -> tuple[str, Step]:
         """The service that migrates the data to new code, and how."""

@@ -14,11 +14,12 @@ from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
+from ..copies import SafeCopy
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, admin_password, installation
-from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
+from .layout import BENCH, CACHE_IMAGE, COPYING, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
 from .manifest import CAPABILITIES, ID, NAME, RUNS_ON, SITE, VERSIONS
 from .needs import needs
 
@@ -45,8 +46,10 @@ class FrappeFramework(Framework):
         capabilities=CAPABILITIES,
     )
 
-    inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
+    inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT, COPYING)
     built_image = IMAGE
+    data_services = ("db", "cache", "queue")
+    copying_key = COPYING
     port_key = PORT
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
@@ -108,7 +111,8 @@ class FrappeFramework(Framework):
     def installation(self, env: Mapping[str, str], password: str) -> Installation:
         from . import code
 
-        names = [app.name for app in code.from_env(env) if app.name != "frappe"]
+        # the data of a copy brings its apps along
+        names = [] if env.get(COPYING) else [app.name for app in code.from_env(env) if app.name != "frappe"]
         return installation(names, password, self.settings.timezone)
 
     def admin_password(self, password: str) -> tuple[str, Step]:
@@ -140,6 +144,24 @@ class FrappeFramework(Framework):
         from . import code
 
         return code.at_releases(job, env, releases, self.version_of(env), self.settings)
+
+    def same_code(self, env: Mapping[str, str]) -> NewCode:
+        from . import code
+
+        apps = code.from_env(env)
+        return NewCode(
+            image=env[IMAGE],
+            needs=Needs(),
+            target="",
+            summary=", ".join(f"{app.name} {app.ref} ({app.commit[:7]})" for app in apps),
+            values={VERSION_KEY: env[VERSION_KEY], code.APPS: env[code.APPS]},
+        )
+
+    def safe_copy(self, env: Mapping[str, str], stage: str, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+        from . import code
+        from .copying import safe_copy
+
+        return safe_copy([app.name for app in code.from_env(env)], stage, stamp, secrets, self.settings)
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("bench", "--site", SITE, "migrate"))

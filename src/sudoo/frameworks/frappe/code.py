@@ -198,7 +198,7 @@ def moved(apps: Iterable[App], wanted: Mapping[str, str]) -> tuple[App, ...]:
                 f"{name} follows the branch {old[name].ref}, not a release", hint="Get its newest code instead."
             )
         if not then:
-            raise JobError(f"{ref} is not a release of {name}", hint="Choose one such as v16.68.0.")
+            raise JobError(f"{name} has no release called {ref}", hint="Choose one such as v16.68.0.")
         if then == now:
             raise JobError(f"{name} is at {ref} already")
         if then < now:

@@ -352,6 +352,7 @@ const en = {
   },
   access: {
     title: "Odoo sign-in",
+    signIn: "Sign-in",
     recorded: "viewing is recorded in the audit log",
     show: "Show the passwords",
     address: "Address",
@@ -797,6 +798,7 @@ const ar: typeof en = {
   },
   access: {
     title: "تسجيل الدخول إلى Odoo",
+    signIn: "تسجيل الدخول",
     recorded: "يُسجَّل الاطلاع في سجل التدقيق",
     show: "اعرض كلمات المرور",
     address: "العنوان",

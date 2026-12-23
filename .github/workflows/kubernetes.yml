@@ -18,6 +18,7 @@ on:
       - src/sudoo/engines/**
       - src/sudoo/frameworks/**
       - tests/test_kubernetes_k3d.py
+      - tests/k3d_upgrade.py
       - .github/workflows/kubernetes.yml
 
 permissions:
@@ -47,6 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # with the tags: the last release is made from this repository
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -111,6 +113,18 @@ jobs:
         run: |
           SUDOO_K3D_KUBECONFIG="$RUNNER_TEMP/k3d/kubeconfig.json" \
             uv run --frozen pytest -v --durations=10 tests/test_kubernetes_k3d.py
+
+      - name: Make an instance with the last release, then apply it with this code
+        # the last release this code contains: on feature branches the one merged last
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)
+          echo "::notice::Compared with $tag"
+          git worktree add --detach "$RUNNER_TEMP/release" "$tag"
+          mkdir -p "$RUNNER_TEMP/odoo/manager"
+          export ODOO_ROOT="$RUNNER_TEMP/odoo" KUBERNETES_KUBECONFIG="$RUNNER_TEMP/k3d/kubeconfig.json"
+          (cd "$RUNNER_TEMP/release" && uv sync --frozen --no-dev &&
+            uv run --frozen --no-dev python "$GITHUB_WORKSPACE/tests/k3d_upgrade.py" make "$RUNNER_TEMP/state.json")
+          uv run --frozen python tests/k3d_upgrade.py apply "$RUNNER_TEMP/state.json"
 
       - name: What the cluster looked like
         if: failure()

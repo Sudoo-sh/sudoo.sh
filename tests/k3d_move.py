@@ -22,8 +22,6 @@ import json
 import os
 import subprocess
 import sys
-import tarfile
-import tempfile
 import time
 import urllib.request
 from collections.abc import Callable, Iterator
@@ -86,12 +84,11 @@ def held() -> dict[str, str]:
     found |= {f"sequence {name}": value for name, value in
               psql("SELECT sequencename, coalesce(last_value::text, '') FROM pg_sequences;")}  # fmt: skip
     folder = f"/var/lib/odoo/filestore/{odoo.databases(NAME)[0]}"
-    with tempfile.TemporaryFile() as out:
-        subprocess.run(engines.of(NAME).copy_out_cmd(NAME, "odoo", folder), stdout=out, check=True, timeout=300)
-        out.seek(0)
-        with tarfile.open(fileobj=out) as tar:
-            files = {member.name: tar.extractfile(member) for member in tar if member.isfile()}
-            found |= {f"file {name}": hashlib.sha256(data.read()).hexdigest() for name, data in files.items() if data}
+    script = 'cd "$1" && find . -type f -exec sha256sum {} +'  # in a container of its own: Odoo's may not exist yet
+    listed = subprocess.run(engines.of(NAME).filestore_cmd(NAME, script, folder), capture_output=True, text=True,
+                            timeout=300)  # fmt: skip
+    assert listed.returncode == 0, listed.stderr[-800:]
+    found |= {f"file {line[66:]}": line[:64] for line in listed.stdout.splitlines()}
     assert sum(key.startswith("file ") for key in found) > 5, "no stored files"
     return found
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import http.server
 import os
 import re
@@ -14,7 +15,7 @@ from collections.abc import Iterator
 import pytest
 
 from sudoo.engines import build_exit
-from sudoo.engines.build_exit import Rules
+from sudoo.engines.build_exit import NotFound, Rules
 from sudoo.notifications.guard import Refused
 
 PUBLIC = "140.82.121.4"
@@ -42,12 +43,40 @@ def test_a_public_address_is_used_as_it_was_checked(names: dict[str, list[str]])
     [
         "git.internal", "both.example.com", "127.0.0.1", "10.0.0.7", "172.17.0.1", "192.168.1.1", "100.64.0.1",
         "169.254.169.254", "0.0.0.0", "::1", "[::1]", "fe80::1", "fd00::1", "::ffff:10.0.0.7", "64:ff9b::a00:7",
-        "nowhere.example.com", "2130706433", "0x7f.1", "a b", "",
+        "2130706433", "0x7f.1", "a b", "",
     ],
 )  # fmt: skip
 def test_nothing_private_or_local_is_reached(names: dict[str, list[str]], host: str) -> None:
     with pytest.raises(Refused):
         Rules().check(host, 443)
+
+
+def test_a_name_that_is_not_found_is_looked_up_again_and_is_no_refusal(
+    names: dict[str, list[str]], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One failed lookup must not tell a download tool that the address is forbidden: it would not try again."""
+    monkeypatch.setattr(build_exit, "LOOK_AGAIN", (0.0, 0.0))
+    known, asked = build_exit.lookup, []
+
+    def lookup(host: str, port: int) -> list[str]:
+        asked.append(host)
+        if len(asked) < 3:
+            raise OSError("try again")
+        return known(host, port)
+
+    monkeypatch.setattr(build_exit, "lookup", lookup)
+    assert asyncio.run(build_exit.Exit(Rules())._look_up("github.com", 443)) == [PUBLIC]
+    with pytest.raises(NotFound):
+        asyncio.run(build_exit.Exit(Rules())._look_up("nowhere.example.com", 443))
+
+    async def answer() -> bytes:
+        server = await asyncio.start_server(build_exit.Exit(Rules()).serve, "127.0.0.1", 0)
+        reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+        writer.write(b"CONNECT nowhere.example.com:443 HTTP/1.1\r\n\r\n")
+        return await reader.read()
+
+    assert asyncio.run(answer()).startswith(b"HTTP/1.1 502")
+    assert "refused" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("port", [22, 25, 5432, 6379, 8080, 0])

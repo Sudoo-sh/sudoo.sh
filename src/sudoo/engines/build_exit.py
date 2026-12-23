@@ -37,6 +37,7 @@ MAX_HEAD = 64 * 1024
 MAX_CONNECTIONS = 256
 MAX_REPORTED = 50
 CONNECT_SECONDS = 20.0
+LOOK_AGAIN = (0.5, 2.0)  # seconds before a host name that was not found is looked up again
 _HOST = re.compile(r"[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?")
 
 
@@ -44,6 +45,10 @@ def lookup(host: str, port: int) -> list[str]:
     """The addresses of a host name (replaced by the tests)."""
     found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     return [str(info[4][0]).split("%")[0] for info in found]
+
+
+class NotFound(Exception):
+    """A host name without an address, now. Not a refusal: the next try may find it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +59,7 @@ class Rules:
     own: frozenset[str] = frozenset()  # this server's public addresses
 
     def check(self, host: str, port: int) -> list[str]:
-        """The addresses the connection may go to. Raises Refused."""
+        """The addresses the connection may go to. Raises Refused, or NotFound."""
         host = host.lower().rstrip(".").removeprefix("[").removesuffix("]")
         if port not in self.ports:
             raise Refused("this port is not allowed")
@@ -79,9 +84,9 @@ def _addresses(host: str, port: int) -> list[guard.IPAddress]:
     try:
         found = lookup(host, port)
     except (OSError, UnicodeError):
-        raise Refused("this host name could not be found") from None
+        found = []
     if not found:
-        raise Refused("this host name could not be found")
+        raise NotFound
     return [ipaddress.ip_address(one) for one in dict.fromkeys(found)]
 
 
@@ -113,7 +118,11 @@ class Exit:
             await _say(writer, "400 Bad Request")
             return
         try:
-            addresses = await asyncio.get_running_loop().run_in_executor(None, self.rules.check, host, port)
+            addresses = await self._look_up(host, port)
+        except NotFound:
+            # what a proxy answers when the way behind it failed: tools try again, which they do not after a refusal
+            await _say(writer, "502 Bad Gateway", "This host name could not be found.\n")
+            return
         except Refused as error:
             self._report(host, port)
             await _say(writer, "403 Forbidden", f"The build may not reach this address: {error}.\n")
@@ -136,6 +145,13 @@ class Exit:
             await asyncio.gather(_copy(reader, far_writer), _copy(far_reader, writer))
         finally:
             far_writer.close()
+
+    async def _look_up(self, host: str, port: int) -> list[str]:
+        for wait in LOOK_AGAIN:
+            with contextlib.suppress(NotFound):
+                return await asyncio.get_running_loop().run_in_executor(None, self.rules.check, host, port)
+            await asyncio.sleep(wait)
+        return await asyncio.get_running_loop().run_in_executor(None, self.rules.check, host, port)
 
     def _report(self, host: str, port: int) -> None:
         name = f"{re.sub(r'[^a-zA-Z0-9.:_-]', '?', host)[:200]}:{port}"

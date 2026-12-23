@@ -8,8 +8,9 @@ Not a test file: it makes its own panel folder and settings, and .github/workflo
 
 The panel reaches Odoo on its Service's cluster address, which only a node of the cluster can do (as on a server): with
 k3d, `k3d cluster create --network host`. Each move must bring every row, sequence and stored file unchanged, and visitors
-must find them through the panel's gateway at the same address with the same password. The instance, its containers and
-its namespace are removed at the end.
+must find them through the panel's gateway at the same address with the same password. While it is on Kubernetes, updates
+that fail, a restore and a rollback run with someone writing all the time: every record Odoo confirmed must be in the
+instance afterwards, or in the backup that says so. The instance, its containers and its namespace are removed at the end.
 """
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ import hashlib
 import http.cookiejar
 import json
 import os
+import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import zipfile
@@ -30,7 +33,8 @@ from pathlib import Path
 from typing import Any
 
 NAME, VERSION = "k3dmove", os.environ.get("ODOO_VERSIONS", "18.0")
-MODULE_FILE = "k3dmove_code/static/marker.txt"
+MODULE = "k3dmove_code"
+MODULE_FILE = f"{MODULE}/static/marker.txt"
 CONTENT = hashlib.sha256(b"k3dmove").digest() * 10_000  # 320 kB, so Odoo keeps it in its file storage
 
 os.environ.update(  # read when sudoo is imported: nothing public, no connector, nobody reached
@@ -222,6 +226,8 @@ def move() -> None:
         runs_on(engines.KUBERNETES)
         Visitor().finds("Made on Docker")
         Visitor().add("Made on Kubernetes")
+        nothing_lost()
+        Visitor().finds("Made on Docker", "Made on Kubernetes")
         seen.clear()
         job("Move it back to Docker", operations.change_engine, NAME, engines.DOCKER)
         same(*seen)
@@ -229,6 +235,178 @@ def move() -> None:
     assert client.get("Namespace", namespace) is None
     Visitor().finds("Made on Docker", "Made on Kubernetes")
     undone()
+
+
+# ---------------------------------------------------------------- failed updates, a restore and a rollback
+
+
+class Busy:
+    """Someone who creates contacts without a pause: `confirmed` are the names Odoo answered for."""
+
+    def __init__(self, tag: str) -> None:
+        self.tag, self.confirmed, self.stopped = tag, set[str](), False
+        self.thread = threading.Thread(target=self.write, daemon=True)
+
+    def write(self) -> None:
+        visitor, number = None, 0
+        while not self.stopped:
+            number += 1
+            try:
+                visitor = visitor or Visitor()
+                visitor.call("res.partner", "create", {"name": f"{self.tag}-{number}-"})
+                self.confirmed.add(f"{self.tag}-{number}-")
+            except Exception:  # noqa: BLE001 - Odoo is away: not confirmed, and signed in again when it is back
+                visitor = None
+                time.sleep(0.2)
+
+    def wait_for_more(self) -> None:
+        more, until = len(self.confirmed) + 10, time.monotonic() + 120
+        while len(self.confirmed) < more:
+            assert time.monotonic() < until, f"{self.tag}: Odoo confirms nothing any more"
+            time.sleep(0.2)
+
+    def __enter__(self) -> Busy:
+        self.thread.start()
+        self.wait_for_more()
+        return self
+
+    def __exit__(self, failed: object, *_: object) -> None:
+        try:
+            if failed is None:
+                self.wait_for_more()  # Odoo serves again
+        finally:
+            self.stopped = True
+            self.thread.join(90)
+
+
+def written(tag: str) -> set[str]:
+    return {row[0] for row in psql(f"SELECT name FROM res_partner WHERE name LIKE '{tag}-%-';")}
+
+
+def saved_in(tag: str, kind: str) -> tuple[str, set[str]]:
+    """The newest backup of that kind, and which of the names are in it."""
+    file: str = backups.own_backups(NAME, (kind,))[0]["file"]
+    with zipfile.ZipFile(settings.backups_dir / file) as archive:
+        return file, set(re.findall(rf"\b{tag}-\d+-", archive.read("dump.sql").decode()))
+
+
+def git(folder: Path, *args: str) -> str:
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    return subprocess.run(["git", "-C", str(folder), *identity, *args], check=True, capture_output=True,
+                          text=True).stdout.strip()  # fmt: skip
+
+
+class Code:
+    """The instance's code in a repository of its own, with its module installed."""
+
+    def __init__(self) -> None:
+        self.addons, self.work, self.number = store.addons_dir(NAME), settings.odoo_root / "work", 0
+        origin = settings.odoo_root / "origin.git"
+        git(self.addons, "init", "-q", "-b", "main")
+        git(self.addons, "add", "-A")
+        git(self.addons, "commit", "-q", "-m", "The code")
+        subprocess.run(["git", "clone", "-q", "--bare", str(self.addons), str(origin)], check=True)
+        git(self.addons, "remote", "add", "origin", str(origin))
+        git(self.addons, "fetch", "-q", "origin")
+        git(self.addons, "branch", "-q", "--set-upstream-to=origin/main")
+        subprocess.run(["git", "clone", "-q", str(origin), str(self.work)], check=True)
+        store.update_env(NAME, GIT_BRANCH="main", AUTO_UPGRADE="true")
+        visitor = Visitor()
+        visitor.call("ir.module.module", "update_list")
+        found = visitor.call("ir.module.module", "search", [["name", "=", MODULE]])
+        visitor.call("ir.module.module", "button_immediate_install", found)
+        assert MODULE in backups.installed_modules(NAME, odoo.databases(NAME)[0])
+
+    def push(self, works: bool = True) -> None:
+        self.number += 1
+        manifest = {"name": "Moved code", "depends": ["base"], "version": f"{VERSION}.{self.number}.0.0",
+                    "data": ["data.xml"]}  # fmt: skip
+        record = '<record id="x" model="no.such.model"><field name="name">x</field></record>'
+        (self.work / MODULE / "__manifest__.py").write_text(f"{manifest}\n")
+        (self.work / MODULE / "data.xml").write_text(f"<odoo>{'' if works else record}</odoo>\n")
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-q", "-m", f"Version {self.number}")
+        git(self.work, "push", "-q", "origin", "main")
+
+    def runs(self) -> tuple[str, str]:
+        """The commit in the instance's folder, and the version of its module in the database."""
+        [[version]] = psql(f"SELECT latest_version FROM ir_module_module WHERE name = '{MODULE}';")
+        return git(self.addons, "rev-parse", "HEAD"), version
+
+
+def update_fails(title: str, at: str) -> str:
+    try:
+        job(title, operations.update_code, NAME)
+    except jobs.JobError as error:
+        assert f"failed at {at}" in str(error) and "the instance was put back" in str(error), error
+        return str(error)
+    raise AssertionError("the update did not fail")
+
+
+def nothing_lost() -> None:
+    """On Kubernetes, as on Docker: what Odoo confirmed is never lost without a word. watched() checks at every backup
+    that Odoo is stopped."""
+    code = Code()
+    before = code.runs()
+
+    code.push(works=False)
+    with Busy("upgrade") as busy:
+        update_fails("Update, the upgrade fails", "upgrading modules")
+    assert busy.confirmed <= written("upgrade") and code.runs() == before
+    print(f"  {len(busy.confirmed)} records confirmed, none lost", flush=True)
+
+    code.push()
+    create = backups.create
+
+    def full(*_: Any, **__: Any) -> Any:
+        raise jobs.JobError("no space left")
+
+    backups.create = full
+    try:
+        with Busy("backup") as busy:
+            update_fails("Update, the backup fails after Odoo stopped", "backing up the database")
+    finally:
+        backups.create = create
+    assert busy.confirmed <= written("backup") and code.runs() == before
+    print(f"  {len(busy.confirmed)} records confirmed, none lost", flush=True)
+
+    answers, silent = odoo.wait_until_ready, [True]
+
+    def wait(*args: Any, **options: Any) -> bool:
+        answered = answers(*args, **options)
+        if silent and silent.pop():
+            busy.wait_for_more()  # Odoo runs on the new version and takes records, but the panel gets no answer
+            return False
+        return answered
+
+    odoo.wait_until_ready = wait
+    try:
+        with Busy("silent") as busy:
+            message = update_fails("Update, Odoo runs but does not answer", "starting Odoo")
+    finally:
+        odoo.wait_until_ready = answers
+    file, kept = saved_in("silent", "manual")
+    assert f"are in the backup {file}, kept until " in message and backups.undone(file), message
+    here = written("silent")
+    assert busy.confirmed <= here | kept and busy.confirmed - here and code.runs() == before
+    assert (backups.latest(NAME) or {}).get("file") != file
+    print(f"  {len(busy.confirmed)} records confirmed, {len(busy.confirmed - here)} of them only in {file}", flush=True)
+
+    job("Update that works", operations.update_code, NAME)
+    assert code.runs() == (git(code.work, "rev-parse", "HEAD"), f"{VERSION}.{code.number}.0.0")
+
+    saved = backups.own_backups(NAME, ("before-update",))[0]["file"]
+    with Busy("restore") as busy:
+        job("Restore", operations.restore, NAME, saved)
+    _, kept = saved_in("restore", "before-restore")
+    here = written("restore")
+    assert busy.confirmed <= here | kept and kept and not kept & here
+    with Busy("rollback") as later:
+        job("Roll back", operations.rollback, NAME)
+    assert kept <= written("restore")
+    _, kept_later = saved_in("rollback", "before-rollback")
+    assert later.confirmed <= written("rollback") | kept_later and kept_later
+    print(f"  {len(kept)} records written before the restore came back with the rollback", flush=True)
 
 
 def undone() -> None:

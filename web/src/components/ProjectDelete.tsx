@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/project-delete";
+import { projectKind } from "@/lib/runs";
 import {
   deleteMode,
   productionOf,
@@ -184,7 +185,7 @@ function DeleteWithInstances({
                   {instance.name}
                 </span>
                 <span className="muted small" dir="ltr">
-                  {instance.branch || t.noBranch}
+                  {instance.branch || (project.odoo ? t.noBranch : projectKind(project))}
                 </span>
                 <span className="tags">
                   {instance.production && <Tag tone="negative">{t.production}</Tag>}

@@ -39,7 +39,7 @@ import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
 import { useEffectSurface } from "@/visual-effects/surfaces";
-import { projectKind, projectVersion } from "@/lib/runs";
+import { otherVersion, projectKind, projectRuns, projectVersion } from "@/lib/runs";
 
 const ALL_ON: ProjectListSettings = {
   pins: true,
@@ -149,6 +149,9 @@ export function useProjectRows(projects: Project[] | undefined, instances: Map<s
   );
 }
 
+/** The instance that says the version of a project that is not Odoo: its production, else its first. */
+const mainMember = (row: Pick<ProjectRow, "production" | "members">) => row.production ?? row.members[0];
+
 /** What a search looks through: the name, repository, branches, addresses, company and Odoo version. */
 export const searchFields = (row: ProjectRow): string[] => [
   row.project.name,
@@ -156,7 +159,7 @@ export const searchFields = (row: ProjectRow): string[] => [
   ...row.branches,
   ...row.addresses.map((a) => a.replace(/^https?:\/\//, "")),
   row.workspace ?? "",
-  projectVersion(row.project) || projectKind(row.project),
+  projectVersion(row.project) || projectRuns(row.project, mainMember(row)),
   ...(row.project.tags ?? []),
 ];
 
@@ -260,8 +263,10 @@ function Source({ row, query }: { row: ProjectRow; query: string }) {
   if (!row.project.repository)
     return (
       <span className="pl-source truncate">
-        <span className="pl-badge">{t.plain}</span>
-        <bdi>{row.project.odoo ? `Odoo ${row.project.odoo.version}` : projectKind(row.project)}</bdi>
+        {row.project.odoo && <span className="pl-badge">{t.plain}</span>}
+        <bdi>
+          <Highlight text={projectRuns(row.project, mainMember(row))} query={query} />
+        </bdi>
       </span>
     );
   return row.workspace ? (
@@ -612,14 +617,14 @@ export function ProjectCard({
             <dd>{t.runningOf(row.running, row.members.length)}</dd>
           </div>
           <div>
-            <dt>{t.facts.version}</dt>
+            <dt>{project.odoo ? t.facts.version : projectKind(project)}</dt>
             <dd>
               <span className="pl-version" dir="ltr">
                 <Highlight
                   text={
                     project.odoo
                       ? `${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`
-                      : projectKind(project)
+                      : otherVersion(project, mainMember(row)) || "—"
                   }
                   query={query}
                 />

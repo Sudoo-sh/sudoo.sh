@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Instance, Project } from "@/api/types";
-import { appNames, kindOf, projectKind, projectVersion, runsOdoo, versionOf } from "./runs";
+import {
+  appNames,
+  applicationOf,
+  kindOf,
+  otherVersion,
+  projectKind,
+  projectRuns,
+  projectVersion,
+  runsOdoo,
+  versionOf,
+} from "./runs";
 
 const odoo = { odoo: { version: "19.0", edition: "enterprise", database: "x" } } as Instance;
 const other = {
@@ -20,6 +30,7 @@ describe("what an instance runs", () => {
   it("is another framework with its version, name and apps", () => {
     expect([runsOdoo(other), versionOf(other), kindOf(other)]).toEqual([false, "16", "ERPNext"]);
     expect(appNames(other)).toBe("frappe, erpnext");
+    expect([applicationOf(odoo), applicationOf(other)]).toEqual(["Odoo", "ERPNext"]);
   });
 
   it("says nothing it does not know", () => {
@@ -34,5 +45,13 @@ describe("what a project runs", () => {
     expect(projectKind({ odoo: { version: "18.0", edition: "community" } })).toBe("Community");
     const project = { odoo: null, framework_name: "ERPNext" } as Pick<Project, "odoo" | "framework_name">;
     expect([projectVersion(project), projectKind(project)]).toEqual(["", "ERPNext"]);
+  });
+
+  it("is said with its version, which another framework's instances know", () => {
+    const own = { odoo: { version: "18.0", edition: "community" }, framework_name: "Odoo" } as const;
+    expect([projectRuns(own, odoo), otherVersion(own, odoo)]).toEqual(["Odoo 18.0", ""]);
+    const project = { odoo: null, framework_name: "ERPNext" };
+    expect([projectRuns(project, other), otherVersion(project, other)]).toEqual(["ERPNext 16", "16"]);
+    expect([projectRuns(project, undefined), otherVersion(project, null)]).toEqual(["ERPNext", ""]); // no instance yet
   });
 });

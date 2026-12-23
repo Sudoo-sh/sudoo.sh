@@ -2108,7 +2108,7 @@ The client (a client account's session; nothing else is open to it):
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
 | `GET /client/projects` | | 200, its projects: `id`, `name`, `switch`, `closed_branches`, `pending_requests`, `emergency_active`, `instances` |
-| `GET /client/projects/<id>` | | 200, the project with `branches` (`name`, `stage`, `switch`, `instances`: `name`, `status`, `stage`, `url`, `odoo`), `allow`, `people` (whom it may name), `emergency_allowed`, `passes`, `requests`, `notices` (emergency access of the last 7 days), `given`; `meta`: `open_hours`, `open_max_hours`, `request_max_hours`, `emergency_minutes` |
+| `GET /client/projects/<id>` | | 200, the project with `branches` (`name`, `stage`, `switch`, `instances`: `name`, `status`, `stage`, `url`, `odoo` (its version; `null` for an instance that runs something else, which `runs` names: `ERPNext 16`)), `allow`, `people` (whom it may name), `emergency_allowed`, `passes`, `requests`, `notices` (emergency access of the last 7 days), `given`; `meta`: `open_hours`, `open_max_hours`, `request_max_hours`, `emergency_minutes` |
 | `PUT /client/projects/<id>/switch` | `{"branch"?, "state", "hours"?, "inherit"?}` | 200, or **202** (below) |
 | `PUT /client/projects/<id>/allow` | `{"people": [names]}` | 200, or **202** (below) |
 | `PUT /client/projects/<id>/emergency` | `{"allowed": bool}` | 200, or **202** (below) |

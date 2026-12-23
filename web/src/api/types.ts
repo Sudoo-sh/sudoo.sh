@@ -1406,7 +1406,9 @@ export interface ClientInstance {
   status: InstanceStatus;
   stage: Stage | null;
   url: string | null;
+  /** its Odoo version; null for another framework, whose name and version `runs` has ("ERPNext 16") */
   odoo: string | null;
+  runs?: string | null;
   branch: string | null;
   current_job?: string | null;
 }

@@ -189,6 +189,21 @@ describe("a right click on an instance's name", () => {
     expect(asked.textContent).toContain(t.changeRelease);
   });
 
+  it("names what is deleted and restarted, not Odoo", async () => {
+    await show(choose("production", true));
+    await both();
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent?.trim() === t.delete)!,
+    );
+    const asked = await until("the window", () => document.querySelector('[data-slot="dialog-content"]'));
+    expect(asked.textContent).toContain("ERPNext, its database and its files are removed.");
+    for (const language of [words.en, words.ar])
+      for (const text of [language.stop.restartText("ERPNext"), language.remove.removed("ERPNext")]) {
+        expect(text).toContain("ERPNext");
+        expect(text).not.toMatch(/odoo|أودو/i);
+      }
+  });
+
   it("stays the browser's for a person without actions", async () => {
     await show(choose("development", true, ["instances.view"]));
     const title = await name();

@@ -220,6 +220,16 @@ def _check_link(name: str, path: str, now: float) -> None:
                           "starts it again.", instance=None if name == "panel" else name, path=path), now)  # fmt: skip
 
 
+def _runs(name: str) -> str:
+    """What instance `name` runs, as people read it; an instance that was just deleted does not end the round."""
+    from sudoo import frameworks
+
+    try:
+        return frameworks.title_of(name)
+    except (OSError, KeyError):
+        return "the application"
+
+
 def _check_instances(now: float) -> None:
     from sudoo.instances import monitor, store
 
@@ -238,7 +248,7 @@ def _check_instances(now: float) -> None:
         elif status in ("starting", "stopped"):  # it should run: not paused, not switched off, no job on it
             _forget(link, now)
             if _lasting(down, now, settings.alert_instance_down_minutes):
-                what = "is stopped" if status == "stopped" else "runs but Odoo does not answer"
+                what = "is stopped" if status == "stopped" else f"runs but {_runs(name)} does not answer"
                 _raise(down, Alert("instance_down", f"{name} is down",
                                    f"Instance {name} {what}, for {settings.alert_instance_down_minutes:g} minutes "
                                    "now. Open it to see its log, or restart it.", instance=name,
@@ -267,11 +277,12 @@ def _check_storage(name: str, now: float) -> None:
         _forget(over, now)
         _OVER_SENT.pop(name, None)
         return
+    runs = _runs(name)
     used, quota = _size(found["total_bytes"] or 0), _size(found["quota_bytes"] or 0)
     if level in ("warning", "over"):
         _raise(warning, Alert("storage", f"{name} is near its storage quota",
                               f"Instance {name} uses {used} (database and files) of its {quota} quota "
-                              f"({found['percent']:g}%). Nothing is stopped: delete data Odoo no longer needs, or ask "
+                              f"({found['percent']:g}%). Nothing is stopped: delete data {runs} no longer needs, or ask "
                               "an administrator to raise the quota.", instance=name, path=path), now)  # fmt: skip
     else:
         _over(warning, Alert("storage", f"{name} is back under its storage quota",
@@ -286,7 +297,7 @@ def _check_storage(name: str, now: float) -> None:
         _OVER_SENT[name] = now
     _raise(over, Alert("storage", f"{name} is over its storage quota",
                        f"Instance {name} uses {used} (database and files), more than its {quota} quota. It keeps "
-                       "running; delete data Odoo no longer needs, or ask an administrator to raise the quota.",
+                       f"running; delete data {runs} no longer needs, or ask an administrator to raise the quota.",
                        instance=name, path=path), now)  # fmt: skip
 
 

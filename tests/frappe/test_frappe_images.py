@@ -148,6 +148,13 @@ def test_the_tools_in_the_build_give_up_on_a_download_that_stands_still(server: 
     assert "UV_HTTP_TIMEOUT=30 UV_HTTP_RETRIES=7 " in stage and "YARN_NETWORK_TIMEOUT=30000" in stage
 
 
+def test_the_tools_in_the_build_take_no_more_than_the_settings_say(server: Server) -> None:
+    ensure(FRAPPE, SHOP, frappe_build_node_memory_mb=2048, frappe_build_threads=3)
+    stage = server.definition["target"]["sources"]["dockerfile-inline"]
+    assert "NODE_OPTIONS=--max-old-space-size=2048 " in stage
+    assert all(f"{name}=3 " in stage for name in ("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"))
+
+
 @pytest.mark.parametrize("name", ["frappe", "erpnext"])
 @pytest.mark.parametrize("ref", ["version-16", "develop", "v16.68.0-beta.1", "v16"])
 def test_frappe_and_erpnext_come_from_a_release(server: Server, name: str, ref: str) -> None:

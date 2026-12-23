@@ -93,6 +93,7 @@ import { SettingsTab } from "./instance/SettingsTab";
 import { AccessTab } from "./instance/AccessTab";
 import { BranchDialog, ConnectDialog, DeleteDialog, SubmoduleDialog, UpgradeDialog } from "./instance/dialogs";
 export { DeleteDialog, SubmoduleDialog };
+import { ReleasesDialog } from "./instance/ReleasesDialog";
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
 import { appNames, kindOf, runsOdoo, versionOf } from "@/lib/runs";
@@ -272,6 +273,7 @@ export function InstanceView({
     | "switch-off"
     | "restart"
     | "engine"
+    | "releases"
   >(null);
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
@@ -492,6 +494,11 @@ export function InstanceView({
                         onSelect={item(() => act("update", j.update))}
                       >
                         <DownloadCloud /> {t.getLatest}
+                      </MenuItem>
+                    )}
+                    {!odoo && can("instances.update") && (
+                      <MenuItem disabled={busy} onSelect={item(() => setDialog("releases"))}>
+                        <ArrowUpCircle /> {t.changeRelease}
                       </MenuItem>
                     )}
                     {!plain && (
@@ -752,6 +759,13 @@ export function InstanceView({
       {dialog === "upgrade" && (
         <UpgradeDialog onClose={() => setDialog(null)} onRun={(modules) => act("upgrade", j.upgrade, { modules })} />
       )}
+      {dialog === "releases" && (
+        <ReleasesDialog
+          instance={instance}
+          onClose={() => setDialog(null)}
+          onRun={(releases) => act("change-release", j.changeRelease, { releases })}
+        />
+      )}
       {dialog === "branch" && (
         <BranchDialog
           instance={instance}
@@ -810,4 +824,5 @@ const PRODUCTION_CONFIRMED = [
   "restore-from-storage",
   "rollback",
   "switch-branch",
+  "change-release",
 ];

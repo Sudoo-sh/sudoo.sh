@@ -1122,6 +1122,12 @@ class _Update:
         self.database_touched = False  # an upgrade ran or started: the database may have changed
 
 
+def change_release(job: Job, name: str, releases: Mapping[str, str]) -> None:
+    """Move apps of an instance built from apps to other releases ({app: release}): the data is backed up first, and a
+    failure puts the instance back."""
+    built_code.update(job, name, _paused(name), releases)
+
+
 def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     """Get new code from GitHub (or move submodules to their latest commit), upgrade what changed, restart.
 

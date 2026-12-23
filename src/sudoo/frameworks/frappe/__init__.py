@@ -31,6 +31,10 @@ CREATABLE = False
 VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
 
 
+def _sentences(error: JobError) -> str:
+    return " ".join(filter(None, (f"{str(error)[0].upper()}{str(error)[1:]}.", error.hint)))
+
+
 class FrappeFramework(Framework):
     manifest = Manifest(
         id=ID,
@@ -88,7 +92,7 @@ class FrappeFramework(Framework):
         try:
             code.named(apps, version, self.settings)
         except JobError as error:
-            return " ".join(filter(None, (f"{str(error)[0].upper()}{str(error)[1:]}.", error.hint)))
+            return _sentences(error)
         return None
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
@@ -113,6 +117,25 @@ class FrappeFramework(Framework):
         from . import code
 
         return code.new_code(job, env, self.version_of(env), self.settings)
+
+    def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
+        from . import code
+
+        return code.newer_releases(env, self.settings)
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        from . import code
+
+        try:
+            code.moved(code.from_env(env), releases)
+        except JobError as error:
+            return _sentences(error)
+        return None
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        from . import code
+
+        return code.at_releases(job, env, releases, self.version_of(env), self.settings)
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("bench", "--site", SITE, "migrate"))

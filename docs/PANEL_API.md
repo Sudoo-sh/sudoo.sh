@@ -310,6 +310,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /odoo-apps?version=&edition=` | `instances.create` | | 200, the standard Odoo apps offered for that version and edition: `[{"name", "title", "enterprise"}]`. Name several versions (`version=17.0&version=18.0`, or `version=17.0,18.0`, at most `APPS_MAX_VERSIONS`) and each app also has `missing_in`, the chosen versions without it (an app no chosen version has is left out). `meta.max_modules`: how many modules a new instance may get; `meta.max_versions` |
 | `GET /jobs?instance=&limit=30&offset=0` | `instances.view` | | 200, recent jobs, newest first |
 | `GET /jobs/<id>` | `instances.view` | | 200, the job: its steps with their progress, notes, result and `failure`; never its technical log, which stays in the server's log (`docker logs sudoo-panel`) |
+| `GET /instances/<name>/releases` | `instances.update` | | 200, the apps of an instance that are at a release, and the newer ones of the same major version each can go to: `[{"name": "erpnext", "ref": "v16.63.0", "releases": ["v16.64.0"], "problem": null}, ...]` |
 | `GET /frameworks/<id>/apps?version=` | `instances.create` | | 200, the apps the form for a new instance lists: `[{"name": "erpnext", "url": "https://github.com/...", "required": false, "releases": ["v16.64.0", ...], "problem": null}, ...]`, the newest release first. `[]` for a framework without apps of its own; 404 when it is not offered |
 | `GET /frameworks` | `instances.view` | | 200, what instances can run here: `[{"id": "odoo", "name": "Odoo", "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it |
 | `GET /versions` | `instances.view` | | 200, `[{"version": "19.0", "enterprise": true}, ...]` |
@@ -1276,6 +1277,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `update` | Get latest code | `instances.update` | `{}` |
 | `update-submodules` | Update submodules | `instances.update` | `{}` |
 | `rollback-code` | Roll back the code to the version a seamless update replaced, itself as a seamless update; 409 when none is kept (`SEAMLESS_KEEP_PREVIOUS_HOURS`) | `instances.update` | `{}` |
+| `change-release` | Move apps of an instance built from apps to newer releases of the same major version: the data is always backed up first, and a failure puts the instance back. 409 for an older release, another major version, or an app that follows a branch | `instances.update` | `{"releases": {"erpnext": "v16.64.0"}}` (`GET /instances/<name>/releases` lists the choices) |
 | `restart` | Restart | `instances.update` | `{}` |
 | `start` | Start a paused or switched-off instance | `instances.update` | `{}` |
 | `add-submodule` | Add a submodule | `instances.update` | `{"url": "https://github.com/OCA/web", "path": "oca/web", "branch": "19.0"}` (`path` and `branch` optional) |
@@ -1295,7 +1297,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
 admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`,
-`rollback`, `change-engine` and `switch-branch` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
+`rollback`, `change-engine`, `switch-branch` and `change-release` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
 without them the answer is 400 and nothing starts. `restart` needs `"confirm_production": true` too while
 `CONFIRM_PRODUCTION_RESTART` is on (the default). `GET /session` says which: `"confirm_production_restart"`.
 

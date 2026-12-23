@@ -43,6 +43,7 @@ def ar_count(value: str, forms: dict[str, str]) -> str:
 AR_EXACT: dict[str, str] = {
     "Create instance": "إنشاء البيئة",
     "Get latest code": "جلب أحدث شيفرة",
+    "Change the release": "تغيير الإصدار",
     "Update submodules": "تحديث الوحدات الفرعية",
     "Restart": "إعادة التشغيل",
     "Start": "التشغيل",

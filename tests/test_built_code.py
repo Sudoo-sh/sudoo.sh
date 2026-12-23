@@ -33,9 +33,17 @@ class BuiltSample(SampleFramework):
     ready = True
     fails: str = ""
     removed: list[str]
+    asked: Mapping[str, str]
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         return self.new
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        self.asked = dict(releases)
+        return self.new
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        return "It cannot go back." if releases.get("web") == "v0" else None
 
     def first_code(self, job: Job, apps: Any, version: str) -> NewCode:
         return NewCode("built:1", Needs(), "one", f"web of {apps[0]['ref']}", {"SAMPLE_VERSION": version})
@@ -140,6 +148,35 @@ def test_a_failed_migration_puts_code_and_data_back(world: World, built: BuiltSa
     assert env()[0] == "built:1"
     operations.update_code(world.job(), NAME)
     assert env()[0] == "built:2" and not STATE.get(NAME).get("update_failed")
+
+
+def test_another_release_is_backed_up_first_whatever_the_setting(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(built_code.stages, "safe_updates", lambda env: False)
+    operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert built.asked == {"web": "v2"} and env() == ("built:2", "2") and kinds() == ["before-update"]
+
+
+def test_another_release_that_fails_is_put_back(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(built_code.stages, "safe_updates", lambda env: False)
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert env() == ("built:1", "") and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_asking_for_another_release(admin: Any, world: World, built: BuiltSample) -> None:
+    def ask(body: dict[str, Any]) -> Any:
+        return admin[0].post(f"/api/v1/instances/{NAME}/actions/change-release", json=body, headers=admin[1])
+
+    assert ask({}).status_code == 400 and ask({"releases": {}}).status_code == 400
+    refused = ask({"releases": {"web": "v0"}})
+    assert (refused.status_code, refused.json["detail"]) == (409, "It cannot go back.")
+    store.update_env(NAME, STAGE="production")
+    assert "confirm_production" in ask({"releases": {"web": "v2"}}).json["detail"]
 
 
 def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSample) -> None:

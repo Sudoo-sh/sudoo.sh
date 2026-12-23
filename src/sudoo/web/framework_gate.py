@@ -20,11 +20,11 @@ ALLOWED = frozenset({
     ("GET", "/domains"), ("POST", "/domains"), ("PATCH", "/domains/<domain>"), ("DELETE", "/domains/<domain>"),
     ("POST", "/domains/<domain>/check"),
     ("GET", "/ownership"), ("PUT", "/owner"), ("GET", "/responsibility"),
-    ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
+    ("GET", "/releases"), ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
 })  # fmt: skip
 
 ACTIONS = frozenset({
-    "start", "restart", "pause", "switch-off", "update", "backup", "restore", "rollback", "repair", "delete",
+    "start", "restart", "pause", "switch-off", "update", "change-release", "backup", "restore", "rollback", "repair", "delete",
 })  # fmt: skip
 
 

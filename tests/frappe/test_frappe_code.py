@@ -193,3 +193,48 @@ def test_the_apps_on_offer_with_their_releases(monkeypatch: pytest.MonkeyPatch) 
     assert (lost["required"], lost["releases"], lost["problem"]) == (False, [], "The repository could not be read.")
     assert code.offered("14", config)[0]["problem"] == "There is no release of version 14."
     assert sorted(asked) == ["https://example.com/frappe", "https://example.com/gone", "https://example.com/gone"]
+
+
+def test_the_newer_releases_of_an_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    tags = ["v15.140.0", "v16.67.0", "v16.68.0", "v16.68.1", "v16.70.0", "v16.69.2", "v17.0.0"]
+    monkeypatch.setattr(code, "_tags", lambda url: (tags, None) if url == FRAPPE.url else ([], "It did not answer."))
+    env = {code.APPS: code.to_env([FRAPPE, App("lost", URL, "v1.0.0", "b" * 40), App("shop", URL, "main", "c" * 40)])}
+    frappe, lost = code.newer_releases(env, Settings(frappe_releases_shown=2))  # shop follows a branch
+    assert (frappe["ref"], frappe["releases"], frappe["problem"]) == ("v16.68.0", ["v16.70.0", "v16.69.2"], None)
+    assert (lost["releases"], lost["problem"]) == ([], "It did not answer.")
+
+
+@pytest.mark.parametrize(
+    ("wanted", "why"),
+    [
+        ({"frappe": "v16.67.9"}, "cannot go back from v16.68.0 to v16.67.9"),
+        ({"frappe": "v15.200.0"}, "cannot go back"),
+        ({"frappe": "v17.0.0"}, "another major version"),
+        ({"frappe": "v16.68.0"}, "already"),
+        ({"frappe": "version-16"}, "not a release"),
+        ({"shop": "v1.0.0"}, "follows the branch main"),
+        ({"other": "v1.0.0"}, "no app other"),
+    ],
+)
+def test_releases_an_instance_cannot_go_to(wanted: dict[str, str], why: str) -> None:
+    with pytest.raises(JobError, match=why):
+        code.moved([FRAPPE, App("shop", URL, "main", "c" * 40)], wanted)
+
+
+def test_going_to_another_release(shop: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = commit(shop, shop__hooks_dot_py="", shop__patches_dot_txt="")
+    second = commit(shop, shop__patches_dot_txt="shop.patches.one")
+    env = {code.APPS: code.to_env([FRAPPE, App("shop", URL, "v1.9.0", first)])}
+    monkeypatch.setattr(code, "_commit_of", lambda app: {"v1.10.0": second}[app.ref])
+    asked = []
+
+    def ensure(job, recipe, apps, settings, inspect):  # type: ignore[no-untyped-def]
+        asked.append([(app.ref, app.commit) for app in apps])
+        inspect(shop.parent)
+        return "image:2"
+
+    monkeypatch.setattr(images, "ensure", ensure)
+    found = code.at_releases(Job("t", "t", "t", "t"), env, {"shop": "v1.10.0"}, "16", Settings())
+    assert found is not None and asked == [[("v16.68.0", "a" * 40), ("v1.10.0", second)]]
+    assert found.needs.migration is Answer.YES and found.summary == "shop v1.9.0 to v1.10.0"
+    assert [app.ref for app in code.from_env(found.values)] == ["v16.68.0", "v1.10.0"]

@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   where they apply. The Menu key and **Shift+F10** open it too. The browser's own menu stays on text fields, selected
   text, code, logs, the terminal and links, and always with **Shift** held. `PANEL_CONTEXT_MENU` (Settings > General, on
   by default) turns it off.
+- **Kubernetes (beta): Python libraries of the code.** `requirements.txt` files are installed there too, with the same
+  settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
+  instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
+  `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
 
 ## [3.14.0] - 2026-12-23
 

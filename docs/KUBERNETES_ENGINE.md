@@ -148,7 +148,7 @@ Each layer stops something different; together they keep one instance from reach
 | :--- | :--- | :--- |
 | Namespace | Every object of an instance lives in its own namespace; the panel's rights are given per namespace | names, Secrets and volumes of one instance are invisible to another |
 | NetworkPolicy, default deny | No pod may receive or send anything unless a policy below allows it, in both directions | a compromised Odoo reaching other instances, the node's services or the internet |
-| NetworkPolicy, allowed paths | Odoo to its own PostgreSQL on 5432; every pod to the cluster DNS; Odoo from the gateway's node addresses on its ports only | another namespace's pods reaching this PostgreSQL or this Odoo |
+| NetworkPolicy, allowed paths | Odoo to its own PostgreSQL on 5432; the pod that installs Python libraries to a package index; every pod to the cluster DNS; Odoo from the gateway's node addresses on its ports only | another namespace's pods reaching this PostgreSQL or this Odoo |
 | Pod Security `restricted` | Enforced on the namespace (and, with the installer, by default on every namespace): non-root users, no privilege escalation, every capability dropped, `RuntimeDefault` seccomp, no host paths, ports, network or processes | a container escaping to the node |
 | ResourceQuota and LimitRange | Caps CPU, memory, pods, volumes and storage of the namespace; default requests and limits for every container | one instance starving the node or filling its disk |
 | Separate volumes | Each instance has its own PersistentVolumeClaims; nothing is shared between namespaces | reading another instance's files |
@@ -190,6 +190,24 @@ What to know:
 - The policy limits where connections go. It does not check what is sent, and it does not read the encryption setting:
   `SMTP_SECURITY` and the port decide how Odoo talks to the server.
 - The policy controller must enforce egress policies. k3s's built-in one does.
+
+### Python libraries of the code
+
+`requirements.txt` files are installed as on Docker, with the same settings and limits, into the instance's `odoo-data`
+volume. pip runs in a Job of its own (`odoo-pip-<id>`), with a role of its own, because a package may run its own code
+while it is installed:
+
+- The pod holds only the folder of the libraries: no `odoo.conf`, code, stored files or sessions.
+- It cannot reach the database. The policy `pip-to-index` lets it connect to public addresses on port 443, never to
+  private, link-local (cloud metadata) or cluster addresses. The Odoo pods get no new way out.
+- `KUBERNETES_REQUIREMENTS_INTERNET=false` closes that. For a package index of your own, add its range to
+  `KUBERNETES_REQUIREMENTS_ADDRESSES`. `KUBERNETES_REQUIREMENTS_PORTS` changes the ports. All three apply to the next
+  installation.
+- A policy names addresses, not hosts, so it cannot allow only one package index on the internet.
+
+They are downloaded while Odoo still runs. Odoo switches to them together with the new code. The libraries used before
+are kept, so putting an update back needs no download. With downloads closed, an update that needs new libraries fails,
+the instance goes on as it was, and a move to Kubernetes is refused before anything stops.
 
 ---
 
@@ -344,7 +362,7 @@ A move between engines is the same backup and restore the panel uses for moves b
 3. what runs on the old engine is removed (containers and volumes, or the namespace); the folder, the `.env`, the
    code and the state stay;
 4. `ENGINE` is changed, the new engine's objects are written, the database starts and the backup is restored into
-   it (not neutralised: it is the same instance); on Docker the code's Python libraries are installed again;
+   it (not neutralised: it is the same instance), and the code's Python libraries are installed again;
 5. Odoo starts on the new engine; the gateway follows the new address.
 
 If a step fails, the new engine's objects are removed, `ENGINE` goes back, and the backup is restored on the old

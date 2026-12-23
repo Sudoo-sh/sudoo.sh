@@ -35,8 +35,11 @@ can call them for its own code:
 With REQUIREMENTS_PROTECT_SYSTEM (the default), the versions of the libraries in the Odoo image are given to pip as
 constraints: pip may add libraries, never replace one Odoo ships. A failure (pip's error, the time limit
 INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS, more than INSTALL_PYTHON_REQUIREMENTS_MAX_MB) fails the step with pip's
-log in the build; the files the running Odoo uses are not touched. Docker engine only: on the Kubernetes engine the
-build says that the requirements were not installed.
+log in the build; the files the running Odoo uses are not touched.
+
+On the Kubernetes engine pip runs in a pod of its own (engines/kubernetes/, `pip`), and the new set is switched on
+together with the new code (Engine.next_libraries): the cluster may start Odoo again at any time, and the old code must
+not get the new libraries.
 """
 
 from __future__ import annotations
@@ -331,17 +334,23 @@ def enabled(name: str) -> bool:
 
 def _image(name: str) -> str:
     env = store.read_env(name)
-    return env.get("ODOO_IMAGE_REF") or f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"
+    return engines.named(engines.kind_of(env)).odoo_image(env)
 
 
 def _command(name: str, mode: str, key: str) -> list[str]:
-    run = store.compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo")
+    engine = engines.of(name)
+    command = engine.pip_cmd if key != "none" and mode in ("install", "both") else engine.script_cmd
     flags = [
         "1" if settings.requirements_protect_system else "0",
         str(int(settings.install_python_requirements_max_mb)),
         "1" if settings.requirements_require_hashes else "0",
     ]
-    return [*run, "-c", SCRIPT, "sudoo-requirements", mode, key, *flags]
+    return command(name, SCRIPT, "sudoo-requirements", mode, key, *flags)
+
+
+def switch_command(name: str, key: str) -> list[str]:
+    """The command that makes Odoo use the installed set `key` ("none": no libraries) from its next start."""
+    return _command(name, "activate", key)
 
 
 def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
@@ -358,6 +367,8 @@ def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
         if not has_panel_hint(written):
             if "took too long" in f"{error} {written}":
                 job.write(panel_hint(TIMEOUT.format(seconds=settings.install_python_requirements_timeout_seconds)))
+            elif not engines.of(name).can_download():
+                job.write(panel_hint(f"{CLOSED} The running instance was not changed."))
             elif "(constraint)" in written:
                 job.write(panel_hint(PROTECTED))
             else:
@@ -365,6 +376,10 @@ def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
         raise
 
 
+CLOSED = (
+    "The Python libraries its code asks for cannot be installed: downloading them is switched off for Kubernetes "
+    "(KUBERNETES_REQUIREMENTS_INTERNET)."
+)
 PIP_FAILED = (
     "pip could not install the Python requirements of the code (its lines above say which package and why). The "
     "running instance was not changed. Fix requirements.txt and push again."
@@ -377,10 +392,6 @@ PROTECTED = (
 TIMEOUT = (
     "Installing the Python requirements took longer than {seconds} seconds "
     "(INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS). The running instance was not changed."
-)
-KUBERNETES = (
-    "The Python requirements of the code were not installed: on the Kubernetes engine the panel does not install "
-    "requirements.txt yet. Odoo refuses modules whose Python libraries are missing."
 )
 
 
@@ -421,9 +432,17 @@ def _record(name: str, prepared: Prepared) -> None:
                  python_site=_image(name))  # fmt: skip
 
 
+def refuse_move(name: str, kind: str) -> None:
+    """Raises JobError when the libraries the code of instance `name` asks for could not be installed after a move to
+    the engine `kind`. Asked before anything stops."""
+    if not collect(store.addons_dir(name)) or not enabled(name) or engines.named(kind).can_download():
+        return
+    raise JobError(f"The instance was not moved and goes on as it was. {CLOSED}")
+
+
 def wanted(name: str) -> bool:
     """Whether apply() has work to do for instance `name` (the job counts a step for it)."""
-    if engines.kind_of(store.read_env(name)) != engines.DOCKER or not enabled(name):
+    if not enabled(name):
         return False
     active = (STATE.get(name).get("python_requirements") or {}).get("key", "none")
     return bool(collect(store.addons_dir(name))) or active != "none"
@@ -431,14 +450,8 @@ def wanted(name: str) -> bool:
 
 def apply(job: Job, name: str) -> Prepared | None:
     """A build or a code update of instance `name`: install the requirements of its code and make Odoo use them
-    from its next start. None when nothing was done (switched off, no requirements and none before, another
-    engine)."""
-    env = store.read_env(name)
+    from its next start. None when nothing was done (switched off, no requirements and none before)."""
     files = collect(store.addons_dir(name))
-    if engines.kind_of(env) != engines.DOCKER:
-        if files and enabled(name):
-            job.note(KUBERNETES, "warning")
-        return None
     if not enabled(name):
         if files:
             job.note(
@@ -451,7 +464,14 @@ def apply(job: Job, name: str) -> Prepared | None:
         return None
     job.step("Installing Python requirements" if files else "Removing Python requirements no longer in the code")
     prepared = _read(job, name, store.addons_dir(name))
-    _run(job, name, "both", prepared)  # one container: installed (or found installed), then used from the next start
+    if engines.of(name).switches_with_code:
+        if not prepared.empty:
+            if STATE.get(name).get("python_site") != _image(name):
+                job.run(_command(name, "site", "none"), timeout=900)  # the folder pip's pod gets, owned by Odoo's user
+            _run(job, name, "install", prepared)
+        engines.of(name).next_libraries(name, prepared.key)
+    else:
+        _run(job, name, "both", prepared)  # one container: installed (or found so), then used from the next start
     _record(name, prepared)
     return prepared
 
@@ -459,8 +479,9 @@ def apply(job: Job, name: str) -> Prepared | None:
 def ensure_site(job: Job, name: str) -> None:
     """Python's user site of the instance exists before its Odoo starts, once per Odoo image (see the module's
     description). Never fails the start: a note says when it could not be made."""
-    env = store.read_env(name)
-    if engines.kind_of(env) != engines.DOCKER or STATE.get(name).get("python_site") == _image(name):
+    if engines.kind_of(store.read_env(name)) != engines.DOCKER:  # there it is made with the first libraries (apply)
+        return
+    if STATE.get(name).get("python_site") == _image(name):
         return
     try:
         job.run(_command(name, "site", "none"), timeout=120)

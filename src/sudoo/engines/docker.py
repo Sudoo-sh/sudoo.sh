@@ -124,6 +124,14 @@ class DockerEngine(Engine):
     def odoo_cmd(self, name: str, *args: str) -> list[str]:
         return _compose(name, "run", "--rm", "--no-deps", "-T", "odoo", "odoo", *args)
 
+    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        return [*_compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo"), "-c", script, *args]
+
+    def odoo_image(self, env: Mapping[str, str]) -> str:
+        from sudoo.config import settings
+
+        return env.get("ODOO_IMAGE_REF") or f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"
+
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         # docker cp also works while the container is stopped; "-" writes the folder as a tar stream
         return ["docker", "cp", f"{_container(name, service)}:{path}", "-"]

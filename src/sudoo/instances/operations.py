@@ -900,6 +900,7 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
     engines.named(kind).check_access()  # before the downtime
+    python_requirements.refuse_move(name, kind)
     job.expect(7)
     job.step("Switching the instance off")
     STATE.update(name, switched_off=True, paused=False)
@@ -970,7 +971,7 @@ def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
     if kind == engines.DOCKER:
         mail_catcher.detach(name)
         integrity.forget(name)  # no compose file to compare any more
-        STATE.update(name, python_site=None, python_requirements=None)  # they were in the volume that is gone
+    STATE.update(name, python_site=None, python_requirements=None)  # they were in the volume that is gone
 
 
 def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]], back: bool = False) -> None:

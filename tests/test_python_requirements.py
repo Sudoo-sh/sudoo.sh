@@ -11,11 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from sudoo import projects
+from sudoo import engines, projects
 from sudoo.config import live
 from sudoo.core import failure, jobs
 from sudoo.core.hints import specific_hint
 from sudoo.core.state import STATE
+from sudoo.engines.kubernetes import engine
 from sudoo.instances import operations, python_requirements, store
 from sudoo.projects import build_options
 
@@ -206,6 +207,31 @@ def test_a_build_installs_the_code_requirements_in_one_container_and_records_the
     assert STATE.get(NAME)["python_site"] == "odoo:18.0@sha256:feed"
 
 
+def test_the_docker_command_is_the_same_as_ever(instance: Ran) -> None:
+    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
+    live.change({"install_python_requirements_max_mb": 50})
+    prepared = python_requirements.apply(_job(), NAME)
+    assert prepared is not None
+    script = ["-c", python_requirements.SCRIPT, "sudoo-requirements"]
+    run = [*store.compose(NAME), "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo", *script]
+    (store.addons_dir(NAME) / "requirements.txt").unlink()
+    python_requirements.apply(_job(), NAME)
+    STATE.update(NAME, python_site=None)
+    python_requirements.ensure_site(_job(), NAME)
+    assert [cmd for cmd, _, _ in instance.commands] == [
+        [*run, "both", prepared.key, "1", "50", "0"],
+        [*run, "both", "none", "1", "50", "0"],
+        [*run, "site", "none", "1", "50", "0"],
+    ]
+    assert prepared.key == python_requirements.key_of(prepared.text, "odoo:18.0@sha256:feed")
+
+
+def test_the_image_is_the_one_that_runs(instance: Ran) -> None:
+    env = store.read_env(NAME)
+    assert engines.named("docker").odoo_image(env) == "odoo:18.0@sha256:feed"
+    assert engines.named("kubernetes").odoo_image(env) == "odoo:18.0"  # the digest is Docker's
+
+
 def test_code_without_requirements_runs_nothing_until_it_had_some(instance: Ran) -> None:
     assert python_requirements.apply(_job(), NAME) is None and instance.commands == []
     STATE.update(NAME, python_requirements={"key": "abc", "files": ["requirements.txt"]})
@@ -295,12 +321,68 @@ def test_switched_off_on_the_panel_or_for_a_projects_branch(instance: Ran) -> No
         projects.remove(project["id"])
 
 
-def test_another_engine_says_the_requirements_were_not_installed(instance: Ran) -> None:
-    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
+def _on_kubernetes(files: dict[str, str]) -> None:
+    _write(store.addons_dir(NAME), files)
     store.update_env(NAME, ENGINE="kubernetes")
+
+
+def test_on_kubernetes_pip_gets_its_own_pod_and_the_libraries_wait_for_the_code(instance: Ran) -> None:
+    _on_kubernetes({"requirements.txt": "hijridate\n"})
+    prepared = python_requirements.apply(_job(), NAME)
+    assert prepared is not None and instance.modes() == ["site", "install"]
+    (site, _, _), (pip, given, _) = instance.commands
+    assert "run" in site and "pip" not in site[: site.index("--")] and pip[pip.index("--") - 2] == "pip"
+    assert given == "# requirements.txt\nhijridate\n" and not any(arg == "hijridate" for arg in pip)
+    assert engine.read_record(NAME)["next_libraries"] == prepared.key
+    python_requirements.apply(_job(), NAME)
+    assert instance.modes() == ["site", "install", "install"]  # the folder is made once
+
+    (store.addons_dir(NAME) / "requirements.txt").unlink()
+    removed = python_requirements.apply(_job(), NAME)
+    assert removed is not None and removed.empty and len(instance.commands) == 3  # nothing to download
+    assert engine.read_record(NAME)["next_libraries"] == "none"
+
+
+def test_a_failed_download_on_kubernetes_changes_nothing_and_says_why(instance: Ran) -> None:
+    _on_kubernetes({"requirements.txt": "hijridate\n"})
+    STATE.update(NAME, python_site="odoo:18.0")
+    engine.write_record(NAME, next_libraries="")
+    instance.fail_with = "ERROR: No matching distribution found for hijridate\n"
+    live.change({"kubernetes_requirements_internet": False})
     job = _job()
-    assert python_requirements.apply(job, NAME) is None and instance.commands == []
-    assert any("Kubernetes" in note["text"] for note in job.notes)
+    with pytest.raises(jobs.JobError):
+        python_requirements.apply(job, NAME)
+    assert "KUBERNETES_REQUIREMENTS_INTERNET" in "".join(job.log)
+    assert engine.read_record(NAME)["next_libraries"] == "" and "python_requirements" not in STATE.get(NAME)
+
+
+def test_a_move_to_where_the_libraries_cannot_be_downloaded_is_refused(instance: Ran) -> None:
+    live.change({"kubernetes_requirements_internet": False})
+    python_requirements.refuse_move(NAME, "kubernetes")  # no requirements
+    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
+    python_requirements.refuse_move(NAME, "docker")
+    with pytest.raises(jobs.JobError, match="was not moved"):
+        python_requirements.refuse_move(NAME, "kubernetes")
+    live.change({"kubernetes_requirements_addresses": "10.20.0.0/24"})  # an index of one's own
+    python_requirements.refuse_move(NAME, "kubernetes")
+    live.change({"kubernetes_requirements_addresses": "", "install_python_requirements": False})
+    python_requirements.refuse_move(NAME, "kubernetes")  # they are not installed on Docker either
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("kubernetes_requirements_ports", ""),
+        ("kubernetes_requirements_ports", "443,x"),
+        ("kubernetes_requirements_ports", "70000"),
+        ("kubernetes_requirements_addresses", "pypi.org"),
+        ("kubernetes_requirements_addresses", "169.254.169.254"),
+        ("kubernetes_requirements_addresses", "0.0.0.0/0"),
+    ],
+)
+def test_ports_and_ranges_are_checked(key: str, value: str) -> None:
+    with pytest.raises(ValueError):
+        live.change({key: value})
 
 
 def test_the_user_site_is_made_once_per_odoo_image_before_odoo_starts(instance: Ran) -> None:

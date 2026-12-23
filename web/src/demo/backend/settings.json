@@ -6733,6 +6733,48 @@
     "description": "Minutes a job on another server waits for the main panel when it needs it (a GitHub token), before it fails."
   },
   {
+    "key": "servers_package_retry_times",
+    "env": "SERVERS_PACKAGE_RETRY_TIMES",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Times a server's agent tries a failed download of its package again before it waits for the next connection to the panel. A package refused for its signature, hash or version is not tried again."
+  },
+  {
+    "key": "servers_package_retry_seconds",
+    "env": "SERVERS_PACKAGE_RETRY_SECONDS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Seconds before the first new try of a failed package download; each pause is twice the one before."
+  },
+  {
+    "key": "servers_package_retry_max_minutes",
+    "env": "SERVERS_PACKAGE_RETRY_MAX_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Longest pause between two tries of a failed package download, in minutes."
+  },
+  {
     "key": "servers_instances_kept",
     "env": "SERVERS_INSTANCES_KEPT",
     "value": 2000,

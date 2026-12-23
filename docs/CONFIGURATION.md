@@ -1164,6 +1164,9 @@ used: instances show them as their server.
 | `SERVERS_OFFLINE_SECONDS` | int | `90` | **live** | A server whose agent has not reported for this long is shown offline (15 to 3600). |
 | `SERVERS_REQUEST_SECONDS` | int | `30` | **live** | Seconds the panel waits for an agent to answer a request (5 to 300). |
 | `SERVERS_WAIT_MINUTES` | int | `60` | **live** | Minutes a job on another server waits for the main panel when it needs it (a GitHub token to read private code), before it fails (1 to 10080). |
+| `SERVERS_PACKAGE_RETRY_TIMES` | int | `10` | **live** | Times an agent tries a failed download of its package again (network, timeout, a cut file), before it waits for its next connection to the panel (0 to 1000). A package refused for its signature, hash or version is not tried again until the agent restarts. |
+| `SERVERS_PACKAGE_RETRY_SECONDS` | int | `30` | **live** | Seconds before the first new try; each pause is twice the one before (1 to 3600). |
+| `SERVERS_PACKAGE_RETRY_MAX_MINUTES` | int | `30` | **live** | Longest pause between two tries, in minutes (1 to 1440). |
 | `SERVERS_INSTANCES_KEPT` | int | `2000` | **live** | Instances the panel keeps of what one agent reports (10 to 100000); beyond that, the rest of that server's report is not taken. |
 | `SERVERS_REPORT_KB` | int | `64` | **live** | Largest description of one instance or job an agent may report, in KB (8 to 4096); a larger one is not kept (the instance is listed with its basic facts only). |
 | `SERVERS_LOG_ENTRIES_PER_DAY` | int | `5000` | **live** | Log entries the panel takes from one agent per day (100 to 1000000); beyond that they are left out until the next day, and the log says so once (`server log entries left out`). The panel's own entries are never limited. |

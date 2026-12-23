@@ -634,6 +634,9 @@ const en = {
     servers_offline_seconds: "Offline after (seconds)",
     servers_request_seconds: "Wait for an answer (seconds)",
     servers_wait_minutes: "Jobs wait for the panel (minutes)",
+    servers_package_retry_times: "New tries of a failed package download",
+    servers_package_retry_seconds: "First pause before a new try (seconds)",
+    servers_package_retry_max_minutes: "Longest pause between tries (minutes)",
     servers_instances_kept: "Instances kept per server",
     servers_report_kb: "Largest instance or job report (KB)",
     servers_log_entries_per_day: "Log entries per server a day",
@@ -1819,6 +1822,10 @@ const en = {
     servers_request_seconds: "How long the panel waits for an agent to answer a request.",
     servers_wait_minutes:
       "How long a job on another server waits for the main panel when it needs it (a GitHub token for private code), before it fails.",
+    servers_package_retry_times:
+      "How often a server's agent tries a failed download of its package again, before it waits for its next connection. A package refused for its signature, hash or version is not tried again.",
+    servers_package_retry_seconds: "How long the agent waits before the first new try; each pause is twice the one before.",
+    servers_package_retry_max_minutes: "The longest the agent waits between two tries.",
     servers_instances_kept:
       "How many instances the panel keeps of what one server reports; the rest of a larger report is not taken.",
     servers_report_kb: "The largest description of one instance or job a server may report; a larger one is not kept.",
@@ -3168,6 +3175,9 @@ const ar: typeof en = {
     servers_offline_seconds: "غير متصل بعد (ثوانٍ)",
     servers_request_seconds: "انتظار الرد (ثوانٍ)",
     servers_wait_minutes: "انتظار المهام للوحة (دقائق)",
+    servers_package_retry_times: "إعادة محاولات تنزيل الحزمة بعد الفشل",
+    servers_package_retry_seconds: "المهلة الأولى قبل إعادة المحاولة (ثوانٍ)",
+    servers_package_retry_max_minutes: "أطول مهلة بين المحاولات (دقائق)",
     servers_instances_kept: "البيئات المحفوظة لكل خادم",
     servers_report_kb: "أكبر تقرير لبيئة أو مهمة (كيلوبايت)",
     servers_log_entries_per_day: "إدخالات السجل لكل خادم في اليوم",
@@ -4294,6 +4304,10 @@ const ar: typeof en = {
     servers_request_seconds: "مدة انتظار اللوحة لرد الوكيل على طلب.",
     servers_wait_minutes:
       "مدة انتظار مهمة على خادم آخر للوحة الرئيسية حين تحتاجها (رمز GitHub لشيفرة خاصة) قبل أن تفشل.",
+    servers_package_retry_times:
+      "كم مرة يعيد وكيل الخادم محاولة تنزيل حزمته بعد الفشل، قبل أن ينتظر اتصاله التالي باللوحة. ولا تُعاد المحاولة لحزمة رُفضت بسبب توقيعها أو بصمتها أو إصدارها.",
+    servers_package_retry_seconds: "مدة انتظار الوكيل قبل أول إعادة محاولة؛ وكل مهلة ضعف التي قبلها.",
+    servers_package_retry_max_minutes: "أطول مدة ينتظرها الوكيل بين محاولتين.",
     servers_instances_kept: "عدد البيئات التي تحفظها اللوحة مما يرسله خادم واحد؛ ولا يؤخذ باقي التقرير الأكبر من ذلك.",
     servers_report_kb: "أكبر وصف لبيئة أو مهمة واحدة يرسله خادم؛ ولا يُحفظ ما هو أكبر.",
     servers_log_entries_per_day:

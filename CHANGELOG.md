@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   repository list the repositories connected with a deploy key too, also without a GitHub App. Each says how it is
   connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
   connects one without leaving the form and chooses it.
+- **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
+  failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
+  version of the servers package that tries again by itself.
 - The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
 
 ### Changed

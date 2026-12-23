@@ -4732,6 +4732,22 @@ class Settings(BaseSettings):
         description="Minutes a job on another server waits for the main panel when it needs it (a GitHub token), "
         "before it fails.",
     )
+    servers_package_retry_times: int = Field(
+        10,
+        ge=0,
+        le=1000,
+        description="Times a server's agent tries a failed download of its package again before it waits for the next "
+        "connection to the panel. A package refused for its signature, hash or version is not tried again.",
+    )
+    servers_package_retry_seconds: int = Field(
+        30,
+        ge=1,
+        le=3600,
+        description="Seconds before the first new try of a failed package download; each pause is twice the one before.",
+    )
+    servers_package_retry_max_minutes: int = Field(
+        30, ge=1, le=1440, description="Longest pause between two tries of a failed package download, in minutes."
+    )
     servers_instances_kept: int = Field(
         2000,
         ge=10,

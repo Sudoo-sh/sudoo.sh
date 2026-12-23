@@ -158,13 +158,11 @@ def test_context_without_permissions_has_no_capabilities(installed: Callable[[li
     assert plugin.context.storage is None and plugin.context.secrets is None and plugin.context.mail is None
 
 
-def test_context_services_answer_a_typed_501_until_the_service_layer_exists(
-    installed: Callable[[list[str]], None],
-) -> None:
-    installed([])
+def test_context_services_refuse_the_plugins_own_caller(installed: Callable[[list[str]], None]) -> None:
+    installed(["instances.read"])
     plugin = plugins.load(plugins.MAILER_GROUP, ENTRY, Settings())
     with pytest.raises(ServiceError, match="Not available") as raised:
-        _ = plugin.context.services.instances
+        plugin.context.services.instances.list(plugin.context.caller)
     assert raised.value.status == 501
 
 

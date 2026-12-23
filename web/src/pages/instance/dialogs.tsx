@@ -17,7 +17,9 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import { repositoryShortName } from "@/lib/naming";
-import { RepositoryPicker, useDebounced } from "../NewInstance";
+import { RepositoryStatus } from "@/components/ConnectRepository";
+import { useDebounced } from "@/lib/debounced";
+import { RepositoryPicker } from "../NewInstance";
 
 export function UpgradeDialog({ onClose, onRun }: { onClose: () => void; onRun: (modules: string) => void }) {
   const [modules, setModules] = useState("");
@@ -134,6 +136,7 @@ export function ConnectDialog({
   const [branches, setBranches] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [install, setInstall] = useState(true);
+  const [connected, setConnected] = useState(0); // the repository was connected meanwhile: its branches are read again
   const t = useT(words).connect;
   const c = useT(common).common;
   const address = useDebounced(repo.trim());
@@ -156,7 +159,7 @@ export function ConnectDialog({
     return () => {
       current = false;
     };
-  }, [address]);
+  }, [address, connected]);
   return (
     <Modal
       title={t.title}
@@ -201,6 +204,7 @@ export function ConnectDialog({
                 }}
               />
             )}
+            <RepositoryStatus address={repo} onReady={() => setConnected((n) => n + 1)} />
           </div>
         </Field>
         <Field label={t.branch}>

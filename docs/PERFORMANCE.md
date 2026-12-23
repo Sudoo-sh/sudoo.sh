@@ -225,7 +225,9 @@ are unchanged. While measuring, these were checked and, where needed, fixed (tes
 ## 6. Rules for changes
 
 - **No Docker or git command on a request path.** The monitor measures every `METRICS_INTERVAL_SECONDS` from one
-  `docker stats` stream and one `docker ps`; requests read what it measured. Anything slower than a memory lookup
+  `docker stats` stream and one `docker container inspect` of the containers it knows by name
+  (`instances/containers.py`: listing them all costs twenty times as much, so that happens every
+  `CONTAINER_LIST_SECONDS`, and a stream tells of new ones in between); requests read what it measured. Anything slower than a memory lookup
   that a request needs goes through `core/cache.py` with a version that changes exactly when the value does.
 - **No file read per visit.** The gateway runs on the same event loop as every other instance's gateway and the
   live events: a blocking call there delays all of them.

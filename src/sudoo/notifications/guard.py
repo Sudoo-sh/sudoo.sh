@@ -153,11 +153,18 @@ _CONTEXT.minimum_version = ssl.TLSVersion.TLSv1_2
 
 def exchange(target: Target, method: str, body: bytes, headers: dict[str, str], timeout: float,
              max_answer: int, strict_size: bool = False) -> tuple[int, bytes]:  # fmt: skip
+    """fetch() without the answer's headers: (status, answer)."""
+    status, data, _headers = fetch(target, method, body, headers, timeout, max_answer, strict_size)
+    return status, data
+
+
+def fetch(target: Target, method: str, body: bytes, headers: dict[str, str], timeout: float,
+          max_answer: int, strict_size: bool = False, wanted: tuple[str, ...] = ()) -> tuple[int, bytes, dict[str, str]]:  # fmt: skip
     """One request to a checked `target` (the connection goes to its checked address, the certificate is checked for
-    its host name): (status, answer up to `max_answer` bytes). `timeout` bounds the whole exchange, connecting, headers
-    and body included: a timer closes the connection when it ends, and every read gets only the time left. With
-    `strict_size` an answer over `max_answer` is a DeliveryError instead of being cut. Raises DeliveryError, never
-    with the address, a header or the answer in the message."""
+    its host name): (status, answer up to `max_answer` bytes, those of the `wanted` headers it has). `timeout` bounds
+    the whole exchange, connecting, headers and body included: a timer closes the connection when it ends, and every
+    read gets only the time left. With `strict_size` an answer over `max_answer` is a DeliveryError instead of being
+    cut. Raises DeliveryError, never with the address, a header or the answer in the message."""
     deadline = time.monotonic() + timeout
     connection = _PinnedHTTPS(target, timeout, _CONTEXT)
 
@@ -191,6 +198,7 @@ def exchange(target: Target, method: str, body: bytes, headers: dict[str, str], 
         left()
         answer = connection.getresponse()
         status = int(answer.status)
+        answered = {name: value for name in wanted if (value := answer.getheader(name)) is not None}
         chunks: list[bytes] = []
         size = 0
         while size <= max_answer:
@@ -218,7 +226,7 @@ def exchange(target: Target, method: str, body: bytes, headers: dict[str, str], 
         if strict_size:
             raise DeliveryError("the answer was too large", retry=False)
         data = data[:max_answer]
-    return status, data
+    return status, data, answered
 
 
 def check_status(status: int) -> None:

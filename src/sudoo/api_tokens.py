@@ -20,6 +20,10 @@ A request needs both: the token says who is calling, the signature proves the re
 signing secret, was not changed on the way, and is new (timestamp within 5 minutes, nonce never seen before). A
 token alone, copied from a log or a proxy, is not enough.
 
+MCP is the one exception (web/mcp.py): the programs people connect there cannot sign, so a token that its creator allowed
+for MCP ("mcp": true, never by default, chosen once when it is made) is accepted by itself at /mcp and nowhere else.
+Every other token needs its signature there too.
+
 A caller may say on whose behalf it calls (X-Sudoo-Acting-For, ACTING_FOR_RE): the value is then signed too, as a
 sixth line, so it cannot be added or changed on the way.
 
@@ -74,8 +78,9 @@ def _label(token_id: str) -> str:
     return f"api-signing-secret:{token_id}"
 
 
-def create(name: str, scope: str, created_by: str) -> tuple[str, str]:
-    """Create a token; return (token, signing secret). Neither can be shown again."""
+def create(name: str, scope: str, created_by: str, mcp: bool = False) -> tuple[str, str]:
+    """Create a token; return (token, signing secret). Neither can be shown again. `mcp`: it works at /mcp without a
+    signature."""
     if not NAME_RE.match(name):
         raise ValueError("Token names are 3 to 40 letters, digits, spaces, dots, dashes or underscores.")
     if scope not in SCOPES:
@@ -97,6 +102,7 @@ def create(name: str, scope: str, created_by: str) -> tuple[str, str]:
                 "created": time.time(),
                 "created_by": created_by,
                 "last_used": None,
+                "mcp": mcp,
             },
         )
     return f"sudoo_{token_id}_{secret}", signing_secret
@@ -140,6 +146,28 @@ def sign(signing_secret: str, message: bytes) -> str:
     return "sha256=" + hmac.new(signing_secret.encode(), message, hashlib.sha256).hexdigest()
 
 
+def _known(authorization: str) -> tuple[str, dict[str, Any]]:
+    """(id, record) of the token in an Authorization header; PermissionError when it is not one of ours."""
+    match = TOKEN_RE.match(authorization.removeprefix("Bearer ").strip())
+    if not match:
+        raise PermissionError("Send the API token as: Authorization: Bearer sudoo_...")
+    token_id, secret = match.groups()
+    with _LOCK:
+        record = storage().get(TOKENS, token_id)
+    if record is None or not hmac.compare_digest(record["hash"], _digest(secret)):
+        raise PermissionError("Unknown or revoked API token.")
+    return token_id, record
+
+
+def verify_for_mcp(authorization: str) -> dict[str, Any]:
+    """The record of a token that was allowed for MCP, by the token alone; for /mcp only."""
+    token_id, record = _known(authorization)
+    if record.get("mcp") is not True:
+        raise PermissionError("This API token was not allowed for MCP. Create one that is, on the API tokens page.")
+    _mark_used(token_id)
+    return {"id": token_id, **record}
+
+
 def verify(
     authorization: str,
     timestamp: str,
@@ -152,14 +180,7 @@ def verify(
 ) -> dict[str, Any]:
     """The token's record when the request is authentic; raises PermissionError with the reason otherwise.
     `acting_for` (already checked against ACTING_FOR_RE) is part of what was signed when it is not None."""
-    match = TOKEN_RE.match(authorization.removeprefix("Bearer ").strip())
-    if not match:
-        raise PermissionError("Send the API token as: Authorization: Bearer sudoo_...")
-    token_id, secret = match.groups()
-    with _LOCK:
-        record = storage().get(TOKENS, token_id)
-    if record is None or not hmac.compare_digest(record["hash"], _digest(secret)):
-        raise PermissionError("Unknown or revoked API token.")
+    token_id, record = _known(authorization)
     if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > settings.api_clock_skew_seconds:
         raise PermissionError(
             f"X-Sudoo-Timestamp is missing, or more than {settings.api_clock_skew_seconds} seconds away from the "

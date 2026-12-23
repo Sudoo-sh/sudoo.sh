@@ -38,8 +38,10 @@ import type { CatalogPlugin, CheckoutSession, InstalledPlugin, Job, PricePlan, R
 import { JobLine, Monogram } from "@/components/InstanceCard";
 import { JobDrawer } from "@/components/JobDrawer";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
+import { PluginSettings } from "@/components/PluginSettings";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
+import { EffectsTab } from "./Effects";
 import {
   ActionsHead,
   Button,
@@ -57,8 +59,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
-import { useT, words } from "@/i18n";
+import { getLocale, useT, words } from "@/i18n";
 import common from "@/i18n/common";
+import settingsWords from "@/i18n/plugin-settings";
 import dict from "@/i18n/plugins";
 import { ago, day, money, number } from "@/lib/format";
 import { waitForBackend } from "@/lib/restart";
@@ -153,18 +156,28 @@ interface Work {
   jobId: string;
   name: string;
   verb: Verb;
+  /** a visual effect: data only, so the panel does not restart for it */
+  still: boolean;
 }
+type Started = (job: Job, name: string, verb?: Verb, type?: string | null) => void;
 
 function useInstaller() {
   const client = useQueryClient();
   const toast = useToast();
   const [work, setWork] = useState<Work | null>(null);
   const t = useT(dict).work;
-  const start = (job: Job, name: string, verb: Verb = "installed") => setWork({ jobId: job.id, name, verb });
+  const start: Started = (job, name, verb = "installed", type) =>
+    setWork({ jobId: job.id, name, verb, still: type === "effect" });
   const finish = async (job: Job) => {
     if (!work) return;
     if (job.status === "failed") {
       toast("error", t.notDone[work.verb](work.name), job.error ?? t.openDetails);
+      return;
+    }
+    if (work.still) {
+      await client.invalidateQueries();
+      setWork(null);
+      toast("success", t.done[work.verb](work.name));
       return;
     }
     toast("info", t.restarting, t.restartingText);
@@ -205,7 +218,7 @@ function WorkCard({ work, onFinished, onClear }: { work: Work; onFinished: (job:
         )}
       </div>
       {job ? (
-        job.status === "success" ? (
+        job.status === "success" && !work.still ? (
           <div className="row small muted">
             <MarkSpinner /> {t.loading}
           </div>
@@ -228,7 +241,18 @@ const ACTION_TONE: Partial<Record<CatalogPlugin["action"], "positive" | "accent"
   installed: "positive",
   renew: "caution",
   incompatible: "caution",
+  coming_soon: "accent",
 };
+
+/** An announced plugin in the reader's language: the marketplace gives those an Arabic name and text. */
+function announcedText(plugin: CatalogPlugin): CatalogPlugin {
+  if (plugin.action !== "coming_soon" || getLocale() !== "ar") return plugin;
+  return {
+    ...plugin,
+    name: plugin.name_ar || plugin.name,
+    description: plugin.description_ar || plugin.description,
+  };
+}
 
 /** A plugin card that leans a little towards the pointer while the catalogue is browsed (useTilt). */
 function TiltCard(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">) {
@@ -259,11 +283,15 @@ function PluginCard({ plugin, onOpen, first }: { plugin: CatalogPlugin; onOpen: 
       </div>
       <p className="pc-text">{plugin.description}</p>
       <div className="pc-foot">
-        <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
-        <span className="row xsmall faint">
-          <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
-        </span>
-        <span className="xsmall faint">{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+        {plugin.action !== "coming_soon" && (
+          <>
+            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
+            <span className="row xsmall faint">
+              <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
+            </span>
+            <span className="xsmall faint">{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+          </>
+        )}
         <span className="spacer" />
         {label ? <Tag tone={tone}>{label}</Tag> : <Countries plugin={plugin} />}
       </div>
@@ -282,7 +310,7 @@ function PluginSheet({
   installed?: InstalledPlugin;
   busy: boolean;
   onClose: () => void;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
+  onStarted: Started;
 }) {
   const { data: detail } = useCatalogPlugin(plugin.id);
   const all = useT(dict);
@@ -305,7 +333,7 @@ function PluginSheet({
 
   const install = async (verb: Verb = "installed") => {
     const job = await api.post<Job>("/plugins", { id: plugin.id });
-    onStarted(job, plugin.name, verb);
+    onStarted(job, plugin.name, verb, plugin.type);
     onClose();
   };
 
@@ -408,7 +436,7 @@ function PluginSheet({
   };
 
   const button = () => {
-    if (!manage) return null;
+    if (!manage || action === "coming_soon") return null;
     if (action === "installed")
       return <Tag tone="positive">{t.installedVersion(installed?.version ?? plugin.installed_version ?? "")}</Tag>;
     if (action === "incompatible") return <Button disabled>{t.needsNewer}</Button>;
@@ -474,10 +502,15 @@ function PluginSheet({
               <span dir="ltr">Sudoo.sh {version.min_sudoo_version}+</span>
             </Tag>
           )}
-          <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf({ ...plugin, plans })}</Tag>
+          {action === "coming_soon" ? (
+            <Tag tone="accent">{all.actionTags.coming_soon}</Tag>
+          ) : (
+            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf({ ...plugin, plans })}</Tag>
+          )}
           <Countries plugin={plugin} />
         </div>
-        {(detail?.permissions?.length ?? 0) > 0 && (
+        {action === "coming_soon" && <Callout tone="info">{t.comingSoon}</Callout>}
+        {action !== "coming_soon" && (detail?.permissions?.length ?? 0) > 0 && (
           <Field label={t.asksTo}>
             <div className="row-wrap">
               {detail!.permissions.map((p) => (
@@ -586,8 +619,12 @@ function PluginSheet({
             )}
           </>
         )}
-        {!manage && <p className="small muted">{t.superAdminOnly}</p>}
-        <p className="xsmall faint">{t.signed}</p>
+        {action !== "coming_soon" && (
+          <>
+            {!manage && <p className="small muted">{t.superAdminOnly}</p>}
+            <p className="xsmall faint">{t.signed}</p>
+          </>
+        )}
       </div>
     </Modal>
   );
@@ -620,7 +657,7 @@ export function Catalogue({
 }: {
   installed: InstalledPlugin[];
   busy: boolean;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
+  onStarted: Started;
 }) {
   const { data: status } = useMarketplace();
   const all = useT(dict);
@@ -751,7 +788,7 @@ export function Catalogue({
         </div>
       ) : (
         <div className="plugin-grid rise">
-          {plugins.map((plugin, index) => (
+          {plugins.map(announcedText).map((plugin, index) => (
             <PluginCard key={plugin.id} plugin={plugin} onOpen={() => setOpen(plugin)} first={index === 0} />
           ))}
         </div>
@@ -791,15 +828,7 @@ const PHASE: Record<string, "positive" | "caution" | "negative"> = {
   unlicensed: "negative",
 };
 
-function Installed({
-  plugins,
-  busy,
-  onStarted,
-}: {
-  plugins: InstalledPlugin[];
-  busy: boolean;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
-}) {
+function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; busy: boolean; onStarted: Started }) {
   const can = useCan();
   const t = useT(dict).installed;
   const c = useT(common).common;
@@ -808,12 +837,15 @@ function Installed({
   const [removing, setRemoving] = useState<InstalledPlugin | null>(null);
   const [confirm, setConfirm] = useState("");
   const manage = can("settings.manage");
+  const navigate = useNavigate();
+  const openSettings = useT(settingsWords).open;
 
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
     try {
       await api.post(`/plugins/${plugin.id}/${on ? "enable" : "disable"}`);
-      toast("info", t.switched(plugin.name, on), t.restartsToApply);
-      await waitForBackend();
+      const restarts = plugin.type !== "effect";
+      toast("info", t.switched(plugin.name, on), restarts ? t.restartsToApply : undefined);
+      if (restarts) await waitForBackend();
       await client.invalidateQueries();
     } catch (error) {
       toast("error", t.notChanged, errorText(error));
@@ -821,7 +853,7 @@ function Installed({
   };
   const update = async (plugin: InstalledPlugin) => {
     try {
-      onStarted(await api.post<Job>(`/plugins/${plugin.id}/update`), plugin.name, "updated");
+      onStarted(await api.post<Job>(`/plugins/${plugin.id}/update`), plugin.name, "updated", plugin.type);
     } catch (error) {
       toast("error", t.notUpdated, errorText(error));
     }
@@ -829,7 +861,12 @@ function Installed({
   const uninstall = async () => {
     if (!removing) return;
     try {
-      onStarted(await api.del<Job>(`/plugins/${removing.id}`, { confirm }), removing.name, "uninstalled");
+      onStarted(
+        await api.del<Job>(`/plugins/${removing.id}`, { confirm }),
+        removing.name,
+        "uninstalled",
+        removing.type,
+      );
       setRemoving(null);
       setConfirm("");
     } catch (error) {
@@ -923,6 +960,14 @@ function Installed({
                     >
                       {(close) => (
                         <>
+                          <MenuItem
+                            onSelect={() => {
+                              close();
+                              navigate(`/plugins/installed/${p.id}`, { viewTransition: true });
+                            }}
+                          >
+                            {openSettings}
+                          </MenuItem>
                           {p.enabled ? (
                             <MenuItem
                               onSelect={() => {
@@ -1168,10 +1213,11 @@ function Purchases() {
 
 // ---------------------------------------------------------------- the page
 
-const TABS = ["", "installed", "purchases"];
+const TABS = ["", "effects", "installed", "purchases"];
 
 export function PluginsPage() {
-  const { tab = "" } = useParams();
+  const { tab = "", plugin } = useParams();
+  const can = useCan();
   const navigate = useNavigate();
   const { data: status } = useMarketplace();
   const { data: installed, isPending } = usePlugins();
@@ -1179,8 +1225,8 @@ export function PluginsPage() {
   const t = useT(dict).page;
   const problem = marketplaceProblem(status);
   const updates = installed?.filter((p) => p.update_available).length ?? 0;
-  const started = (job: Job, name: string, verb?: Verb) => {
-    installer.start(job, name, verb);
+  const started: Started = (job, name, verb, type) => {
+    installer.start(job, name, verb, type);
     if (tab !== "installed") navigate("/plugins/installed", { viewTransition: true });
   };
   return (
@@ -1207,13 +1253,17 @@ export function PluginsPage() {
           </NavLink>
         ))}
       </nav>
-      <div className="rise tab-panel" key={tab}>
-        {tab === "installed" ? (
+      <div className="rise tab-panel" key={`${tab}/${plugin ?? ""}`}>
+        {tab === "installed" && plugin && can("settings.manage") ? (
+          <PluginSettings id={plugin} />
+        ) : tab === "installed" ? (
           isPending ? (
             <Skeleton height={160} />
           ) : (
             <Installed plugins={installed ?? []} busy={!!installer.work} onStarted={started} />
           )
+        ) : tab === "effects" ? (
+          <EffectsTab />
         ) : tab === "purchases" ? (
           <Purchases />
         ) : (

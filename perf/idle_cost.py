@@ -127,7 +127,14 @@ def measure(root: Path) -> dict[str, object]:
 
     git_cpu, git_starts = cost(checks)
     mail_cpu, _ = cost(mail_check)
-    compare_cpu, compare_starts = cost(integrity._inspect_all)
+    if (Path(sys.path[0]) / "sudoo" / "instances" / "containers.py").exists():
+        from sudoo.instances import containers
+
+        containers.WATCH.running = True  # its stream is connected, and the containers were listed a moment ago
+        containers._list()
+        compare_cpu, compare_starts = cost(lambda: integrity._inspect_all(full=False))
+    else:
+        compare_cpu, compare_starts = cost(integrity._inspect_all)
     return {
         "ssh connections per minute": git_starts["ssh"] / POLL_MINUTES,
         "new commits and branches, processor seconds per minute": round(git_cpu / POLL_MINUTES, 2),

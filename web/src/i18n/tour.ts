@@ -179,8 +179,8 @@ const en = {
       body: "The App lets the panel read your private repositories. Public repositories need nothing.",
     },
     "github-keys": {
-      title: "Deploy keys",
-      body: "One key per repository, for servers that do not use the App.",
+      title: "Repositories",
+      body: "Connect a repository here, and see whether its new pushes arrive.",
     },
     "maintenance-card": {
       title: "A planned change",
@@ -429,8 +429,8 @@ const ar: typeof en = {
       body: "يتيح التطبيق للوحة قراءة مستودعاتك الخاصة. المستودعات العامة لا تحتاج إلى شيء.",
     },
     "github-keys": {
-      title: "مفاتيح النشر",
-      body: "مفتاح لكل مستودع، للخوادم التي لا تستخدم التطبيق.",
+      title: "المستودعات",
+      body: "اربط مستودعًا من هنا، واعرف هل تصل دفعاته الجديدة.",
     },
     "maintenance-card": {
       title: "تغيير مخطّط",

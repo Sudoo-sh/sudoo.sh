@@ -548,7 +548,7 @@ def test_installations_recorded_by_two_processes_at_once_are_all_kept() -> None:
     from sudoo.repos import github_app
 
     before = github_app._file().read_bytes() if github_app._file().exists() else None
-    github_app._write({"id": 1, "installations": {}})
+    github_app._write({"id": 1, "owner": {"login": "acme"}, "installations": {}})
     code = """
 import json, os, sys, time
 from sudoo.repos import github_app
@@ -565,7 +565,7 @@ number = os.getpid()
 github_app._read()  # the first use opens what it needs: done before the start
 print("ready", flush=True)
 sys.stdin.readline()
-github_app.record_installation({"id": number, "account": {"login": "acme%d" % number}})
+github_app.record_installation({"id": number, "account": {"login": "acme"}})
 print(json.dumps(number), flush=True)
 """
     try:

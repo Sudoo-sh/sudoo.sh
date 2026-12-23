@@ -91,6 +91,15 @@ reset with **Use .env**.
 | `UI_CUSTOMISATION_IMPORT_CONFIRM` | bool | `true` | **live** | Importing a layout from a file asks "Confirm it's you" first. Off: the right alone is enough. Changing it asks to confirm it's you. |
 | `PANEL_TEXT_SELECTION` | bool | `false` | **live** | Let people select and copy the text of the web app. Off: page text cannot be selected, except code, addresses, tokens and other text in form fields, logs, and tables of identifiers (instance names, branches, commits, digests). It is a display setting of the web app: screen readers, keyboard use and the browser's own reader are not affected, and the data is not hidden from anyone who can read the page. |
 | `PANEL_EFFECTS` | bool | `true` | **live** | The extra interface effects of the web app: a plugin card tilting towards the pointer, figures rolling to their new value, button labels changing state (**Restart**, **Restarting…**, **Restarted**), menus growing out of their button, stacked toasts, a burst on a project's star, avatars spreading apart, checks drawing in. Off: the panel keeps only its plain motion (presses, menus, dialogs, toasts, page changes). People whose device asks for reduced motion never get these effects. |
+| `VISUAL_EFFECTS` | bool | `true` | **live** | Allow visual effects on this panel: seasonal decoration such as falling snow or leaves, drawn over the empty parts of the pages ([PLUGINS](PLUGINS.md#10-visual-effects)). Nothing shows until a super admin installs an effect (**Plugins**, **Visual effects**) and turns it on; each person can pause it or turn it off for themselves. Off: no effect shows for anyone and none is loaded. |
+| `VISUAL_EFFECTS_DEFAULT` | bool | `true` | **live** | People who have not chosen in **My account** see the effect that is turned on. Off: only those who turn effects on for themselves see it. |
+| `VISUAL_EFFECTS_STRENGTH` | int | `100` | **live** | How strong an effect is, in percent of what its author made, until a super admin sets that effect's own strength under its **Options**. 10 to 150. |
+| `VISUAL_EFFECTS_MAX_PARTICLES` | int | `220` | **live** | Most particles an effect draws at once in one browser window, however large the window. 10 to 600. |
+| `VISUAL_EFFECTS_FRAME_MS` | int | `4` | **live** | Longest time an effect may take to draw one frame, in milliseconds. A browser that keeps needing longer draws fewer particles, then stops the movement. 1 to 12. |
+| `VISUAL_EFFECTS_MAX_DENSITY` | int | `160` | **live** | Most particles per million pixels an effect may ask for. An effect that asks for more is refused, also one installed before the limit was lowered. 10 to 400. |
+| `VISUAL_EFFECTS_MAX_IMAGES` | int | `4` | **live** | Most pictures an effect may use. 0: only effects without pictures. 0 to 16. |
+| `VISUAL_EFFECTS_MAX_IMAGE_KB` | int | `64` | **live** | Largest picture an effect may use, in KB (still PNG only). 4 to 512. |
+| `VISUAL_EFFECTS_MAX_IMAGE_PX` | int | `256` | **live** | Widest and tallest a picture of an effect may be, in pixels. 16 to 1024. |
 | `OVERVIEW_RECENT_ACTIVITY` | bool | `false` | **live** | Show the last audit events on the Overview (`GET /api/v1/overview/activity`, for those who may see the audit log). Off: the Overview shows none and that endpoint answers `enabled: false` with no entries. The Audit log page and `GET /api/v1/audit` are not affected. |
 | `ACCOUNT_PICTURES` | bool | `true` | **live** | Profile pictures for people: each person may set one (PNG, JPEG, WebP or SVG) and the panel shows it wherever their initials were. Off: the panel shows and sends none and accepts none (`picture_url` is null everywhere); the stored pictures stay. |
 | `ACCOUNT_PICTURE_MAX_KB` | int | `512` | **live** | The largest profile picture, in kilobytes as uploaded. 16 to 2048. |
@@ -343,6 +352,8 @@ reached.
 | `PUSH_MESSAGES_PER_MINUTE` | int | `120` | **live** | Instant updates: messages a minute accepted from one sender for one repository (0: no limit). |
 | `PUSH_LOOK_AGAIN_SECONDS` | int | `60` | **live** | Instant updates: a signed push refused only by PUSH_MESSAGES_PER_MINUTE makes the panel read its repository once, this many seconds later, so the last push of a burst is not missed. 10 to 3600. |
 | `PUSH_LOOK_AGAIN_CEILING` | int | `10` | **live** | Instant updates: over the limit, messages are still examined for a signed push up to this many times PUSH_MESSAGES_PER_MINUTE a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check. 1 to 20. |
+| `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
+| `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
 
 ---
 
@@ -598,6 +609,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |
 | `DELETE_AFTER_DAYS` | int | `30` | **live** | Default lifetime of a new instance, in days; 0: keep. The end date counts from creation, and each person can choose another lifetime when creating. |
 | `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept in memory; instance figures are also kept on disk (the next four settings). |
+| `CONTAINER_LIST_SECONDS` | int | `60` | **live** | How often every container on the server is listed, in seconds, to find ones the panel does not know. The instances' own are read at every measurement (`METRICS_INTERVAL_SECONDS`) in any case, and new ones are noticed at once; 0: list at every measurement, which costs far more processor time. 0 to 3600. |
 | `METRICS_HISTORY_DAYS` | int | `7` | **live** | Days of instance figures kept on disk for the chart's longer ranges (1 to 90). They are in their own file, `<ODOO_ROOT>/manager/metrics.db`, apart from the panel's data; deleting it loses only older chart figures. A chart range longer than this is shown as unavailable. |
 | `METRICS_RAW_HOURS` | int | `2` | **live** | Hours every measurement is kept on disk (1 to 24). |
 | `METRICS_FIVE_MINUTE_HOURS` | int | `48` | **live** | Hours 5-minute points (the average of each 5 minutes) are kept on disk (1 to 2160). Older figures are kept as hourly points, up to `METRICS_HISTORY_DAYS`. A chart range uses the finest points kept for all of it: with the defaults, 1 hour every measurement, 6 hours to 2 days 5-minute points, 7 and 30 days hourly points. |
@@ -1310,6 +1322,27 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | `PUBLIC_IPV4` | text | empty | **live** | The server's public IPv4 address, sent with the heartbeat so Sudoo.sh can point managed subdomains at it. Empty: the address the server sends from, when it is a public one (behind NAT, set it). On another server of a panel with several servers, set in that server's own `.env`: its agent reports it to the main panel, which asks Sudoo.sh to point the names of that server's instances there (the main panel's value is never passed to agents). |
 | `PUBLIC_IPV6` | text | empty | **live** | The same for IPv6. |
 | `HUB_PUBLIC_KEYS` | text | empty | `.env` only | The hub's root public keys (Ed25519, base64url, comma-separated). Every answer, lease, command and package must be signed by one of them, or by a newer key one of them endorsed. Empty: the keys this release ships for `hub.sudoo.sh`; for another hub (while testing), the keys it lists the first time the panel reaches it. |
+| `MCP_ENABLED` | bool | `false` | **live** | Answer assistant programs at `/mcp`, through an installed MCP plugin, with an API token that was allowed for MCP. `false`: `/mcp` does not exist. See [MCP](PLUGINS.md#mcp). |
+| `MCP_REQUESTS_PER_MINUTE` | int | `60` | **live** | MCP requests one API token may send per minute (1 to 10000). More are refused with 429. |
+| `MCP_STREAM_SECONDS` | int | `60` | **live** | How long one streamed MCP answer may stay open, in seconds (1 to 600). |
+| `MCP_MAX_STREAMS` | int | `4` | **live** | Streamed MCP answers open at once, in each of the panel's processes (1 to 64). |
+| `ASK_AI_ENABLED` | bool | `false` | **live** | Offer 'Ask AI' where a build, check or instance failed, through an installed plugin that is set up and on for the project. Turning it on sends the failure's text, log excerpts and code excerpts to the plugin's provider. |
+| `ASK_AI_WHO` | choice | `developers` | **live** | Who may ask, by their level in the project: "developers" (who may update an instance), "maintainers" or "admins", and those above. They must also be allowed to read the branch's logs. |
+| `ASK_AI_QUESTIONS_PER_MONTH` | int | `200` | **live** | Questions one plugin may answer in a calendar month (UTC). 0: none. |
+| `ASK_AI_TOKENS_PER_MONTH` | int | `1000000` | **live** | The monthly budget: tokens (input and output) one plugin may use in a calendar month (UTC). 0: none. |
+| `ASK_AI_TOKENS_PER_QUESTION` | int | `60000` | **live** | Tokens (input and output) one question may use. |
+| `ASK_AI_SECONDS` | int | `180` | **live** | How long one question may take, in seconds. |
+| `ASK_AI_REQUESTS` | int | `15` | **live** | Requests to the provider one question may make. |
+| `ASK_AI_FILE_CALLS` | int | `60` | **live** | Times one question may list, read or search the branch's files. |
+| `ASK_AI_PER_PERSON_HOUR` | int | `10` | **live** | Questions one person may ask per hour. |
+| `ASK_AI_RUNNING` | int | `2` | **live** | Questions answered at once on the whole panel. |
+| `ASK_AI_LOG_LINES` | int | `150` | **live** | The most log lines the plugin is told about a failure, secrets hidden. |
+| `ASK_AI_KEEP_DAYS` | int | `30` | **live** | Days a question and its answer are kept. |
+| `PLUGIN_HTTP_TIMEOUT_SECONDS` | int | `90` | **live** | How long one outbound request of a plugin may take, in seconds. |
+| `PLUGIN_HTTP_REQUEST_KB` | int | `512` | **live** | The largest outbound request of a plugin, in KB. |
+| `PLUGIN_HTTP_ANSWER_KB` | int | `256` | **live** | The largest answer to a plugin's outbound request, in KB. |
+| `PLUGIN_LOG_LINES` | int | `500` | **live** | The most log lines a plugin gets with one call (1 to 5000). |
+| `PLUGIN_WAIT_SECONDS` | int | `25` | **live** | The longest a plugin's call may wait for a job to finish, in seconds (1 to 120). |
 
 ---
 

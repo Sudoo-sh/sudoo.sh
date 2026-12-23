@@ -594,10 +594,9 @@ def _memory(text: str | None) -> int:
 
 def _expected_mounts(name: str, service: dict[str, Any]) -> set[tuple[str, str, str, bool]]:
     found = set()
-    for volume in service.get("volumes", []):
-        source, destination, *mode = volume.split(":")
+    for source, destination, read_only in compose.mounts(service):
         if source.startswith("/"):
-            found.add(("bind", source, destination, not mode))
+            found.add(("bind", source, destination, not read_only))
         else:
             found.add(("volume", f"{store.project(name)}_{source}", destination, True))
     return found
@@ -633,6 +632,10 @@ def compare(name: str, service: str, spec: dict[str, Any], kept: dict[str, Any],
     differs("restart policy", (host.get("RestartPolicy") or {}).get("Name"), want["restart"])
     if "command" in want:
         differs("command", config.get("Cmd"), want["command"])
+    if "entrypoint" in want:
+        differs("entry point", config.get("Entrypoint"), want["entrypoint"])
+    if "healthcheck" in want:
+        differs("health check", (config.get("Healthcheck") or {}).get("Test"), want["healthcheck"]["test"])
     differs("init process", bool(host.get("Init")), True)
     differs("devices", host.get("Devices") or [], [])
     for mode in ("PidMode", "UsernsMode", "UTSMode"):
@@ -696,29 +699,12 @@ def _connector_findings(c: dict[str, Any]) -> list[str]:
     return problems
 
 
-LISTING = "{{.ID}}\t{{.Names}}\t{{.Labels}}"
+def _inspect_all(full: bool = True) -> dict[str, dict[str, Any]]:
+    """The containers the checks look at, by name: those of the instances' Compose projects, those labelled as
+    Sudoo's, and the connectors (containers.py). `full`: list them first, to be certain of unknown ones."""
+    from sudoo.instances import containers  # late: it asks this module for the connectors' names
 
-
-def _inspect_all() -> dict[str, dict[str, Any]]:
-    """docker inspect of every container the checks look at, by name: those of the instances' Compose projects,
-    those labelled as Sudoo's, and the connectors."""
-    ids: set[str] = set()
-    ours = {compose.LABEL_MANAGED, compose.LABEL_INSTANCE, "com.docker.compose.project"}
-    prefix = getattr(settings, "connector_prefix", "")
-    # one listing, chosen from here: a `--filter` for each label and for the name would be four
-    for line in capture(["docker", "ps", "-a", "--format", LISTING]).splitlines():
-        found_id, _, rest = line.partition("\t")
-        names, _, labels = rest.partition("\t")
-        labelled = not ours.isdisjoint(label.partition("=")[0] for label in labels.split(","))
-        if labelled or (prefix and any(name.startswith(prefix) for name in names.split(","))):
-            ids.add(found_id)
-    if not ids:
-        return {}
-    found = capture(["docker", "inspect", *sorted(ids)], timeout=60)
-    try:
-        return {c["Name"].lstrip("/"): c for c in json.loads(found)} if found else {}
-    except (ValueError, KeyError, TypeError):
-        return {}
+    return containers.look(full)
 
 
 def _recorded_services(kept: dict[str, Any] | None) -> list[str]:
@@ -789,7 +775,7 @@ def check_all(force: bool = False) -> None:
     if not force and time.time() - _last_check < settings.integrity_check_interval_seconds:
         return
     _last_check = time.time()
-    containers = _inspect_all()
+    containers = _inspect_all(full=False)  # an unknown one is there too: told by the stream, or listed
     for name in store.names():
         if jobs.busy(name):
             _SEEN.pop(name, None)
@@ -907,14 +893,17 @@ def _notify(name: str, items: list[str]) -> None:
 
 
 def _strangers(name: str, containers: dict[str, dict[str, Any]], connector: str | None) -> list[str]:
-    """Running containers that carry the instance's label or Compose project but are neither its recorded services nor its
-    connector (a stopped one can do nothing; the panel stops them and keeps them for whoever looks into it)."""
-    own = {store.container(name, service) for service in _recorded_services(record(name))}
+    """Running containers that carry the instance's label or Compose project but are neither its services nor its
+    connector (a stopped one can do nothing; the panel stops them and keeps them for whoever looks into it). Without a
+    record the services are the framework's; without either, nobody can tell, and none is a stranger."""
+    kept, framework = record(name), _framework(name)
+    if kept is None and framework is None:
+        return []
+    services = _recorded_services(kept) if kept is not None or framework is None else framework.manifest.services
+    own = {store.container(name, service) for service in services}
     own |= {connector} if connector else set()
-    if STATE.get(name).get("deploy"):  # a seamless update's candidate (instances/seamless.py) is the panel's own
-        framework = _framework(name)
-        if framework:
-            own.add(f"{store.candidate_project(name)}-{framework.manifest.services[0]}-1")
+    if framework and STATE.get(name).get("deploy"):  # a seamless update's candidate (instances/seamless.py) is ours
+        own.add(f"{store.candidate_project(name)}-{framework.manifest.services[0]}-1")
     found = []
     for container, c in sorted(containers.items()):
         labels = (c.get("Config") or {}).get("Labels") or {}

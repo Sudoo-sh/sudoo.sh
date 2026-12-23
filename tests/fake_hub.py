@@ -128,6 +128,7 @@ class Listing:
     )
     icon: bytes | None = None
     countries: list[str] = field(default_factory=list)
+    announced: bool = False  # coming soon: no version and no price
 
     @property
     def latest(self) -> str:
@@ -640,13 +641,18 @@ class FakeHub:
             def _plugin_out(self, listing: Listing) -> dict[str, Any]:
                 icon = f"{hub.url}/api/v1/catalog/{listing.id}/icon?v={hashlib.sha256(listing.icon).hexdigest()[:12]}" if listing.icon else None  # fmt: skip
                 return {"id": listing.id, "name": listing.name, "description": "A plugin for tests.",
-                        "type": listing.type, "tier": listing.tier, "tags": [], "icon_url": icon,
+                        "type": listing.type, "tier": None if listing.announced else listing.tier,
+                        "availability": "coming_soon" if listing.announced else "available", "tags": [], "icon_url": icon,
                         "price_cents": listing.plans[0]["price_cents"] if listing.plans else None, "currency": "usd",
                         "publisher": listing.publisher, "requires": [], "avg_rating": 4.5, "rating_count": 2,
                         "install_count": 3, "countries": listing.countries, "languages": [], "odoo_versions": [],
                         "local": ("SA" in listing.countries) if listing.countries else None}  # fmt: skip
 
             def _panel_item(self, listing: Listing) -> dict[str, Any]:
+                if listing.announced:
+                    return {**self._plugin_out(listing), "plans": [], "latest_version": None,
+                            "compatible_version": None, "installed_version": None, "license": None,
+                            "action": "coming_soon"}  # fmt: skip
                 latest = {"version": listing.latest, "min_sudoo_version": "0.1.0", "max_sudoo_version": None,
                           "package_sha256": hashlib.sha256(listing.versions[listing.latest]).hexdigest(),
                           "package_size": len(listing.versions[listing.latest]), "published_at": None}  # fmt: skip
@@ -678,8 +684,11 @@ class FakeHub:
                     return self._send(200, raw=listing.icon, headers={"Content-Type": "image/png"})
                 if parts[:3] == ["api", "v1", "catalog"] and len(parts) == 4:  # the public page of one plugin
                     listing = hub.listings.get(parts[3])
-                    if listing is None:
+                    if listing is None or (listing.announced and query.get("announced") != ["true"]):
                         return self._problem(404, "No such plugin.")
+                    if listing.announced:
+                        return self._send(200, {"data": {**self._plugin_out(listing), "plans": [], "permissions": [],
+                                                         "latest_version": None}})  # fmt: skip
                     detail = {**self._plugin_out(listing), "plans": listing.plans, "permissions": ["network.outbound"],
                               "screenshots": [], "developer": {}, "latest_version": {"version": listing.latest}}  # fmt: skip
                     return self._send(200, {"data": detail})
@@ -710,7 +719,8 @@ class FakeHub:
                 if path == "/api/v1/installations/premium" or path.startswith("/api/v1/installations/premium/"):
                     return self._premium(installation, parts, query)
                 if path == "/api/v1/installations/catalog":
-                    items = [self._panel_item(listing) for listing in hub.listings.values()]
+                    items = [self._panel_item(listing) for listing in hub.listings.values()
+                             if not listing.announced or query.get("announced") == ["true"]]  # fmt: skip
                     if "q" in query:
                         items = [i for i in items if query["q"][0].lower() in i["name"].lower()]
                     if query.get("installed") == ["true"]:

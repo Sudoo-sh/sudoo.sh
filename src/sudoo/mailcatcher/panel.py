@@ -148,6 +148,11 @@ def _inspect(container: str) -> dict[str, Any] | None:
     return info if isinstance(info, dict) else None
 
 
+def _is_catcher(found: dict[str, Any] | None, project: str) -> bool:
+    labels = ((found or {}).get("Config") or {}).get("Labels") or {}
+    return (labels.get("com.docker.compose.project"), labels.get("com.docker.compose.service")) == (project, "mail")
+
+
 def container() -> str:
     """This panel's catcher container: MAIL_CONTAINER when set; sudoo-mail for a panel of the default Compose project
     (compose.yaml names it so); else the container of the "mail" service of this panel's Compose project
@@ -160,6 +165,9 @@ def container() -> str:
     if _container["name"] and time.monotonic() - _container["at"] < CONTAINER_SECONDS:
         return str(_container["name"])
     project = str(settings.compose_project_name)
+    if _container["name"] and _is_catcher(_inspect(str(_container["name"])), project):
+        _container["at"] = time.monotonic()
+        return str(_container["name"])  # still there: no need to look through every container
     found = capture(["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={project}", "--filter",
                      "label=com.docker.compose.service=mail", "--format", "{{.Names}}"], timeout=10).split()  # fmt: skip
     if found:

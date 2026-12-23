@@ -24,8 +24,13 @@ refused, and the message says so. A
 repository that another project has is refused, and the message names that project. A Workspace's project is never
 converted.
 
-## If a repository is read with a deploy key
-The GitHub App does not hear about its pushes. Open **Code access**, and under **Instant updates** click **Set up** next to the repository. Enter the address and the secret on the GitHub page that the button opens (content type `application/json`), and click **Add webhook**. The line then says **Connected**, and **Working** after the first push. The secret is shown only once.
+## Connect one repository
+On **Code access** click **Connect a repository** and paste its address. The same dialog opens with **Connect it** wherever
+the panel says that it cannot read a repository.
+- **Connect with GitHub:** choose the repository on GitHub and confirm. You come back to **Everything is ready**.
+- **Use a deploy key:** when you manage the repository but not its account on GitHub. Step 1: **Copy the key and open GitHub**, paste it, leave **Allow write access** off and click **Add key**. Step 2: copy the address and the secret into the page that opens, choose `application/json` and click **Add webhook**. The panel notices each step by itself. **Do this later** skips step 2.
+
+If you close the page, click **Finish setup** on the repository's line. **Send these steps to a colleague** copies them for someone who has the rights; the secret is not in them.
 
 ## Screenshots
 From the demo with invented sample data. Nothing shown is a real account.
@@ -45,5 +50,5 @@ Code access lists the account under **Installed on**. The new project appears on
 - **Create a new repository is refused:** the app lacks the **Administration: write** permission. The page says what to do on GitHub (an owner of the organisation accepts the change), then click **Check again**.
 - **A personal account cannot get repositories created by an app.** Create an empty repository on GitHub and link it.
 - **The installation does not show:** if you installed on GitHub directly or GitHub did not bring you back, it appears within a minute when you open Code access. **Refresh** reads it at once.
-- **Repositories of another account than the app's owner** need deploy keys instead (see the Administrator guide, "Which account should own the app").
+- **Repositories of another account than the app's owner** need a deploy key instead (see the Administrator guide, "Which account should own the app").
 - You cannot create projects with a role below maintainer.

@@ -309,6 +309,12 @@ export function listServers() {
   };
 }
 
+/** The active servers an instance may move to (GET /move-targets): their name and state only. */
+export const moveTargets = () =>
+  listServers()
+    .data.filter((server) => server.status === "active")
+    .map(({ id, name, status, online }) => ({ id, name, status, online, full: roomOf(String(id)).full }));
+
 export function getServer(id: string) {
   if (id !== MAIN && !servers.has(id)) throw new Problem(404, "This server does not exist.");
   return serverResource(id, true);

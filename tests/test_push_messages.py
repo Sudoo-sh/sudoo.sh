@@ -103,7 +103,7 @@ def shown(admin: Client, repo: str = SHOP) -> dict[str, Any]:
 def test_each_repository_gets_its_own_secret_shown_once_and_kept_encrypted(admin: Client) -> None:
     shop, other = set_up(admin, "https://github.com/Acme/Push-Shop"), set_up(admin, OTHER)
     assert shop.made["name"] == "Acme/Push-Shop" and shop.made["state"] == "waiting"
-    assert shop.made["new_page_url"] == f"https://github.com/{SHOP}/settings/hooks/new"
+    assert shop.made["new_page_url"] == "https://github.com/Acme/Push-Shop/settings/hooks/new"
     assert len(shop.made["secret"]) == 64 and shop.made["secret"] != other.made["secret"]
     assert shop.made["address"] != other.made["address"]
     listing = admin[0].get("/api/v1/push-messages").get_data(as_text=True)

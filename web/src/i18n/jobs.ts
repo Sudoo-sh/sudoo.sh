@@ -141,6 +141,10 @@ const AR_EXACT: Record<string, string> = {
   "Update the public address": "تحديث العنوان العام",
   "Backing up production before the switch": "نسخ الإنتاج احتياطيًا قبل التحويل",
   "Putting production in maintenance": "وضع الإنتاج في الصيانة",
+  "Backing up the data before the update": "نسخ البيانات احتياطيًا قبل التحديث",
+  "Building the newest code": "بناء أحدث شيفرة",
+  "Migrating the data to the instance's code": "ترحيل البيانات إلى شيفرة البيئة",
+  "Migrating the data to the new code": "ترحيل البيانات إلى الشيفرة الجديدة",
   "Starting Odoo on the new code": "تشغيل Odoo على الشيفرة الجديدة",
   "Telling Odoo its new address": "إبلاغ Odoo بعنوانه الجديد",
   "Scheduled refresh from production": "تحديث مجدول من الإنتاج",
@@ -339,6 +343,9 @@ const AR_PATTERNS: Pattern[] = [
   [/^Check of the off-site copy (.+)$/, (id) => `فحص النسخة خارج الخادم ${ltr(id!)}`],
   [/^Copying (.+) to (.+)$/, (file, where) => `نسخ ${ltr(file!)} إلى ${ltr(where!)}`],
   [/^Downloading and checking (.+)$/, (file) => `تنزيل ${ltr(file!)} وفحصه`],
+  [/^Restoring (\S+)$/, (file) => `استعادة ${ltr(file!)}`],
+  [/^Starting (.+)$/, (name) => `تشغيل ${ltr(name!)}`],
+  [/^Waiting for (.+) to be ready$/, (name) => `انتظار جاهزية ${ltr(name!)}`],
   [/^Recreating (.+) from the panel's configuration$/, (services) => `إعادة إنشاء ${ltr(services!)} من إعدادات اللوحة`],
 ];
 

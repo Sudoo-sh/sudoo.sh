@@ -1,0 +1,199 @@
+"""Instances whose code is in an image built here (instances/built_code.py), through operations.py: the sample framework
+with commands that really run, on the engine of the tests."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests.sample_framework import SampleFramework, sample
+from tests.test_framework_lifecycle import NAME, World
+from tests.test_framework_lifecycle import world as world
+
+from sudoo import frameworks
+from sudoo.config import live, settings
+from sudoo.core.jobs import Job, JobError
+from sudoo.core.state import STATE
+from sudoo.frameworks.data import Backup, BackupFile, Restore
+from sudoo.frameworks.update import Answer, Needs, NewCode, Step
+from sudoo.instances import backups, built_code, integrity, operations, store
+
+KEY = "SAMPLE_IMAGE_REF"
+
+
+class BuiltSample(SampleFramework):
+    """Its data is the file data.txt and its secret the file key.txt; migrating adds a line to the data."""
+
+    built_image = KEY
+    new: NewCode | None = None
+    ready = True
+    fails: str = ""
+    removed: list[str]
+
+    def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+        return self.new
+
+    def migration(self) -> tuple[str, Step]:
+        return "web", Step(("sh", "-c", f"echo migrated >> data.txt; {self.fails or 'true'}"))
+
+    def backup(self, name: str, stamp: str) -> Backup:
+        files = (BackupFile("data.txt", "copy/data.txt"), BackupFile("key.txt", "copy/key.txt", secret=True))
+        return Backup("web", ("sh", "-c", "mkdir copy; cp data.txt key.txt copy"), files, ("rm", "-rf", "copy"))
+
+    def restore(self, name: str, stamp: str, secrets: Mapping[str, str]) -> Restore:
+        steps = (
+            Step(("sh", "-c", 'read password; test "$password" = root && cp back/data.txt data.txt'), secret="root"),
+            Step(("sh", "-c", "cat > key.txt"), stdin=secrets.get("key.txt", "none")),
+        )
+        return Restore("web", "back", (BackupFile("data.txt", "back/data.txt"),), steps)
+
+    def answers(self, env: Mapping[str, str]) -> bool:
+        return self.ready or env[KEY] == "built:1"
+
+    def clean_up_images(self, envs: Any) -> list[str]:
+        used = {env.get(KEY) for env in envs}
+        self.removed = [image for image in ("built:0", "built:1", "built:2") if image not in used]
+        return self.removed
+
+
+@pytest.fixture
+def built(world: World, monkeypatch: pytest.MonkeyPatch) -> Iterator[BuiltSample]:
+    framework = BuiltSample(sample().settings)
+    monkeypatch.setitem(frameworks._REGISTRY._made, "sample", framework)
+    monkeypatch.setattr(built_code, "READY_SECONDS", 0)
+
+    def use(job: Job, name: str, refs: dict[str, str]) -> None:
+        store.update_env(name, **refs)
+
+    monkeypatch.setattr(integrity, "put_back_images", use)  # Docker's part: test_integrity_frameworks.py
+    store.update_env(NAME, **{KEY: "built:1"})
+    (store.folder(NAME) / "config").mkdir()
+    (store.folder(NAME) / "config" / "root").write_text("root")
+    inside(world, "data.txt").write_text("rows\n")
+    inside(world, "key.txt").write_text("K3Y")
+    framework.new = NewCode("built:2", Needs(Answer.UNSURE, restart=True), "two", "web 1 to 2", {"SAMPLE_CODE": "2"})
+    yield framework
+    for file in (settings.manager_dir / "backup-secrets").glob("*"):
+        file.unlink()
+
+
+def inside(world: World, path: str) -> Path:
+    return world.engine.inside(NAME, "web", "/" + path)
+
+
+def env() -> tuple[str, str]:
+    found = store.read_env(NAME)
+    return found[KEY], found.get("SAMPLE_CODE", "")
+
+
+def kinds() -> list[str]:
+    return [backup["kind"] for backup in backups.of_instance(NAME)]
+
+
+def test_new_code_is_used_and_the_data_migrated_when_unsure(world: World, built: BuiltSample) -> None:
+    operations.update_code(world.job(), NAME)
+    assert env() == ("built:2", "2") and world.running()
+    assert inside(world, "data.txt").read_text() == "rows\nmigrated\n"
+    assert kinds() == ["before-update"] and built.removed == ["built:0", "built:1"]
+
+
+def test_no_migration_only_when_it_is_certain(world: World, built: BuiltSample) -> None:
+    built.new = NewCode("built:2", Needs(Answer.NO, restart=True), "two", "web 1 to 2")
+    operations.update_code(world.job(), NAME)
+    assert env()[0] == "built:2" and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_nothing_new_changes_nothing(world: World, built: BuiltSample) -> None:
+    built.new = None
+    operations.update_code(world.job(), NAME)
+    assert env() == ("built:1", "") and kinds() == []
+
+
+def test_a_failed_migration_puts_code_and_data_back(world: World, built: BuiltSample) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError, match="failed at migrating the data; the instance was put back"):
+        operations.update_code(world.job(), NAME)
+    assert env() == ("built:1", "") and world.running()
+    assert inside(world, "data.txt").read_text() == "rows\n" and inside(world, "key.txt").read_text() == "K3Y"
+    failed = STATE.get(NAME)["update_failed"]
+    assert failed["target"] == "two" and failed["rolled_back"] is True
+    # the same code is not tried again by itself, but a person can
+    built.fails = ""
+    operations.update_code(Job(NAME, "Test", "test", "system"), NAME)
+    assert env()[0] == "built:1"
+    operations.update_code(world.job(), NAME)
+    assert env()[0] == "built:2" and not STATE.get(NAME).get("update_failed")
+
+
+def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSample) -> None:
+    built.ready = False
+    with pytest.raises(JobError, match="failed at starting Sample; the instance was put back"):
+        operations.update_code(world.job(), NAME)
+    assert env()[0] == "built:1" and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, built: BuiltSample) -> None:
+    inside(world, "data.txt").write_text("")
+    with pytest.raises(ValueError, match="the backup has no data.txt"):
+        operations.update_code(world.job(), NAME)
+    assert env() == ("built:1", "") and kinds() == []
+    assert not list((settings.manager_dir / "backup-secrets").glob("*"))
+
+
+def test_a_paused_instance_is_paused_again(world: World, built: BuiltSample) -> None:
+    operations.pause(world.job(), NAME)
+    operations.update_code(world.job(), NAME)
+    assert env()[0] == "built:2" and not world.running() and STATE.get(NAME)["paused"]
+    assert inside(world, "data.txt").read_text().endswith("migrated\n")
+
+
+def test_a_backup_and_its_restore(world: World, built: BuiltSample) -> None:
+    [path] = operations.backup(world.job(), NAME, "manual", "before the show")
+    assert zipfile.ZipFile(path).namelist() == ["data.txt", "manifest.json"] and b"K3Y" not in path.read_bytes()
+    about = json.loads(zipfile.ZipFile(path).read("manifest.json"))
+    assert (about["framework"], about["comment"], about["kept_apart"]) == ("sample", "before the show", ["key.txt"])
+    [mine] = backups.own_backups(NAME)
+    assert "sample" in str(backups.problem(mine["file"], "19.0", "community"))  # never into an instance of Odoo
+    assert not inside(world, "copy").exists()
+
+    inside(world, "data.txt").write_text("lost\n")
+    inside(world, "key.txt").write_text("other")
+    job = world.job()
+    operations.restore(job, NAME)
+    assert inside(world, "data.txt").read_text() == "rows\nmigrated\n" and inside(world, "key.txt").read_text() == "K3Y"
+    assert "K3Y" not in "".join(job.log) and not inside(world, "back").exists() and world.running()
+
+    operations.rollback(world.job(), NAME)
+    assert inside(world, "data.txt").read_text() == "lost\nmigrated\n"
+    assert inside(world, "key.txt").read_text() == "other"
+
+
+def test_a_backup_of_another_instance_is_refused(world: World, built: BuiltSample) -> None:
+    [path] = operations.backup(world.job(), NAME)
+    store.update_env(NAME, INSTANCE_ID="f" * 32)  # a later instance of the same name
+    with pytest.raises(JobError, match="no such backup of this instance"):
+        operations.restore(world.job(), NAME, path.name)
+    assert inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_old_secrets_go_when_their_backup_is_gone(world: World, built: BuiltSample) -> None:
+    import os
+
+    [first] = operations.backup(world.job(), NAME)
+    sealed = settings.manager_dir / "backup-secrets" / f"{first.name}.sealed"
+    os.utime(sealed, (0, 0))
+    built_code._sweep(world.job())
+    assert sealed.exists()  # its backup is here
+    first.unlink()
+    live.change({})
+    built_code._sweep(world.job())
+    assert not sealed.exists()
+
+
+def test_the_images_are_cleaned_up_after_a_deletion(world: World, built: BuiltSample) -> None:
+    operations.delete(world.job(), NAME, no_backup=True)
+    assert built.removed == ["built:0", "built:1", "built:2"]

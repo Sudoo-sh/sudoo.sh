@@ -26,6 +26,7 @@ from sudoo.core.state import STATE
 from sudoo.frameworks.base import Image
 from sudoo.instances import (
     backups,
+    built_code,
     disk_use,
     gateway,
     integrity,
@@ -99,6 +100,9 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     Its connector is started too, in case it was stopped, so the instance keeps its public link. A sleeping instance
     started only for the job's work (sleeping.after_work) keeps its mark, and that is no visit.
     """
+    if frameworks.of(name).built_image:
+        built_code.start(job, name, strict)
+        return
     refresh_addons_path(job, name)
     resources.write_conf(name)  # workers and limits in odoo.conf, as the compose file gets them
     mail_catcher.prepare(name)  # staging and development: e-mail goes to the mail catcher
@@ -630,6 +634,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo.mailcatcher import production as production_mail
 
     production_mail.forget(name)  # nor with a block of its outgoing mail
+    framework = frameworks.of(name)  # while its .env is there
     job.step("Removing the instance folder")
     from sudoo.instances import history
 
@@ -653,6 +658,8 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
 
     masking.forget(name)  # the report of what was masked in its copy
     backups.remove_daily(name)  # the backup above is newer
+    if framework.built_image:
+        built_code.clean_up(job, framework)
 
 
 def _backup_before_deletion(job: Job, name: str, without_backup: bool) -> None:
@@ -779,6 +786,9 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
 
     Restoring the instance's own before-restore backup is a rollback (see rollback): taking a new before-restore
     first would replace the very file being restored."""
+    if frameworks.of(name).built_image:
+        built_code.restore(job, name, file_name)
+        return
     chosen = chosen_backup(name, file_name)
     foreign = not backups.belongs_to(name, chosen)  # another instance's, or an earlier one's of the same name
     if not foreign and chosen["kind"] == "before-restore":
@@ -812,6 +822,9 @@ def rollback(job: Job, name: str) -> None:
     The current state is saved as before-rollback first, never as before-restore: that would replace the snapshot
     being restored. The snapshot itself stays until it expires: the action is offered once per restore, but the
     snapshot can still be put back by restoring its file."""
+    if frameworks.of(name).built_image:
+        built_code.rollback(job, name)
+        return
     snapshot = backups.rollback_snapshot(name)
     if not snapshot:
         raise JobError(
@@ -1125,6 +1138,9 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     A newer push may stop it (Job.safe_point, PUSH_SUPERSEDE_RUNNING) until the new code has been looked up, and no
     later: the backup, the code folder, the Python requirements and the database come after the last safe point."""
     job.safe_point()
+    if frameworks.of(name).built_image:
+        built_code.update(job, name, _paused(name))
+        return
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
         raise JobError("This instance has no code repository.")

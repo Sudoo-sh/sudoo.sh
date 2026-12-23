@@ -12,14 +12,16 @@ import json
 import os
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from sudoo.core import vault
 
-MANIFEST = "backup.json"
+from .update import Step
+
+MANIFEST = "manifest.json"  # the name instances/backups.py reads whose backup it is from
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 _CHUNK = 1024 * 1024
 
@@ -48,6 +50,17 @@ class Backup:
     command: tuple[str, ...]
     files: tuple[BackupFile, ...]
     clean_up: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Restore:
+    """How an instance takes a backup back: `files` are written into `service` in the emptied `folder`, then the
+    `steps` run there. The folder is removed afterwards."""
+
+    service: str
+    folder: str
+    files: tuple[BackupFile, ...]
+    steps: tuple[Step, ...]
 
 
 def pack(archive: Path, folder: Path, backup: Backup, about: Mapping[str, Any]) -> None:
@@ -134,6 +147,17 @@ def unseal(archive: str, store: Path) -> dict[str, str]:
         return {}
     found: dict[str, str] = json.loads(vault.decrypt(token, _label(archive)))
     return found
+
+
+def sweep(store: Path, archives: Collection[str], before: float) -> list[str]:
+    """Remove the secrets kept before the time `before` for backups that are not among `archives`; which those were.
+    Such a backup may still be in other storage, and without its secrets saved passwords cannot be read."""
+    removed = []
+    for file in sorted(store.glob("*.sealed")):
+        if file.name.removesuffix(".sealed") not in archives and file.stat().st_mtime < before:
+            file.unlink(missing_ok=True)
+            removed.append(file.name.removesuffix(".sealed"))
+    return removed
 
 
 def forget(archive: str, store: Path) -> None:

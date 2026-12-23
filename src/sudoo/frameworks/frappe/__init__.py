@@ -3,15 +3,21 @@ panel cannot create an instance of it yet."""
 
 from __future__ import annotations
 
+import urllib.error
+import urllib.request
 from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING
 
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
-from ..data import Backup
-from ..update import Needs, Read
-from .backup import backup
+from ..data import Backup, Restore
+from ..update import Needs, NewCode, Read, Step
+from .backup import backup, restore
 from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout
-from .manifest import CAPABILITIES, ID, NAME, VERSIONS
+from .manifest import CAPABILITIES, ID, NAME, SITE, VERSIONS
 from .needs import needs
+
+if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
 
 CREATABLE = False
 """Whether the panel can create an instance. Until then FRAPPE_ENABLED changes nothing."""
@@ -58,6 +64,30 @@ class FrappeFramework(Framework):
 
     def backup(self, name: str, stamp: str) -> Backup:
         return backup(stamp)
+
+    def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+        from . import code
+
+        return code.new_code(job, env, self.version_of(env), self.settings)
+
+    def migration(self) -> tuple[str, Step]:
+        return "web", Step(("bench", "--site", SITE, "migrate"))
+
+    def restore(self, name: str, stamp: str, secrets: Mapping[str, str]) -> Restore:
+        return restore(stamp, secrets)
+
+    def answers(self, env: Mapping[str, str]) -> bool:
+        asked = urllib.request.Request(f"http://127.0.0.1:{int(env[PORT])}/api/method/ping", headers={"Host": SITE})
+        try:
+            with urllib.request.urlopen(asked, timeout=5) as answer:
+                return bool(answer.status == 200)
+        except (urllib.error.URLError, OSError):
+            return False
+
+    def clean_up_images(self, envs: Iterable[Mapping[str, str]]) -> list[str]:
+        from . import images
+
+        return images.clean_up(envs, self.settings)
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env[VERSION_KEY]

@@ -64,7 +64,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import IO, Any, cast
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import settings
 from sudoo.core.cache import FileMemo
 from sudoo.core.jobs import Job, JobError
@@ -118,11 +118,13 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
     """Back up every database of instance `name`; return the paths of the backup files. `comment`: kept in the
     manifest (manual backups)."""
     settings.backups_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    _database_up(job, name)
     env = store.read_env(name)
+    framework = frameworks.of(name)
+    if not framework.built_image:
+        _database_up(job, name)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     facts = {
-        "version": env["ODOO_VERSION"],
+        "version": framework.version_of(env),
         "edition": env.get("EDITION", "community"),
         "instance_id": env.get("INSTANCE_ID", ""),
         # whose backup it is once the instance is gone: its project's and branch's access keep applying to it
@@ -131,7 +133,12 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         "revision": _revision(name),
         "comment": comment.strip()[:COMMENT_MAX],
     }
-    saved = [_backup_database(job, name, db, facts, stamp, kind) for db in odoo.databases(name)]
+    if framework.built_image:
+        from sudoo.instances import built_code  # late: it uses this module
+
+        saved = [built_code.create(job, name, facts, stamp, kind)]
+    else:
+        saved = [_backup_database(job, name, db, facts, stamp, kind) for db in odoo.databases(name)]
     if kind == "before-update":
         prune_before_update(job, name, {path.name for path in saved})
     elif keeps_one(kind):
@@ -414,7 +421,7 @@ def _manifest(file_name: str) -> dict[str, str | None]:
     path = path_of(file_name)
     if path is None:
         return dict.fromkeys(
-            ("version", "series", "edition", "instance_id", "project", "branch", "revision", "comment")
+            ("version", "series", "edition", "instance_id", "project", "branch", "revision", "comment", "framework")
         )
     key = (path.name, path.stat().st_mtime)
     if key not in _DETAILS:
@@ -437,6 +444,7 @@ def _manifest(file_name: str) -> dict[str, str | None]:
             "branch": manifest["branch"] if isinstance(manifest.get("branch"), str) else None,
             "revision": _short_text(manifest.get("revision"), 64),
             "comment": _short_text(manifest.get("comment"), COMMENT_MAX),
+            "framework": _short_text(manifest.get("framework"), 40),
         }
     return _DETAILS[key]
 
@@ -454,6 +462,9 @@ def series(version: str | None) -> str | None:
 
 def problem(file_name: str, version: str, edition: str) -> str | None:
     """Why the backup cannot be put into an instance of Odoo `version` and `edition`, or None when it can."""
+    made_by = _manifest(file_name).get("framework")
+    if made_by and made_by != frameworks.DEFAULT:
+        return f"This backup is of {made_by}, not of Odoo."
     found = details(file_name)
     if found["series"] is None:
         return "This backup does not say which Odoo version it is of (its manifest.json is missing or unreadable)."

@@ -143,6 +143,8 @@ class Manifest:
     name: str  # as people read it: what they choose for a new instance
     services: tuple[str, ...]  # what an instance is made of; the first is the one visitors reach
     editions: tuple[str, ...] = ()  # () when there is only one
+    logs: tuple[str, ...] = ()
+    """The services whose output people may read, the one they look at first in front. An instance may be without one."""
     capabilities: frozenset[str] = frozenset()
     runs_on: str = ""
     """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""

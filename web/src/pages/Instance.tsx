@@ -123,7 +123,7 @@ const TABS: {
 ];
 
 /** The tabs that work for whatever an instance runs; the others are for Odoo (web/framework_gate.py). */
-const ANY_FRAMEWORK_TABS = ["", "activity", "backups", "domains", "settings", "access"];
+const ANY_FRAMEWORK_TABS = ["", "activity", "backups", "logs", "domains", "settings", "access"];
 
 const tabPart = (id: string) => `instance-tab:${id || "overview"}`;
 
@@ -727,7 +727,7 @@ export function InstanceView({
             act={act}
           />
         )}
-        {odoo && tab === "logs" && can("instances.logs") && <LogsTab name={name} asleep={asleep} />}
+        {tab === "logs" && can("instances.logs") && <LogsTab instance={instance} asleep={asleep} />}
         {tab === "domains" && (
           <PremiumSlot name="instance.domains" props={{ instance }} fallback={<DomainsCore instance={instance} />} />
         )}

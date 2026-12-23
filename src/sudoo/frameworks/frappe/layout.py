@@ -77,9 +77,13 @@ def layout(
             limits=limits(name),
         )  # fmt: skip
 
-    def bench(name: str, command: tuple[str, ...], **more: Any) -> Service:
+    def bench(
+        name: str, command: tuple[str, ...], environment: Mapping[str, str] | None = None, **more: Any
+    ) -> Service:
         return Service(
             name, values[IMAGE], **{
+                # what the application logs goes to the service's output, which the Logs tab shows, not to files that grow
+                "environment": {"FRAPPE_STREAM_LOGGING": "1", **(environment or {})},
                 "networks": (INSIDE,), "command": command, "after": ("setup",), "limits": limits(name),
                 "mounts": (Mount("sites", f"{BENCH}/sites"), Mount("logs", f"{BENCH}/logs")),
                 "memory_folders": BENCH_FOLDERS, **more,

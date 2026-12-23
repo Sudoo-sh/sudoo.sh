@@ -321,7 +321,7 @@ const Row = memo(function Row({
         onChoose(chosen ? null : entry.id);
       }}
     >
-      <div className="logs-line">
+      <div className="logs-line" data-plain={(entry.time !== null && entry.db === null) || undefined}>
         {entry.time ? (
           <>
             <span className="c-time" title={entry.time}>
@@ -332,9 +332,11 @@ const Row = memo(function Row({
                 current={at("time")}
               />
             </span>
-            <span className="c-pid" title={t.columns.pid}>
-              {entry.pid}
-            </span>
+            {entry.pid !== null && (
+              <span className="c-pid" title={t.columns.pid}>
+                {entry.pid}
+              </span>
+            )}
             <button
               type="button"
               className="c-level"
@@ -344,9 +346,11 @@ const Row = memo(function Row({
             >
               {level === "WARNING" ? "WARN" : level === "CRITICAL" ? "CRIT" : level}
             </button>
-            <span className="c-db" title={`${t.columns.db}: ${entry.db}`}>
-              <Marked text={entry.db ?? ""} ranges={ranges(entry.db ?? "")} current={at("db")} />
-            </span>
+            {entry.db !== null && (
+              <span className="c-db" title={`${t.columns.db}: ${entry.db}`}>
+                <Marked text={entry.db} ranges={ranges(entry.db)} current={at("db")} />
+              </span>
+            )}
             <button
               type="button"
               className="c-logger"

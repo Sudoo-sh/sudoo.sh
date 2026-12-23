@@ -27,7 +27,7 @@ DATA = "/srv/data"  # the sample's data folder, inside its web service
 
 
 class SampleFramework(Framework):
-    manifest = Manifest(id="sample", name="Sample", services=("web",))
+    manifest = Manifest(id="sample", name="Sample", services=("web",), logs=("web", "worker"))
 
     inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
     port_key = "SAMPLE_PORT"

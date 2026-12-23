@@ -586,6 +586,12 @@
   color: var(--log-muted);
   font-variant-numeric: tabular-nums;
 }
+/* an instance of another framework: its lines name no process and no database */
+@media (min-width: 641px) {
+  .logs-line[data-plain] {
+    grid-template-columns: 12.5ch 6ch minmax(0, 16ch) minmax(0, 1fr);
+  }
+}
 .c-pid {
   color: var(--log-faint);
   text-align: end;

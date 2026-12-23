@@ -1374,6 +1374,11 @@ there. What only Odoo has (`repo`, `branch`, `edition`, `modules`, `install_modu
 
 #### Following a log
 
+An instance that runs something else than Odoo has a log for each of its services (`web.log`, `worker.log`...), all of
+which can be read, followed and downloaded with the same filters. Without `log`, the first one is used. A line's time is
+in its `id`; the page's entries also have `message`, and the stream's `lines` event has `heads`: one item for each
+line, `{"level", "logger", "message"}` for a line that starts an entry, `null` for the others.
+
 `GET /instances/<name>/logs/stream` answers with Server-Sent Events, served next to the live events. A browser's
 `EventSource` reconnects by itself and sends the last event's id as `Last-Event-ID`; other clients send it as
 `?after=<id>` with `tail=0`. The id of `odoo.log` is the time stamp Docker gave the last line, so a stream opened again

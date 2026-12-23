@@ -42,6 +42,7 @@ class FrappeFramework(Framework):
         runs_on=RUNS_ON,
         # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
         services=("proxy", "web", "live", "cache", "queue", "db"),
+        logs=("web", "worker", "worker-short", "worker-long", "scheduler", "live", "proxy", "db"),
         capabilities=CAPABILITIES,
     )
 

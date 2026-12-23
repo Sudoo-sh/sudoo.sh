@@ -20,6 +20,7 @@ ALLOWED = frozenset({
     ("GET", "/domains"), ("POST", "/domains"), ("PATCH", "/domains/<domain>"), ("DELETE", "/domains/<domain>"),
     ("POST", "/domains/<domain>/check"),
     ("GET", "/ownership"), ("PUT", "/owner"), ("GET", "/responsibility"),
+    ("GET", "/logs"), ("GET", "/logs/files"), ("GET", "/logs/entries"), ("GET", "/logs/download"),
     ("GET", "/releases"), ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
     ("POST", "/admin-password/rotate"),
 })  # fmt: skip

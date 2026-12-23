@@ -143,8 +143,13 @@ def _last_state(job: Job, name: str, kind: str) -> list[Path]:
     """Back up what is about to be migrated or replaced, with nobody using the instance any more: what is written
     after this backup would be lost when it is put back. The instance stays stopped; when the backup fails, the caller
     has to start it again (_as_it_was)."""
-    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
+    nobody_writes(job, name)
     return backups.create(job, name, kind)
+
+
+def nobody_writes(job: Job, name: str) -> None:
+    """Stop everything that writes the instance's data, whatever its services are, and keep what a backup needs."""
+    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
 
 
 def _as_it_was(job: Job, name: str) -> None:

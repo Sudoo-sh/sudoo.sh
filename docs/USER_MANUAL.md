@@ -1656,7 +1656,8 @@ New project, New instance, and connecting a project or an instance to a reposito
 the field, whether connected with GitHub or with a deploy key. Type part of a name to search.
 
 * Each says how it is connected and, if a project uses it already, which one. The list has only repositories you may see: one
-  of a project you cannot open is not there.
+  of a project you cannot open is not there. An administrator can also leave the repositories that are in no project yet
+  to the people who manage projects; ask one of them for a project with the repository you need.
 * **Not finished** opens **Finish setup**. The repository is chosen once the panel can read its code.
 * **Connect another repository**, the last line, opens [Connect a repository](#connect-a-repository) without leaving the
   form, and chooses the new repository for you.

@@ -6,16 +6,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.13.1] - 2026-12-23
+
 ### Added
 
+- **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
+  failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
+  version of the servers package that tries again by itself.
+- **When Odoo does not answer after a move between Docker and Kubernetes (beta)**, Settings > Instances decides
+  (`ENGINE_MOVE_NO_ANSWER`): the instance stays there with a warning (the default, as before), or it is put back where it
+  was, from the backup taken before the move. What visitors wrote since then is not in that backup, so the panel first
+  keeps it in a second one.
+
+### Fixed
+
+- **Moving an instance between Docker and Kubernetes (beta):**
+  - Odoo is stopped before the backup of the move. It used to go on until after it, and what its scheduled actions wrote
+    in between was lost.
+  - A move to a cluster the panel cannot reach is refused before anything is stopped, and one that loses the cluster on
+    the way is put back. The instance used to be removed from Docker and stay removed; its backup was kept.
+  - When Odoo cannot be stopped or the backup fails, the instance goes on where it was, without the mark of a switched-off
+    one.
+  - The Python libraries of the code are installed again when the instance arrives on Docker.
+
+## [3.13.0] - 2026-12-23
+
+### Added
+
+- **Installer:** `sudoo-install agent update` updates a joined server (its agent, gateway and mail catcher) and keeps its
+  identity, instances and data. When the new version does not work, the one from before runs again. `update` on a joined
+  server does the same and never starts a panel there.
 - **Every connected repository when choosing one:** New project, New instance, and connecting a project or an instance to a
   repository list the repositories connected with a deploy key too, also without a GitHub App. Each says how it is
   connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
   connects one without leaving the form and chooses it.
 - The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
+- **Who sees repositories that are in no project:** a new setting, `REPOSITORIES_WITHOUT_PROJECT`. As before, everyone who
+  may create instances sees them. With `project_managers` only people whose panel role may manage projects see and use
+  them; for everyone else, by name too, the panel answers as if the repository did not exist.
 
 ### Changed
 
+- **Password rules are ticked while typing:** wherever a new password is chosen (first run, an invitation, changing a
+  password, and an account's password typed by an administrator) the panel lists the server's rules and ticks each one as
+  it is met. A rule that is not met says so once the field is left, not on the first letter. The rules have not changed.
 - **One status for each repository on Code access:** Connected, Not finished, or Needs attention with the reason, also when
   GitHub no longer lets the panel read the code. The last push and the check interval are smaller, below it.
 - **New secrets are hidden:** a secret, key, token or password the panel has just made is shown as dots, with a button to
@@ -28,6 +62,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
   changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
   administrators like any other plugin that fails.
+
+### Fixed
+
+- **Installer, Kubernetes engine:** the setup waits for the cluster's certificate instead of stopping when it is not
+  there yet.
+- The page counted an emoji in a new password as two characters, and did not know the user name of an account that does
+  not exist yet, so it could accept a password the server then refused.
+- The new password fields have their label for screen readers.
 
 ## [3.12.1] - 2026-12-22
 
@@ -3034,7 +3076,9 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...HEAD
+[3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
+[3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7

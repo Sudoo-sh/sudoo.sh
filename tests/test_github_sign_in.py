@@ -121,6 +121,17 @@ class FakeGitHub(BaseHTTPRequestHandler):
         self._handle("DELETE")
 
 
+@pytest.fixture(autouse=True)
+def no_projects_left_behind() -> Iterator[None]:
+    """A project made here says how its repository is spelled and gives people rights, so other files' tests must not
+    find it."""
+    before = {project["id"] for project in projects.all_projects()}
+    yield
+    for project in projects.all_projects():
+        if project["id"] not in before:
+            projects.remove(project["id"])
+
+
 @pytest.fixture(scope="module")
 def fake() -> Iterator[type[FakeGitHub]]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
@@ -460,7 +471,7 @@ def test_permission_mapping() -> None:
 
 
 def test_repository_permission_decides_and_losing_it_removes_access(app: Flask, gh: type[FakeGitHub]) -> None:
-    project = projects.by_repository("Acme/shop") or projects.create(
+    project = projects.create(
         repository="Acme/shop", odoo_version="18.0", edition="community", origin="linked", user="admin1"
     )
     name = _account(role="maintainer", email="dev.shop@example.com")
@@ -488,7 +499,7 @@ def test_repository_permission_decides_and_losing_it_removes_access(app: Flask, 
 
 
 def test_stale_permissions_count_as_none(app: Flask, gh: type[FakeGitHub]) -> None:
-    project = projects.by_repository("Acme/shop") or projects.create(
+    project = projects.create(
         repository="Acme/shop", odoo_version="18.0", edition="community", origin="linked", user="admin1"
     )
     name = _account(email="stale@example.com")

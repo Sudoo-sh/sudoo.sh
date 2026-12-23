@@ -137,14 +137,14 @@ def test_a_switch_stops_and_backs_up_first_then_takes_the_new_code(world: World)
     assert _stage(world, "release") == stages.PRODUCTION and _stage(world, "main") is None
 
 
-def test_without_maintenance_production_keeps_serving_until_the_restart(world: World) -> None:
+def test_without_maintenance_the_backup_can_be_taken_while_production_serves(world: World) -> None:
+    live.change({"update_stop_before_backup": False})
     _run(world, maintenance=False)
     assert world.events == ["backup before-update", "fetch", "upgrade acme_sale", "start"]
     assert world.maintenance_seen == [False]
 
 
-def test_without_maintenance_odoo_can_stop_before_the_backup_of_an_upgrade(world: World) -> None:
-    live.change({"update_stop_before_backup": True})
+def test_without_maintenance_odoo_stops_before_the_backup_of_an_upgrade(world: World) -> None:
     _run(world, maintenance=False)
     assert world.events == ["fetch", "stop odoo", "backup before-update", "upgrade acme_sale", "start"]
     assert world.revisions == [OLD]  # the commit the data belongs to
@@ -156,7 +156,6 @@ def test_without_maintenance_odoo_can_stop_before_the_backup_of_an_upgrade(world
 
 @pytest.mark.parametrize("what", ["fail_stop", "fail_backup"])
 def test_a_failure_before_a_late_backup_puts_the_code_back(world: World, what: str) -> None:
-    live.change({"update_stop_before_backup": True})
     setattr(world, what, True)
     with pytest.raises(JobError, match="put back on main"):
         _run(world, maintenance=False)

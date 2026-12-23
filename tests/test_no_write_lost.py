@@ -105,7 +105,6 @@ def updating(world: World, site: Site, monkeypatch: pytest.MonkeyPatch) -> Site:
         before(self, cmd, timeout, input)
 
     monkeypatch.setattr(jobs.Job, "run", run)
-    live.change({"update_stop_before_backup": True})
     return site
 
 
@@ -136,9 +135,9 @@ def test_the_code_is_downloaded_and_prepared_while_odoo_serves(
     assert [step["title"] for step in job.steps].index("Stopping Odoo") == 2  # checking, downloading, then the stop
 
 
-def test_by_default_the_backup_is_taken_while_odoo_serves(world: World, updating: Site) -> None:  # noqa: F811
-    live.change({"update_stop_before_backup": None})
-    assert settings.update_stop_before_backup is False
+def test_switched_off_the_backup_is_taken_while_odoo_serves(world: World, updating: Site) -> None:  # noqa: F811
+    assert settings.update_stop_before_backup is True  # the default, which every other test here runs with
+    live.change({"update_stop_before_backup": False})
     before = _head(world.addons)
     world.push()
     _, error = _job(operations.update_code)

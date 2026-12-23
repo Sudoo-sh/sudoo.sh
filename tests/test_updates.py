@@ -138,13 +138,13 @@ def test_a_backup_is_taken_before_an_update_that_changes_the_code(world: World) 
     before = _head(world.addons)
     new = world.push()
     job = _update()
-    # the backup comes before the pull: the code is still the previous one when it is taken
-    assert world.done == [
-        ("backup", "before-update", before),
+    assert before != new and world.done == [
+        ("docker", "stop odoo"),  # the code is there already: nothing is written after the backup
+        ("backup", "before-update", new),
         ("upgrade", ["shop_mod"]),
         ("start", new, False, True),
     ]
-    assert _head(world.addons) == new and job.notes[0]["text"].startswith("Backup taken before the update")
+    assert _head(world.addons) == new and job.notes[1]["text"].startswith("Backup taken before the update")
     assert STATE.get(NAME).get("update_failed") is None
 
 
@@ -156,10 +156,10 @@ def test_no_update_when_the_backup_fails(world: World, monkeypatch: pytest.Monke
     before = _head(world.addons)
     world.push()
     job = jobs.Job(NAME, "Get latest code", "update", "admin1")
-    with pytest.raises(jobs.JobError, match="database dump failed"):
+    with pytest.raises(jobs.JobError, match="failed at backing up the database; the instance was put back") as failure:
         operations.update_code(job, NAME)
-    assert _head(world.addons) == before and world.done == []
-    assert friendly_hint("".join(job.log)) == operations.UPDATE_BACKUP_FAILED
+    assert _head(world.addons) == before and world.done == [("docker", "stop odoo"), ("start", before, True, True)]
+    assert operations.UPDATE_BACKUP_FAILED in str(failure.value)
 
 
 def test_no_backup_when_already_up_to_date(world: World) -> None:
@@ -229,8 +229,8 @@ def test_a_failed_upgrade_puts_back_the_code_and_the_database(world: World) -> N
                               f"{before[:7]}.")  # fmt: skip
     assert "error in its XML files" in message
     assert _head(world.addons) == before
-    assert world.kinds() == ["backup", "upgrade", "docker", "restore", "start"]
-    assert world.done[3] == ("restore", "upd__upd__20261117-000000__before-update.zip")
+    assert world.kinds() == ["docker", "backup", "upgrade", "docker", "restore", "start"]
+    assert world.done[4] == ("restore", "upd__upd__20261117-000000__before-update.zip")
     assert world.done[-1] == ("start", before, True, True)
 
 
@@ -240,7 +240,7 @@ def test_odoo_not_answering_after_the_update_puts_everything_back(world: World) 
     world.start_failures = 1  # the new version does not answer; the previous one does
     _, message = _failing_update()
     assert f"failed at starting Odoo; the instance was put back to {before[:7]}." in message
-    assert world.kinds() == ["backup", "upgrade", "start", "docker", "restore", "start"]
+    assert world.kinds() == ["docker", "backup", "upgrade", "start", "docker", "restore", "start"]
     assert _head(world.addons) == before
 
 
@@ -332,7 +332,7 @@ def test_a_production_instance_is_updated_safely_even_with_safe_updates_off(worl
     world.push()
     world.upgrade_fails = True
     job, message = _failing_update()
-    assert world.kinds()[0] == "backup" and "restore" in world.kinds()  # backed up first, then put back
+    assert world.kinds()[:2] == ["docker", "backup"] and "restore" in world.kinds()  # backed up first, then put back
     assert _head(world.addons) == before and "was put back" in message
 
 

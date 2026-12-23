@@ -522,11 +522,16 @@ def put_back_images(job: Job, name: str, refs: dict[str, str]) -> None:
     refs = {key: value for key, value in refs.items() if key in _image_keys(name) and value}
     if not refs:
         raise JobError("The Odoo the instance ran before is not known.")
+    set_inputs(job, name, refs)
+
+
+def set_inputs(job: Job, name: str, values: Mapping[str, str]) -> None:
+    """Change values that shape the instance's containers, in the panel's record, which decides, and in its .env."""
     with _LOCK:
         found = record(name)
         if found is not None:
-            storage().put(COLLECTION, name, {**found, "inputs": {**found.get("inputs", {}), **refs}})
-        store.update_env(name, **refs)
+            storage().put(COLLECTION, name, {**found, "inputs": {**found.get("inputs", {}), **values}})
+        store.update_env(name, **values)
     apply(job, name)
 
 

@@ -428,7 +428,7 @@ def test_a_backup_and_its_restore(world: World, built: BuiltSample) -> None:
 def test_a_backup_of_another_instance_is_refused(world: World, built: BuiltSample) -> None:
     [path] = operations.backup(world.job(), NAME)
     store.update_env(NAME, INSTANCE_ID="f" * 32)  # a later instance of the same name
-    with pytest.raises(JobError, match="no such backup of this instance"):
+    with pytest.raises(JobError, match="of another instance, and is not restored here"):
         operations.restore(world.job(), NAME, path.name)
     assert inside(world, "data.txt").read_text() == "rows\n"
 

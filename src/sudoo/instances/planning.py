@@ -131,8 +131,10 @@ def build_with_apps(
     switches: Mapping[str, Any],
     custom_name: str = "",
     project: str = "",
+    copy_of: str = "",
 ) -> dict[str, Any]:
-    """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance)."""
+    """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance). `copy_of`:
+    the production instance it is a safe copy of, with the same code."""
     name, _ = naming.plan_name(
         "", "", custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
     )
@@ -154,6 +156,7 @@ def build_with_apps(
         "created_by": user,
         "from_backup": None,
         "from_production": None,
+        "copy_of": copy_of,
         "project": project,
     }
 

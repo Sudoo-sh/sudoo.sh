@@ -1222,9 +1222,11 @@ Frappe instances next to Odoo ones ([Frameworks](FRAMEWORKS.md) has the design).
 is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
 ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
 
-A staging copy of production is made harmless: nothing leaves its network, the encryption key of production is not
-copied, and e-mail, notifications, webhooks, automations, payments, integrations, sign-ins and API keys are switched
-off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
+A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
+network until it was checked (for staging not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on), the encryption key of production is not
+copied, and e-mail, notifications, webhooks, automations, payments, integrations, server scripts, sign-ins and API keys are
+switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
+The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRAPPE_STAGING_OUTGOING`. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |

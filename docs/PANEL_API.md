@@ -1363,6 +1363,11 @@ version and the apps, in the order they are installed:
 }
 ```
 
+`"copy_of": "<production instance>"` makes a safe copy instead: a staging or development instance with the data and the
+code of that production instance, so without `version` and `apps`. It needs `instances.restore` there too. Everything
+that reaches out is switched off in the copy before anything of it starts
+([Configuration](CONFIGURATION.md#frappe-being-built)). Another stage than production answers **409**.
+
 The id of ERPNext is `frappe`, after the framework it runs on. An instance without the `erpnext` app is called Frappe
 (`runtime.name`). `GET /instance-plan?framework=frappe&version=16&apps=frappe,erpnext` suggests its name.
 

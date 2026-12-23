@@ -34,6 +34,9 @@ IMAGE, DB_IMAGE, CACHE_IMAGE = "FRAPPE_IMAGE", "FRAPPE_DB_IMAGE_REF", "FRAPPE_CA
 PORT = "FRAPPE_PORT"
 """The key of the instance's .env with the port of `proxy` on 127.0.0.1, one of the panel's own allocation."""
 
+COPYING = "FRAPPE_COPYING"
+"""The key of the .env of a copy that is not safe yet: whose data it has (copying.py)."""
+
 ROOT_PASSWORD = "db-root-password"
 """The file in the instance's config folder with the database's root password; `new-site` and a restore need it."""
 
@@ -48,7 +51,7 @@ def layout(
 ) -> ServiceSet:
     """The services of an instance of `stage`, in the order they start. `values`: its images and its port (IMAGE,
     DB_IMAGE, CACHE_IMAGE, PORT); `config`: its config folder on the server; `outgoing`: whether it may reach other
-    networks, None: as the settings say, which is no for staging."""
+    networks, None: as the settings say, which is no for staging. A copy that is not safe yet never does."""
     if stage not in STAGES:
         raise ValueError(f"not a stage: {stage}")
 
@@ -60,6 +63,8 @@ def layout(
     def limits(name: str) -> dict[str, Any]:
         return {"mem_limit": memory[name], "cpus": sized("cpu")}
 
+    if values.get(COPYING):
+        outgoing = False
     if outgoing is None:
         outgoing = stage != "staging" or settings.frappe_staging_outgoing
 

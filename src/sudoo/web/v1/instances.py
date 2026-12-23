@@ -791,6 +791,9 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
     given = [key for key in NOT_FOR_APPS if data.get(key)]
     if given:
         abort(400, f"A new {title} instance cannot be given: {', '.join(given)}.")
+    source = check.text(data, "copy_of", max_length=60)
+    if source:
+        data = _copying(source, framework_id, data)
     version = check.one_of(
         check.text(data, "version"), framework.versions(), f"Choose a version of {title} from the list."
     )
@@ -805,10 +808,15 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
         abort(400, f"{title} instances run on the main server only.")
     if check.text(data, "engine", default=engines.DOCKER, max_length=20) != engines.DOCKER:
         abort(400, f"{title} instances cannot run on that engine.")
-    apps = _apps(data)
-    problem = framework.apps_problem(apps, version)
-    if problem:
-        abort(400, problem)
+    if source:
+        if stage == stages.PRODUCTION:
+            abort(400, "A copy of production is a staging or a development instance.")
+        apps = framework.apps_of(store.read_env(source))  # the code production runs, which was accepted there
+    else:
+        apps = _apps(data)
+        problem = framework.apps_problem(apps, version)
+        if problem:
+            abort(400, problem)
     _, plain_id, new_project = _plain_project(data, custom_name, framework_id)
     key = request_key("create", data)
     with quotas.LOCK:
@@ -830,9 +838,32 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
                 switches=_switches(data, stage),
                 custom_name=custom_name,
                 project=project or "",
+                copy_of=source,
             )
-            chosen = f"{title} {version}, {stage}: " + ", ".join(f"{app['name']} {app['ref']}" for app in apps)[:300]
+            chosen = (
+                f"{title} {version}, {stage}{f', a safe copy of {source}' if source else ''}: "
+                + ", ".join(f"{app['name']} {app['ref']}" for app in apps)[:300]
+            )
             return _begin(plan_data, waits, key, chosen, chosen)
+
+
+def _copying(source: str, framework_id: str, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The request for a safe copy of the production instance `source`, with what follows from that one: its version,
+    its code and, unless another was chosen, its project. Refused unless the caller may restore `source`: a copy shows
+    its data."""
+    if developer_token():
+        refuse_developer_token(f"copy {source[:60]}", "only development instances, without a copy of another one.")
+    # the right to see it first: whether it exists is not for everybody
+    refuse_unless("instances.restore", f"copy {source[:60]}", check.instance_name(source))
+    env = store.read_env(existing(source))
+    if data.get("apps") or data.get("version"):
+        abort(400, "A copy has the version and the apps of production: leave out version and apps.")
+    if frameworks.id_of(env) != framework_id:
+        abort(409, f"{source} runs something else.")
+    if not stages.is_production(env):
+        abort(409, f"{source} is not a production instance: only production is copied.")
+    project = {} if data.get("project") or data.get("new_project") else {"project": env.get("PROJECT", "")}
+    return {**data, **project, "version": frameworks.of(source).version_of(env)}
 
 
 def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:

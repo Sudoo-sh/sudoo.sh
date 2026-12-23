@@ -45,7 +45,7 @@ class SampleFramework(Framework):
         Shell("console", "web", "sample", ("sample", "console")),
     )
 
-    inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
+    inputs: ClassVar[tuple[str, ...]] = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
     port_key = "SAMPLE_PORT"
     disk_folders: ClassVar = {"files": ("web", DATA.lstrip("/"))}  # commands run in the service's folder here
     config_file = "settings/sample.json"
@@ -128,6 +128,9 @@ class FakeEngine(Engine):
     def remove(self, job: Job, name: str, timeout: float = 600, checked: bool = True) -> None:
         self.running.pop(name, None)
         shutil.rmtree(self.root / name, ignore_errors=True)
+
+    def take_down(self, job: Job, name: str) -> None:
+        self.running.pop(name, None)
 
     # ------------------------------------------------------------ commands
 

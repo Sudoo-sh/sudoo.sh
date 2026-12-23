@@ -42,7 +42,7 @@ def backup(stamp: str) -> Backup:
     )  # fmt: skip
 
 
-_SET_KEYS = """\
+SET_KEYS = """\
 import json, os, sys
 path, new = sys.argv[1], json.load(sys.stdin)
 with open(path) as file:
@@ -71,7 +71,7 @@ def restore(stamp: str, secrets: Mapping[str, str]) -> Restore:
     keys = restored_keys(secrets.get(CONFIG) or "{}")
     if keys:
         config = f"{BENCH}/sites/{SITE}/site_config.json"
-        steps.append(Step((f"{BENCH}/env/bin/python", "-c", _SET_KEYS, config), stdin=json.dumps(keys)))
+        steps.append(Step((f"{BENCH}/env/bin/python", "-c", SET_KEYS, config), stdin=json.dumps(keys)))
         steps.append(Step(("bench", "--site", SITE, "clear-cache")))
     return Restore("web", folder, files, tuple(steps))
 

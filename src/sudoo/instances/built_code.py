@@ -9,9 +9,12 @@ the backup when the data may have been changed.
 from __future__ import annotations
 
 import secrets
+import subprocess
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +27,12 @@ from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
+from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import NewCode, Step
 from sudoo.instances import backups, integrity, log_lines, monitor, public_link, sleeping, stages, store
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
+COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
 READY_SECONDS = 300.0
 _CHECK_SECONDS = 3.0
 
@@ -45,9 +50,17 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     name, title = str(plan["name"]), framework.name_with(app["name"] for app in plan["apps"])
     if plan.get("from_backup") or plan.get("from_production"):
         raise JobError(f"a new {title} instance cannot start from a backup yet")
-    job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
-    job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
-    code = framework.first_code(job, plan["apps"], str(plan["version"]))
+    copied: Copied | None = None
+    if plan.get("copy_of"):
+        if plan.get("stage") == stages.PRODUCTION:
+            raise JobError("a copy of production cannot be a production instance")
+        job.expect(10)  # copying, images, preparing, database, preparing the copy, restoring, making safe, link, ...
+        copied = _copy(job, str(plan["copy_of"]), framework)
+        code = copied.code
+    else:
+        job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
+        job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
+        code = framework.first_code(job, plan["apps"], str(plan["version"]))
     engine.prepare_images(job, framework.images(str(plan["version"])))
 
     job.step("Preparing the instance")
@@ -75,6 +88,7 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
             "INSTANCE_ID": secrets.token_hex(16),
             "STAGE": plan.get("stage") or stages.DEFAULT,
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),
+            **({framework.copying_key: copied.name, COPY_OF: copied.name} if copied else {}),
         },
     )
     framework.prepare(config)
@@ -85,9 +99,11 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
 
     job.step("Starting the database")
     _up(job, name, *install.start, timeout=900, ready=True)
-    job.step(f"Installing {title}")
+    job.step("Preparing the copy" if copied else f"Installing {title}")
     for service, step in install.steps:
         _run_once(job, name, service, step, settings.job_command_max_hours * 3600)
+    if copied:
+        _fill_safely(job, name, framework, copied, password)
 
     job.step("Creating the public link")
     url = public_link.open_link(name)
@@ -101,6 +117,87 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     STATE.update(name, built_seconds=int(time.time() - job.started))
     job.note(f"Code: {code.summary}.")
     job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
+
+
+# ------------------------------------------------------------------ a safe copy of production (frameworks/copies.py)
+
+
+@dataclass(frozen=True, slots=True)
+class Copied:
+    """The data of a production instance, and the code it is of."""
+
+    name: str
+    env: dict[str, str]
+    code: NewCode
+    file: str  # the backup
+
+
+def _copy(job: Job, source: str, framework: Framework) -> Copied:
+    from sudoo.projects import staging  # late: projects/ uses this package
+
+    env = store.read_env(source) if store.exists(source) else {}
+    if not env or frameworks.id_of(env) != framework.manifest.id or not stages.is_production(env):
+        raise JobError(f"{source} is not a production instance that can be copied")
+    file = staging.copy_of_production(job, source)["file"]
+    now = store.read_env(source)
+    if now.get(framework.built_image) != env.get(framework.built_image):
+        raise JobError(f"{source} got new code while it was copied", hint="Create the copy again.")
+    return Copied(source, now, framework.same_code(now), file)
+
+
+def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, password: str) -> None:
+    """Give the new instance the data of `copied`, with everything that reaches out switched off before any service of
+    the application starts. Raises when one part fails: the instance then keeps its mark, and cannot start."""
+    engine, hours = engines.of(name), settings.job_command_max_hours * 3600
+    copy = framework.safe_copy(
+        copied.env, stages.of(store.read_env(name)), time.strftime("%Y%m%d-%H%M%S"),
+        data.unseal(copied.file, _secrets_folder()),
+    )  # fmt: skip
+
+    def ask(service: str, command: tuple[str, ...], text: str) -> str:
+        if service not in framework.data_services:
+            raise JobError(f"{service} may not run while a copy is made")
+        done = subprocess.run(
+            engine.exec_cmd(name, service, *command, stdin=True),
+            input=text,
+            capture_output=True,
+            text=True,
+            timeout=hours,
+        )
+        if done.returncode:
+            job.write(done.stderr[-2000:])
+            raise JobError("the copy could not be made safe", hint="The log says why. Production was not changed.")
+        return done.stdout
+
+    for service, step in copy.configure:
+        _run_once(job, name, service, step, 600)
+    job.step("Restoring the data")
+    with _unpacked(copied.file) as folder:
+        _put(job, name, copy.restore, folder, lambda *args, stdin=False: engine.run_cmd(name, copy.restore.service, *args),
+             lambda step: _run_once(job, name, copy.restore.service, step, hours))  # fmt: skip
+    job.step("Switching off what reaches out")
+    for done in copy.clean(ask):
+        job.write(f"{done}\n")
+    _run_once(job, name, *framework.admin_password(password), timeout=600)
+    copy.check(ask)
+    # the services of the copy never saw another network: they are made anew once it is safe
+    engine.take_down(job, name)
+    integrity.set_inputs(job, name, {framework.copying_key: ""})
+    for note in copy.notes:
+        job.note(note, "warning")
+    job.note(f"This is a copy of {copied.name}. What reaches out was switched off before it started.")
+
+
+def must_be_finished(name: str) -> None:
+    """Raises JobError for a copy of production that was not made safe: starting it could write to production's
+    customers."""
+    key = frameworks.of(name).copying_key
+    if key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)):
+        raise JobError(
+            "this copy of production was not finished, so it is not started",
+            hint="It may still hold what lets it write e-mails and call other services for production. Delete it and "
+            "create a new copy.",
+        )
 
 
 # ------------------------------------------------------------------ running
@@ -124,6 +221,7 @@ def _up(job: Job, name: str, *services: str, **options: Any) -> None:
 
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
+    must_be_finished(name)
     engines.of(name).apply(job, name)
     exposure.ensure(name)
     _up(job, name, timeout=900, orphans=True)
@@ -151,6 +249,7 @@ def wait(job: Job, name: str, strict: bool = False) -> None:
 
 def _only(job: Job, name: str, service: str) -> None:
     """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
+    must_be_finished(name)
     engines.of(name).stop(job, name, timeout=900)
     _up(job, name, service, timeout=900)
 
@@ -188,6 +287,7 @@ def _as_it_was(job: Job, name: str) -> None:
 
 def set_admin_password(job: Job, name: str, password: str) -> None:
     """Give the administrator of the instance this password. A sleeping instance sleeps again afterwards."""
+    must_be_finished(name)
     asleep = any(STATE.get(name).get(mark) for mark in sleeping.MARKS)
     service, step = frameworks.of(name).admin_password(password)
     with sleeping.after_work(job, name, asleep):
@@ -364,6 +464,7 @@ def clean_up(job: Job, framework: Framework) -> None:
 
 def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) -> Path:
     """Write one backup of the instance (backups.create); its secret files are kept apart, encrypted."""
+    must_be_finished(name)
     framework, engine = frameworks.of(name), engines.of(name)
     plan = framework.backup(name, stamp)
     target = settings.backups_dir / f"{name}__{DATABASE}__{stamp}__{kind}.zip"
@@ -406,6 +507,12 @@ def restore(job: Job, name: str, file_name: str | None) -> None:
     """Put a backup of this instance back, the latest or `file_name`; what is there now is backed up first."""
     own = backups.own_backups(name)
     wanted = [b for b in own if (b["file"] == file_name if file_name else b["kind"] in backups.RESTORABLE)]
+    if not wanted and file_name and any(b["file"] == file_name for b in backups.all_backups()):
+        raise JobError(
+            "this backup is of another instance, and is not restored here",
+            hint="With its data this instance could write e-mails and call other services for the other one. Create a "
+            "safe copy of production instead: everything that reaches out is switched off in it.",
+        )
     if not wanted:
         raise JobError("There is no such backup of this instance to restore.")
     _bring_back(
@@ -447,28 +554,44 @@ def _bring_back(job: Job, name: str, file: str, first: str) -> None:
 
 def _load(job: Job, name: str, file: str) -> None:
     """The data of backup `file` in the place of the instance's. Only the restoring service runs afterwards."""
-    path, engine = backups.path_of(file), engines.of(name)
-    if path is None:
-        raise JobError("the backup file is gone")
+    engine = engines.of(name)
     kept_apart = data.unseal(file, _secrets_folder())
     if not kept_apart:
         job.note("This server does not have the secrets of this backup: passwords saved in the instance cannot be read "
                  "and have to be entered again.", "warning")  # fmt: skip
     plan = frameworks.of(name).restore(name, time.strftime("%Y%m%d-%H%M%S"), kept_apart)
+    with _unpacked(file) as folder:
+        _only(job, name, plan.service)
+        _put(job, name, plan, folder, lambda *args, stdin=False: engine.exec_cmd(name, plan.service, *args, stdin=stdin),
+             lambda step: _run(job, name, plan.service, step, settings.job_command_max_hours * 3600))  # fmt: skip
+
+
+@contextmanager
+def _unpacked(file: str) -> Iterator[Path]:
+    """The files of backup `file`, checked, in a folder that is removed afterwards."""
+    path = backups.path_of(file)
+    if path is None:
+        raise JobError("the backup file is gone")
     with tempfile.TemporaryDirectory(dir=settings.backups_dir) as temporary:
-        folder = Path(temporary)
         try:
-            data.unpack(path, folder)
+            data.unpack(path, Path(temporary))
         except data.BackupError as error:
             raise JobError(str(error)) from error
-        _only(job, name, plan.service)
-        try:
-            job.run(engine.exec_cmd(name, plan.service, "mkdir", "-p", "--", plan.folder), timeout=60)
-            for wanted in plan.files:
-                with (folder / wanted.name).open("rb") as content:
-                    write = engine.exec_cmd(name, plan.service, "sh", "-c", 'cat > "$1"', "-", wanted.path, stdin=True)
-                    backups._feed(write, content, wanted.name)
-            for step in plan.steps:
-                _run(job, name, plan.service, step, settings.job_command_max_hours * 3600)
-        finally:
-            job.run_unchecked(engine.exec_cmd(name, plan.service, "rm", "-rf", "--", plan.folder), timeout=600)
+        yield Path(temporary)
+
+
+def _put(
+    job: Job, name: str, plan: Restore, folder: Path, command: Callable[..., list[str]], run: Callable[[Step], None]
+) -> None:
+    """The files of `folder` into the instance, and the steps of `plan` with them. `command`: what runs a command where
+    the service's files are; `run`: a step."""
+    try:
+        job.run(command("mkdir", "-p", "--", plan.folder), timeout=60)
+        for wanted in plan.files:
+            with (folder / wanted.name).open("rb") as content:
+                write = command("sh", "-c", 'cat > "$1"', "-", wanted.path, stdin=True)
+                backups._feed(write, content, wanted.name)
+        for step in plan.steps:
+            run(step)
+    finally:
+        job.run_unchecked(command("rm", "-rf", "--", plan.folder), timeout=600)

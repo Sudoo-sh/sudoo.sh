@@ -152,6 +152,9 @@ class DockerEngine(Engine):
         else:
             job.run_unchecked(command, timeout=timeout)
 
+    def take_down(self, job: Job, name: str) -> None:
+        job.run(_compose(name, "down", "--remove-orphans"), timeout=900)
+
     # ------------------------------------------------------------ commands
 
     def exec_cmd(self, name: str, service: str, *args: str, stdin: bool = False) -> list[str]:

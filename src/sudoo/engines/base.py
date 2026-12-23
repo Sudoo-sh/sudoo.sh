@@ -155,6 +155,11 @@ class Engine(ABC):
     def remove(self, job: Job, name: str, timeout: float = 600, checked: bool = True) -> None:
         """Remove everything the instance runs, its data included (its folder stays: the caller removes it)."""
 
+    def take_down(self, job: Job, name: str) -> None:
+        """Stop the instance and remove its services and networks, but not its data: the next start makes them as
+        they are described then."""
+        raise NotImplementedError(f"the {self.kind} engine cannot take an instance down and keep its data")
+
     # ------------------------------------------------------------ commands
 
     @abstractmethod

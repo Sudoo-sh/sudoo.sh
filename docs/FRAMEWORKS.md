@@ -263,6 +263,14 @@ Compose file and keeps the record of what was applied for any framework:
 rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
 when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
 
+**A safe copy of production** (`frameworks/copies.py`, `Framework.safe_copy`) is a new instance with production's data and
+code. From before the data is there until everything was checked, its .env and the panel's record have a mark
+(`copying_key`). With the mark the instance has no network with a way out, and nothing but the services that hold the data
+(`data_services`) runs: the panel refuses to start, update or back it up, also after it was restarted itself. The steps
+of a restore run in containers of their own. What reaches out is switched off in the database, before any code of the
+application sees the data, and is counted again at the end. A failure removes the copy. A backup of production is never
+restored into another instance.
+
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is
 the exit (`engines/build_exit.py`), a proxy that connects to public addresses it checked. The exit is on that network

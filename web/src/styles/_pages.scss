@@ -1292,9 +1292,8 @@
   }
 }
 
-// New instance: repositories of the GitHub App, searched by the repository field
+// The connected repositories below a repository field (components/RepositoryInput.tsx)
 .repo-picker {
-  list-style: none;
   margin: 0;
   padding: var(--s1);
   background: var(--surface);
@@ -1308,6 +1307,46 @@
   @starting-style {
     opacity: 0;
     transform: scale(0.97);
+  }
+  ul {
+    max-height: 288px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  > p {
+    margin: 0;
+    padding: var(--s2) var(--s3);
+  }
+  .another {
+    border-top: 1px solid var(--hairline);
+    border-radius: 0 0 calc(var(--radius-control) - 2px) calc(var(--radius-control) - 2px);
+  }
+  .what {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .what .name {
+    min-width: 0;
+  }
+  // a narrow screen: the status below the name, which stays whole
+  @media (max-width: 767px) {
+    li button {
+      flex-wrap: wrap;
+    }
+    .what {
+      flex-basis: calc(100% - 24px);
+    }
+    .what .name {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .what + * {
+      margin-inline-start: 24px;
+    }
   }
   button {
     display: flex;
@@ -1344,7 +1383,6 @@
       flex: 0 1 auto;
     }
     .desc {
-      flex: 1 1 0;
       color: var(--text-3);
       font-size: var(--text-13);
     }

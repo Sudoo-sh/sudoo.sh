@@ -16,9 +16,11 @@ from sudoo.config import Settings
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
 from sudoo.repos import github
+from sudoo.repos.submodule_guard import PROTOCOLS
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key
+from .manifest import version_of_branch
 from .needs import migration_hooks, needs
 
 if TYPE_CHECKING:
@@ -37,6 +39,60 @@ def from_env(env: Mapping[str, str]) -> tuple[App, ...]:
         return app_list(App(**one) for one in json.loads(env.get(APPS) or ""))
     except (TypeError, ValueError) as error:
         raise JobError("the list of this instance's apps cannot be read", hint=str(error)) from error
+
+
+def chosen(apps: Iterable[Mapping[str, str]]) -> tuple[App, ...]:
+    """The apps somebody chose, each at the commit its branch or tag is at now."""
+    found = []
+    for one in apps:
+        try:
+            # checked before git gets any of it; the commit is a placeholder until then
+            app = App(one["name"], one["url"], one["ref"], "0" * 40)
+        except (KeyError, ValueError) as error:
+            raise JobError("the list of apps cannot be used", hint=str(error)) from error
+        found.append(replace(app, commit=_commit_of(app)))
+    try:
+        return app_list(found)
+    except ValueError as error:
+        raise JobError("the list of apps cannot be used", hint=str(error)) from error
+
+
+def _commit_of(app: App) -> str:
+    if not RELEASE.fullmatch(app.ref):
+        heads, _, error = github.heads(app.url)
+        if error or app.ref not in heads:
+            raise JobError(f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
+        return heads[app.ref]
+    tag = f"refs/tags/{app.ref}"
+    try:
+        listed = subprocess.run(
+            ["git", *PROTOCOLS, "ls-remote", "--", app.url, tag, tag + "^{}"],
+            capture_output=True, text=True, errors="replace", timeout=60,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired as error:
+        raise JobError(f"the code of {app.name} could not be read", hint="The repository did not answer.") from error
+    rows = (line.partition("\t") for line in listed.stdout.splitlines())
+    found = {name: commit for commit, _, name in rows}
+    commit = found.get(tag + "^{}") or found.get(tag)  # an annotated tag is an object of its own: what it points at
+    if commit is None:
+        raise JobError(f"the code of {app.name} could not be read", hint=f"There is no release {app.ref}.")
+    return commit
+
+
+def first_code(job: Job, apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> NewCode:
+    found = chosen(apps)
+    frappe = found[0].ref
+    major = version_of_branch(frappe)
+    if major is not None and major != version:
+        raise JobError(f"Frappe {frappe} is not version {version}", hint="Choose a release of the same version.")
+    made = recipe(version, settings)
+    return NewCode(
+        image=images.ensure(job, made, found, settings),
+        needs=Needs(),
+        target=image_key(made, found),
+        summary=", ".join(f"{app.name} {app.ref} ({app.commit[:7]})" for app in found),
+        values={APPS: to_env(found)},
+    )
 
 
 def newest(apps: Iterable[App]) -> tuple[App, ...]:

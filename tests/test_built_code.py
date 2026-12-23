@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from tests.sample_framework import SampleFramework, sample
-from tests.test_framework_lifecycle import NAME, World
+from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
 from sudoo import frameworks
@@ -19,8 +19,8 @@ from sudoo.config import live, settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
-from sudoo.frameworks.update import Answer, Needs, NewCode, Step
-from sudoo.instances import backups, built_code, integrity, operations, store
+from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
+from sudoo.instances import backups, built_code, integrity, monitor, operations, store
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -36,6 +36,19 @@ class BuiltSample(SampleFramework):
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         return self.new
+
+    def first_code(self, job: Job, apps: Any, version: str) -> NewCode:
+        return NewCode("built:1", Needs(), "one", f"web of {apps[0]['ref']}", {"SAMPLE_VERSION": version})
+
+    def prepare(self, config: Path) -> None:
+        (config / "root").write_text("root")
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        script = f"read root; read admin; echo $root $admin > made.txt; {self.fails or 'true'}"
+        return Installation(("web",), (("web", Step(("sh", "-c", script), password + "\n", "root")),), "Boss")
+
+    def address(self, url: str) -> tuple[str, Step]:
+        return "web", Step(("sh", "-c", 'echo "$1" > address.txt', "-", url))
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("sh", "-c", f"echo migrated >> data.txt; {self.fails or 'true'}"))
@@ -197,3 +210,44 @@ def test_old_secrets_go_when_their_backup_is_gone(world: World, built: BuiltSamp
 def test_the_images_are_cleaned_up_after_a_deletion(world: World, built: BuiltSample) -> None:
     operations.delete(world.job(), NAME, no_backup=True)
     assert built.removed == ["built:0", "built:1", "built:2"]
+
+
+def plan(**more: Any) -> dict[str, Any]:
+    return {
+        "name": OTHER, "framework": "sample", "engine": "fake", "version": "1.0", "stage": "development",
+        "ports": store.reserve_ports({}, port="SAMPLE_PORT"), "repo": "", "branch": "", "auto_update": False,
+        "auto_upgrade": True, "auto_pause": True, "delete_after_days": 3, "created_by": "admin1",
+        "apps": [{"name": "web", "url": "https://git.example.com/web", "ref": "v1.0.0"}], **more,
+    }  # fmt: skip
+
+
+def test_an_instance_is_created(world: World, built: BuiltSample) -> None:
+    job = world.job(OTHER)
+    operations.create(job, plan())
+    found = store.read_env(OTHER)
+    assert (found["FRAMEWORK"], found["ENGINE"], found["SAMPLE_VERSION"], found[KEY]) == (
+        "sample", "fake", "1.0", "built:1",
+    )  # fmt: skip
+    assert not {"ODOO_VERSION", "ODOO_PORT", "DB_NAME", "EDITION", "MASTER_PASSWORD"} & set(found)
+    assert world.running(OTHER) and OTHER in world.exposure.exposed
+    password = store.admin_password(OTHER)
+    assert world.engine.inside(OTHER, "web", "/made.txt").read_text() == f"root {password}\n"
+    assert world.engine.inside(OTHER, "web", "/address.txt").read_text() == f"https://{OTHER}.example.com\n"
+    # the password is in neither the log, nor the result, nor .env as it is
+    shown = "".join(job.log) + json.dumps(job.result) + (store.folder(OTHER) / ".env").read_text()
+    assert password not in shown and job.result["login"] == "Boss"
+    assert (store.folder(OTHER) / "config").stat().st_mode & 0o777 == 0o700
+    assert monitor._address_cmds(OTHER, "https://x.example.com")[0][-1] == "https://x.example.com"
+
+
+def test_a_failed_creation_leaves_nothing(world: World, built: BuiltSample) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError):
+        operations.create(world.job(OTHER), plan())
+    assert not store.folder(OTHER).exists() and OTHER not in world.exposure.exposed
+    assert not (world.engine.root / OTHER).exists() and not STATE.get(OTHER)
+
+
+def test_a_creation_from_a_backup_says_it_cannot_yet(world: World, built: BuiltSample) -> None:
+    with pytest.raises(JobError, match="cannot start from a backup yet"):
+        operations.create(world.job(OTHER), plan(from_backup="x.zip"))

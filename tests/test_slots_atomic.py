@@ -304,7 +304,7 @@ def test_a_queued_creation_is_judged_in_the_hold_of_the_real_planning_start_and_
                                            "stage": "development", "plan": plan})  # fmt: skip
     ran: list[str] = []
     monkeypatch.setattr(operations, "create", lambda job, plan: ran.append(plan["name"]))
-    monkeypatch.setattr(queue, "_ports", lambda: {})
+    monkeypatch.setattr(queue, "_ports", lambda plan: {})
     live.change({"max_running_instances": 1})
     state = {"fill": True}
     real_take = queue._take

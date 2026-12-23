@@ -138,9 +138,8 @@ def test_deleting_without_a_backup(world: World) -> None:
 # ---------------------------------------------------------------- what is still coupled
 
 
-@coupled(4, "a new instance reserves ODOO_PORT whatever it runs", AssertionError)
 def test_ports_are_reserved_as_the_framework_names_them() -> None:
-    ports = store.reserve_ports({"SAMPLE_PORT": 39800})
+    ports = store.reserve_ports({}, port=sample().port_key)
     store.release_ports(ports)
     assert set(ports) == {"GATEWAY_PORT", "SAMPLE_PORT"}
 
@@ -238,11 +237,12 @@ def test_updating_the_code(world: World, tmp_path: Path) -> None:
     assert (store.addons_dir(NAME) / "index.html").read_text() == "two" and world.running()
 
 
-@coupled(7, "the gateway routes only instances with an ODOO_PORT", AssertionError)
 def test_the_gateway_has_a_route_to_it(world: World) -> None:
     from sudoo.instances import gateway_link
 
-    assert NAME in json.loads(gateway_link.build_routes("service"))["instances"]
+    assert json.loads(gateway_link.build_routes("service"))["instances"][NAME]["odoo_port"] == 39701
+    store.update_env(NAME, FRAMEWORK="not-installed")
+    assert NAME not in json.loads(gateway_link.build_routes("service"))["instances"]
 
 
 @coupled(7, "disk use asks PostgreSQL and measures Odoo's filestore", IndexError)

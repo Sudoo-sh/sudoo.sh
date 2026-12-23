@@ -58,7 +58,7 @@ def _ours(name: str, labels: Iterable[str]) -> bool:
 
 def _expected() -> set[str]:
     """The containers the instances of this server have, or have at times."""
-    from sudoo import engines
+    from sudoo import engines, frameworks
     from sudoo.instances import integrity, store
 
     names: set[str] = set()
@@ -68,7 +68,9 @@ def _expected() -> set[str]:
                 continue
         except OSError:  # deleted meanwhile
             continue
-        names |= {store.container(name, "odoo"), store.container(name, "db"), f"{store.candidate_project(name)}-odoo-1"}
+        services = frameworks.services_of(name)
+        names |= {store.container(name, service) for service in services}
+        names |= {f"{store.candidate_project(name)}-{service}-1" for service in services[:1]}
         connector = integrity._connector_name(name)
         if connector:
             names.add(connector)

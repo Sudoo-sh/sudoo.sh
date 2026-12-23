@@ -33,6 +33,7 @@
   "Backing up the instances the plugin can change": "نسخ البيئات التي قد تغيّرها الإضافة احتياطيًا",
   "Backing up the instances the plugins can change": "نسخ البيئات التي قد تغيّرها الإضافات احتياطيًا",
   "Backing up the panel's data": "نسخ بيانات اللوحة احتياطيًا",
+  "Building the code": "بناء الشيفرة",
   "Building the newest code": "بناء أحدث شيفرة",
   "Cancel the Odoo upgrade": "إلغاء ترقية Odoo",
   "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",

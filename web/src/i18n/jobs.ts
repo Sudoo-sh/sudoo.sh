@@ -142,6 +142,7 @@ const AR_EXACT: Record<string, string> = {
   "Backing up production before the switch": "نسخ الإنتاج احتياطيًا قبل التحويل",
   "Putting production in maintenance": "وضع الإنتاج في الصيانة",
   "Backing up the data before the update": "نسخ البيانات احتياطيًا قبل التحديث",
+  "Building the code": "بناء الشيفرة",
   "Building the newest code": "بناء أحدث شيفرة",
   "Migrating the data to the instance's code": "ترحيل البيانات إلى شيفرة البيئة",
   "Migrating the data to the new code": "ترحيل البيانات إلى الشيفرة الجديدة",

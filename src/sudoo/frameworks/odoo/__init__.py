@@ -43,6 +43,7 @@ class OdooFramework(Framework):
         "ODOO_GEVENT_PORT",
     )  # fmt: skip
     late_inputs = ("ODOO_GEVENT_PORT",)  # reserved the first time the instance has workers
+    port_key = "ODOO_PORT"
     config_file = "config/odoo.conf"
     owner_input = "ODOO_USER"
 

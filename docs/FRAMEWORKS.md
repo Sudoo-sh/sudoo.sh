@@ -275,7 +275,8 @@ Kubernetes is the moment to look at one description for both. A framework withou
    the backups use the name alone.
 6. **Shared `.env` keys** mean the same for every framework: `GATEWAY_PORT`, `STAGE`, `PROJECT`, `GIT_BRANCH`,
    `SOURCE`, `AUTO_*`, `DELETE_AFTER_DAYS`, `CREATED_AT`, `CREATED_BY`, `OWNER`, `INSTANCE_ID`, `ENGINE`, `FRAMEWORK`.
-   Every other key belongs to the framework. A key that ends in `_PORT` is a reserved port, whoever owns it.
+   The administrator's login and password are under `ODOO_ADMIN_LOGIN` and `ODOO_ADMIN_PASSWORD_SEALED` for every
+   framework. Every other key belongs to the framework. A key that ends in `_PORT` is a reserved port, whoever owns it.
 7. **An instance never changes framework.** `FRAMEWORK` is written once, when the instance is created.
 8. **Projects** gain `framework` (absent: `odoo`). `odoo_version` and `edition` stay, and are read through the
    framework.

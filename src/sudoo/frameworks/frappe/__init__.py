@@ -53,10 +53,10 @@ class FrappeFramework(Framework):
             help=(
                 (f"bench --site {SITE} list-apps", "The installed apps and their versions"),
                 (f"bench --site {SITE} console", "A Python console on this instance's data"),
-                (f"bench --site {SITE} mariadb", "SQL on this instance's database, signed in already"),
                 (f"bench --site {SITE} clear-cache", "Forget what is cached"),
                 (f"bench --site {SITE} doctor", "The background jobs that wait and who works on them"),
             ),
+            database_help=((f"bench --site {SITE} mariadb", "SQL on this instance's database, signed in already"),),
         ),
         Shell("console", "web", USER, ("bench", "--site", SITE, "console"), BENCH),
         Shell("database", "web", USER, ("bench", "--site", SITE, "mariadb"), BENCH),

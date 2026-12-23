@@ -188,6 +188,8 @@ parameters that open something (`key`, `token`, `password`...) are masked in add
 
 Shells: `Framework.shells` names what can be opened (a terminal, the application's console, its database), where and as
 whom. The rules, tickets, limits and recordings are the panel's (`webshell/policy.py`), and none of them runs as root.
+`Shell.database_help` holds the terminal's commands that are listed only to people who may open the database. A terminal
+reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-does-not-protect-against)).
 
 | Capability | What it turns on |
 | :--- | :--- |

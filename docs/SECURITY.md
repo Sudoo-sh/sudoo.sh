@@ -957,7 +957,8 @@ That is as much power over the instance as the panel itself has, so it is guarde
   the database password, so they can also reach its database (`psql` from that container), read and change all its
   data and files. The separate `instances.database_shell` permission keeps `psql` out of the menu for roles that do
   not need it; it is not a wall between the two containers. Give shell access only to people you would give the
-  database to.
+  database to. It is the same for an ERPNext instance: its terminal and its console reach all of the application's
+  data. People who may not open the database do not see its command in the terminal's list; that is all it changes.
 - Commands typed in a shell take effect at once; there is no undo. Back up first (or rely on the daily backup).
 - A program started in a shell can use the instance's resources up to its container's limits and so slow or restart
   that instance (never the others or the panel).

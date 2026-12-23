@@ -1275,6 +1275,11 @@ def has_repository(name: str) -> bool:
     return not store.plain(store.read_env(name)) and bool(origin_url(store.addons_dir(name)))
 
 
+def _built(name: str) -> bool:
+    """Whether the instance's code is a set of apps built into an image, not a folder of a repository."""
+    return bool(frameworks.of(name).built_image)
+
+
 def refuse_plain(name: str) -> None:
     """409 with a problem detail when the instance runs plain Odoo (nothing that needs a repository applies)."""
     if not has_repository(name):
@@ -1329,7 +1334,7 @@ def _check_delete_confirmed(name: str, data: Mapping[str, Any], production: bool
 
 def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[..., Any], tuple[Any, ...]]:
     """(function, arguments) of the job for `action`, after validating the request data."""
-    if action in REPOSITORY_ACTIONS:
+    if action in REPOSITORY_ACTIONS and not _built(name):
         refuse_plain(name)
     if action == "connect-repository":
         if has_repository(name):
@@ -1385,6 +1390,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         return operations.delete, (name,)
     if action == "restore":
         file_name = check.text(data, "file", max_length=200) or None
+        if _built(name):  # its own backups only: another instance's would need what staging takes out of a copy
+            own = [b["file"] for b in backups.own_backups(name)]
+            if file_name not in own if file_name else backups.latest(name) is None:
+                abort(409, "There is no such backup of this instance to restore.")
+            return operations.restore, (name, file_name)
         if file_name:
             env = store.read_env(name)
             file_name = _usable_backup(file_name, env["ODOO_VERSION"], env.get("EDITION", "community"), name)
@@ -1665,7 +1675,9 @@ def run(name: str, action: str) -> Response:
                 )
                 log("Start (waiting for capacity)", instance=name)
                 return _queued(waiting)
-        if action == "update":  # a seamless update waits for room on the server like a push (deploy_queue.py)
+        if action == "update" and not _built(
+            name
+        ):  # a seamless update waits for room on the server like a push (deploy_queue.py)
             decision = deploy_queue.decide(name, build or {})
             if decision.action == "wait":
                 waiting = deploy_queue.enqueue(name, title, build or {}, str(decision.reason), decision.room,

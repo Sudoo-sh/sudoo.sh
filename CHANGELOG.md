@@ -8,12 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, off by
-  default, as before). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what
-  was written until Odoo stopped was lost when the update failed and was put back. With the setting on, the new code is
-  prepared while Odoo serves, then Odoo stops and the backup is taken: nothing is lost, and the instance is also away
-  while the backup is taken. Updates without an upgrade do not stop for it. A change of an instance's products, and **Use
-  this branch for production** without the maintenance page, follow it too.
+- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
+  default). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what was written
+  until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
+  then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
+  taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
+  upgrade do not stop for it. A change of an instance's products, and **Use this branch for production** without the
+  maintenance page, follow it too.
 - **Keep what was written after an update that is undone:** when Odoo ran on the new version but did not answer in time,
   the backup from before the update is put back, and what was written after the update was lost. Odoo now stops first,
   and with `UPDATE_KEEP_UNDONE_STATE` (Settings > Backups, on by default) what the instance holds is saved in a manual
@@ -21,6 +22,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
   before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
   and restore tests never use such a backup: only someone who chooses it restores it.
+
+### Fixed
+
+- **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
+  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
+  backup fails.
+- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
+  its data belongs to, not the new one.
+- **Importing a database, cancelling an Odoo upgrade, and Use this branch for production** with the maintenance page stop
+  Odoo before their backup, so nothing written meanwhile is missing from it. When that backup fails, Odoo starts again.
+
+## [3.13.1] - 2026-12-23
+
+### Added
+
 - **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
   failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
   version of the servers package that tries again by itself.
@@ -31,13 +48,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Importing a database, cancelling an Odoo upgrade, and Use this branch for production** with the maintenance page stop
-  Odoo before their backup, so nothing written meanwhile is missing from it. When that backup fails, Odoo starts again.
-- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
-  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
-  backup fails.
-- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
-  its data belongs to, not the new one.
 - **Moving an instance between Docker and Kubernetes (beta):**
   - Odoo is stopped before the backup of the move. It used to go on until after it, and what its scheduled actions wrote
     in between was lost.
@@ -3089,7 +3099,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...HEAD
+[3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0

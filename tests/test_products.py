@@ -448,22 +448,22 @@ def test_the_apply_job_backs_up_first_then_changes_code_and_modules(
     steps = _Steps(monkeypatch)
     job = Job("pr-main", "Apply products", "products", "t")
     apply.apply(job, "pr-main")
-    assert steps.calls == ["backup", "add crm-plus", "uninstall", "remove old-thing", "install", "start"]
+    assert steps.calls == ["stop", "backup", "add crm-plus", "uninstall", "remove old-thing", "install", "start"]
     assert [e["id"] for e in apply.applied("pr-main")] == ["crm-plus"]
     steps.calls.clear()
     apply.apply(job, "pr-main")  # nothing left to change: no backup, no restart
     assert steps.calls == []
 
 
-@pytest.mark.parametrize("fail_at", ["", "backup"])
-def test_odoo_can_stop_before_the_backup_of_a_products_change(
-    admin: Client, monkeypatch: pytest.MonkeyPatch, fail_at: str
+@pytest.mark.parametrize(("stop_first", "fail_at"), [(True, ""), (True, "backup"), (False, "")])
+def test_odoo_stops_before_the_backup_of_a_products_change(
+    admin: Client, monkeypatch: pytest.MonkeyPatch, stop_first: bool, fail_at: str
 ) -> None:
     pid = _project()
     _instance("pr-main", "development", "main", pid)
     _create(admin)
     products.set_branch_products(pid, "main", ["crm-plus"], "t")
-    monkeypatch.setattr(settings, "update_stop_before_backup", True)
+    monkeypatch.setattr(settings, "update_stop_before_backup", stop_first)
     steps = _Steps(monkeypatch, fail_at=fail_at)
     job = Job("pr-main", "Apply products", "products", "t")
     if fail_at:
@@ -472,7 +472,7 @@ def test_odoo_can_stop_before_the_backup_of_a_products_change(
         assert steps.calls == ["stop", "backup", "start"]  # nothing changed: it serves again
         return
     apply.apply(job, "pr-main")
-    assert steps.calls == ["stop", "backup", "add crm-plus", "install", "start"]
+    assert steps.calls == [*(["stop"] if stop_first else []), "backup", "add crm-plus", "install", "start"]
 
 
 def test_products_without_modules_do_not_stop_odoo_for_the_backup(
@@ -483,7 +483,6 @@ def test_products_without_modules_do_not_stop_odoo_for_the_backup(
     _create(admin)
     entry = {**products.plan_entry(products.get("crm-plus") or {}, "19.0"), "modules": []}
     monkeypatch.setattr(apply, "changes", lambda name: ([entry], [entry], []))
-    monkeypatch.setattr(settings, "update_stop_before_backup", True)
     steps = _Steps(monkeypatch)
     apply.apply(Job("pr-main", "Apply products", "products", "t"), "pr-main")
     assert steps.calls == ["backup", "add crm-plus", "start"]
@@ -499,7 +498,7 @@ def test_a_failed_apply_puts_the_instance_back(admin: Client, monkeypatch: pytes
     with pytest.raises(JobError) as failed:
         apply.apply(job, "pr-main")
     assert "put back from the backup taken first" in str(failed.value)
-    assert steps.calls[:3] == ["backup", "add crm-plus", "install"] and "restore" in steps.calls
+    assert steps.calls[:4] == ["stop", "backup", "add crm-plus", "install"] and "restore" in steps.calls
     assert apply.applied("pr-main") == []  # the product counts as not applied: the next apply tries again
     assert any(e["event"] == "products not applied" for e in storage().logs(limit=10))
 
@@ -518,7 +517,9 @@ def test_what_was_written_after_a_failed_products_change_is_kept(
     steps = _Steps(monkeypatch, fail_at="start")  # Odoo runs with the products, but does not answer in time
     with pytest.raises(JobError) as failed:
         apply.apply(Job("pr-main", "Apply products", "products", "t"), "pr-main")
-    assert steps.calls == ["backup", "add crm-plus", "install", "start", "stop", "backup", "restore", "start"]
+    assert steps.calls == [
+        "stop", "backup", "add crm-plus", "install", "start", "stop", "backup", "restore", "start",
+    ]  # fmt: skip
     assert "Records written after the change are in the backup" in str(failed.value)
 
 

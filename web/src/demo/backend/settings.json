@@ -5825,8 +5825,8 @@
   {
     "key": "update_stop_before_backup",
     "env": "UPDATE_STOP_BEFORE_BACKUP",
-    "value": false,
-    "env_value": false,
+    "value": true,
+    "env_value": true,
     "changed_in_panel": false,
     "editable": true,
     "applies": "now",

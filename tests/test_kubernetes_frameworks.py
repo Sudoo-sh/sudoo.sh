@@ -15,7 +15,7 @@ from sudoo import engines, frameworks
 from sudoo.core.jobs import JobError
 from sudoo.engines.kubernetes import cli, engine, manifests
 from sudoo.engines.kubernetes.layout import ClusterLayout, Workload
-from sudoo.instances import store
+from sudoo.instances import python_requirements, store
 
 NAME = "webonk"
 
@@ -88,3 +88,22 @@ def test_a_layout_says_what_it_cannot_run(cluster: FakeApi, monkeypatch: pytest.
     with pytest.raises(JobError, match="too old"):
         engines.named("kubernetes").apply(Job(), NAME)  # type: ignore[arg-type]
     assert cluster.objects == {}
+
+
+def test_an_application_without_python_libraries_of_its_own_never_gets_pip(
+    cluster: FakeApi, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(SampleFramework, "cluster_layout", lambda self: Layout())
+    assert not any(frameworks.named(name).supports("python_requirements") for name in ("sample", "frappe"))
+    store.addons_dir(NAME).mkdir()
+    (store.addons_dir(NAME) / "requirements.txt").write_text("inflection==0.5.1\n")
+    job = Job()
+    for kind in ("kubernetes", "docker"):
+        store.update_env(NAME, ENGINE=kind)
+        assert not python_requirements.enabled(NAME) and not python_requirements.wanted(NAME)
+        assert python_requirements.apply(job, NAME) is None  # type: ignore[arg-type]
+        python_requirements.ensure_site(job, NAME)  # type: ignore[arg-type]
+        python_requirements.refuse_move(NAME, "kubernetes")
+    store.update_env(NAME, ENGINE="kubernetes")
+    assert cli.main(["pip", NAME, "--", "sh", "-c", "true"]) == 1
+    assert "no Python libraries" in capsys.readouterr().err and cluster.objects == {} and cluster.created == []

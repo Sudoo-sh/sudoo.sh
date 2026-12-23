@@ -9823,6 +9823,48 @@
     "description": "pip may not replace a library that the Odoo image already has (in another version): the versions in the image are given to pip as constraints, so Odoo keeps the libraries it was tested with."
   },
   {
+    "key": "kubernetes_requirements_internet",
+    "env": "KUBERNETES_REQUIREMENTS_INTERNET",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let Kubernetes instances download the Python libraries their code asks for (requirements.txt) from public addresses. Only the pod that installs them may, never the instance itself, and never private addresses or the cluster's. Off: such a build fails and says so, unless the libraries come from the address ranges below."
+  },
+  {
+    "key": "kubernetes_requirements_ports",
+    "env": "KUBERNETES_REQUIREMENTS_PORTS",
+    "value": "443",
+    "env_value": "443",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The ports that pod may connect to, separated by commas."
+  },
+  {
+    "key": "kubernetes_requirements_addresses",
+    "env": "KUBERNETES_REQUIREMENTS_ADDRESSES",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "More address ranges that pod may connect to, separated by commas, such as 10.20.0.0/24 for a package index of your own."
+  },
+  {
     "key": "build_preflight",
     "env": "BUILD_PREFLIGHT",
     "value": true,

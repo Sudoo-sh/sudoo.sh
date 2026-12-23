@@ -80,6 +80,9 @@ def test_docker_commands(instance: str) -> None:
         instance, "odoo", "-c", "true", "sh", "/x", entrypoint="sh", user="root", capabilities=("CHOWN", "FOWNER")
     ) == [*once, "--user", "root", "--cap-add", "CHOWN", "--cap-add", "FOWNER", "--entrypoint", "sh", "odoo", "-c",
           "true", "sh", "/x"]  # fmt: skip
+    assert engine.script_cmd(instance, "odoo", "cat", "x", "1") == [*store.compose(instance), "run", "--rm", "--no-deps",
+                                                                    "-T", "--entrypoint", "sh", "odoo", "-c", "cat",
+                                                                    "x", "1"]  # fmt: skip
     assert engine.copy_out_cmd(instance, "odoo", "/var/lib/odoo/filestore/x") == [
         "docker", "cp", f"{odoo_container}:/var/lib/odoo/filestore/x", "-"
     ]  # fmt: skip

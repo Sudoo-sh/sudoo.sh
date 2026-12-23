@@ -430,6 +430,9 @@ const en = {
     requirements_allow: "Allowed packages",
     requirements_deny: "Refused packages",
     requirements_protect_system: "Protect Odoo's own libraries",
+    kubernetes_requirements_internet: "Kubernetes: download Python libraries",
+    kubernetes_requirements_ports: "Kubernetes: ports for Python libraries",
+    kubernetes_requirements_addresses: "Kubernetes: address ranges for Python libraries",
     build_preflight: "Check the repository before a build",
     build_preflight_pinned: "Also check pinned submodule commits",
     build_preflight_timeout_seconds: "Time for each check (seconds)",
@@ -1386,6 +1389,11 @@ const en = {
     requirements_deny: "Packages that may never be installed, comma-separated (their pip names).",
     requirements_protect_system:
       "pip may add libraries but not replace one the Odoo image has already, so Odoo keeps the libraries it was tested with.",
+    kubernetes_requirements_internet:
+      "Let Kubernetes instances download the Python libraries their code asks for (requirements.txt) from public addresses. Only the pod that installs them may, never the instance itself, and never private addresses or the cluster's. Off: such a build fails and says so, unless the libraries come from the address ranges below.",
+    kubernetes_requirements_ports: "The ports that pod may connect to, separated by commas.",
+    kubernetes_requirements_addresses:
+      "More address ranges that pod may connect to, separated by commas, such as 10.20.0.0/24 for a package index of your own.",
     build_preflight:
       "Before a build takes a place, check the repository can be read, the branch exists and every submodule's address is allowed; stop at once with the reason.",
     build_preflight_pinned:
@@ -3001,6 +3009,9 @@ const ar: typeof en = {
     requirements_allow: "الحزم المسموح بها",
     requirements_deny: "الحزم المرفوضة",
     requirements_protect_system: "حماية مكتبات Odoo نفسها",
+    kubernetes_requirements_internet: "Kubernetes: تنزيل مكتبات Python",
+    kubernetes_requirements_ports: "Kubernetes: منافذ مكتبات Python",
+    kubernetes_requirements_addresses: "Kubernetes: نطاقات عناوين مكتبات Python",
     build_preflight: "فحص المستودع قبل البناء",
     build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
@@ -3927,6 +3938,11 @@ const ar: typeof en = {
     requirements_deny: "حزم لا تُثبَّت أبدًا، مفصولة بفواصل (بأسمائها في pip).",
     requirements_protect_system:
       "يستطيع pip إضافة مكتبات لكنه لا يستبدل مكتبة موجودة في صورة Odoo، فيبقى Odoo على المكتبات التي اختُبر بها.",
+    kubernetes_requirements_internet:
+      "السماح لبيئات Kubernetes بتنزيل مكتبات Python التي تطلبها شيفرتها (requirements.txt) من العناوين العامة. يُسمح بذلك للحاوية التي تثبّتها فقط، لا للبيئة نفسها، ولا يشمل العناوين الخاصة أو عناوين العنقود. متوقف: يفشل البناء ويذكر السبب، إلا إذا جاءت المكتبات من نطاقات العناوين أدناه.",
+    kubernetes_requirements_ports: "المنافذ التي يُسمح لتلك الحاوية بالاتصال بها، مفصولة بفواصل.",
+    kubernetes_requirements_addresses:
+      "نطاقات عناوين إضافية يُسمح لتلك الحاوية بالاتصال بها، مفصولة بفواصل، مثل 10.20.0.0/24 لفهرس حزم خاص بكم.",
     build_preflight:
       "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
     build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",

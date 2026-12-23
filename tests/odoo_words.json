@@ -53,7 +53,7 @@
   "sudoo/instances/operations.py": 138,
   "sudoo/instances/planning.py": 3,
   "sudoo/instances/profiler.py": 30,
-  "sudoo/instances/python_requirements.py": 41,
+  "sudoo/instances/python_requirements.py": 43,
   "sudoo/instances/resources.py": 121,
   "sudoo/instances/restore_copy.py": 6,
   "sudoo/instances/restore_preview.py": 7,

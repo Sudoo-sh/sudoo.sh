@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from sudoo import projects
+from sudoo import engines, projects
 from sudoo.config import live
 from sudoo.core import failure, jobs
 from sudoo.core.hints import specific_hint
@@ -213,6 +213,31 @@ def test_a_build_installs_the_code_requirements_in_one_container_and_records_the
     assert prepared.folder == f"{python_requirements.STORE}/{prepared.key}"
     assert STATE.get(NAME)["python_requirements"]["key"] == prepared.key
     assert STATE.get(NAME)["python_site"] == "odoo:18.0@sha256:feed"
+
+
+def test_the_docker_command_is_the_same_as_ever(instance: Ran) -> None:
+    _write(store.addons_dir(NAME), {"requirements.txt": "hijridate\n"})
+    live.change({"install_python_requirements_max_mb": 50})
+    prepared = python_requirements.apply(_job(), NAME)
+    assert prepared is not None
+    script = ["-c", python_requirements.SCRIPT, "sudoo-requirements"]
+    run = [*store.compose(NAME), "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo", *script]
+    (store.addons_dir(NAME) / "requirements.txt").unlink()
+    python_requirements.apply(_job(), NAME)
+    STATE.update(NAME, python_site=None)
+    python_requirements.ensure_site(_job(), NAME)
+    assert [cmd for cmd, _, _ in instance.commands] == [
+        [*run, "both", prepared.key, "1", "50", "0"],
+        [*run, "both", "none", "1", "50", "0"],
+        [*run, "site", "none", "1", "50", "0"],
+    ]
+    assert prepared.key == python_requirements.key_of(prepared.text, "odoo:18.0@sha256:feed")
+
+
+def test_the_image_is_the_one_that_runs(instance: Ran) -> None:
+    env = store.read_env(NAME)
+    assert engines.named("docker").odoo_image(env) == "odoo:18.0@sha256:feed"
+    assert engines.named("kubernetes").odoo_image(env) == "odoo:18.0"  # the digest is Docker's
 
 
 def test_code_without_requirements_runs_nothing_until_it_had_some(instance: Ran) -> None:

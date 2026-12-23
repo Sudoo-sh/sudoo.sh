@@ -195,7 +195,7 @@ class KubernetesEngine(Engine):
         ports = [int(env["ODOO_PORT"])]
         if env.get("ODOO_WORKERS", "0") not in ("", "0") and env.get("ODOO_GEVENT_PORT", "").isdigit():
             ports.append(int(env["ODOO_GEVENT_PORT"]))
-        odoo_image = f"{settings.odoo_image}:{env['ODOO_VERSION']}"
+        odoo_image = self.odoo_image(env)
         objects = [
             manifests.namespace(name, env),
             manifests.role_binding(name),
@@ -368,6 +368,9 @@ class KubernetesEngine(Engine):
 
     def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
         return [*CLI, "run", name, "--", "sh", "-c", script, *args]
+
+    def odoo_image(self, env: Mapping[str, str]) -> str:
+        return f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"  # never the digest a move from Docker left
 
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         return [*CLI, "copy-out", name, service, path]

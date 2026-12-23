@@ -381,17 +381,18 @@ def enabled(name: str) -> bool:
 
 def _image(name: str) -> str:
     env = store.read_env(name)
-    return env.get("ODOO_IMAGE_REF") or f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"
+    return engines.named(engines.kind_of(env)).odoo_image(env)
 
 
 def _command(name: str, mode: str, key: str) -> list[str]:
-    run = store.compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo")
+    engine = engines.of(name)
+    command = engine.pip_cmd if key != "none" and mode in ("install", "both") else engine.script_cmd
     flags = [
         "1" if settings.requirements_protect_system else "0",
         str(int(settings.install_python_requirements_max_mb)),
         "1" if settings.requirements_require_hashes else "0",
     ]
-    return [*run, "-c", SCRIPT, "sudoo-requirements", mode, key, *flags]
+    return command(name, SCRIPT, "sudoo-requirements", mode, key, *flags)
 
 
 def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:

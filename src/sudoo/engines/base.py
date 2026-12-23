@@ -153,6 +153,14 @@ class Engine(ABC):
         """Command that runs the shell `script` (`args` from $0) once with Odoo's image, user and files, without the
         database; its standard input goes to the script."""
 
+    def pip_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        """script_cmd for a script that downloads Python libraries, where that needs another command."""
+        return self.script_cmd(name, script, *args)
+
+    @abstractmethod
+    def odoo_image(self, env: Mapping[str, str]) -> str:
+        """The image the Odoo of the instance with these settings runs on."""
+
     @abstractmethod
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         """Command that writes the folder `path` of `service` to its standard output as a tar stream whose

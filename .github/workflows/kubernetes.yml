@@ -88,15 +88,15 @@ jobs:
           kubectl() { docker exec -i k3d-sudoo-ci-server-0 kubectl "$@"; }
           kubectl wait --for=condition=Ready node --all --timeout=120s
           kubectl apply -f - <"$RUNNER_TEMP/k3d/access.yaml"
-          token=""
-          for _ in $(seq 30); do
+          token="" ca=""
+          for _ in $(seq 30); do # the cluster fills both in a moment after the namespace is there
             token=$(kubectl -n sudoo-system get secret sudoo-panel-token -o jsonpath='{.data.token}' | base64 -d) || true
-            [ -n "$token" ] && break
+            ca=$(kubectl -n sudoo-system get configmap kube-root-ca.crt -o jsonpath='{.data.ca\.crt}' | base64 -w0) || true
+            [ -n "$token" ] && [ -n "$ca" ] && break
             sleep 1
           done
-          [ -n "$token" ] || { echo "::error::The panel's token was not created"; exit 1; }
+          [ -n "$token" ] && [ -n "$ca" ] || { echo "::error::The panel's token or the cluster's CA is missing"; exit 1; }
           echo "::add-mask::$token"
-          ca=$(kubectl -n sudoo-system get configmap kube-root-ca.crt -o jsonpath='{.data.ca\.crt}' | base64 -w0)
           umask 077
           jq -n --arg token "$token" --arg ca "$ca" '{
             apiVersion: "v1", kind: "Config", "current-context": "sudoo",

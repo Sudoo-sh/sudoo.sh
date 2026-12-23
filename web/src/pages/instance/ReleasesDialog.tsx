@@ -65,7 +65,6 @@ export function ReleasesDialog({
               error={app.problem ? t.unread : undefined}
             >
               <SelectBox
-                dir="ltr"
                 value={chosen[app.name] ?? ""}
                 disabled={!app.releases.length}
                 onValueChange={(release) => setChosen((all) => ({ ...all, [app.name]: release }))}

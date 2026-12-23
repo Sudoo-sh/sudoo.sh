@@ -11,12 +11,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
 
 from .data import Backup, Restore
-from .update import Needs, NewCode, Read, Step
+from .update import Installation, Needs, NewCode, Read, Step
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
@@ -164,6 +165,8 @@ class Framework(ABC):
     built_image: ClassVar[str] = ""
     """Which of `inputs` names an image built on this server, for this instance's code: no registry has it, so it is
     neither downloaded nor among `images`."""
+    port_key: ClassVar[str] = ""
+    """The .env key of the port on 127.0.0.1 the gateway sends visitors to. The panel reserves it before a creation."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
     owner_input: ClassVar[str] = ""
@@ -241,6 +244,22 @@ class Framework(ABC):
         return None
 
     # An application whose code is in an image built here (`built_image`): instances/built_code.py runs these.
+
+    def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
+        """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a
+        ref (a branch or tag); `values` of the answer is everything of the framework's own that .env gets."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def prepare(self, config: Path) -> None:  # noqa: B027 - most need nothing
+        """Write what a new instance needs in its config folder before anything starts: passwords, say."""
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        """How the data of a new instance is made; `password`: the administrator's."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def address(self, url: str) -> tuple[str, Step]:
+        """The service that is told the instance's public address, for the links in its e-mails, and how."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         """The newest code of the instance, in an image built now; None when it runs that already. The instance is

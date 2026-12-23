@@ -33,6 +33,7 @@ __all__ = [
     "installed",
     "named",
     "of",
+    "port_key",
 ]
 
 
@@ -54,6 +55,17 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def port_key(env: Mapping[str, str]) -> str:
+    """The .env key of the port the gateway sends the instance's visitors to; KeyError when nobody can say."""
+    try:
+        found = named(id_of(env)).port_key
+    except UnknownFramework as error:
+        raise KeyError(ENV_KEY) from error
+    if not found:
+        raise KeyError(ENV_KEY)
+    return found
 
 
 def for_new(framework_id: str) -> Framework:

@@ -98,9 +98,17 @@ class DockerEngine(Engine):
     # ------------------------------------------------------------ lifecycle
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         flags = ["-d", *(() if recreate else ("--no-recreate",)), *(("--remove-orphans",) if orphans else ())]
+        flags += ["--wait"] if ready else []
         job.run(_compose(name, "up", *flags, *services), timeout=timeout)
 
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:

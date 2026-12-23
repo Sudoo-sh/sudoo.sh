@@ -1,4 +1,4 @@
-"""Instances whose code is in an image built on this server (Framework.built_image): updating, backing up, restoring.
+"""Instances whose code is in an image built on this server (Framework.built_image): creating, updating, backing up, restoring.
 
 operations.py calls these for such an instance, in the place of its own steps, which change a folder of code. The new
 image is built while the instance runs on the old one. Then the data is backed up, the image is exchanged and, unless
@@ -8,20 +8,24 @@ the backup when the data may have been changed.
 
 from __future__ import annotations
 
+import secrets
 import tempfile
 import time
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit
+from sudoo.core import audit, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
+from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
 from sudoo.frameworks.update import NewCode, Step
-from sudoo.instances import backups, integrity, monitor, sleeping, stages, store
+from sudoo.instances import backups, integrity, monitor, public_link, sleeping, stages, store
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
 READY_SECONDS = 300.0
@@ -30,6 +34,73 @@ _CHECK_SECONDS = 3.0
 
 def _secrets_folder() -> Path:
     return settings.manager_dir / "backup-secrets"
+
+
+# ------------------------------------------------------------------ creating
+
+
+def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, engine: Engine) -> None:
+    """Create an instance from `plan`, as operations._create does for one with a folder of code. The caller removes what
+    was made when this fails."""
+    name, title = str(plan["name"]), framework.manifest.name
+    if plan.get("from_backup") or plan.get("from_production"):
+        raise JobError(f"a new {title} instance cannot start from a backup yet")
+    job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
+    job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
+    code = framework.first_code(job, plan["apps"], str(plan["version"]))
+    engine.prepare_images(job, framework.images(str(plan["version"])))
+
+    job.step("Preparing the instance")
+    config = store.folder(name) / "config"
+    config.mkdir(mode=0o700)
+    engine.remove_leftovers(job, name)
+    password = secrets.token_urlsafe(24)  # sealed below, never shown here
+    job.mask(password)
+    store.write_env(
+        name,
+        {
+            frameworks.ENV_KEY: framework.manifest.id,
+            **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
+            **{key: str(port) for key, port in plan["ports"].items()},
+            framework.built_image: code.image,
+            **code.values,
+            "GIT_BRANCH": "",
+            store.ADMIN_SEALED: vault.encrypt(password, store.admin_password_label(name)),
+            "AUTO_UPDATE": str(plan["auto_update"]).lower(),
+            "AUTO_UPGRADE": "false",  # there are no modules to upgrade one by one
+            "AUTO_PAUSE": str(plan["auto_pause"]).lower(),
+            "DELETE_AFTER_DAYS": plan["delete_after_days"],
+            "CREATED_AT": int(time.time()),
+            "CREATED_BY": plan.get("created_by", ""),
+            "INSTANCE_ID": secrets.token_hex(16),
+            "STAGE": plan.get("stage") or stages.DEFAULT,
+            **({"PROJECT": plan["project"]} if plan.get("project") else {}),
+        },
+    )
+    framework.prepare(config)
+    install = framework.installation(store.read_env(name), password)
+    store.update_env(name, **{store.ADMIN_LOGIN: install.login})
+    STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
+    engine.apply(job, name)
+
+    job.step("Starting the database")
+    engine.up(job, name, *install.start, timeout=900, ready=True)
+    job.step(f"Installing {title}")
+    for service, step in install.steps:
+        _run_once(job, name, service, step, settings.job_command_max_hours * 3600)
+
+    job.step("Creating the public link")
+    url = public_link.open_link(name)
+    if url:
+        _run_once(job, name, *framework.address(url), timeout=600)
+    else:
+        job.note("No public address yet: the instance gets one with its managed name or a custom domain.")
+
+    job.step(f"Starting {title}")
+    start(job, name)
+    STATE.update(name, built_seconds=int(time.time() - job.started))
+    job.note(f"Code: {code.summary}.")
+    job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
 
 
 # ------------------------------------------------------------------ running
@@ -67,13 +138,22 @@ def _only(job: Job, name: str, service: str) -> None:
     engines.of(name).up(job, name, service, timeout=900)
 
 
+def _input(name: str, step: Step) -> str:
+    if not step.secret:
+        return step.stdin
+    return (store.folder(name) / "config" / step.secret).read_text().strip() + "\n" + step.stdin
+
+
 def _run(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
-    text = step.stdin
-    if step.secret:
-        text = (store.folder(name) / "config" / step.secret).read_text().strip() + "\n" + text
+    text = _input(name, step)
     job.run(
         engines.of(name).exec_cmd(name, service, *step.command, stdin=bool(text)), timeout=timeout, input=text or None
     )
+
+
+def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
+    """The step in a new container of the service, which need not run."""
+    job.run(engines.of(name).run_cmd(name, service, *step.command), timeout=timeout, input=_input(name, step) or None)
 
 
 # ------------------------------------------------------------------ updating
@@ -286,11 +366,11 @@ def _load(job: Job, name: str, file: str) -> None:
     path, engine = backups.path_of(file), engines.of(name)
     if path is None:
         raise JobError("the backup file is gone")
-    secrets = data.unseal(file, _secrets_folder())
-    if not secrets:
+    kept_apart = data.unseal(file, _secrets_folder())
+    if not kept_apart:
         job.note("This server does not have the secrets of this backup: passwords saved in the instance cannot be read "
                  "and have to be entered again.", "warning")  # fmt: skip
-    plan = frameworks.of(name).restore(name, time.strftime("%Y%m%d-%H%M%S"), secrets)
+    plan = frameworks.of(name).restore(name, time.strftime("%Y%m%d-%H%M%S"), kept_apart)
     with tempfile.TemporaryDirectory(dir=settings.backups_dir) as temporary:
         folder = Path(temporary)
         try:

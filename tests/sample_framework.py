@@ -30,6 +30,7 @@ class SampleFramework(Framework):
     manifest = Manifest(id="sample", name="Sample", services=("web",))
 
     inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
+    port_key = "SAMPLE_PORT"
     config_file = "settings/sample.json"
     owner_input = "SAMPLE_OWNER"
 
@@ -90,7 +91,14 @@ class FakeEngine(Engine):
     # ------------------------------------------------------------ lifecycle
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         self.running.setdefault(name, set()).update(self._services(name, services))
 

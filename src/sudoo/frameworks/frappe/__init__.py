@@ -6,13 +6,16 @@ from __future__ import annotations
 import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
 from ..data import Backup, Restore
-from ..update import Needs, NewCode, Read, Step
+from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
-from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout
+from .install import address, installation
+from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
 from .manifest import CAPABILITIES, ID, NAME, SITE, VERSIONS
 from .needs import needs
 
@@ -36,6 +39,7 @@ class FrappeFramework(Framework):
 
     inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
     built_image = IMAGE
+    port_key = PORT
 
     @property
     def rules(self) -> tuple[ServiceRules, ...]:
@@ -64,6 +68,24 @@ class FrappeFramework(Framework):
 
     def backup(self, name: str, stamp: str) -> Backup:
         return backup(stamp)
+
+    def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
+        from . import code
+
+        found = code.first_code(job, apps, version, self.settings)
+        return replace(found, values={VERSION_KEY: version, **found.values})
+
+    def prepare(self, config: Path) -> None:
+        write_secrets(config)
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        from . import code
+
+        names = [app.name for app in code.from_env(env) if app.name != "frappe"]
+        return installation(names, password, self.settings.timezone)
+
+    def address(self, url: str) -> tuple[str, Step]:
+        return address(url)
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         from . import code

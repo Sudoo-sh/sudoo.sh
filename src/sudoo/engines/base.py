@@ -121,10 +121,18 @@ class Engine(ABC):
 
     @abstractmethod
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         """Start `services` (all when none). `orphans`: also remove what no longer belongs to the instance;
-        `recreate`: replace what runs with an older definition (else keep it running as it is)."""
+        `recreate`: replace what runs with an older definition (else keep it running as it is); `ready`: come back once
+        each of them says it is ready, for services that have such a check."""
 
     @abstractmethod
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:

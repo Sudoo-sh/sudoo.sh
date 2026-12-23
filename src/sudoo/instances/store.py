@@ -122,6 +122,7 @@ def unsafe_env_value(value: object) -> bool:
     return bool(_CONTROL_RE.search(str(value)))
 
 
+ADMIN_LOGIN = "ODOO_ADMIN_LOGIN"  # who has the admin password; the same key whatever the instance runs
 ADMIN_SEALED = "ODOO_ADMIN_PASSWORD_SEALED"
 ADMIN_PENDING = "ODOO_ADMIN_PASSWORD_PENDING"
 # set (a time) just before the database step of a change begins and cleared only by the whole promote write: while it
@@ -133,7 +134,7 @@ ADMIN_RECOVERY = ("ODOO_ADMIN_PASSWORD_RECOVERY_1", "ODOO_ADMIN_PASSWORD_RECOVER
 
 
 def admin_password_label(name: str) -> str:
-    """Vault label of the instance's own Odoo admin password (stored encrypted in .env)."""
+    """Vault label of the instance's own admin password (stored encrypted in .env)."""
     return f"odoo-admin-password:{name}"
 
 
@@ -156,7 +157,7 @@ def admin_password_state(env: Mapping[str, str]) -> str:
 
 
 def admin_password(name: str, env: Mapping[str, str] | None = None) -> str:
-    """The password the instance's Odoo administrator is meant to have: its own sealed one, else the plain value of
+    """The password the instance's administrator is meant to have: its own sealed one, else the plain value of
     an earlier version, else the panel-wide setting. Raises VaultError when the sealed value cannot be read."""
     from sudoo.core import vault
 
@@ -302,11 +303,13 @@ def _next_free(start: int, used: set[int]) -> int:
     return port
 
 
-def reserve_ports(extra: dict[str, int], only: dict[str, int] | None = None) -> dict[str, int]:
-    """Reserve ports for a new instance: GATEWAY_PORT, ODOO_PORT and the `extra` ones the exposure plugin needs,
-    given as {.env key: first port}; or `only` those given (a port an existing instance needs later, such as
-    ODOO_GEVENT_PORT). Returns {.env key: port}."""
-    wanted = only or {"GATEWAY_PORT": settings.gateway_port_start, "ODOO_PORT": settings.odoo_port_start, **extra}
+def reserve_ports(
+    extra: dict[str, int], only: dict[str, int] | None = None, *, port: str = "ODOO_PORT"
+) -> dict[str, int]:
+    """Reserve ports for a new instance: GATEWAY_PORT, the framework's own (`port`, Framework.port_key) and the `extra`
+    ones the exposure plugin needs, given as {.env key: first port}; or `only` those given (a port an existing
+    instance needs later, such as ODOO_GEVENT_PORT). Returns {.env key: port}."""
+    wanted = only or {"GATEWAY_PORT": settings.gateway_port_start, port: settings.odoo_port_start, **extra}
     with _PORT_LOCK:
         used = _used_ports()
         ports: dict[str, int] = {}

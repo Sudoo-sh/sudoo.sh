@@ -37,7 +37,7 @@ from typing import Any
 
 from aiohttp import web
 
-from sudoo import exposure
+from sudoo import exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.state import STATE
@@ -104,9 +104,9 @@ def build_routes(mode: str) -> str:
             continue
         env = store.read_env(name)
         try:
-            ports = int(env["GATEWAY_PORT"]), int(env["ODOO_PORT"])
+            ports = int(env["GATEWAY_PORT"]), int(env[frameworks.port_key(env)])
         except (KeyError, ValueError):
-            continue  # still being created
+            continue  # still being created, or of a framework this panel does not have
         state = STATE.get(name)
         odoo_port, websocket, generation = gateway.served_ports(env, state.get("deploy"))
         switched_off = bool(state.get("switched_off"))

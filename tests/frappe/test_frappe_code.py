@@ -110,3 +110,64 @@ def test_a_damaged_list_of_apps_is_said() -> None:
     for text in ("", "[]", '[{"name": "shop"}]', "{"):
         with pytest.raises(JobError, match="cannot be read"):
             code.from_env({code.APPS: text})
+
+
+LISTED = f"{'c' * 40}\trefs/tags/v16.68.0\n{'d' * 40}\trefs/tags/v16.68.0^{{}}\n"
+
+
+def choose(monkeypatch: pytest.MonkeyPatch, listed: str = LISTED) -> None:
+    done = subprocess.CompletedProcess([], 0, listed, "")
+    monkeypatch.setattr(code.subprocess, "run", lambda *args, **more: done)
+    monkeypatch.setattr(github, "heads", lambda url: ({"main": "e" * 40}, "main", None))
+
+
+def test_a_new_instance_gets_the_commits_its_apps_are_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    choose(monkeypatch)
+    asked = []
+    monkeypatch.setattr(images, "ensure", lambda job, recipe, apps, settings: asked.append((recipe, apps)) or "image:1")
+    apps = [
+        {"name": "shop", "url": URL, "ref": "main"},
+        {"name": "frappe", "url": FRAPPE.url, "ref": "v16.68.0"},
+    ]
+    found = code.first_code(Job("t", "t", "t", "t"), apps, "16", Settings())
+    # an annotated tag is an object of its own: the commit it points at is built
+    wanted = (App("frappe", FRAPPE.url, "v16.68.0", "d" * 40), App("shop", URL, "main", "e" * 40))
+    assert found.image == "image:1" and code.from_env(found.values) == wanted == asked[0][1]
+    assert "shop main (eeeeeee)" in found.summary
+    with pytest.raises(JobError, match="not version 15"):
+        code.first_code(Job("t", "t", "t", "t"), apps, "15", Settings())
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        {"name": "shop", "url": URL, "ref": "gone"},
+        {"name": "shop", "url": URL, "ref": "v9.9.9"},
+        {"name": "shop", "url": "ext::sh -c id", "ref": "main"},
+        {"name": "shop", "url": URL, "ref": "--upload-pack=id"},
+        {"name": "shop", "url": URL},
+        {"name": "shop", "url": URL, "ref": "main"},  # alone: there is no Frappe in the list
+    ],
+)
+def test_apps_that_cannot_be_used_are_refused(monkeypatch: pytest.MonkeyPatch, app: dict[str, str]) -> None:
+    choose(monkeypatch)
+    with pytest.raises(JobError):
+        code.chosen([app])
+
+
+def test_the_steps_that_make_a_site(tmp_path: Path) -> None:
+    from sudoo.frameworks.frappe import FrappeFramework
+    from sudoo.frameworks.frappe.layout import ROOT_PASSWORD
+
+    framework = FrappeFramework(Settings(timezone="Africa/Cairo"))
+    env = {code.APPS: code.to_env([App("shop", URL, "main", "e" * 40), FRAPPE])}
+    found = framework.installation(env, "the-password")
+    words = [word for _, step in found.steps for word in step.command]
+    assert "the-password" not in words and found.login == "Administrator"
+    site = found.steps[1][1]
+    assert site.command[-2:] == ("--install-app", "shop") and "frappe" not in site.command
+    assert (site.stdin, site.secret) == ("the-password\n", ROOT_PASSWORD)
+    assert '["System Settings", "time_zone", "Africa/Cairo"]' in words
+    framework.prepare(tmp_path)
+    assert (tmp_path / ROOT_PASSWORD).stat().st_mode & 0o777 == 0o600
+    assert framework.address("https://a.example.com")[1].command[-2:] == ("host_name", "https://a.example.com")

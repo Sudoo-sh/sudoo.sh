@@ -33,6 +33,7 @@ from sudoo.instances import (
     managed_names,
     monitor,
     odoo,
+    public_link,
     python_requirements,
     resources,
     restore_copy,
@@ -252,10 +253,13 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
 
 
 def _create(job: Job, plan: dict[str, Any]) -> None:
-    name, db, version = plan["name"], plan["db_name"], plan["version"]
-    enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
     framework = frameworks.for_new(plan.get("framework") or frameworks.DEFAULT)
+    if framework.built_image:
+        built_code.create_instance(job, plan, framework, engine)
+        return
+    name, db, version = plan["name"], plan["db_name"], plan["version"]
+    enterprise = plan["edition"] == "enterprise"
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
@@ -426,12 +430,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             _set_admin_password(job, name, db)
 
     job.step("Creating the public link")
-    gateway.add(name)
-    exposure.ensure(name)
-    tunnel = bool(exposure.provider().instance_ports())  # a connector per instance: its address comes from it
-    url = exposure.wait_for_address(name) if tunnel else exposure.address(name)
-    if not url and tunnel:
-        raise JobError("Cloudflare did not provide a public address for this instance.")
+    url = public_link.open_link(name)
     if url:
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)
@@ -592,14 +591,14 @@ def _record_admin_login(name: str, db: str) -> str:
     """Read the login of the administrator (user 2) of database `db` and keep it as ODOO_ADMIN_LOGIN (shown with the
     instance's credentials). When it cannot be read, the login kept so far is left as it is and returned."""
     sql = "SELECT login FROM res_users WHERE id = 2"
-    kept = store.read_env(name).get("ODOO_ADMIN_LOGIN") or "admin"
+    kept = store.read_env(name).get(store.ADMIN_LOGIN) or "admin"
     login = capture(engines.of(name).exec_cmd(name, "db", "psql", "-U", "odoo", "-d", db, "-tAc", sql)).strip()
     # the database belongs to the instance (its add-ons and its Odoo administrator can change it): only a short,
     # single-line login is kept, anything else leaves the recorded one as it is
     if len(login) > ADMIN_LOGIN_MAX_LENGTH or store.unsafe_env_value(login):
         return kept
     if login and login != kept:
-        store.update_env(name, ODOO_ADMIN_LOGIN=login)
+        store.update_env(name, **{store.ADMIN_LOGIN: login})
     return login or kept
 
 

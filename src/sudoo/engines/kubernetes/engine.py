@@ -270,8 +270,16 @@ class KubernetesEngine(Engine):
         api().patch(workload.kind, workload.object_name, manifests.namespace_of(name), {"spec": {"replicas": replicas}})
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
+        # `ready`: every service but the application is waited for below anyway
         client, layout = api(), layout_of(name)
         order = tuple(layout.workloads)[::-1]  # what the application needs before the application itself
         wanted = services or order

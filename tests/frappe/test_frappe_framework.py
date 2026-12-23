@@ -8,7 +8,8 @@ from sudoo import frameworks
 from sudoo.config import FRAPPE_SERVICES, STAGES, Settings
 from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import FrappeFramework
-from sudoo.frameworks.frappe.layout import layout
+from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT
+from sudoo.instances import resources
 
 
 def test_nobody_is_offered_it_yet(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -29,14 +30,17 @@ def test_its_versions_are_a_setting() -> None:
     assert FrappeFramework(Settings()).edition_of({"FRAPPE_VERSION": "16"}) is None
 
 
-def test_the_manifest_names_the_services_every_instance_has() -> None:
+def test_the_manifest_names_the_services_every_instance_has(monkeypatch: pytest.MonkeyPatch) -> None:
     named = FrappeFramework.manifest.services
     assert named[0] == "proxy"  # the one visitors reach
-    assert set(named) <= set(FRAPPE_SERVICES)
-    every = [
-        {one.name for one in layout(Settings(**{f"frappe_workers_{stage}": workers}), stage, "image").services if not one.once}
-        for stage in STAGES for workers in ("one", "split")
-    ]  # fmt: skip
+    every = []
+    for stage in STAGES:
+        monkeypatch.setattr(resources, "stage_of", lambda name, stage=stage: stage)
+        for workers in ("one", "split"):
+            framework = FrappeFramework(Settings(**{f"frappe_workers_{stage}": workers}))
+            found = framework.services("shop", dict.fromkeys((IMAGE, DB_IMAGE, CACHE_IMAGE, PORT), "1")).services
+            assert {one.name for one in found} <= set(FRAPPE_SERVICES)
+            every.append({one.name for one in found if not one.once})
     assert set(named) == set.intersection(*every)
 
 

@@ -1,4 +1,4 @@
-"""The services of a Frappe instance and the Compose file made from them."""
+"""The services of a Frappe instance, and what the engine's Compose file makes of them."""
 
 from __future__ import annotations
 
@@ -6,26 +6,38 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 from pydantic import ValidationError
 
-from sudoo.config import STAGES, Settings
-from sudoo.frameworks.frappe.layout import PORT, SECRETS, Layout, compose, container, layout, project, write_secrets
+from sudoo.config import STAGES, Settings, memory_bytes
+from sudoo.engines import compose
+from sudoo.frameworks.base import Service, ServiceSet
+from sudoo.frameworks.frappe.layout import (
+    CACHE_IMAGE,
+    DB_IMAGE,
+    IMAGE,
+    PORT,
+    RULES,
+    SECRETS,
+    layout,
+    write_secrets,
+)  # fmt: skip
 from sudoo.instances import store
 
-ENV = {PORT: "20017"}
-IMAGE = "sudoo-frappe-apps:0123"
+VALUES = {IMAGE: "sudoo-frappe-apps:0123", DB_IMAGE: "mariadb@sha256:1", CACHE_IMAGE: "valkey@sha256:2", PORT: "20017"}
+CONFIG = Path("/srv/instances/shop/config")
 GB = 1024**3
 
 
-def made(stage: str, outgoing: bool | None = None, **settings: Any) -> Layout:
-    return layout(Settings(**settings), stage, IMAGE, outgoing=outgoing)
+def made(stage: str, outgoing: bool | None = None, **settings: Any) -> ServiceSet:
+    return layout(Settings(**settings), stage, VALUES, CONFIG, outgoing=outgoing)
+
+
+def services(stage: str, **settings: Any) -> dict[str, Service]:
+    return {one.name: one for one in made(stage, **settings).services}
 
 
 def document(stage: str, **settings: Any) -> dict[str, Any]:
-    config = Settings(**settings)
-    result: dict[str, Any] = yaml.safe_load(compose("shop", layout(config, stage, IMAGE), config, ENV))
-    return result
+    return compose.document("shop", made(stage, **settings), isolated_network=False)
 
 
 def test_frappe_is_off() -> None:
@@ -34,22 +46,22 @@ def test_frappe_is_off() -> None:
 
 def test_the_services_of_each_stage() -> None:
     common = {"db", "cache", "queue", "setup", "web", "live", "proxy"}
-    assert set(made("development").names) == common | {"worker"}
-    assert set(made("staging").names) == common | {"worker"}
-    assert set(made("production").names) == common | {"worker-short", "worker-long", "scheduler"}
+    assert set(services("development")) == common | {"worker"}
+    assert set(services("staging")) == common | {"worker"}
+    assert set(services("production")) == common | {"worker-short", "worker-long", "scheduler"}
 
 
 @pytest.mark.parametrize("stage", STAGES)
 def test_timed_jobs_run_where_the_setting_says(stage: str) -> None:
     for on in (True, False):
-        assert ("scheduler" in made(stage, **{f"frappe_scheduler_{stage}": on}).names) is on
+        assert ("scheduler" in services(stage, **{f"frappe_scheduler_{stage}": on})) is on
 
 
 @pytest.mark.parametrize("stage", STAGES)
 def test_every_queue_has_a_worker(stage: str) -> None:
     for kind in ("one", "split"):
-        services = made(stage, **{f"frappe_workers_{stage}": kind}).services
-        queues = {queue for one in services if one.name.startswith("worker") for queue in one.command[-1].split(",")}
+        found = made(stage, **{f"frappe_workers_{stage}": kind}).services
+        queues = {queue for one in found if one.name.startswith("worker") for queue in one.command[-1].split(",")}
         assert queues == {"short", "default", "long"}
 
 
@@ -59,26 +71,30 @@ def test_a_service_starts_after_what_it_needs(stage: str) -> None:
     for service in made(stage).services:
         assert set(service.after) <= seen
         seen.add(service.name)
-    assert [one.name for one in made(stage).services if one.role == "web"] == ["proxy"]
+    assert [one.name for one in made(stage).services if one.once] == ["setup"]
 
 
 @pytest.mark.parametrize(("stage", "most"), [("development", 1.5), ("staging", 2.5), ("production", 4)])
 def test_the_memory_of_all_services_stays_within_the_stage(stage: str, most: float) -> None:
-    assert made(stage).memory <= most * GB
-    for service in made(stage).services:
-        assert service.memory != "0"
+    limits = [memory_bytes(one.limits["mem_limit"]) for one in made(stage).services if not one.once]
+    assert all(limits) and sum(limits) <= most * GB
 
 
 def test_the_sizes_are_settings() -> None:
-    services = made(
+    found = services(
         "production", frappe_memory_production="web=2GB", frappe_web_workers_production=6, frappe_cpu_production=3,
-        frappe_database_buffer_mb_production=512, frappe_database_image="mariadb:12.3",
+        frappe_database_buffer_mb_production=512,
     )  # fmt: skip
-    assert services["web"].memory == "2g"
-    assert services["db"].memory == "1536m"  # not named: as before
-    assert services["web"].environment["GUNICORN_WORKERS"] == "6"
-    assert "--innodb-buffer-pool-size=512M" in services["db"].command
-    assert (services["db"].image, services["db"].cpu) == ("mariadb:12.3", 3)
+    assert found["web"].limits == {"mem_limit": "2g", "cpus": 3}
+    assert found["db"].limits["mem_limit"] == "1536m"  # not named: as before
+    assert found["web"].environment["GUNICORN_WORKERS"] == "6"
+    assert "--innodb-buffer-pool-size=512M" in found["db"].command
+
+
+def test_the_images_and_the_port_are_the_instances() -> None:
+    found = services("staging")
+    assert (found["db"].image, found["queue"].image) == (VALUES[DB_IMAGE], VALUES[CACHE_IMAGE])
+    assert {one.image for one in found.values()} == {VALUES[IMAGE], VALUES[DB_IMAGE], VALUES[CACHE_IMAGE]}
 
 
 @pytest.mark.parametrize(
@@ -93,36 +109,17 @@ def test_wrong_settings_are_refused(wrong: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize("stage", STAGES)
-def test_only_the_proxy_is_published_and_every_container_is_limited(stage: str) -> None:
-    result = document(stage)
-    assert result["services"]["proxy"].pop("ports") == ["127.0.0.1:20017:8080"]
-    for name, service in result["services"].items():
-        assert "ports" not in service, name
-        assert "privileged" not in service, name
-        assert service["mem_limit"] and service["cpus"] and service["pids_limit"], name
-        assert service["cap_drop"] == ["ALL"], name
-        assert service["security_opt"] == ["no-new-privileges:true"], name
-        for volume in service.get("volumes", []):
-            assert isinstance(volume, dict) or not volume.startswith(("/", ".")), name
-    assert result["services"]["setup"]["restart"] == "no"
-
-
-def test_the_names_are_the_engines() -> None:
-    assert container("shop", "web") == store.container("shop", "web")
-    assert container("shop", "web") == f"{project('shop')}-web-1"  # what Compose makes of the project's name
-    result = document("production")
-    assert result["name"] == project("shop")
-    assert not [name for name, service in result["services"].items() if "container_name" in service]
+def test_only_the_proxy_is_published(stage: str) -> None:
+    ports = {name: one["ports"] for name, one in document(stage)["services"].items() if "ports" in one}
+    assert ports == {"proxy": ["127.0.0.1:20017:8080"]}
 
 
 def test_the_database_password_is_a_file_that_must_be_there() -> None:
-    services = document("production")["services"]
-    assert services["db"]["environment"]["MARIADB_ROOT_PASSWORD_FILE"] == "/run/secrets/db-root-password"
-    assert services["db"]["volumes"][-1] == {
-        "type": "bind", "source": "./config/db-root-password", "target": "/run/secrets/db-root-password",
-        "read_only": True, "bind": {"create_host_path": False},
-    }  # fmt: skip
-    assert [name for name, one in services.items() if "secrets" in str(one)] == ["db"]
+    found = services("production")
+    assert found["db"].environment["MARIADB_ROOT_PASSWORD_FILE"] == "/run/secrets/db-root-password"
+    [secret] = [mount for mount in found["db"].mounts if mount.must_exist]
+    assert (secret.source, secret.read_only) == (str(CONFIG / "db-root-password"), True)
+    assert [name for name, one in document("production")["services"].items() if "secrets" in str(one)] == ["db"]
 
 
 def test_secrets_are_random_private_and_made_once(tmp_path: Path) -> None:
@@ -145,22 +142,38 @@ def test_only_a_staging_copy_has_no_way_out() -> None:
     # a published port needs a network that is not internal; only the proxy is on it
     assert [name for name, one in closed["services"].items() if "visitors" in one["networks"]] == ["proxy"]
     for result in (document("staging", frappe_staging_outgoing=True), document("production")):
-        assert result["networks"] == {"instance": {"internal": False}}
-    assert made("staging", outgoing=False, frappe_staging_outgoing=True).outgoing is False
-
-
-def test_compose_reads_nothing_from_the_env_file() -> None:
-    config = Settings()
-    assert "$" not in compose("shop", layout(config, "production", IMAGE), config, ENV)
+        assert result["networks"] == {"instance": {}}
+    assert made("staging", outgoing=False, frappe_staging_outgoing=True).networks[0].internal
 
 
 def test_services_wait_for_health_or_for_the_end_of_the_setup() -> None:
-    services = document("production")["services"]
-    assert services["setup"]["depends_on"]["db"] == {"condition": "service_healthy"}
-    assert services["web"]["depends_on"]["setup"] == {"condition": "service_completed_successfully"}
-    assert services["proxy"]["depends_on"]["web"] == {"condition": "service_healthy"}
+    found = document("production")["services"]
+    assert found["setup"]["depends_on"]["db"] == {"condition": "service_healthy"}
+    assert found["web"]["depends_on"]["setup"] == {"condition": "service_completed_successfully"}
+    assert found["proxy"]["depends_on"]["web"] == {"condition": "service_healthy"}
+
+
+def test_a_running_job_gets_time_to_end() -> None:
+    assert {one.stop_seconds for name, one in services("production").items() if name.startswith("worker")} == {300}
 
 
 def test_an_unknown_stage_is_refused() -> None:
     with pytest.raises(ValueError):
         made("test")
+
+
+@pytest.mark.parametrize("workers", ["one", "split"])
+@pytest.mark.parametrize("scheduler", [True, False])
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_engine_accepts_every_form_and_nothing_beside_it(stage: str, workers: str, scheduler: bool) -> None:
+    settings = Settings(**{f"frappe_workers_{stage}": workers, f"frappe_scheduler_{stage}": scheduler})
+    found = layout(settings, stage, VALUES, store.folder("shop") / "config")
+    spec = compose.document("shop", found, isolated_network=True)
+    compose.check("shop", spec, RULES, lambda source, target: False)
+    for service, key, value in (
+        ("web", "command", ["bash", "-c", "true"]), ("web", "ports", ["127.0.0.1:1:8000"]),
+        ("proxy", "entrypoint", ["bash"]), ("setup", "command", ["-ec", "true"]), ("live", "cap_add", ["CHOWN"]),
+    ):  # fmt: skip
+        with pytest.raises(compose.UnsafeCompose):
+            changed = {**spec, "services": {**spec["services"], service: {**spec["services"][service], key: value}}}
+            compose.check("shop", changed, RULES, lambda source, target: False)

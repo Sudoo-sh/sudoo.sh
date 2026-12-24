@@ -75,8 +75,8 @@ RUN --mount=type=bind,from=releases,source={bench},target=/opt/sudoo-before \\
     cd {bench} && touch /tmp/before && cp -a assets sites/assets && \\
     {install} && \\
     find apps -mindepth 2 -name .git -prune -exec rm -rf {{}} + && \\
-    rm -rf assets && cp -a sites/assets assets && rm -rf sites/assets && \\
     find . ! -type l -cnewer /tmp/before -exec chmod g=u {{}} + && \\
+    rm -rf assets && cp -r sites/assets assets && rm -rf sites/assets && \\
     python3 /opt/{script} /opt/sudoo-before {bench} {added}
 
 FROM releases
@@ -87,7 +87,8 @@ COPY --from=added --chown=frappe:0 {added}/files/ {bench}/
 USER frappe
 """
 """The apps of the second part, installed into the bench of the first as the recipe installs its own. Writing to that
-bench changes nothing of the first image: only what differs afterwards is added to it (difference.py)."""
+bench changes nothing of the first image: only what differs afterwards is added to it (difference.py). The files get
+their rights in the order of the recipe: the group may write to the bench, and not to the copy of the assets."""
 
 
 def _node_memory(settings: Settings) -> int:

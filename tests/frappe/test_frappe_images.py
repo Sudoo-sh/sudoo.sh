@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import replace
@@ -382,6 +383,26 @@ def test_each_part_has_its_own_apps(parts: Server) -> None:
     assert target["image"]["contexts"] == {"releases": "target:releases"}
     assert "tags" not in target["releases"] and target["image"]["tags"] == [image_ref(RECIPE, [FRAPPE, ERPNEXT, SHOP])]
     assert target["image"]["labels"][docker_build.LABEL_FRAMEWORK] == "frappe"
+
+
+def test_the_files_of_the_second_part_get_the_rights_the_recipe_gives(parts: Server, tmp_path: Path) -> None:
+    """The recipe lets the group write to the bench and then copies the assets, whose copies do not get that right."""
+    in_parts(FRAPPE, ERPNEXT, SHOP)
+    step = parts.definition["target"]["image"]["dockerfile-inline"].split("find apps")[1].split("python3")[0]
+    commands = ("find apps" + step).replace("\\\n", " ").rstrip().removesuffix("&&")
+    put(tmp_path / "bench", {"apps/shop/a.py": "", "sites/assets/assets.json": "{}", "assets/assets.json": "{}"})
+    for file in (tmp_path / "bench").rglob("*.*"):
+        file.chmod(0o644)
+    before = tmp_path / "before"
+    before.touch()
+    time.sleep(0.02)
+    (tmp_path / "bench/sites/assets/assets.json").write_text('{"shop.js": "x"}')
+    (tmp_path / "bench/apps/shop/a.py").write_text("x")
+    commands = commands.replace("/tmp/before", str(before))
+    subprocess.run(["sh", "-c", f"umask 022 && {commands}"], cwd=tmp_path / "bench", check=True, timeout=60)
+    assert (tmp_path / "bench/assets/assets.json").stat().st_mode & 0o777 == 0o644
+    assert (tmp_path / "bench/assets/assets.json").read_text() == '{"shop.js": "x"}'
+    assert (tmp_path / "bench/apps/shop/a.py").stat().st_mode & 0o777 == 0o664
 
 
 def test_what_git_writes_about_a_download_is_no_reason_to_build_again(parts: Server) -> None:

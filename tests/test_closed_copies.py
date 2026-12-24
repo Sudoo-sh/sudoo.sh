@@ -127,7 +127,7 @@ def test_a_copy_whose_networks_cannot_be_read_gets_a_failed_job(
     world: World, networks: Networks, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def unreadable(name: str) -> bool:
-        raise JobError("Docker did not answer")
+        raise JobError("the server did not answer in time")
 
     monkeypatch.setattr(world.engine, "networks_differ", unreadable)
     built_code.close_copies()
@@ -175,9 +175,9 @@ def test_the_networks_docker_has_are_compared(
     docker.write_text(said.replace("P", store.project("shop")))
     assert DockerEngine().networks_differ("shop") is expected
     docker.unlink()
-    with pytest.raises(JobError, match="did not answer"):  # never taken for closed
+    with pytest.raises(JobError, match="the server did not answer in time"):  # never taken for closed
         DockerEngine().networks_differ("shop")
-    with pytest.raises(JobError, match="did not answer"):
+    with pytest.raises(JobError, match="the server did not answer in time"):
         DockerEngine().runs("shop")
 
 

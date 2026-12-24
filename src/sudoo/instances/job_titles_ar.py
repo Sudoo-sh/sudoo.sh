@@ -121,6 +121,7 @@ AR_EXACT: dict[str, str] = {
     "Pausing to free server resources": "الإيقاف المؤقت لتحرير موارد الخادم",
     "Preparing the instance": "تجهيز البيئة",
     "Preparing the copy": "تجهيز النسخة",
+    "Closing the network": "إغلاق الشبكة",
     "Restoring the data": "استعادة البيانات",
     "Switching off what reaches out": "إيقاف ما يتصل بالخارج",
     "Putting the code into the instance": "وضع الشيفرة في البيئة",

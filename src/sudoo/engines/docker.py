@@ -82,7 +82,7 @@ def _listed(*args: str) -> list[str]:
     try:
         done = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=30, check=True)
     except (subprocess.SubprocessError, OSError) as error:
-        raise JobError("Docker did not answer") from error
+        raise JobError("the server did not answer in time") from error
     return done.stdout.splitlines()
 
 

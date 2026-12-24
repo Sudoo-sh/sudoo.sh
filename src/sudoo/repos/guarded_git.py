@@ -21,13 +21,23 @@ from sudoo.explain.destination import never
 from sudoo.notifications import guard
 from sudoo.repos.submodule_guard import PROTOCOLS
 
+REACH_HINT = "Check the server's internet connection, then try again."
+
+
+class NotReached(JobError):
+    """The network failed, not the address: asking again may help."""
+
+    def __init__(self) -> None:
+        super().__init__("the repository could not be reached", hint=REACH_HINT)
+
+
 _HOST = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?|[0-9a-f:.]*:[0-9a-f:.]*")
 _REDIRECTS_WITHIN = {"github.com"}
 
 
 def options(url: str, listed: str = "") -> tuple[str, ...]:
     """The options for `git` with which it may ask `url`. `listed`: host names and networks, comma-separated, that may
-    be private. Raises JobError when the address may not be asked."""
+    be private. Raises JobError when the address may not be asked, NotReached when its name could not be looked up."""
     try:
         host, port, _ = guard.parse(url)
     except guard.Refused as error:
@@ -59,6 +69,10 @@ def _addresses(host: str, port: int) -> list[guard.IPAddress]:
         pass
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as error:
+        if error.errno == socket.EAI_AGAIN:  # no answer; a name that does not exist has another number
+            raise NotReached from None
+        infos = []
     except (UnicodeError, OSError):
         infos = []
     if not infos:

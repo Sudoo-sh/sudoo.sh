@@ -5,10 +5,12 @@ from __future__ import annotations
 import ipaddress
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from sudoo.config import Settings
+from sudoo.core.hints import friendly_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.frameworks.frappe import FrappeFramework, code, images
 from sudoo.frameworks.frappe.apps import App
@@ -84,8 +86,8 @@ def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": "c" * 40}, "main", None))
     old = App("shop", URL, "main", "b" * 40)
     assert [app.commit[0] for app in code.newest([FRAPPE, old], Settings())] == ["a", "c"]
-    monkeypatch.setattr(github, "heads", lambda url, options=(): ({}, None, "GitHub did not answer in time."))
-    with pytest.raises(JobError, match="newest code of shop"):
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({}, None, "The panel has no access to it."))
+    with pytest.raises(JobError, match="code of shop could not be read"):
         code.newest([FRAPPE, old], Settings())
 
 
@@ -287,3 +289,98 @@ def test_nothing_asks_an_address_inside_the_network(monkeypatch: pytest.MonkeyPa
     images.fetch_commit(job, settings.frappe_recipe_repository, "v1", tmp_path, settings)  # the administrator's own
     assert "http.curloptResolve=git.example.com:443:10.1.2.3" in asked[0]  # type: ignore[operator]
     assert len(asked) == 2
+
+
+SILENT = "silent"
+CUT = "fatal: unable to access 'https://example.com/': Could not resolve host: example.com"
+
+
+def network(monkeypatch: pytest.MonkeyPatch, *answers: str | int) -> list[object]:
+    """What git says each time it is asked: nothing, an error, or (a number) the tags. The last one stays."""
+    asked: list[object] = []
+
+    def run(command: list[str], **more: Any) -> subprocess.CompletedProcess[str]:
+        answer = answers[min(len(asked), len(answers) - 1)]
+        asked.append(more["timeout"])
+        if answer == SILENT:
+            raise subprocess.TimeoutExpired(command, more["timeout"])
+        if isinstance(answer, int):
+            return subprocess.CompletedProcess(command, 0, LISTED, "")
+        return subprocess.CompletedProcess(command, 128, "", answer)
+
+    monkeypatch.setattr(code.subprocess, "run", run)
+    monkeypatch.setattr(images, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(code, "_TAGS", {})
+    return asked
+
+
+TWICE = Settings(frappe_download_retries=2, frappe_download_timeout_seconds=30)
+
+
+def plain(text: str) -> bool:
+    return not any(word in text.lower() for word in ("github", "docker", "no release", "typing"))
+
+
+@pytest.mark.parametrize("fails", [SILENT, CUT])
+def test_a_release_is_asked_for_again_when_the_network_fails(monkeypatch: pytest.MonkeyPatch, fails: str) -> None:
+    """Only a repository that answered can say that a release does not exist."""
+    app = App("frappe", FRAPPE.url, "v16.68.0", "0" * 40)
+    asked = network(monkeypatch, fails, fails, 1)
+    assert code._commit_of(app, TWICE) == "d" * 40 and asked == [30, 30, 30]
+    asked = network(monkeypatch, fails)
+    with pytest.raises(JobError, match="the repository of frappe could not be reached") as raised:
+        code._commit_of(app, TWICE)
+    assert len(asked) == 3 and "internet connection" in raised.value.hint and plain(raised.value.hint)
+
+
+def test_a_repository_without_access_is_not_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = network(monkeypatch, "fatal: repository 'https://example.com/' not found")
+    with pytest.raises(JobError, match="could not be read") as raised:
+        code._commit_of(App("frappe", FRAPPE.url, "v16.68.0", "0" * 40), TWICE)
+    assert len(asked) == 1 and "no access" in raised.value.hint and plain(raised.value.hint)
+
+
+@pytest.mark.parametrize("read", [code._commit_of, lambda app, settings: code.newest([app], settings)[0].commit])
+def test_a_branch_is_asked_for_again_too(monkeypatch: pytest.MonkeyPatch, read: Any) -> None:
+    said = ["GitHub did not answer in time.", friendly_hint(CUT), None]
+    asked: list[str] = []
+
+    def heads(url: str, options: object = ()) -> tuple[dict[str, str], str | None, str | None]:
+        asked.append(url)
+        error = said[min(len(asked), len(said)) - 1]
+        return ({}, None, error) if error else ({"main": "e" * 40}, "main", None)
+
+    monkeypatch.setattr(github, "heads", heads)
+    monkeypatch.setattr(images, "RETRY_SECONDS", 0)
+    app = App("shop", URL, "main", "0" * 40)
+    assert read(app, TWICE) == "e" * 40 and len(asked) == 3
+    said.pop()
+    with pytest.raises(JobError, match="the repository of shop could not be reached") as raised:
+        read(app, TWICE)
+    assert plain(f"{raised.value} {raised.value.hint}")
+
+
+def test_the_list_of_releases_does_not_keep_a_page_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = network(monkeypatch, CUT, 1)
+    assert code._tags(FRAPPE.url, TWICE) == (["v16.68.0", "v16.68.0^{}"], None) and len(asked) == 2
+    asked = network(monkeypatch, SILENT, 1)
+    monkeypatch.setattr(code, "_QUICK_SECONDS", -1.0)  # the first try took long
+    tags, problem = code._tags(FRAPPE.url, TWICE)
+    assert tags == [] and len(asked) == 1
+    assert problem is not None and "could not be reached" in problem and plain(problem)
+
+
+def test_a_download_goes_on_when_the_name_is_found_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    tried: list[int] = []
+
+    def options(url: str, listed: str = "") -> tuple[str, ...]:
+        tried.append(1)
+        if len(tried) < 3:
+            raise guarded_git.NotReached
+        return ()
+
+    monkeypatch.setattr(guarded_git, "options", options)
+    monkeypatch.setattr(images, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(Job, "run_unchecked", lambda *args, **more: 0)
+    images.fetch_commit(Job("t", "t", "t", "t"), URL, "b" * 40, tmp_path, TWICE)
+    assert len(tried) == 3

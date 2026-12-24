@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+
 ## [3.17.0] - 2026-12-24
 
 ### Added

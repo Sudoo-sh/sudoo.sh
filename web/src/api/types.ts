@@ -2051,7 +2051,7 @@ export interface FrameworkInfo {
   offered: boolean;
   /** an early version, marked as such */
   beta?: boolean;
-  /** why this server cannot make one now (for those who may create); `code`: "docker", "buildx", "memory", "disk" */
+  /** why this server cannot make one now (for those who may create); `code`: "server_version", "build_tool", "memory", "disk" */
   problem?: ServerProblem | null;
   versions: string[];
   editions: string[];

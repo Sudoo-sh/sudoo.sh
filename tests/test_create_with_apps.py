@@ -367,3 +367,32 @@ def test_switched_off_nothing_of_it_can_be_reached(
         answer = client.post(f"/api/v1/instances/{production}/actions/{action}", json=body, headers=headers)
         assert answer.status_code == 202, (action, answer.json)
     assert len(done) == 5
+
+
+def test_the_switch_works_at_once_in_both_directions(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Settings > Instances > ERPNext (beta): no restart, and the instance that exists does not mind."""
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))  # the panel's own, as it runs
+    client, headers = admin
+
+    def turn(on: bool) -> None:
+        answer = client.patch("/api/v1/settings", json={"frappe_enabled": on}, headers=headers)
+        assert answer.status_code == 200, answer.json
+        (row,) = [one for one in answer.json["data"] if one["key"] == "frappe_enabled"]
+        assert (row["value"], row["applies"], row["pending_restart"]) == (on, "now", False)
+
+    def offered() -> bool:
+        return next(one["offered"] for one in client.get("/api/v1/frameworks").json["data"] if one["id"] == "frappe")
+
+    try:
+        for number, on in enumerate((False, True, False, True)):
+            turn(on)
+            assert offered() is on
+            assert client.get("/api/v1/instance-plan?framework=frappe&version=16").status_code == (200 if on else 400)
+            assert post(admin, name=f"books{number}").status_code == (202 if on else 400)
+            assert copy_of(admin, production, name=f"try{number}").status_code == (202 if on else 400)
+            assert client.get(f"/api/v1/instances/{production}").status_code == 200
+        assert len(started) == 4
+    finally:
+        live.change({"frappe_enabled": None})

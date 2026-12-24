@@ -74,8 +74,8 @@ describe("ERPNext on the New instance page", () => {
   });
 
   it.each([
-    ["docker", "28 or later"],
-    ["buildx", "buildx"],
+    ["server_version", "software is too old"],
+    ["build_tool", "cannot build instances now"],
     ["memory", "3.0 GB are needed, 1.0 GB are free"],
     ["disk", "3.0 GB are needed, 1.0 GB are free"],
     ["another", "The server's own words."],
@@ -86,11 +86,16 @@ describe("ERPNext on the New instance page", () => {
     expect(shown).toContain(words.en.tryAgain);
   });
 
-  it("says it in Arabic too", async () => {
-    setLocale("ar", false);
+  it.each(["en", "ar"] as const)("has its own words for each, without a tool of the server: %s", async (locale) => {
+    setLocale(locale, false);
     try {
-      for (const code of ["docker", "buildx", "memory", "disk"])
-        expect(await cannot(code)).not.toContain("The server's own words.");
+      const codes = Object.keys(words[locale].serverProblem);
+      expect(codes.sort()).toEqual(["build_tool", "disk", "memory", "server_version"]);
+      for (const code of codes) {
+        const shown = await cannot(code);
+        expect(shown).not.toContain("The server's own words.");
+        expect(shown).not.toMatch(/docker|buildx|container|github|حاوي|دوكر/i);
+      }
     } finally {
       setLocale("en", false);
     }

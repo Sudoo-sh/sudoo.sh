@@ -50,7 +50,7 @@ class Image:
 class ServerProblem:
     """Why this server cannot make an instance now."""
 
-    code: str  # the web app has its own words for it: "docker", "buildx", "memory", "disk"
+    code: str  # the web app has its own words for it: "server_version", "build_tool", "memory", "disk"
     text: str  # as people read it, with what helps
     needed: int = 0  # in bytes, for "memory" and "disk"
     free: int = 0

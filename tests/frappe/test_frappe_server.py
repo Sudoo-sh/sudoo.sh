@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from typing import Any
 
@@ -47,16 +48,22 @@ def test_a_server_that_can(able: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("missing", "value", "said"),
+    ("missing", "value", "code_of", "said"),
     [
-        ("docker", False, "28 or later"), ("buildx", 1, "buildx"), ("buildx", None, "buildx"),
-        ("memory", 3 * GB - 1, "3.0 GB are needed"), ("disk", 15 * GB - 1, "15.0 GB are needed"),
+        ("docker", False, "server_version", "software is too old"), ("buildx", 1, "build_tool", "cannot build"),
+        ("buildx", None, "build_tool", "cannot build"), ("memory", 3 * GB - 1, "memory", "3.0 GB are needed"),
+        ("disk", 15 * GB - 1, "disk", "15.0 GB are needed"),
     ],
 )  # fmt: skip
-def test_what_is_missing_is_said_with_what_helps(able: dict[str, Any], missing: str, value: Any, said: str) -> None:
+def test_what_is_missing_is_said_with_what_helps(
+    able: dict[str, Any], caplog: pytest.LogCaptureFixture, missing: str, value: Any, code_of: str, said: str
+) -> None:
     able[missing] = value
     found = server.problem(Settings())
-    assert found is not None and found.code == missing and said in found.text
+    assert found is not None and found.code == code_of and said in found.text
+    # people read what it means for them; the tools of the server are named in the log only
+    assert not re.search(r"docker|buildx|container|github", found.text, re.IGNORECASE)
+    assert ("ocker" in caplog.text) is (missing in ("docker", "buildx"))
     assert (found.needed > found.free > 0) is (missing in ("memory", "disk"))
     assert code(frappe_check_server=False) is None  # an administrator may let it start all the same
 

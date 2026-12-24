@@ -26,18 +26,18 @@ def problem(settings: Settings) -> ServerProblem | None:
 
     if not settings.frappe_check_server:
         return None
+    # what people read names no tool of the server; the log and the admin guide do
     if settings.frappe_build_network == "filtered" and not integrity.isolated_networks():
+        log.warning("new Frappe instances are refused: FRAPPE_BUILD_NETWORK=filtered needs Docker 28 or later")
         return ServerProblem(
-            "docker",
-            "This server's Docker is too old to make this instance: 28 or later is needed, so that building it can be "
-            "kept away from the server's own network. An administrator can update Docker, or allow builds without this "
-            "protection (FRAPPE_BUILD_NETWORK).",
+            "server_version",
+            "This server's software is too old to keep the building of an instance away from the server's own network. An "
+            "administrator can update it (the admin guide says to which version).",
         )
     if not _can_build():
         return ServerProblem(
-            "buildx",
-            "This server cannot make this instance: Docker's build tool (buildx) does not answer. An administrator can "
-            "find the reason in the panel's log.",
+            "build_tool",
+            "This server cannot build instances now. An administrator finds the reason in the panel's log.",
         )
     memory, free = memory_bytes(settings.frappe_build_memory), restore_preview.free_memory()
     if free is not None and free < memory:

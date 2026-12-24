@@ -6281,6 +6281,7 @@ EDITABLE = (
     "engine_k8s_default",
     "kubernetes_mail_egress",
     "engine_move_no_answer",
+    "frappe_enabled",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,

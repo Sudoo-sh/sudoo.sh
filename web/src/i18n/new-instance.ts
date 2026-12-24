@@ -89,10 +89,9 @@ const en = {
   cannotNow: (name: string) => `This server cannot make a new ${name} instance now.`,
   /** why, by the server's code; another code: the server's own words */
   serverProblem: {
-    docker: () =>
-      "Docker on this server is too old: 28 or later is needed, so that building the instance is kept away from the server's own network. An administrator can update it.",
-    buildx: () =>
-      "Docker's build tool (buildx) does not answer. An administrator can find the reason in the panel's log.",
+    server_version: () =>
+      "This server's software is too old to keep the building of an instance away from the server's own network. An administrator can update it (the admin guide says to which version).",
+    build_tool: () => "This server cannot build instances now. An administrator finds the reason in the panel's log.",
     memory: (needed: string, free: string) =>
       `Too little free memory: ${needed} are needed, ${free} are free. Pause instances nobody uses, or try again later.`,
     disk: (needed: string, free: string) =>
@@ -222,9 +221,9 @@ const ar: typeof en = {
     `بيئات ${ltr(name)} جديدة في هذه اللوحة. جرّب واحدة في التطوير أولًا، واحتفظ بنسخ احتياطية خارج هذا الخادم.`,
   cannotNow: (name) => `لا يستطيع هذا الخادم إنشاء بيئة ${ltr(name)} جديدة الآن.`,
   serverProblem: {
-    docker: () =>
-      "إصدار Docker على هذا الخادم قديم: يلزم الإصدار 28 أو أحدث، حتى يبقى بناء البيئة معزولًا عن شبكة الخادم نفسه. يستطيع مدير النظام تحديثه.",
-    buildx: () => "أداة البناء في Docker (buildx) لا تستجيب. يجد مدير النظام السبب في سجل اللوحة.",
+    server_version: () =>
+      "برمجيات هذا الخادم أقدم من أن تعزل بناء البيئة عن شبكة الخادم نفسه. يستطيع مدير النظام تحديثها (يذكر دليل المدير الإصدار المطلوب).",
+    build_tool: () => "لا يستطيع هذا الخادم بناء البيئات الآن. يجد مدير النظام السبب في سجل اللوحة.",
     memory: (needed, free) =>
       `الذاكرة المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. أوقف مؤقتًا بيئات لا يستخدمها أحد، أو حاول لاحقًا.`,
     disk: (needed, free) =>

@@ -1699,8 +1699,8 @@ tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and 
 
 | Message | Reason | What to do |
 | :--- | :--- | :--- |
-| This server's Docker is too old to make this instance | Docker is older than 28 | Upgrade Docker Engine to 28 or later from Docker's repository |
-| Docker's build tool (buildx) does not answer | The panel cannot run `docker buildx` | `docker logs sudoo-panel` has the reason |
+| This server's software is too old to keep the building of an instance away from the server's own network | Docker is older than 28 | Upgrade Docker Engine to 28 or later from Docker's repository |
+| This server cannot build instances now | The panel cannot run `docker buildx` | `docker logs sudoo-panel` has the reason |
 | too little free memory, too little free disk | Building needs them for a while; the image stays on the disk | Pause instances nobody uses, delete what is no longer needed, or lower the setting the message names |
 | this server's software is too old to keep it away from the server's own network | Docker is older than 28; `docker logs sudoo-panel` says so too | Upgrade Docker Engine to 28 or later from Docker's repository |
 | it could not be kept away from this server's own network | The networks, or what checks the addresses, did not start, or the check before the build failed | `docker logs sudoo-panel` has the reason. Often there is no free address range for a new network (`docker network ls`) |
@@ -4950,8 +4950,8 @@ plugin.
 ## 43. ERPNext instances (beta)
 
 The panel can also run **ERPNext**, and other applications made with the Frappe framework, next to Odoo. This is an early
-version, so it is **off** until an administrator turns it on: set `FRAPPE_ENABLED=true` in the panel's `.env` and restart
-the panel. **New instance** then asks first what the instance runs; ERPNext is marked **Beta** there and on its instances.
+version, so it is **off** until an administrator turns it on: **Settings > Instances > ERPNext (beta)**. It applies at once,
+without a restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first what the instance runs; ERPNext is marked **Beta** there and on its instances.
 While it is off, nothing of it is shown.
 
 **What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
@@ -4971,5 +4971,7 @@ the mail catcher, code checks).
 them as before: updates, newer releases, backups, restores and deletion.
 
 Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
-only. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
+only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
 `FRAPPE_ENABLED`.
+
+ERPNext and Frappe are trademarks of their owners; Sudoo.sh is not affiliated with them.

@@ -22,6 +22,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
   instance's name, at the top of its page, opens its **...** menu.
 
+### Fixed
+
+- **Winter on the Overview:** pointing at a part of the summary card no longer hides the frost behind it. The same holds
+  for the other cards that carry a visual effect. Without an effect nothing looks different.
+- **Health score of a project with hidden parts:** people who may see only some of its production instances saw the score
+  of the whole project in the chart of its history. They now get the worst score of the instances they see. With several
+  production instances on one branch, or without a branch (plain Odoo), the project list showed them the best score
+  instead of the worst; each instance's score is kept on its own now. Points kept so far stay in the chart.
+- **What to fix first, for an instance without a branch (plain Odoo):** the buttons led to a page that does not exist.
+  They open the instance's own page, and its name is shown.
+
 ## [3.15.1] - 2026-12-24
 
 ### Fixed

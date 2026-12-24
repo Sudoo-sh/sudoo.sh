@@ -311,8 +311,7 @@ def must_be_finished(name: str) -> None:
 
 
 STOP_UNFINISHED = "Stop the unfinished copy"
-_STOP_AGAIN = 300.0  # seconds after a stop that did not work
-_stopped_at: dict[str, float] = {}
+_stopped_at: dict[str, float] = {}  # tried again after COPY_STOP_RETRY_SECONDS
 
 
 def _not_to_run(name: str) -> list[str]:
@@ -325,7 +324,10 @@ def _not_to_run(name: str) -> list[str]:
 def stop_unfinished(name: str) -> None:
     """Called by the regular check, the first time when the panel starts (integrity.check_all): stop an unfinished copy
     whose application runs, as the automatic repair of versions before 3.18.0 could start it."""
-    if time.monotonic() - _stopped_at.get(name, -_STOP_AGAIN) < _STOP_AGAIN or not _not_to_run(name):
+    tried = _stopped_at.get(name)
+    if tried is not None and time.monotonic() - tried < settings.copy_stop_retry_seconds:
+        return
+    if not _not_to_run(name):
         return
     _stopped_at[name] = time.monotonic()
     jobs.start(name, STOP_UNFINISHED, "pause", _stop_unfinished, name, user="system")

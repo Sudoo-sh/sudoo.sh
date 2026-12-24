@@ -1299,6 +1299,7 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves them. |
 | `COPY_REFRESH_BACKUP` | bool | `true` | `.env` only | Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts back for ROLLBACK_HOURS. Off: what was written in the copy is lost. |
+| `COPY_STOP_RETRY_SECONDS` | int | `300` | `.env` only | An unfinished copy of production that runs is stopped by the regular check. When that did not work, it is tried again after this many seconds (20 to 86400). |
 | `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
 | `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
 

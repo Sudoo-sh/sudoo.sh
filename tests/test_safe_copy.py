@@ -657,6 +657,13 @@ def test_an_unfinished_copy_that_runs_is_stopped_by_the_check(
     integrity.check_all(force=True)
     assert len(begun) == 1
 
+    world.engine.running[OTHER] = set(running)  # it runs again: not asked at every check, but after the time set
+    integrity.check_all(force=True)
+    assert len(begun) == 1
+    built_code._stopped_at[OTHER] -= settings.copy_stop_retry_seconds
+    integrity.check_all(force=True)
+    assert len(begun) == 2 and world.engine.running[OTHER] == running & data_services
+
 
 def test_a_copy_that_was_finished_meanwhile_is_not_stopped(world: World, copies: CopiedSample) -> None:
     """The job waits for a refresh that is under way."""

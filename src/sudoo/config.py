@@ -5673,6 +5673,13 @@ class Settings(BaseSettings):
         description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
         "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
     )
+    copy_stop_retry_seconds: int = Field(
+        300,
+        ge=20,
+        le=86400,
+        description="An unfinished copy of production that runs is stopped by the regular check. When that did not work, "
+        "it is tried again after this many seconds.",
+    )
     frappe_staging_keep: str = Field(
         "",
         description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "

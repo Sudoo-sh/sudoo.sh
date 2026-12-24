@@ -960,6 +960,10 @@ const en = {
     visual_effects_max_images: "Most pictures in an effect",
     visual_effects_max_image_kb: "Largest picture, KB",
     visual_effects_max_image_px: "Largest picture side, px",
+    visual_effects_play: "Playing with the snow",
+    visual_effects_max_snow: "Deepest snow, px",
+    visual_effects_max_balls: "Most snowballs in one window",
+    visual_effects_max_grains: "Most grains of loose snow",
     panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -1593,6 +1597,11 @@ const en = {
     visual_effects_max_images: "0: only effects without pictures.",
     visual_effects_max_image_kb: "Only still PNG pictures are accepted.",
     visual_effects_max_image_px: "Widest and tallest a picture of an effect may be.",
+    visual_effects_play:
+      "Where the effect allows it, people can brush its snow, roll and throw snowballs and build a snowman. Links, buttons and text always come first, and each person can switch it off in My account. Off: the snow only lies there.",
+    visual_effects_max_snow: "Whatever the effect asks for. Snow never reaches words or controls above the card.",
+    visual_effects_max_balls: "A new one takes the place of the oldest. 0: no snowballs.",
+    visual_effects_max_grains: "In the air at once, from brushing and bursting snowballs. A slow browser gets fewer.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
@@ -3542,6 +3551,10 @@ const ar: typeof en = {
     visual_effects_max_images: "أكثر عدد صور في المؤثر",
     visual_effects_max_image_kb: "أكبر حجم للصورة (كيلوبايت)",
     visual_effects_max_image_px: "أكبر ضلع للصورة (بكسل)",
+    visual_effects_play: "اللعب بالثلج",
+    visual_effects_max_snow: "أكبر عمق للثلج (بكسل)",
+    visual_effects_max_balls: "أكثر عدد لكرات الثلج في النافذة",
+    visual_effects_max_grains: "أكثر عدد لحبيبات الثلج المتطايرة",
     panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -4134,6 +4147,11 @@ const ar: typeof en = {
     visual_effects_max_images: "0: المؤثرات التي لا تستخدم صورًا فقط.",
     visual_effects_max_image_kb: "تُقبل صور PNG الثابتة فقط.",
     visual_effects_max_image_px: "أكبر عرض وارتفاع لصورة المؤثر.",
+    visual_effects_play:
+      "حيث يسمح المؤثر بذلك، يستطيع المستخدمون دفع الثلج ودحرجة كرات الثلج ورميها وبناء رجل ثلج. الأولوية دائمًا للروابط والأزرار والنصوص، ويستطيع كل شخص إيقاف اللعب لنفسه في صفحة حسابي. عند الإيقاف يبقى الثلج في مكانه فقط.",
+    visual_effects_max_snow: "مهما طلب المؤثر. لا يصل الثلج أبدًا إلى النصوص أو عناصر التحكم فوق البطاقة.",
+    visual_effects_max_balls: "تحل الكرة الجديدة محل الأقدم. 0: بلا كرات ثلج.",
+    visual_effects_max_grains: "في الهواء معًا، من دفع الثلج وتفتت الكرات. المتصفح البطيء يحصل على عدد أقل.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:

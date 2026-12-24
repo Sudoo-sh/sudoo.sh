@@ -7,6 +7,10 @@
 // layout. It keeps cheap: one frame at most every 1/60 s, a limited number of things, at most 2 pixels per pixel,
 // nothing at all while the tab is hidden, fewer things when frames are slow, and still when that is not enough.
 // `destroy` leaves nothing behind.
+//
+// Snow that gets deeper and can be played with (settle.deep and play in a description) is snow.ts and what it uses;
+// without those fields nothing of it is made. When frames are slow it has less loose snow, then no play, before the
+// falling things get fewer.
 
 import { drawFrost, CLEAR, type Box } from "./frost";
 import {
@@ -25,6 +29,7 @@ import {
 } from "./ledge";
 import { mapQuietPlaces, type QuietMap } from "./quiet";
 import { between } from "./random";
+import { createSnow, type Snow, type Snowed } from "./snow";
 import { spritesFor, type Sprite } from "./sprites";
 import { SURFACE } from "./surfaces";
 import type { Effect, Layer, Limits, Mode, Theme } from "./types";
@@ -54,6 +59,9 @@ interface Particle {
   spin: number;
   /** 0 hidden (over something to read) to 1 */
   seen: number;
+  /** pixels a second given by the pointer that stirred it */
+  pushX: number;
+  pushY: number;
 }
 
 export interface EngineOptions {
@@ -71,6 +79,12 @@ export interface EngineOptions {
   mode: Mode;
   /** More things in a small picture of the effect, where the usual number would be two or three. */
   crowd?: number;
+  /** Whether people may play with the snow, where the description allows it. */
+  play?: boolean;
+  /** How long it has snowed, kept between two engines. */
+  snowed?: Snowed;
+  /** The panel's brand colour now. */
+  brand?: () => string;
   /** Said when the engine stops moving by itself because frames are slow. */
   onSlow?: () => void;
 }
@@ -82,10 +96,14 @@ export interface EngineStats {
   cost: number;
   particles: number;
   surfaces: number;
+  /** of an effect with deep snow: how deep it lies now, whether it can be played with, and what lies or flies */
+  snow: { depth: number; playing: boolean; balls: number; grains: number } | null;
 }
 
 export interface Engine {
   setMode(mode: Mode): void;
+  /** Whether the person may play with the snow. */
+  setPlay(on: boolean): void;
   /** The page's theme changed. */
   repaint(): void;
   /** The window or the canvas changed its size. */
@@ -102,6 +120,7 @@ export function createEngine(options: EngineOptions): Engine {
   const pieces = settleLook?.look === "pieces";
   const height = Math.min(12, (settleLook?.height ?? 5) * (pieces ? 1 : strength));
   const growth = effect.growth?.on ? effect.growth : null;
+  const deep = settleLook?.deep;
 
   let mode: Mode = options.mode;
   let theme = options.theme();
@@ -128,6 +147,25 @@ export function createEngine(options: EngineOptions): Engine {
   let frames = 0;
   let destroyed = false;
   let dialog = !!document.querySelector(DIALOG);
+  let play = options.play === true;
+  let tooSlowToPlay = false;
+  let brand = "";
+  let wind = 0;
+  const snow: Snow | null =
+    settleLook && deep && !pieces
+      ? createSnow({
+          root,
+          look: { ...settleLook, deep },
+          first: height,
+          strength,
+          play: effect.play ?? {},
+          limits,
+          view: () => view,
+          ledges: () => ledges,
+          quiet: () => quiet,
+          snowed: options.snowed,
+        })
+      : null;
 
   // ---------------------------------------------------------------- size, theme, surfaces
 
@@ -142,6 +180,7 @@ export function createEngine(options: EngineOptions): Engine {
 
   function paintSprites() {
     theme = options.theme();
+    if (snow) brand = options.brand?.() ?? "";
     sprites = effect.particles.map((layer) => spritesFor(layer, theme, dpr, options.images ?? new Map()));
   }
 
@@ -162,8 +201,11 @@ export function createEngine(options: EngineOptions): Engine {
       }
       const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
       const made = makeLedge(el, rect.left, rect.top, rect.width, rect.height, radius);
+      known.delete(el);
+      snow?.begin(made, old);
       return made;
     });
+    if (snow) for (const [el, old] of known) if (!ledges.some((ledge) => ledge.el === el)) snow.gone(old);
     for (const [el, frost] of frosts)
       if (!ledges.some((ledge) => ledge.el === el)) {
         frost.canvas.remove();
@@ -172,15 +214,18 @@ export function createEngine(options: EngineOptions): Engine {
   }
 
   function place(ledge: Ledge, rect: DOMRect) {
+    snow?.moved(ledge, rect.left - ledge.x, rect.top - ledge.y);
     ledge.x = rect.left;
     ledge.y = rect.top;
   }
 
   /** After the page changed: what may settle where, and the frost, which keeps clear of words. */
   function dress(map: QuietMap) {
+    snow?.dress(map);
+    if (mode === "still") snow?.settle(); // no ball rolls out of the way of new words now
     for (const ledge of ledges) {
       const fresh = !ledge.room.some((most) => most > 0);
-      if (settleLook) {
+      if (settleLook && !snow) {
         findRoom(ledge, height, (x) => !map.at(ledge.x + x, ledge.y - height / 2 - 1, height / 2));
         if (fresh && !pieces) fill(ledge);
         if (fresh && pieces) scatter(ledge);
@@ -272,6 +317,8 @@ export function createEngine(options: EngineOptions): Engine {
       turn: layer.shape === "dot" || layer.shape === "streak" ? 0 : Math.random() * Math.PI * 2,
       spin: ((layer.spin ? between(layer.spin[0], layer.spin[1]) : 0) * Math.PI) / 180,
       seen: 0,
+      pushX: 0,
+      pushY: 0,
     };
   }
 
@@ -297,11 +344,18 @@ export function createEngine(options: EngineOptions): Engine {
       p.phase += seconds;
       p.turn += p.spin * seconds;
       const across = wind * (0.4 + p.depth) + Math.sin(p.phase) * (layer.sway ?? 0);
+      if (snow) push(p, seconds);
       if (layer.shape === "streak") p.turn = -Math.atan2(across, p.speed);
-      p.x += across * seconds;
-      p.y += p.speed * seconds;
+      p.x += (across + p.pushX) * seconds;
+      p.y += (p.speed + p.pushY) * seconds;
       if (rests(p, before) || p.y > view.y + view.h + p.size || p.x < view.x - 60 || p.x > view.x + view.w + 60)
         particles[i] = born(p.layer, false);
+    }
+    if (snow) {
+      const [slowest, fastest] = effect.particles[0]?.wind ?? [0, 0];
+      wind = slowest + gust * (fastest - slowest);
+      snow.step(seconds);
+      return;
     }
     for (const ledge of ledges) {
       if (pieces) agePieces(ledge, seconds);
@@ -309,11 +363,23 @@ export function createEngine(options: EngineOptions): Engine {
     }
   }
 
+  /** The pointer stirs what falls near it. */
+  function push(p: Particle, seconds: number) {
+    const more = snow!.stirs(p.x, p.y, seconds);
+    const less = 1 - Math.min(1, 2.2 * seconds);
+    p.pushX = (p.pushX + (more?.[0] ?? 0)) * less;
+    p.pushY = (p.pushY + (more?.[1] ?? 0)) * less;
+  }
+
   function rests(p: Particle, before: number): boolean {
     if (!settleLook || p.depth <= 0.35 || p.seen === 0) return false;
     for (const ledge of ledges) {
       const x = p.x - ledge.x;
       if (x <= 2 || x >= ledge.w - 2) continue;
+      if (snow) {
+        if (snow.catches(ledge, x, before, p.y, p.size)) return true;
+        continue;
+      }
       const top = ledge.y + drop(ledge, x) - ledge.heights[Math.floor(x / STEP)]!;
       if (before > top + 2 || p.y < top || !ledge.room[Math.floor(x / STEP)]) continue;
       if (pieces) return p.layer === 0 && lieDown(ledge, x, p.size, p.sprite, height);
@@ -360,6 +426,10 @@ export function createEngine(options: EngineOptions): Engine {
     q.globalAlpha = 1;
     if (!settleLook) return;
     q.setTransform(dpr, 0, 0, dpr, left, top);
+    if (snow) {
+      if (quiet) snow.draw(q, quiet, { theme, dpr, clock, wind, brand, still: mode === "still" });
+      return;
+    }
     for (const ledge of ledges)
       if (ledge.y > view.y - 4 && ledge.y < view.y + view.h + 14 && ledge.w > 4)
         drawLedge(q, ledge, settleLook, theme, sprites[0] ?? [], dpr);
@@ -437,12 +507,38 @@ export function createEngine(options: EngineOptions): Engine {
     watchSpeed(since, took);
   }
 
+  const mostGrains = snow?.grains.limit ?? 0;
+  const fewGrains = Math.round(mostGrains * 0.25);
+
+  /** Playing goes with moving; what was made in play goes when playing is switched off. */
+  function followPlay() {
+    if (!snow) return;
+    const on = play && !tooSlowToPlay && mode === "on" && !destroyed;
+    snow.setPlaying(on);
+    if (!play || tooSlowToPlay) snow.tidy();
+  }
+
+  function setPlay(on: boolean) {
+    if (on === play || destroyed) return;
+    play = on;
+    followPlay();
+    if (!frame) draw(0);
+  }
+
   /** Slow frames in a row: fewer things, then none that move. */
   function watchSpeed(since: number, took: number) {
     if (frames < 30) return; // the page itself is still arriving
     slow = took > limits.frame_ms || (since > 45 && since < 1000) ? slow + 1 : Math.max(0, slow - 2);
     if (slow < SLOW_FRAMES) return;
     slow = 0;
+    if (snow?.playing) {
+      if (snow.grains.limit > fewGrains) snow.grains.limit = fewGrains;
+      else {
+        tooSlowToPlay = true;
+        followPlay();
+      }
+      return;
+    }
     quality *= 0.6;
     if (quality < 0.3) {
       setMode("still");
@@ -473,8 +569,10 @@ export function createEngine(options: EngineOptions): Engine {
     } else if (frame) {
       cancelAnimationFrame(frame);
       frame = 0;
+      snow?.hold();
     }
     if (mode === "still") {
+      snow?.settle();
       particles = [];
       surfacesChanged = true;
       wake();
@@ -485,7 +583,12 @@ export function createEngine(options: EngineOptions): Engine {
     if (next === mode || destroyed) return;
     mode = next;
     slow = 0;
-    if (next === "on") quality = Math.max(quality, 0.6);
+    if (next === "on") {
+      quality = Math.max(quality, 0.6);
+      tooSlowToPlay = false;
+      if (snow) snow.grains.limit = mostGrains;
+    }
+    followPlay();
     start();
   }
 
@@ -534,10 +637,12 @@ export function createEngine(options: EngineOptions): Engine {
   overlays.observe(document.body, { childList: true });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+  followPlay();
   start();
 
   return {
     setMode,
+    setPlay,
     repaint,
     resize,
     stats: () => ({
@@ -546,6 +651,12 @@ export function createEngine(options: EngineOptions): Engine {
       cost,
       particles: particles.length,
       surfaces: ledges.length,
+      snow: snow && {
+        depth: snow.depth,
+        playing: snow.playing,
+        balls: snow.balls.length,
+        grains: snow.grains.all.length,
+      },
     }),
     destroy() {
       destroyed = true;
@@ -554,6 +665,7 @@ export function createEngine(options: EngineOptions): Engine {
       window.clearTimeout(frosting);
       frame = timer = frosting = 0;
       toFrost.clear();
+      snow?.destroy();
       pages.disconnect();
       overlays.disconnect();
       document.removeEventListener("visibilitychange", onVisible);

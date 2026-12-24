@@ -35,6 +35,18 @@ export interface Settle {
   height?: number;
   colours?: Themed<string[]>;
   shadow?: Themed<Mark>;
+  /** a layer that gets deeper while it snows: how high in the end, in pixels, and after how many minutes */
+  deep?: { height: number; minutes: number };
+}
+
+/** What people may do with the snow that lies there; what is not named is not allowed. */
+export interface Play {
+  /** push it with the pointer, and stir what falls */
+  brush?: boolean;
+  /** roll balls out of it and throw them */
+  balls?: boolean;
+  /** put one ball on another */
+  snowman?: boolean;
 }
 
 export interface Growth {
@@ -56,11 +68,16 @@ export interface Effect {
   particles: Layer[];
   settle?: Settle;
   growth?: Growth;
+  play?: Play;
 }
 
 export interface Limits {
   particles: number;
   frame_ms: number;
+  /** of an effect with deep snow or play; missing from older panels */
+  snow?: number;
+  balls?: number;
+  grains?: number;
 }
 
 /** GET /visual-effects/current */

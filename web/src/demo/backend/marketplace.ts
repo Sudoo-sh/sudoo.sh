@@ -3,7 +3,7 @@
 
 import type { CatalogPlugin, MarketplaceStatus, PricePlan, Recommendation } from "@/api/types";
 import { plugins } from "./state";
-import { EFFECTS } from "./visual-effects";
+import { EFFECTS, VERSIONS } from "./visual-effects";
 import { DAY, iso, OPENED } from "./util";
 
 const OFFICIAL = { name: "Sudoo.sh", slug: "sudoo", verified: true, official: true };
@@ -147,7 +147,7 @@ const ENTRIES: Entry[] = [
     publisher: OFFICIAL,
     requires: [],
     plans: [],
-    latest_version: version("1.0.0", 3),
+    latest_version: version(VERSIONS[id] ?? "1.0.0", 3),
   })),
 ];
 

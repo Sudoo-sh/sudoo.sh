@@ -5,25 +5,32 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { createEngine, type Engine } from "./engine";
-import { followTheme, loadImages, pageArea, pageTheme } from "./run";
+import { brandColour, followTheme, loadImages, pageArea, pageTheme, snowedHere } from "./run";
 import { setEffectShowing } from "./surfaces";
 import type { CurrentEffect, Mode } from "./types";
 
-export default function VisualEffect({ revision, still }: { revision: string; still: boolean }) {
+interface Props {
+  revision: string;
+  still: boolean;
+  /** the panel and the person allow playing with the snow, where the effect has it */
+  play: boolean;
+}
+
+export default function VisualEffect({ revision, still, play }: Props) {
   const { data } = useQuery({
     queryKey: ["visual-effects", "current", revision],
     queryFn: () => api.get<CurrentEffect>("/visual-effects/current"),
     staleTime: Infinity,
     retry: false,
   });
-  return data ? <Drawing current={data} mode={still ? "still" : "on"} /> : null;
+  return data ? <Drawing current={data} mode={still ? "still" : "on"} play={play} /> : null;
 }
 
-function Drawing({ current, mode }: { current: CurrentEffect; mode: Mode }) {
+function Drawing({ current, mode, play }: { current: CurrentEffect; mode: Mode; play: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Engine | null>(null);
-  const wanted = useRef(mode);
-  wanted.current = mode;
+  const wanted = useRef({ mode, play });
+  wanted.current = { mode, play };
 
   useEffect(() => {
     const canvas = ref.current;
@@ -51,7 +58,10 @@ function Drawing({ current, mode }: { current: CurrentEffect; mode: Mode }) {
         strength: current.strength,
         limits: current.limits,
         theme: pageTheme,
-        mode: wanted.current,
+        mode: wanted.current.mode,
+        play: wanted.current.play,
+        snowed: snowedHere,
+        brand: brandColour,
       });
       engine.current = running;
       setEffectShowing(true);
@@ -79,6 +89,7 @@ function Drawing({ current, mode }: { current: CurrentEffect; mode: Mode }) {
   }, [current]);
 
   useEffect(() => engine.current?.setMode(mode), [mode]);
+  useEffect(() => engine.current?.setPlay(play), [play]);
 
   return <canvas ref={ref} className="effect-canvas" aria-hidden data-effect-canvas="" />;
 }

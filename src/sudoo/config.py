@@ -846,6 +846,32 @@ class Settings(BaseSettings):
     visual_effects_max_image_px: int = Field(
         256, ge=16, le=1024, description="Widest and tallest a picture of an effect may be, in pixels."
     )
+    visual_effects_play: bool = Field(
+        True,
+        description="Let people play with an effect's snow, where the effect allows it: brush it with the pointer, roll "
+        "and throw snowballs, build a snowman. Links, buttons, fields and text always come first, and each "
+        "person can switch it off in My account. Off: the snow only lies there.",
+    )
+    visual_effects_max_snow: int = Field(
+        34,
+        ge=4,
+        le=60,
+        description="Deepest the snow on a card may lie, in pixels, whatever the effect asks for. It never reaches words "
+        "or controls above the card.",
+    )
+    visual_effects_max_balls: int = Field(
+        14,
+        ge=0,
+        le=40,
+        description="Most snowballs in one browser window; a new one then takes the place of the oldest. 0: no snowballs.",
+    )
+    visual_effects_max_grains: int = Field(
+        700,
+        ge=0,
+        le=2000,
+        description="Most grains of loose snow in the air at once in one browser window, from brushing and bursting "
+        "snowballs. A slow browser gets fewer.",
+    )
     overview_recent_activity: bool = Field(
         False,
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
@@ -5634,6 +5660,10 @@ EDITABLE = (
     "visual_effects_max_images",
     "visual_effects_max_image_kb",
     "visual_effects_max_image_px",
+    "visual_effects_play",
+    "visual_effects_max_snow",
+    "visual_effects_max_balls",
+    "visual_effects_max_grains",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",

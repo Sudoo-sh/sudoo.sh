@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "name": { "en": "Winter", "ar": "الشتاء" },
+  "description": {
+    "en": "Soft snow falls, settles on the cards and leaves frost in their corners.",
+    "ar": "ثلج ناعم يتساقط ويستقر على البطاقات، وصقيع في زواياها."
+  },
+  "dates": { "from": "12-01", "to": "02-28" },
+  "particles": [
+    {
+      "shape": "dot",
+      "size": [2.2, 9.3],
+      "speed": [18, 64],
+      "density": 85,
+      "opacity": [0.3, 0.9],
+      "sway": 9,
+      "wind": [-19, 19],
+      "colours": { "light": ["#a8bed9"], "dark": ["#eef5ff"] }
+    }
+  ],
+  "settle": {
+    "on": true,
+    "look": "layer",
+    "height": 5,
+    "colours": { "light": ["#ffffff", "#eef4fb"], "dark": ["#fafdff", "#a9bdd6"] },
+    "shadow": {
+      "light": { "colour": "#7894b8", "strength": 0.32 },
+      "dark": { "colour": "#000000", "strength": 0 }
+    }
+  },
+  "growth": {
+    "on": true,
+    "corners": ["top-end", "bottom-start"],
+    "extent": 0.5,
+    "density": 1,
+    "sheen": {
+      "light": { "colour": "#c4d6ec", "strength": 0.5 },
+      "dark": { "colour": "#5c7094", "strength": 0.42 }
+    },
+    "rim": {
+      "light": { "colour": "#8eaacc", "strength": 0.68 },
+      "dark": { "colour": "#bccee8", "strength": 0.85 }
+    },
+    "cracks": {
+      "light": { "colour": "#8eaacc", "strength": 0.4 },
+      "dark": { "colour": "#bccee8", "strength": 0.6 }
+    },
+    "crystals": {
+      "light": { "colour": "#8eaacc", "strength": 0.56 },
+      "dark": { "colour": "#bccee8", "strength": 1 }
+    }
+  }
+}

@@ -100,6 +100,10 @@ reset with **Use .env**.
 | `VISUAL_EFFECTS_MAX_IMAGES` | int | `4` | **live** | Most pictures an effect may use. 0: only effects without pictures. 0 to 16. |
 | `VISUAL_EFFECTS_MAX_IMAGE_KB` | int | `64` | **live** | Largest picture an effect may use, in KB (still PNG only). 4 to 512. |
 | `VISUAL_EFFECTS_MAX_IMAGE_PX` | int | `256` | **live** | Widest and tallest a picture of an effect may be, in pixels. 16 to 1024. |
+| `VISUAL_EFFECTS_PLAY` | bool | `true` | **live** | Let people play with an effect's snow, where the effect allows it: brush it with the pointer, roll and throw snowballs, build a snowman. Links, buttons, fields and text always come first, and each person can switch it off in **My account**. Off: the snow only lies there. |
+| `VISUAL_EFFECTS_MAX_SNOW` | int | `34` | **live** | Deepest the snow on a card may lie, in pixels, whatever the effect asks for. It never reaches words or controls above the card. 4 to 60. |
+| `VISUAL_EFFECTS_MAX_BALLS` | int | `14` | **live** | Most snowballs in one browser window; a new one then takes the place of the oldest. 0: no snowballs. 0 to 40. |
+| `VISUAL_EFFECTS_MAX_GRAINS` | int | `700` | **live** | Most grains of loose snow in the air at once in one browser window, from brushing and bursting snowballs. A slow browser gets fewer. 0 to 2000. |
 | `OVERVIEW_RECENT_ACTIVITY` | bool | `false` | **live** | Show the last audit events on the Overview (`GET /api/v1/overview/activity`, for those who may see the audit log). Off: the Overview shows none and that endpoint answers `enabled: false` with no entries. The Audit log page and `GET /api/v1/audit` are not affected. |
 | `ACCOUNT_PICTURES` | bool | `true` | **live** | Profile pictures for people: each person may set one (PNG, JPEG, WebP or SVG) and the panel shows it wherever their initials were. Off: the panel shows and sends none and accepts none (`picture_url` is null everywhere); the stored pictures stay. |
 | `ACCOUNT_PICTURE_MAX_KB` | int | `512` | **live** | The largest profile picture, in kilobytes as uploaded. 16 to 2048. |

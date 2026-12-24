@@ -7,7 +7,7 @@ import { useReducedMotion } from "@/lib/motion";
 import { useVisualEffect, type EffectChoice } from "@/lib/visual-effects";
 import { useT } from "@/i18n";
 import dict from "@/i18n/visual-effects";
-import { Segmented } from "./app/basics";
+import { Segmented, Switch } from "./app/basics";
 import { MenuItem, MenuSeparator, useToast } from "./app/overlay";
 import { Quiet } from "./app/Quiet";
 
@@ -15,7 +15,7 @@ const VisualEffect = lazy(() => import("@/visual-effects/VisualEffect"));
 
 /** The effect that is turned on, over the page; nothing at all when there is none or the person turned it off. */
 export function VisualEffects() {
-  const { showing, choice, ready } = useVisualEffect();
+  const { showing, choice, playable, play, ready } = useVisualEffect();
   const reduced = useReducedMotion();
   if (!showing || !ready || choice === "off") return null;
   return (
@@ -25,6 +25,7 @@ export function VisualEffects() {
           key={showing.id}
           revision={`${showing.id}@${showing.revision}`}
           still={reduced || choice === "paused"}
+          play={playable && play}
         />
       </Suspense>
     </Quiet>
@@ -60,7 +61,7 @@ export function VisualEffectsMenu({ close }: { close: () => void }) {
 
 /** My account: the same choice, kept for the person on every browser. Shown while the panel has an effect on. */
 export function VisualEffectsCard() {
-  const { showing, choice, setChoice, ready } = useVisualEffect();
+  const { showing, choice, setChoice, playable, play, setPlay, ready } = useVisualEffect();
   const reduced = useReducedMotion();
   const t = useT(dict).account;
   if (!showing) return null;
@@ -84,6 +85,15 @@ export function VisualEffectsCard() {
           />
         </div>
         {reduced && choice !== "off" && <p className="small muted">{t.reduced}</p>}
+        {playable && choice !== "off" && (
+          <Switch
+            checked={play}
+            onChange={setPlay}
+            label={t.play}
+            hint={reduced || choice === "paused" ? t.playStill : t.playHint}
+            disabled={!ready || reduced || choice === "paused"}
+          />
+        )}
       </div>
     </section>
   );

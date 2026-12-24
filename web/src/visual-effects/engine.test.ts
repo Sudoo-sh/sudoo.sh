@@ -3,7 +3,7 @@
 // gives way when frames are slow, keeps off words, and leaves nothing behind.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import winter from "@/demo/backend/effects/winter.json";
+import winter from "@/test/effects/winter-1.0.0.json";
 import autumn from "@/demo/backend/effects/autumn.json";
 import { placed, stubCanvas, type Drawn } from "@/test/canvas";
 import { createEngine, type Engine, type EngineOptions } from "./engine";

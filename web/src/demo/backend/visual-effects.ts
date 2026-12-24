@@ -11,6 +11,10 @@ export const EFFECTS: Record<string, Effect> = {
   "com.sudoo.effects-winter": winter as Effect,
   "com.sudoo.effects-autumn": autumn as Effect,
 };
+export const VERSIONS: Record<string, string> = {
+  "com.sudoo.effects-winter": "1.1.0",
+  "com.sudoo.effects-autumn": "1.0.0",
+};
 
 interface Choice {
   show: "dates" | "always";
@@ -49,7 +53,13 @@ function shown(read: Read): InstalledPlugin | null {
 export function effectSummary(read: Read) {
   const plugin = shown(read);
   return {
-    showing: plugin && { id: plugin.id, revision: `${plugin.version}-${strengthOf(plugin.id, read)}` },
+    showing: plugin && {
+      id: plugin.id,
+      revision: `${plugin.version}-${strengthOf(plugin.id, read)}`,
+      play:
+        read("visual_effects_play") !== false &&
+        Object.values(EFFECTS[plugin.id]!.play ?? {}).some((allowed) => allowed),
+    },
     default: read("visual_effects_default") !== false,
   };
 }
@@ -67,6 +77,9 @@ export function currentEffect(read: Read): CurrentEffect | null {
     limits: {
       particles: Number(read("visual_effects_max_particles") ?? 220),
       frame_ms: Number(read("visual_effects_frame_ms") ?? 4),
+      snow: Number(read("visual_effects_max_snow") ?? 34),
+      balls: Number(read("visual_effects_max_balls") ?? 14),
+      grains: Number(read("visual_effects_max_grains") ?? 700),
     },
   };
 }
@@ -90,7 +103,7 @@ export function effectItems(read: Read): VisualEffectItem[] {
       return {
         id,
         name: effect.name,
-        version: plugin?.version ?? "1.0.0",
+        version: plugin?.version ?? VERSIONS[id] ?? "1.0.0",
         publisher: { name: "Sudoo.sh", slug: "sudoo", verified: true, official: true },
         tier: "free",
         installed: !!plugin,

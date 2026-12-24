@@ -2,6 +2,7 @@
 // themselves (leaves). Lengths are in pixels of the page.
 
 import { between, rgba, type Random } from "./random";
+import type { Deep } from "./deep";
 import type { Sprite } from "./sprites";
 import type { Settle, Theme } from "./types";
 
@@ -34,6 +35,8 @@ export interface Ledge {
   /** how high each may get: uneven, nothing at the corners, and nothing where words are just above the edge */
   room: Float32Array;
   pieces: Piece[];
+  /** only for deep snow (deep.ts) */
+  deep?: Deep;
 }
 
 export function makeLedge(el: HTMLElement, x: number, y: number, w: number, h: number, r: number): Ledge {

@@ -327,7 +327,10 @@ def after_migrate():
         "installed": frappe.get_installed_apps(),
         "file": frappe.get_all_apps(with_internal_apps=False),
         "hooks": frappe.get_hooks("app_name"),
-        "patches": list(dict.fromkeys(line.split(".")[0] for line in patch_handler.get_all_patches())),
+        "patches": list(dict.fromkeys(
+            line.split(".")[0] for line in patch_handler.get_all_patches()
+            if line.startswith(("frappe.", "erpnext.", "payments."))
+        )),
     }
     frappe.db.set_global("sudoo_check_order", json.dumps(order))
 """
@@ -380,9 +383,13 @@ def served() -> str:
     return found[1] if found else ""
 
 
-def sign_in(password: str) -> str:
-    return curl("-m", "30", "-o", "/dev/null", "-w", "%{http_code}", "--data-urlencode", "usr=Administrator",
+def sign_in(password: str, *more: str) -> str:
+    return curl(*more, "-m", "30", "-o", "/dev/null", "-w", "%{http_code}", "--data-urlencode", "usr=Administrator",
                 "--data-urlencode", "pwd@-", "http://127.0.0.1:PORT/api/method/login", text=password)  # fmt: skip
+
+
+def signed_in(jar: str) -> bool:
+    return "Administrator" in curl("-b", jar, "http://127.0.0.1:PORT/api/method/frappe.auth.get_logged_user")
 
 
 def ask(code_: str) -> str:
@@ -401,7 +408,8 @@ def data() -> dict[str, str]:
     config = json.loads(docker("exec", web(), "cat", f"sites/{SITE}/site_config.json"))
     return {
         "notes": ask('print(sorted(t.description for t in frappe.get_all("ToDo", ["description"])))'),
-        "customers": ask('print(frappe.db.count("DocType"), frappe.db.count("User"), frappe.db.count("File"))'),
+        "scheduler": ask('print(frappe.db.get_single_value("System Settings", "enable_scheduler"))'),
+        "counts": ask('print(frappe.db.count("DocType"), frappe.db.count("User"), frappe.db.count("File"))'),
         "files": names,
         "key and database": f"{hash(config.get('encryption_key'))} {config.get('db_name')}",
     }
@@ -488,6 +496,8 @@ def pushed(what: str, code_: Code, change: Callable[[Path], None], wait: bool = 
     for step, end in zip(job.steps, ends, strict=True):
         say(f"    {end - step['started']:.0f} s  {step['title']}")
     print(re.sub(r"(?m)^#\d+ .*\n", "", log)[-6000:], flush=True)
+    if job.status == "failed":
+        say("PEOPLE READ:", job.hint, "|", json.dumps(job.failure, default=str)[:3000])
     lasted = time.monotonic() - began - 3
     say(
         f"RESULT {what}: job {job.status} after {lasted:.0f} s; nothing answered for {visitor.silent():.0f} s; free "
@@ -532,14 +542,24 @@ def updated(code_: Code) -> None:
         'frappe.get_doc({"doctype": "File", "file_name": "kept.txt", "content": "kept", "is_private": 1}).insert()\n'
         'from frappe.utils.password import get_encryption_key; get_encryption_key(); print("ok")'
     ))  # fmt: skip
+    # signed in before the first update, and still after each; without the second line only the newest two stay
+    ask('frappe.db.set_single_value("System Settings", "enable_scheduler", 1)')
+    ask('frappe.db.set_value("User", "Administrator", "simultaneous_sessions", 90)')
+    jar = str(code_.work.parent / "cookies")
+    sign_in(password, "-c", jar)
+    expect("somebody is signed in", signed_in(jar), jar)
+    services = set(containers())
     before = data()
     say(before)
+    expect("the scheduler is on", before["scheduler"] == "1", before)
     expect("the note and the file are there", "written before" in before["notes"] and "kept" in before["files"])
 
     def as_before(what: str, now: dict[str, str] | None = None) -> None:
         now = now or data()
         expect(f"{what}: the data is kept", now == before, (before, now))
         expect(f"{what}: the same password signs in", sign_in(password) == "200")
+        expect(f"{what}: who was signed in still is", signed_in(jar))
+        expect(f"{what}: every part of it runs", set(containers()) == services, (services, set(containers())))
 
     image = store.read_env(NAME)["FRAPPE_IMAGE"]
     was = containers()
@@ -565,16 +585,21 @@ def updated(code_: Code) -> None:
     before["notes"] = now["notes"]
     expect("what was written before is still there", "written before" in now["notes"])
     as_before("with a migration", now)
-    order = json.loads(ask('print(frappe.db.get_global("sudoo_check_order"))'))
-    say("ORDER while it migrated:", order)
+    site, turned = ["frappe", "erpnext", "payments"], ["payments", "erpnext", "frappe"]
     listed = docker("run", "--rm", "--entrypoint", "cat", store.read_env(NAME)["FRAPPE_IMAGE"], "sites/apps.txt")
     running = docker("exec", web(), "cat", "sites/apps.txt")
     say("ORDER of apps.txt: in the image", listed.split(), "| in the instance", running.split())
-    site = ["frappe", "erpnext", "payments"]
-    expect("the site has its own list", order["installed"] == site, order)
-    expect("apps.txt has another order, so that this shows something", running.split() != site, running)
-    expect("hooks follow the site's own list", order["hooks"] == site, order)
-    expect("migrations follow the site's own list", order["patches"] == [a for a in site if a in order["patches"]])
+    say("ORDER while the update migrated:", ask('print(frappe.db.get_global("sudoo_check_order"))'))
+    # apps.txt the other way round, and a migration: what would follow it is turned round too
+    write = 'printf "%s\\n" "$@" > sites/apps.txt'
+    docker("exec", web(), "sh", "-c", write, "-", *turned)
+    docker("exec", web(), "bench", "--site", SITE, "migrate")
+    order = json.loads(ask('print(frappe.db.get_global("sudoo_check_order"))'))
+    docker("exec", web(), "sh", "-c", write, "-", *running.split())
+    say("ORDER while it migrated with apps.txt turned round:", order)
+    expect("the migration saw apps.txt turned round", order["file"] == ["frappe", "payments", "erpnext"], order["file"])
+    for what in ("installed", "hooks", "patches"):
+        expect(f"{what}: the order of the site's own list", order[what] == site, order[what])
 
     def broken(folder: Path) -> None:
         version("broken")(folder)
@@ -610,6 +635,8 @@ def updated(code_: Code) -> None:
     expect("it was updated", job.status == "success", job.status)
     ready("the repair", visitor, began, "four")
     as_before("the repair")
+    print(docker("images", "--format", "{{.Repository}}:{{.Tag}} {{.Size}} {{.CreatedSince}}"), flush=True)
+    print(docker("ps", "-a", "--format", "{{.Names}} {{.Status}}"), flush=True)
 
 
 def instance() -> None:

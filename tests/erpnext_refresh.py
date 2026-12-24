@@ -536,20 +536,76 @@ def damage(file: str) -> None:
 
 
 def services_of(name: str) -> set[str]:
-    form = '{{.Label "com.docker.compose.service"}}'
+    """The services of `name` that run, without the commands that run once in a container of their own."""
+    return {service for service, once, _ in running_of(name) if once != "True"}
+
+
+def running_of(name: str) -> list[list[str]]:
+    """What runs of `name`: the service, whether it is a command that runs once, and the command."""
+    form = '{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.oneoff"}}\t{{.Command}}'
     label = f"label=com.docker.compose.project={PROJECTS[name]}"
-    return set(docker("ps", "--filter", label, "--format", form).stdout.split())
+    found = docker("ps", "--no-trunc", "--filter", label, "--format", form).stdout
+    return [line.split("\t", 2) for line in found.splitlines()]
 
 
 DATA = {"db", "cache", "queue"}
 
 
+def cut_off(name: str) -> list[str]:
+    """The containers of commands that run once, still running."""
+    label = f"label=com.docker.compose.project={PROJECTS[name]}"
+    once = "label=com.docker.compose.oneoff=True"
+    return docker("ps", "-q", "--no-trunc", "--filter", label, "--filter", once).stdout.split()
+
+
+OUTSIDE = (("by name", "https://github.com"), ("by IP", "https://1.1.1.1"))
+BLOCKED = {6, 7, 28}  # curl: no such name, no connection, no answer in time
+
+
+def try_outside(container: str, image: str = "") -> dict[str, int]:
+    """curl's exit code for each way out: run in the container itself, or with `image` in the network of one that has
+    no curl."""
+    beside = ("run", "--rm", "--network", f"container:{container}", "--entrypoint", "curl", image)
+    start = beside if image else ("exec", container, "curl")
+    return {how: docker(*start, "-sS", "-m", "8", "-o", "/dev/null", address).returncode for how, address in OUTSIDE}
+
+
+def nothing_reaches_outside(image: str, when: str, once_too: bool) -> None:
+    """A real connection from every container of the unfinished copy, the command that was cut off first: it may end."""
+    if once_too:
+        tried = [try_outside(container) for container in cut_off(DEV)]
+        expect(f"{when}: the restore that was cut off still ran and could be tried", bool(tried))
+        expect(f"{when}: it does not reach outside by name or by IP",
+               all(set(codes.values()) <= BLOCKED for codes in tried), tried)  # fmt: skip
+        say("    curl said:", tried)
+    label = f"label=com.docker.compose.project={PROJECTS[DEV]}"
+    single = "label=com.docker.compose.oneoff=False"
+    form = '{{.ID}} {{.Label "com.docker.compose.service"}}'
+    found = docker("ps", "--filter", label, "--filter", single, "--format", form).stdout.splitlines()
+    codes = {line.split()[1]: try_outside(line.split()[0], image) for line in found}
+    expect(f"{when}: what holds its data does not reach outside by name or by IP",
+           bool(codes) and all(set(code.values()) <= BLOCKED for code in codes.values()), codes)  # fmt: skip
+    say("    curl said:", codes)
+    same = {how: (try_outside(web(LIVE))[how], try_outside(web(LIVE), image)[how]) for how, _ in OUTSIDE}
+    expect(
+        f"{when}: the same two ways of trying do reach outside from production", set(same.values()) == {(0, 0)}, same
+    )
+
+
 def left_alone(when: str) -> None:
     """The panel looks at every instance each 20 seconds and repairs what it finds changed twice: three such rounds."""
     seen: set[str] = set()
-    for _ in range(26):
-        seen |= services_of(DEV)
-        time.sleep(5)
+    began, once = time.time(), dict[str, float]()
+    while time.time() - began < 130:
+        now = running_of(DEV)
+        seen |= {service for service, single, _ in now if single != "True"}
+        once |= {command: time.time() - began for _, single, command in now if single == "True"}
+        time.sleep(2)
+    for command, last in once.items():
+        say(f"    a command that was cut off ran on for {last:.0f} s: {command[:150]}")
+    others = [command for command in once if " restore " not in command]
+    expect(f"{when}: no command ran but the restore that was cut off", not others, others)
+    expect(f"{when}: it has ended", not once or max(once.values()) < 120, once)
     expect(f"{when}: in 130 seconds nothing of the application was started", not seen - DATA, seen)
     begun = [(job.action, job.status) for job in JOBS.values() if job.instance == DEV and job.kind == "repair"]
     expect(f"{when}: no repair was begun", not begun, begun)
@@ -697,11 +753,17 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     say("---- the panel is killed in the middle of a refresh")
     # one panel at a time: this one no longer looks at the instances, the one that is killed and the next one do
     with mock.patch.object(integrity, "check_all", lambda *args, **more: None), Busy() as busy:
-        killed = subprocess.Popen([sys.executable, __file__, image, "refresh-until-killed"], start_new_session=True)
-        killed.wait(900)
-        expect("the panel was killed while it restored", killed.returncode == -signal.SIGKILL, killed.returncode)
-        after = subprocess.run([sys.executable, __file__, image, "start-again", key, card], timeout=1200)
-    expect("the panel that started afterwards: every check passed", after.returncode == 0, after.returncode)
+        for at_once in ("", "at-once"):
+            say("---- the next refresh is asked for", "at once" if at_once else "two minutes later")
+            there = set(settings.backups_dir.iterdir())
+            killed = subprocess.Popen([sys.executable, __file__, image, "refresh-until-killed"], start_new_session=True)
+            killed.wait(900)
+            expect("the panel was killed while it restored", killed.returncode == -signal.SIGKILL, killed.returncode)
+            left = [path for path in settings.backups_dir.iterdir() if path not in there and path.is_dir()]
+            say("    unpacked files left on the server:", [[file.name for file in path.iterdir()] for path in left])
+            again = [sys.executable, __file__, image, "start-again", key, card, *([at_once] if at_once else [])]
+            after = subprocess.run(again, timeout=1200)
+            expect("the panel that started afterwards: every check passed", after.returncode == 0, after.returncode)
     busy.unhurt()
     no_sign_in_after = sign_in(DEV, store.admin_password(DEV))
     expect("the copy answers", no_sign_in_after == "200", no_sign_in_after)
@@ -726,7 +788,7 @@ def refresh_until_killed() -> None:
             busy = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
                           "label=com.docker.compose.oneoff=True", "--no-trunc", "--format", "{{.Command}}").stdout  # fmt: skip
             if "restore" in busy:
-                time.sleep(4)
+                time.sleep(1)
                 say("    killed while this ran:", busy.strip())
                 os.killpg(os.getpid(), signal.SIGKILL)
 
@@ -735,7 +797,7 @@ def refresh_until_killed() -> None:
     built_code.refresh(job, DEV)
 
 
-def start_again(key: str, card: str) -> None:
+def start_again(image: str, key: str, card: str, at_once: str = "") -> None:
     """In a process of its own: the panel's start, with the threads that look at instances, not those that call other
     services."""
     real, wanted = resilience.start_thread, {monitor.run_forever, background._pause_idle_instances}
@@ -743,7 +805,12 @@ def start_again(key: str, card: str) -> None:
     resilience.attempt = lambda *args, **more: None
     background.start()
     resilience.attempt = REAL_ATTEMPT
+    if at_once:
+        refresh_at_once(key, card)
+        return
+    nothing_reaches_outside(image, "right after the panel was killed", once_too=True)
     left_alone("after the panel was killed")
+    nothing_reaches_outside(image, "two minutes after the panel was killed", once_too=False)
     say("    what runs of the copy:", docker("ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}",
                                             "--format", "{{.Names}} {{.Status}}").stdout.split("\n"))  # fmt: skip
     panel = Panel()
@@ -758,6 +825,26 @@ def start_again(key: str, card: str) -> None:
     left = docker("ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
                   "label=com.docker.compose.oneoff=True").stdout.split()  # fmt: skip
     expect("nothing is left of what was cut off", not left, left)
+
+
+def refresh_at_once(key: str, card: str) -> None:
+    """Somebody asks for the next refresh while the restore that was cut off still runs."""
+    panel, before = Panel(), cut_off(DEV)
+    for _ in range(20):  # the panel measures the server first
+        try:
+            done = panel.run(DEV, "refresh-copy")
+            break
+        except RuntimeError as error:
+            say("    not accepted yet:", error)
+            before = cut_off(DEV)
+            time.sleep(1)
+    else:
+        raise RuntimeError("the refresh was never accepted")
+    expect("the restore that was cut off still ran when the refresh was asked for", bool(before), before)
+    expect("the refresh beside it works", done["status"] == "success", done["said"][-1500:])
+    still = docker("ps", "-aq", "--no-trunc").stdout.split()
+    expect("the restore that was cut off is gone", not set(before) & set(still), before)
+    repaired(key, card, "a refresh beside a restore that was cut off")
 
 
 def kept_of_dev() -> list[str]:
@@ -870,7 +957,7 @@ def main(image: str, part: str = "", *facts: str) -> int:
         refresh_until_killed()
         return 0
     if part == "start-again":
-        start_again(*facts)
+        start_again(image, *facts)
         return 1 if failed else 0
     try:
         check(image)

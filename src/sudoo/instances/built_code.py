@@ -239,7 +239,7 @@ def refresh(job: Job, name: str) -> None:
     framework, engine, env = frameworks.of(name), engines.of(name), store.read_env(name)
     copied = _copy(job, env[COPY_OF], framework)
     engine.prepare_images(job, framework.images(framework.version_of(copied.env)))
-    if not _marked(name) and settings.copy_refresh_backup:
+    if not integrity.unfinished(name) and settings.copy_refresh_backup:
         job.step("Saving the current state first")
         try:
             saved = _last_state(job, name, "before-restore")
@@ -265,7 +265,7 @@ def refresh(job: Job, name: str) -> None:
         _install(job, name, framework, framework.installation(store.read_env(name), password), copied, password)
     except Exception as error:
         job.mark_failure()
-        if _marked(name):
+        if integrity.unfinished(name):
             _stay_off(job, name)
             raise JobError(
                 f"the copy could not be refreshed: {error}",
@@ -285,15 +285,10 @@ def _stay_off(job: Job, name: str) -> None:
     monitor.mark_stopped(name)
 
 
-def _marked(name: str) -> bool:
-    key = frameworks.of(name).copying_key
-    return bool(key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)))
-
-
 def must_be_finished(name: str) -> None:
     """Raises JobError for a copy of production that was not made safe: starting it could write to production's
     customers."""
-    if _marked(name):
+    if integrity.unfinished(name):
         raise JobError(
             "this copy of production was not finished, so it is not started",
             hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "
@@ -306,8 +301,11 @@ def must_be_finished(name: str) -> None:
 
 def _up(job: Job, name: str, *services: str, **options: Any) -> None:
     """Start services. When that fails, the log of the job gets the last lines of those that failed: the engine only
-    says which one ended, and their output goes with them when they are made anew."""
+    says which one ended, and their output goes with them when they are made anew. Of an unfinished copy only what
+    holds the data is started, whoever asks."""
     engine = engines.of(name)
+    if not services or set(services) - set(frameworks.of(name).data_services):
+        must_be_finished(name)
     try:
         engine.up(job, name, *services, **options)
     except JobError:
@@ -518,6 +516,7 @@ def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> 
 def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None = None) -> None:
     """Get the newest code, as operations.update_code does for an instance with a folder of code. `releases`: these
     apps at these releases instead, with a backup first whatever SAFE_UPDATES says."""
+    must_be_finished(name)
     framework, env = frameworks.of(name), store.read_env(name)
     safe = stages.safe_updates(env) or releases is not None
     if releases is None:

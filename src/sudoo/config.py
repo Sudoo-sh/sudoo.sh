@@ -5404,8 +5404,8 @@ class Settings(BaseSettings):
     # -- Frappe and ERPNext (frameworks/frappe/, an early version)
     frappe_enabled: bool = Field(
         False,
-        description="Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by "
-        "default. Instances that exist go on when it is turned off.",
+        description="New instance then asks first what the instance runs. An early version: try it in development first. "
+        "Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     )
     frappe_check_server: bool = Field(
         True,

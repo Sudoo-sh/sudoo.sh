@@ -5,14 +5,17 @@ Not a test file: started by hand (.github/workflows/erpnext-build.yml), with an 
 
     ODOO_ROOT=<empty folder> uv run python tests/erpnext_build.py one-part|two-parts
 
-It is the panel's own build, with its own limits. The network filter is off: it needs the panel's image, and does not
-change what is built. Each way needs a server of its own, because they would share the builder's cache.
+It is the panel's own build. The network filter is off: it needs the panel's image, and does not change what is built.
+The builder gets 4 GB instead of the default 3, with Node's share as with 3: a first full build needed 3053 of 3072 MB,
+so with 3 it is chance whether it ends. Each way needs a server of its own, because they would share the builder's cache.
+
+In two parts, the first part must still be in the cache for the next build. So that way starts with room for all of it,
+goes on with the default FRAPPE_BUILD_CACHE_GB, and at the end builds the same apps in one part and compares the images.
 """
 
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import re
 import shutil
 import subprocess
@@ -32,10 +35,12 @@ RELEASES = (
     App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "1e59ebb8121933131de8bea83d58e8e6c80ac43b"),
     App("erpnext", "https://github.com/frappe/erpnext", "v16.64.0", "d22758970c61af330a666f1e2720eb8ed78750c4"),
 )
-COMMITS = {
-    "first": "1978965f38b8a1f0ea30c5f5dfd1c37d4888afe3",
-    "one commit later": "bdaeec602904408828552d946087ae87de9dbd79",
-}
+COMMITS = (  # of payments, each a little newer than the one before
+    "1978965f38b8a1f0ea30c5f5dfd1c37d4888afe3",
+    "bdaeec602904408828552d946087ae87de9dbd79",
+    "0d072d31e9e82ea9e42a8df02feebdf2c86cce45",
+    "b51f7a9887e1182d114598f0b8ab3ff06150ca0e",
+)
 BENCH = "/home/frappe/frappe-bench"
 MB = 1024**2
 
@@ -95,32 +100,50 @@ def inside(reference: str, *command: str) -> str:
 
 
 def check(reference: str) -> None:
-    """What the image has, in a few words that are the same for both ways."""
+    """That the image can be used."""
     say("apps:", inside(reference, "cat", f"{BENCH}/sites/apps.txt").split())
-    packages = inside(
-        reference, "sh", "-c", f"ls -d {BENCH}/env/lib/python*/site-packages/*.dist-info | xargs -n1 basename"
-    )
-    say("packages:", len(packages.split()), hashlib.sha256(packages.encode()).hexdigest()[:12])
-    listed = inside(reference, "sh", "-c", f"cd {BENCH} && find . ! -path '*/__pycache__*' ! -path './logs/*' | sort")
-    # the names of built files hold a hash of their content
-    names = re.sub(r"\.[A-Z0-9]{8}\.", ".HASH.", listed)
-    say("files:", len(names.splitlines()), hashlib.sha256(names.encode()).hexdigest()[:12])
-    for folder, count in sorted(_folders(names).items()):
-        say(f"  {folder}: {count}")
     inside(reference, f"{BENCH}/env/bin/python", "-c", "import frappe, erpnext, payments")
     assets = inside(reference, "cat", f"{BENCH}/assets/assets.json")
-    say("pages of the app are there:", "payments" in assets, "of the others:", "erpnext" in assets, "frappe" in assets)
+    say("pages of ERPNext and Frappe are there:", "erpnext" in assets and "frappe" in assets)
     inside(reference, "test", "-e", f"{BENCH}/assets/payments")
-    writable = inside(reference, "sh", "-c", f"find {BENCH}/apps/payments ! -group 0 | wc -l")
-    say("files of the app outside the image's group:", writable.strip())
 
 
-def _folders(names: str) -> dict[str, int]:
-    found: dict[str, int] = {}
-    for line in names.splitlines():
-        folder = "/".join(line.split("/")[1:3])
-        found[folder] = found.get(folder, 0) + 1
-    return found
+_LIST = """
+import hashlib, os, stat, sys
+for folder, _, names in os.walk("."):
+    if "__pycache__" in folder or folder.startswith("./logs"):
+        continue
+    for path in sorted(os.path.join(folder, name) for name in names):
+        found = os.lstat(path)
+        if stat.S_ISLNK(found.st_mode):
+            content = os.readlink(path)
+        else:
+            content = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        sys.stdout.write(f"{path}\\0{stat.filemode(found.st_mode)} {found.st_uid}:{found.st_gid} {content}\\n")
+"""
+
+
+def files(reference: str) -> dict[str, str]:
+    """Every file of the bench with its rights, owner and content, except logs and what Python writes for itself."""
+    listed = inside(reference, "sh", "-c", f"cd {BENCH} && python3 -c '{_LIST}'")
+    return dict(line.split("\0", 1) for line in listed.splitlines())
+
+
+def compare(parts: str, whole: str) -> None:
+    one, two = files(whole), files(parts)
+    groups = {
+        "only in one part": sorted(one.keys() - two.keys()),
+        "only in two parts": sorted(two.keys() - one.keys()),
+        "different content": sorted(p for p in one.keys() & two.keys() if one[p].split()[2:] != two[p].split()[2:]),
+        "different rights or owner": sorted(
+            p for p in one.keys() & two.keys() if one[p].split()[:2] != two[p].split()[:2]
+        ),
+    }
+    say(f"COMPARED {len(one)} files in one part, {len(two)} in two")
+    for what, paths in groups.items():
+        say(f"COMPARED {what}: {len(paths)}")
+        for path in paths[:60]:
+            say("   ", path, one.get(path, "-")[:60], "|", two.get(path, "-")[:60])
 
 
 def build(settings: Settings, what: str, commit: str) -> str:
@@ -140,17 +163,34 @@ def build(settings: Settings, what: str, commit: str) -> str:
         f"RESULT {what}: {took:.0f} s; disk added {used / MB:.0f} MB; memory at most {memory.peak / MB:.0f} MB, "
         f"{memory.needed / MB:.0f} MB of it needed; steps from the cache {len(re.findall(r' CACHED', log))}"
     )
+    listed = docker("system", "df", "-v", "--format", "{{range .Volumes}}{{.Name}} {{.Size}}{{println}}{{end}}")
+    say("cache kept:", " ".join(line for line in listed.splitlines() if docker_build.BUILDER in line))
     print(docker("history", "--format", "{{.Size}}\t{{.CreatedBy}}", reference), flush=True)
     check(reference)
     return reference
 
 
 def main(way: str) -> None:
-    settings = Settings(frappe_build_network="open", frappe_build_in_parts=way == "two-parts")
-    say(way, f"memory {settings.frappe_build_memory}, threads {settings.frappe_build_threads}, "
-             f"cache {settings.frappe_build_cache_gb} GB")  # fmt: skip
-    for what, commit in COMMITS.items():
-        build(settings, what, commit)
+    def settings(cache_gb: int = 10, parts: bool = way == "two-parts") -> Settings:
+        return Settings(
+            frappe_build_network="open",
+            frappe_build_memory="4g",
+            frappe_build_node_memory_mb=1228,
+            frappe_build_cache_gb=cache_gb,
+            frappe_build_in_parts=parts,
+        )
+
+    if way == "one-part":
+        build(settings(), "first", COMMITS[0])
+        build(settings(), "one commit later", COMMITS[1])
+    else:
+        build(settings(60), "first", COMMITS[0])
+        build(settings(60), "one commit later", COMMITS[1])
+        build(settings(), "one more, then the cache is cut to 10 GB", COMMITS[2])
+        reference = build(settings(), "one more after the cut", COMMITS[3])
+        docker("tag", reference, "check:parts")
+        docker("image", "rm", reference)  # it has the same name, whichever way it was built
+        compare("check:parts", build(settings(parts=False), "the same in one part", COMMITS[3]))
     print(docker("system", "df", "-v"), flush=True)
 
 

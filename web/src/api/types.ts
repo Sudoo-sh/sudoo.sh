@@ -886,6 +886,9 @@ export interface Instance {
   owner?: string | null;
   /** the backup it was started from (Restore to a new instance, New instance from a backup); `taken_at`: ISO 8601 */
   from_backup?: { file: string; instance: string | null; taken_at: string | null } | null;
+  /** a safe copy of a production instance (missing from older panels): when its data was taken, whether its making
+   * failed (it stays off until it is refreshed) and whether a refresh keeps what it holds for a rollback */
+  safe_copy?: { refreshed_at: string | null; unfinished: boolean; keeps_state: boolean } | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */
@@ -1236,6 +1239,8 @@ export interface Project {
   /** what its instances run ("odoo" without it), and its name; for another framework `odoo` is null (lib/runs.ts) */
   framework?: string;
   framework_name?: string;
+  /** what that supports beyond what every framework does (docs/FRAMEWORKS.md, section 6); missing from older panels */
+  capabilities?: string[];
   odoo: { version: string; edition: "community" | "enterprise" } | null;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
@@ -1260,8 +1265,8 @@ export interface Project {
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
-  /** automatic Odoo updates (missing from older panels) */
-  odoo_updates?: ProjectOdooUpdates;
+  /** automatic Odoo updates; null: its instances do not run Odoo (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates | null;
   /** where its new instances go when nobody chooses ("main", or another server's id) */
   default_server?: string;
   /** panel_roles: everyone's role applies; restricted: only the teams and people granted see it */
@@ -1442,8 +1447,8 @@ export interface ClientProject extends ClientProjectSummary {
   notices: AccessPass[];
   /** updates: the client may choose the project's automatic Odoo updates (missing from older panels) */
   given: { backups: boolean; shell: boolean; updates?: boolean };
-  /** the project's automatic Odoo updates (missing from older panels) */
-  odoo_updates?: ProjectOdooUpdates;
+  /** the project's automatic Odoo updates; null: its instances do not run Odoo (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates | null;
   /** the client's lock of the whole project, or null */
   locked: ClientAccess["locked"];
   confirmations: ClientConfirmation[];

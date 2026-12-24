@@ -91,7 +91,7 @@ export function frameworks(odooVersions: string[]): FrameworkInfo[] {
 export function offeredApps(id: string, version: string): OfferedApp[] {
   if (id !== FRAPPE || !offered())
     throw new Problem(404, "This panel does not offer that framework for new instances.");
-  if (!VERSIONS.includes(version)) throw new Problem(400, "Choose a ERPNext version from the list.");
+  if (!VERSIONS.includes(version)) throw new Problem(400, "Choose a version of ERPNext from the list.");
   return Object.entries(OFFERED).map(([name, url]) => ({
     name,
     url,
@@ -179,7 +179,7 @@ const ALLOWED = [
   /^POST \/shell\/tickets$/,
   /^GET \/(releases|credentials)$/,
   /^POST \/admin-password\/(reveal|rotate)$/,
-  /^POST \/actions\/(start|restart|pause|switch-off|update|change-release|backup|restore|rollback|repair|delete)$/,
+  /^POST \/actions\/(start|restart|pause|switch-off|update|change-release|backup|restore|refresh-copy|rollback|repair|delete)$/,
 ];
 
 /** The name of the instance whose endpoint `path` is refused for what the instance runs, else null. */
@@ -212,6 +212,17 @@ export const STEPS = {
     "Creating the public link",
     ...START,
   ],
+  refresh: (source: string, keeps: boolean) => [
+    `Copying the data of ${source} (production)`,
+    ...(keeps ? ["Saving the current state first"] : []),
+    "Preparing the instance",
+    "Starting the database",
+    "Preparing the copy",
+    "Restoring the data",
+    "Switching off what reaches out",
+    "Creating the public link",
+    ...START,
+  ],
   release: [
     "Building the code",
     "Backing up the data before the update",
@@ -227,6 +238,14 @@ export const STEPS = {
   restart: ["Restarting ERPNext", "Waiting for ERPNext to be ready"],
   start: START,
 };
+/** The production instance each safe copy was made from; the copy itself does not say it to everybody. */
+export const copyOf = new Map<string, string>();
+export const keepsState = () => setting("copy_refresh_backup") !== false;
+/** Mark an instance as a safe copy whose data was taken at `at`. */
+export function markCopy(instance: Instance, source: string, at: number) {
+  copyOf.set(instance.name, source);
+  instance.safe_copy = { refreshed_at: iso(at), unfinished: false, keeps_state: keepsState() };
+}
 export const copyNote = (source: string) =>
   `This is a copy of ${source}. What reaches out was switched off before it started.`;
 
@@ -342,6 +361,8 @@ export function seedErpnext() {
     expires_at: iso(OPENED - made.staging + 90 * DAY),
     disk: { database_bytes: Math.round(1.4 * GIB), files_bytes: 604 * MIB },
   });
+
+  markCopy(staging, PRODUCTION, OPENED - made.staging);
 
   pastJob(production, "Create instance", "create", STEPS.create, made.production, 186, "omar", {
     notes: [info(codeNote(first))],

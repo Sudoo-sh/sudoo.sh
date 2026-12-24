@@ -28,6 +28,7 @@ __all__ = [
     "Framework",
     "Manifest",
     "UnknownFramework",
+    "capabilities",
     "for_new",
     "has_use",
     "id_of",
@@ -61,6 +62,14 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def capabilities(framework_id: str) -> list[str]:
+    """What a framework supports beyond what every one does; none when this panel does not have it."""
+    try:
+        return sorted(named(framework_id).manifest.capabilities)
+    except UnknownFramework:
+        return []
 
 
 def title(framework_id: str) -> str:
@@ -101,6 +110,14 @@ def services_of(name: str) -> tuple[str, ...]:
     except UnknownFramework:
         return ()
     return tuple(dict.fromkeys((*framework.manifest.services, *(rule.name for rule in framework.rules))))
+
+
+def copying_key(env: Mapping[str, str]) -> str:
+    """The .env key that marks an unfinished copy (Framework.copying_key); "" when the framework has none or is not here."""
+    try:
+        return named(id_of(env)).copying_key
+    except UnknownFramework:
+        return ""
 
 
 def port_key(env: Mapping[str, str]) -> str:

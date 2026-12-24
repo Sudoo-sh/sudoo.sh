@@ -10,6 +10,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
   on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
+- **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
+  its menu (`refresh-copy` in the API): it gets production's
+  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
+  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
+  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+
+### Changed
+
+- **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
+  too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
+  when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
+  for too little memory or disk names the setting that lowers it.
+
+### Fixed
+
+- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
+  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
+  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
+- **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
+  `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
+- **A project without a repository shows its instances first.** Its page used to ask for a first push to a repository it
+  does not have. Its first tab is now **Instances**, with the stage, state, version and address of each, **New instance** for
+  that project and, for Odoo, a small **Connect a repository**. The Branches and Builds tabs, and the settings about
+  GitHub and branches, are there only with a repository; the Backups tab lists the backups by instance, and production's address is
+  shown. Projects with a repository look as before.
+- **Projects that do not run Odoo speak of what they run:** the rights on the Access tab, the backups, the tour and the
+  messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
+  `capabilities` of a project's framework.
+- **The health score's card has its margin back**, and its chart stays inside.
+
+## [3.17.1] - 2026-12-24
 
 ### Changed
 
@@ -17,6 +48,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
   field any more.
+
+### Fixed
+
+- **ERPNext: a development copy of production cannot reach other services any more**, as a staging copy could not
+  before. What reaches out was already switched off in its data, but its network was open. It stays closed when the copy
+  gets another stage, except production. `FRAPPE_STAGING_OUTGOING` opens it, as for staging. When the panel starts after
+  the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
+  when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
+  next start. Other instances are not touched.
 
 ## [3.17.0] - 2026-12-24
 
@@ -3219,7 +3259,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...HEAD
+[3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1

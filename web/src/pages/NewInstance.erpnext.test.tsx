@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FrameworkInfo, ServerProblem } from "@/api/types";
 import words from "@/i18n/new-instance";
+import { projects } from "@/demo/backend/projects";
 import { settings } from "@/demo/backend/state";
 import { setLocale } from "@/i18n";
 import { renderPage, startDemo } from "@/test/demo-page";
@@ -39,11 +40,11 @@ const text = (html: string) => {
   page.innerHTML = html;
   return page.textContent ?? "";
 };
-const draw = async () => text(await renderPage("/new", <NewInstancePage />));
+const draw = async (path = "/new") => text(await renderPage(path, <NewInstancePage />));
 const problem = (code: string): ServerProblem => ({
   code,
   detail: "The server's own words.",
-  needed_bytes: 3 * GIB,
+  needed_bytes: 4 * GIB,
   free_bytes: GIB,
 });
 const cannot = async (code: string) =>
@@ -58,6 +59,26 @@ describe("ERPNext on the New instance page", () => {
       expect(page).toContain(`ERPNext${words[locale].runsApps("Frappe")}`);
     } finally {
       setLocale("en", false);
+    }
+  });
+
+  it("starts with it from the page of one of its projects, in that project", async () => {
+    const id = [...projects.keys()].find((one) => projects.get(one)!.plain)!;
+    const demo = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const reply = await demo(input, init);
+      if (!/\/projects$/.test(new URL(String(input), "http://panel.test/").pathname)) return reply;
+      const body = (await reply.json()) as { data: { id: string }[] };
+      const data = body.data.map((one) => (one.id === id ? { ...one, framework: "frappe", odoo: null } : one));
+      return Response.json({ ...body, data });
+    });
+    try {
+      const page = await draw(`/new?project=${id}`);
+      expect(page).toContain(words.en.appsText);
+      expect(page).not.toContain(words.en.runs);
+      expect(page).not.toContain(words.en.projectNewName);
+    } finally {
+      vi.stubGlobal("fetch", demo);
     }
   });
 
@@ -90,8 +111,8 @@ describe("ERPNext on the New instance page", () => {
   it.each([
     ["server_version", "software is too old"],
     ["build_tool", "cannot build instances now"],
-    ["memory", "3.0 GB are needed, 1.0 GB are free"],
-    ["disk", "3.0 GB are needed, 1.0 GB are free"],
+    ["memory", "4.0 GB are needed, 1.0 GB are free"],
+    ["disk", "4.0 GB are needed, 1.0 GB are free"],
     ["another", "The server's own words."],
   ])("says why the server cannot make one: %s", async (code, said) => {
     const shown = await cannot(code);
@@ -109,6 +130,8 @@ describe("ERPNext on the New instance page", () => {
         const shown = await cannot(code);
         expect(shown).not.toContain("The server's own words.");
         expect(shown).not.toMatch(/docker|buildx|container|github|حاوي|دوكر/i);
+        const setting = { memory: "FRAPPE_BUILD_MEMORY", disk: "FRAPPE_BUILD_DISK_GB" }[code];
+        if (setting) expect(shown).toContain(setting); // what lowers the amount
       }
     } finally {
       setLocale("en", false);

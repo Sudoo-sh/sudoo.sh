@@ -20,6 +20,8 @@ import deleteWords from "@/i18n/backup-delete";
 import common from "@/i18n/common";
 import words from "@/i18n/operations";
 import { ago, bytes, count, dateTime } from "@/lib/format";
+import { useOdoo } from "@/lib/odoo";
+import { runsOdoo } from "@/lib/runs";
 import { BACKUPS_TOUR } from "@/lib/tour";
 import { PremiumSlot } from "@/premium/components";
 
@@ -34,6 +36,7 @@ function Details({ backup: b }: { backup: Backup }) {
 
 export function BackupsPage() {
   const { data: backups, isPending, isError, error, refetch } = useBackups();
+  const { shown: odoo } = useOdoo();
   const toast = useToast();
   const remove = useCall(
     ({ file, body }: { file: string; body: DeleteBody }) => api.del(`/backups/${encodeURIComponent(file)}`, body),
@@ -88,10 +91,10 @@ export function BackupsPage() {
     <Page>
       {askDialog}
       <PageHead title={t.title} tour={BACKUPS_TOUR}>
-        {t.text}
+        {(instances ?? []).every(runsOdoo) && odoo ? t.text : t.textAny}
         {backups?.length ? t.summary(count(backups.length, "backup"), bytes(total)) : ""}
       </PageHead>
-      <KeepPolicy />
+      <KeepPolicy odoo={odoo} />
       <PremiumSlot name="backups.offsite" />
       <BackupStorageCard />
       {isError && !backups ? (

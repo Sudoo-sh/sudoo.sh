@@ -34,7 +34,7 @@ import { branchBuilds, resetBuilds } from "./builds";
 import { projectHealth } from "./health";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
-import { FRAPPE } from "./erpnext";
+import { CAPABILITIES, FRAPPE } from "./erpnext";
 import { projectSummary } from "./odoo-updates";
 
 /** The sample projects' logos and banners (web/src/demo/art/, drawn for the demo: fictional companies). */
@@ -310,7 +310,7 @@ export function projectResource(project: DemoProject): Project {
       ? null
       : { full_name: project.repository, url: `https://github.com/${project.repository}` },
     ...(project.framework
-      ? { framework: project.framework, framework_name: frameworkName(members), odoo: null }
+      ? { framework: project.framework, framework_name: frameworkName(members), capabilities: CAPABILITIES, odoo: null }
       : { framework: "odoo", framework_name: "Odoo", odoo: { version: project.version, edition: project.edition } }),
     origin: project.origin,
     created_at: iso(project.created_at),

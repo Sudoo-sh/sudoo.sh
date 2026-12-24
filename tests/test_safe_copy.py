@@ -4,7 +4,7 @@ sample framework and commands that really run."""
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -16,12 +16,13 @@ from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
 from sudoo import frameworks
+from sudoo.config import live
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.docker import DockerEngine
 from sudoo.frameworks.copies import Ask, SafeCopy
 from sudoo.frameworks.update import Installation, Needs, NewCode, Step
-from sudoo.instances import backups, integrity, operations, store
+from sudoo.instances import backups, built_code, integrity, operations, store
 from sudoo.projects import health
 
 MARK = "SAMPLE_COPYING"
@@ -78,7 +79,7 @@ def copies(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setitem(frameworks._REGISTRY._made, "sample", found)
 
     def set_inputs(job: Job, name: str, values: Mapping[str, str]) -> None:
-        found.happened("open")
+        found.happened("mark" if values.get(MARK) else "open")
         store.update_env(name, **values)
 
     monkeypatch.setattr(integrity, "set_inputs", set_inputs)
@@ -185,8 +186,204 @@ def test_productions_backup_is_not_restored_into_another_instance(world: World, 
     operations.restore(world.job(), NAME, path.name)  # into itself it is, as before
 
 
+# ------------------------------------------------------------------ refreshing a copy
+
+
+def refreshed(world: World, copies: CopiedSample) -> Job:
+    copies.events.clear()
+    job = world.job(OTHER)
+    built_code.refresh(job, OTHER)
+    return job
+
+
+def test_a_refreshed_copy_is_made_anew_in_its_place(world: World, copies: CopiedSample) -> None:
+    make(world)
+    mine = lambda path: world.engine.inside(OTHER, "web", path)  # noqa: E731
+    password, port = store.admin_password(OTHER), store.read_env(OTHER)["SAMPLE_PORT"]
+    mine("/data.txt").write_text("changed in the copy\n")
+    mine("/left.txt").write_text("a file of the copy")
+    inside(world, "data.txt").write_text("newer rows\n")
+    store.update_env(NAME, **{KEY: "built:2"})  # production got other code since
+    job = refreshed(world, copies)
+    # as for a new copy: after the mark, nothing of the application ran before it was safe
+    assert copies.events[0][0] == "mark"
+    assert copies.events[1:] == [("clean", {"db"}), ("check", {"db"}), ("open", set())]
+    assert mine("/data.txt").read_text() == "newer rows\n" and not mine("/left.txt").exists()
+    env = store.read_env(OTHER)
+    assert env[KEY] == "built:2" and env[MARK] == "" and env["COPY_OF"] == NAME and env["STAGE"] == "staging"
+    assert store.admin_password(OTHER) == password and env["SAMPLE_PORT"] == port
+    assert mine("/password.txt").read_text().strip() == password
+    assert world.running(OTHER) and world.running(NAME)
+    assert [found["kind"] for found in backups.of_instance(OTHER)] == ["before-restore"]
+    assert any("The state before is kept as" in note["text"] for note in job.notes)
+    assert inside(world, "data.txt").read_text() == "newer rows\n"  # production is as it was
+
+
+def test_the_mark_is_there_before_the_old_data_goes(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(world)
+    seen: list[str] = []
+    remove = world.engine.remove
+
+    def removed(job: Job, name: str, **more: Any) -> None:
+        seen.append(store.read_env(name)[MARK])
+        remove(job, name, **more)
+
+    monkeypatch.setattr(world.engine, "remove", removed)
+    refreshed(world, copies)
+    assert seen == [NAME]
+
+
+@pytest.mark.parametrize(("what", "value"), [("cleaning", "exit 1"), ("on", True), ("fails", "false")])
+def test_a_refresh_that_fails_leaves_the_copy_off_and_can_be_repeated(
+    world: World, copies: CopiedSample, what: str, value: Any
+) -> None:
+    make(world)
+    before = getattr(copies, what)
+    setattr(copies, what, value)
+    with pytest.raises(JobError, match="could not be refreshed") as raised:
+        refreshed(world, copies)
+    assert "Refresh it again, or delete it" in str(raised.value.hint)
+    assert not world.engine.running.get(OTHER) and store.read_env(OTHER)[MARK] == NAME
+    with pytest.raises(JobError, match="was not finished"):
+        operations.wake(world.job(OTHER), OTHER)
+    assert world.running(NAME)
+    setattr(copies, what, before)
+    refreshed(world, copies)
+    assert world.running(OTHER) and store.read_env(OTHER)[MARK] == ""
+
+
+@pytest.mark.parametrize("back", [operations.rollback, lambda job, name: operations.restore(job, name, None)])
+def test_an_unfinished_copy_cannot_go_back_and_a_finished_one_can(
+    world: World, copies: CopiedSample, back: Callable[[Job, str], None]
+) -> None:
+    make(world)
+    operations.backup(world.job(OTHER), OTHER)
+    world.engine.inside(OTHER, "web", "/data.txt").write_text("rows of the copy\n")
+    store.update_env(NAME, **{KEY: "built:2"})  # production got other code since
+    copies.cleaning, before = "exit 1", copies.cleaning
+    with pytest.raises(JobError, match="could not be refreshed"):
+        refreshed(world, copies)
+    env, job = store.read_env(OTHER), world.job(OTHER)
+    with pytest.raises(JobError, match="was not finished"):
+        back(job, OTHER)
+    assert store.read_env(OTHER) == env and not job.notes and not world.engine.running.get(OTHER)
+    copies.cleaning = before
+    refreshed(world, copies)
+    operations.rollback(world.job(OTHER), OTHER)
+    assert world.engine.inside(
+        OTHER, "web", "/data.txt"
+    ).read_text() == "rows of the copy\nmigrated\n" and world.running(OTHER)
+
+
+def test_nothing_changes_when_the_state_before_cannot_be_kept(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(world)
+    create = backups.create
+
+    def fails(job: Job, name: str, kind: str = "manual", **more: Any) -> Any:
+        if kind == "before-restore":
+            raise JobError("the disk is full")
+        return create(job, name, kind, **more)
+
+    monkeypatch.setattr(backups, "create", fails)
+    with pytest.raises(JobError, match="the disk is full"):
+        refreshed(world, copies)
+    assert copies.events == [] and world.running(OTHER) and store.read_env(OTHER)[MARK] == ""
+
+
+def test_rollback_brings_back_the_state_and_the_code_of_the_copy(world: World, copies: CopiedSample) -> None:
+    make(world)
+    data = world.engine.inside(OTHER, "web", "/data.txt")
+    data.write_text("changed in the copy\n")
+    store.update_env(OTHER, **{KEY: "built:9"})  # a newer release, tried in the copy
+    refreshed(world, copies)
+    assert store.read_env(OTHER)[KEY] == "built:1" and data.read_text() == "rows\n"
+    operations.rollback(world.job(OTHER), OTHER)
+    assert store.read_env(OTHER)[KEY] == "built:9" and data.read_text().startswith("changed in the copy\n")
+    # and forward again: the state from before the rollback goes with production's code
+    [again] = [found["file"] for found in backups.of_instance(OTHER) if found["kind"] == "before-rollback"]
+    operations.restore(world.job(OTHER), OTHER, again)
+    assert store.read_env(OTHER)[KEY] == "built:1" and data.read_text().startswith("rows\n")
+
+
+def test_the_code_of_a_kept_state_is_not_cleaned_up(world: World, copies: CopiedSample) -> None:
+    make(world)
+    store.update_env(OTHER, **{KEY: "built:9"})
+    asked: list[set[str]] = []
+    copies.clean_up_images = lambda envs: asked.append({env.get(KEY, "") for env in envs}) or []  # type: ignore[method-assign]
+    refreshed(world, copies)
+    assert asked == [{"built:1", "built:9"}]
+
+
+def test_the_backup_before_can_be_left_out(world: World, copies: CopiedSample) -> None:
+    make(world)
+    copies_before = len(backups.of_instance(OTHER))
+    live._current = live._current.model_copy(update={"copy_refresh_backup": False})
+    try:
+        refreshed(world, copies)
+    finally:
+        live._current = live._current.model_copy(update={"copy_refresh_backup": True})
+    assert len(backups.of_instance(OTHER)) == copies_before == 0
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ((OTHER, {"COPY_OF": ""}), "is not a safe copy"), ((OTHER, {"STAGE": "production"}), "is a production instance now"),
+        ((OTHER, {"COPY_OF": "gone"}), "does not exist any more"), ((NAME, {"STAGE": "staging"}), "any more"),
+    ],
+)  # fmt: skip
+def test_what_cannot_be_refreshed(
+    world: World, copies: CopiedSample, change: tuple[str, dict[str, str]], why: str
+) -> None:
+    make(world)
+    store.update_env(change[0], **change[1])
+    with pytest.raises(JobError, match=why):
+        refreshed(world, copies)
+    assert copies.events == [] and world.running(OTHER)
+
+
 def test_docker_removes_the_networks_and_keeps_the_data(monkeypatch: pytest.MonkeyPatch) -> None:
     ran: list[list[str]] = []
     monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: ran.append(cmd))
     DockerEngine().take_down(Job(NAME, "Test", "test", "tests"), NAME)
     assert ran[0][-2:] == ["down", "--remove-orphans"] and "-v" not in ran[0]
+
+
+def test_the_automatic_repair_does_not_start_an_unfinished_copy(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the panel leaves when it is stopped in the middle: the database runs, the application is not there yet."""
+    make(world)
+    world.engine.stop(world.job(OTHER), OTHER, "web")
+    gone = integrity.Finding("web", "web was removed")
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(integrity, "findings", lambda name, containers=None: [gone] if name == OTHER else [])
+    begun: list[str] = []
+    monkeypatch.setattr(integrity, "_maybe_repair", lambda name, found, signature: begun.append(name))
+    store.update_env(OTHER, **{MARK: NAME})
+    for _ in range(3):
+        integrity.check_all(force=True)
+    assert begun == [] and not STATE.get(OTHER).get("drift")
+    with pytest.raises(JobError, match="was not finished"):
+        operations.repair(world.job(OTHER), OTHER)
+    store.update_env(OTHER, **{MARK: ""})
+    for _ in range(3):
+        integrity.check_all(force=True)
+    assert begun  # a finished one is repaired as any other instance
+
+
+@pytest.mark.parametrize("action", [operations.update_code, operations.wake, operations.restart, operations.backup])
+def test_work_on_an_unfinished_copy_never_ends_with_it_running(world: World, copies: CopiedSample, action: Any) -> None:
+    """An update that is refused starts an instance again "as it was": not this one."""
+    make(world)
+    world.engine.stop(world.job(OTHER), OTHER)
+    copies.new = NewCode("built:9", Needs(), "", "newer code", {})
+    store.update_env(OTHER, **{MARK: NAME})
+    with pytest.raises(JobError, match="was not finished"):
+        action(world.job(OTHER), OTHER)
+    built_code._as_it_was(world.job(OTHER), OTHER)
+    assert not world.engine.running.get(OTHER)

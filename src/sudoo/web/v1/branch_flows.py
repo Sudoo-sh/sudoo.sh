@@ -235,10 +235,8 @@ def start_production_switch(project_id: str, branch: str) -> Response:
 
 
 def _production_branch(found: dict[str, Any]) -> str | None:
-    from sudoo.projects import staging
-
-    instance = staging.production_instance(found)
-    return projects.branch_of(instance) if instance else None
+    instance = address.production(found)
+    return projects.branch_of(instance) or None if instance else None
 
 
 @blueprint.get("/projects/<project_id>/address")

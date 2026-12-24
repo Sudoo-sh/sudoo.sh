@@ -5477,7 +5477,7 @@ class Settings(BaseSettings):
         "the creation starts all the same.",
     )
     frappe_build_disk_gb: int = Field(
-        15, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
+        30, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
     frappe_versions: str = Field(
         "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."
@@ -5538,7 +5538,9 @@ class Settings(BaseSettings):
         "not run from its image.",
     )
     frappe_build_memory: str = Field(
-        "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
+        "4g",
+        description="Most memory building a Frappe image may take, and what must be free for it; the build fails when it "
+        "needs more.",
     )
     frappe_build_node_memory_mb: int = Field(
         0,
@@ -5662,7 +5664,14 @@ class Settings(BaseSettings):
         "out keeps its default.",
     )
     frappe_staging_outgoing: bool = Field(
-        False, description="Let Frappe staging instances reach other networks. Off: nothing leaves them."
+        False,
+        description="Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves "
+        "them.",
+    )
+    copy_refresh_backup: bool = Field(
+        True,
+        description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
+        "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
     )
     frappe_staging_keep: str = Field(
         "",

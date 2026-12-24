@@ -328,7 +328,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.17.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.17.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -1707,7 +1707,7 @@ While an image is built, the code of its apps runs on this server. The panel the
 public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
-tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
+tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 4 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 30 GB).
 `FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
 
 | Message | Reason | What to do |
@@ -4953,9 +4953,9 @@ plugin.
 * **Memory**: about 1 to 1.5 GB per running instance. On a 3 GB server, keep one or two instances running; the
   others pause by themselves.
 * **Python libraries** a module needs are installed for its instance from the code's `requirements.txt` files
-  ([Python requirements](#python-requirements)), not added to the Odoo image. On the Kubernetes engine they are not
-  installed yet: the build says so.
-* **An instance's major version cannot be changed**; create a new instance for another version.
+  ([Python requirements](#python-requirements)), not added to the Odoo image.
+* **An instance's Odoo version changes only by upgrading its database** to a newer one, tested on a copy first
+  ([Database upgrades](#25-database-upgrades)). It cannot go back to an older version.
 * **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
 * **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,
   not a person who already has full control of the server. See [Security](SECURITY.md#7-what-is-not-protected).
@@ -4969,14 +4969,18 @@ until an administrator turns it on: **Settings > Instances > ERPNext**. It appli
 restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first
 what the instance runs. While it is off, nothing of it is shown.
 
-**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
-later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
-from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
-an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
+**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28
+or later, 4 GB of free memory while it is built and 30 GB of free disk. The system, the panel and the running instances
+use memory and disk too, so the server needs 8 GB of memory and 50 GB of free disk before the installation. The first
+build downloads a lot and can take from several minutes to hours on a slow connection; the next ones are faster.
+Running, an instance takes more memory than an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings
+are the most each of them may take.
 
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
 one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
+Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on. It can be refreshed from production
+in its place; when that fails it stays off until it is refreshed again or deleted.
 
 **What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
 another server. There are no automatic updates after a push, a database cannot be imported, a backup is not restored into

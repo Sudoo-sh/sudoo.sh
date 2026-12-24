@@ -20,6 +20,7 @@ from typing import Any
 
 from sudoo.config import STAGES, Settings, memory_bytes
 from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceRules, ServiceSet
+from sudoo.frameworks.copies import COPY_OF
 
 from .manifest import SITE
 
@@ -66,7 +67,8 @@ def layout(
     if values.get(COPYING):
         outgoing = False
     if outgoing is None:
-        outgoing = stage != "staging" or settings.frappe_staging_outgoing
+        closed = stage == "staging" or (stage != "production" and bool(values.get(COPY_OF)))
+        outgoing = not closed or settings.frappe_staging_outgoing
 
     def cache(name: str, evict: str, keep: bool) -> Service:
         most = memory_bytes(memory[name]) * 3 // 4

@@ -8,11 +8,12 @@ the backup when the data may have been changed.
 
 from __future__ import annotations
 
+import logging
 import secrets
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,15 +21,16 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, vault
+from sudoo.core import audit, jobs, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
+from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.data import Restore
-from sudoo.frameworks.update import NewCode, Step
+from sudoo.frameworks.update import Installation, NewCode, Step
 from sudoo.instances import (
     backups,
     integrity,
@@ -40,9 +42,11 @@ from sudoo.instances import (
     store,
     undone_state,
 )
+from sudoo.mailcatcher import panel as mail_catcher
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
-COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
+log = logging.getLogger(__name__)
+
 READY_SECONDS = 300.0
 _CHECK_SECONDS = 3.0
 
@@ -108,7 +112,16 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     store.update_env(name, **{store.ADMIN_LOGIN: install.login})
     STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
     engine.apply(job, name)
+    _install(job, name, framework, install, copied, password)
+    STATE.update(name, built_seconds=int(time.time() - job.started))
+    job.note(f"Code: {code.summary}.")
 
+
+def _install(
+    job: Job, name: str, framework: Framework, install: Installation, copied: Copied | None, password: str
+) -> None:
+    """The data of an instance that has none, new or `copied`, and everything running."""
+    title = framework.name_of(store.read_env(name))
     job.step("Starting the database")
     _up(job, name, *install.start, timeout=900, ready=True)
     job.step("Preparing the copy" if copied else f"Installing {title}")
@@ -126,10 +139,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
 
     job.step(f"Starting {title}")
     start(job, name)
-    STATE.update(name, built_seconds=int(time.time() - job.started))
     if copied:  # production's data was restored and works: what the health score calls a restore test
-        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=plan["copy_of"])
-    job.note(f"Code: {code.summary}.")
+        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=copied.name)
     job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
 
 
@@ -202,15 +213,86 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
     job.note(f"This is a copy of {copied.name}. What reaches out was switched off before it started.")
 
 
+def refresh_problem(name: str) -> str | None:
+    """Why instance `name` cannot be refreshed from production now, as people read it; None: it can."""
+    env = store.read_env(name)
+    source = env.get(COPY_OF, "")
+    if not source:
+        return f"{name} is not a safe copy of a production instance."
+    if stages.is_production(env):
+        return f"{name} is a production instance now: its data is not replaced."
+    if not store.exists(source):
+        return f"{source}, which {name} is a copy of, does not exist any more."
+    found = store.read_env(source)
+    if not stages.is_production(found) or frameworks.id_of(found) != frameworks.id_of(env):
+        return f"{source}, which {name} is a copy of, is not a production instance of the same application any more."
+    return None
+
+
+def refresh(job: Job, name: str) -> None:
+    """Make the safe copy `name` anew in its place: production's data and code of now, through the same steps as a new
+    copy. Its name, address, settings and administrator password stay. A copy whose making failed can be refreshed too;
+    when this fails, it is left stopped and with its mark, so nothing starts it."""
+    if problem := refresh_problem(name):
+        raise JobError(problem)
+    job.expect(10)
+    framework, engine, env = frameworks.of(name), engines.of(name), store.read_env(name)
+    copied = _copy(job, env[COPY_OF], framework)
+    engine.prepare_images(job, framework.images(framework.version_of(copied.env)))
+    if not integrity.unfinished(name) and settings.copy_refresh_backup:
+        job.step("Saving the current state first")
+        try:
+            saved = _last_state(job, name, "before-restore")
+        except BaseException:
+            _as_it_was(job, name)
+            raise
+        _remember_code(name, saved, _code_of(framework, env))
+        job.note(f"The state before is kept as {', '.join(path.name for path in saved)}")
+    password = store.admin_password(name)
+    job.mask(password)
+
+    job.step("Preparing the instance")
+    job.safe_point(last=True)
+    try:
+        # the mark comes first: from here on nothing starts this instance until it is safe again
+        integrity.set_inputs(job, name, {framework.copying_key: copied.name, framework.built_image: copied.code.image})
+        store.update_env(name, **copied.code.values)
+        mail_catcher.detach(name)
+        engine.remove(job, name)  # its data too: nothing of the earlier copy is left among the new one's
+        _right_networks(job, name)  # production's data never gets onto a network that could not be removed
+        engine.apply(job, name)
+        STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
+        _install(job, name, framework, framework.installation(store.read_env(name), password), copied, password)
+    except Exception as error:
+        job.mark_failure()
+        if integrity.unfinished(name):
+            _stay_off(job, name)
+            raise JobError(
+                f"the copy could not be refreshed: {error}",
+                hint="It stays off, so that it cannot act for production. Refresh it again, or delete it. Production was "
+                "not changed.",
+            ) from error
+        raise
+    job.note(f"Code: {copied.code.summary}.")
+    clean_up(job, framework)
+
+
+def _stay_off(job: Job, name: str) -> None:
+    try:
+        engines.of(name).take_down(job, name)
+    except Exception as error:  # noqa: BLE001 - the mark keeps it from starting; why it failed is what people need
+        job.write(f"The unfinished copy could not be stopped: {error}\n")
+    monitor.mark_stopped(name)
+
+
 def must_be_finished(name: str) -> None:
     """Raises JobError for a copy of production that was not made safe: starting it could write to production's
     customers."""
-    key = frameworks.of(name).copying_key
-    if key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)):
+    if integrity.unfinished(name):
         raise JobError(
             "this copy of production was not finished, so it is not started",
-            hint="It may still hold what lets it write e-mails and call other services for production. Delete it and "
-            "create a new copy.",
+            hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "
+            "from production, or delete it.",
         )
 
 
@@ -219,8 +301,11 @@ def must_be_finished(name: str) -> None:
 
 def _up(job: Job, name: str, *services: str, **options: Any) -> None:
     """Start services. When that fails, the log of the job gets the last lines of those that failed: the engine only
-    says which one ended, and their output goes with them when they are made anew."""
+    says which one ended, and their output goes with them when they are made anew. Of an unfinished copy only what
+    holds the data is started, whoever asks."""
     engine = engines.of(name)
+    if not services or set(services) - set(frameworks.of(name).data_services):
+        must_be_finished(name)
     try:
         engine.up(job, name, *services, **options)
     except JobError:
@@ -236,6 +321,7 @@ def _up(job: Job, name: str, *services: str, **options: Any) -> None:
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
     must_be_finished(name)
+    _right_networks(job, name)
     engines.of(name).apply(job, name)
     exposure.ensure(name)
     _up(job, name, timeout=900, orphans=True)
@@ -243,6 +329,85 @@ def start(job: Job, name: str, strict: bool = False) -> None:
         STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
         STATE.record_visit(name)
     wait(job, name, strict)
+
+
+def _right_networks(job: Job, name: str) -> None:
+    """Remove the networks of an instance that are open where they have to be closed, or the other way: starting it
+    keeps a network that is there. Such an instance is taken down, so the caller has to start it. Raises when a
+    network cannot be removed: the instance then stays stopped."""
+    engine = engines.of(name)
+    if not engine.networks_differ(name):
+        return
+    engine.take_down(job, name)
+    if engine.networks_differ(name):
+        raise JobError("the instance's network could not be made anew, so it is not started")
+    engine.apply(job, name)
+
+
+CLOSE_COPY = "Close the copy's network"
+_CLOSE_PASSES, _CLOSE_PAUSE = 10, 60.0
+
+
+def _runs_open(name: str) -> bool:
+    """Whether `name` is a copy of production that runs on a network with a way out though the settings give it none:
+    made before 3.17.1, or while FRAPPE_STAGING_OUTGOING was on. Raises JobError when that cannot be told."""
+    env = store.read_env(name)
+    if not env.get(COPY_OF) or stages.is_production(env) or any(STATE.get(name).get(mark) for mark in sleeping.MARKS):
+        return False
+    framework = frameworks.of(name)
+    if not framework.built_image or env.get(framework.copying_key):
+        return False
+    engine = engines.of(name)  # what is stopped stays so, whoever stopped it: its next start closes the network
+    return engine.networks_differ(name) and engine.runs(name)
+
+
+def close_copies() -> None:
+    """Once when the panel starts: start each copy that runs on an open network again, one after the other, which
+    closes it. No other instance is touched. One that may not start now (a limit) is tried again a few times; after the
+    last, a failed job says that its network may still be open, and the panel's next start tries again."""
+    from sudoo.instances import capacity, operations  # late: operations imports this module
+
+    tried: set[str] = set()
+    waiting: dict[str, str] = {}
+    for turn in range(_CLOSE_PASSES):
+        if turn:
+            time.sleep(_CLOSE_PAUSE)
+        waiting = {}
+        for name in set(store.names()) - tried:
+            try:
+                if not _runs_open(name):
+                    continue
+            except JobError as error:
+                waiting[name] = str(error)
+                continue
+            except Exception as error:  # noqa: BLE001 - the others are looked at all the same
+                log.warning("The network of %s could not be checked: %s", name, error)
+                continue
+
+            def begin(name: str = name) -> Job:
+                return jobs.start(name, CLOSE_COPY, "restart", operations.restart, name, holds_slot=True)
+
+            job, why = capacity.start_admitted(name, begin)
+            if job is None:
+                waiting[name] = str(why)
+                continue
+            tried.add(name)
+            while job.finished is None:
+                time.sleep(0.2)
+        if not waiting:
+            return
+    for name, reason in waiting.items():
+        jobs.start(name, CLOSE_COPY, "restart", _still_open, reason)
+
+
+def _still_open(job: Job, reason: str) -> None:
+    job.step("Closing the network")
+    raise JobError(
+        f"this copy of production may still reach other services: its network could not be closed ({reason})",
+        hint=f"This copy of production may still reach other services, because its network could not be closed: "
+        f"{reason}. Restart it, or pause it until that is solved: its network is closed when it starts. The panel tries "
+        "again when it starts the next time.",
+    )
 
 
 def wait(job: Job, name: str, strict: bool = False) -> None:
@@ -265,6 +430,7 @@ def _only(job: Job, name: str, service: str) -> None:
     """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
     must_be_finished(name)
     engines.of(name).stop(job, name, timeout=900)
+    _right_networks(job, name)
     _up(job, name, service, timeout=900)
 
 
@@ -293,6 +459,7 @@ def _as_it_was(job: Job, name: str) -> None:
             monitor.mark_stopped(name)
             return
         job.step(f"Starting {frameworks.title_of(name)}")
+        _right_networks(job, name)
         _up(job, name, timeout=900, orphans=True)
         wait(job, name)
     except Exception as error:  # noqa: BLE001 - said in the log
@@ -338,6 +505,18 @@ def _run(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
     )
 
 
+def tell_address(job: Job, name: str, url: str) -> None:
+    """Tell the instance its public address; the service that is asked is started when it is not running."""
+    from sudoo.instances import operations  # late: operations imports this module
+
+    service, step = frameworks.of(name).address(url)
+    job.step(f"Telling {frameworks.title_of(name)} its new address")
+    with sleeping.after_work(job, name, operations._paused(name)):
+        _up(job, name, service, timeout=900)
+        _run(job, name, service, step, 60)
+    job.note(f"The public address is now {url}.")
+
+
 def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
     """The step in a new container of the service, which need not run."""
     job.run(engines.of(name).run_cmd(name, service, *step.command), timeout=timeout, input=_input(name, step) or None)
@@ -349,6 +528,7 @@ def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> 
 def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None = None) -> None:
     """Get the newest code, as operations.update_code does for an instance with a folder of code. `releases`: these
     apps at these releases instead, with a backup first whatever SAFE_UPDATES says."""
+    must_be_finished(name)
     framework, env = frameworks.of(name), store.read_env(name)
     safe = stages.safe_updates(env) or releases is not None
     if releases is None:
@@ -473,7 +653,10 @@ def _put_back(
 def clean_up(job: Job, framework: Framework) -> None:
     """Remove the images of `framework` that no instance needs. Never fails the job: they only take space."""
     try:
-        removed = framework.clean_up_images([store.read_env(name) for name in store.names()])
+        envs = [store.read_env(name) for name in store.names()]
+        removed = framework.clean_up_images(
+            [*envs, *(code for name in store.names() for code in _codes(name).values())]
+        )
     except Exception as error:  # noqa: BLE001 - tried again after the next update
         job.write(f"Images that are not needed any more could not be removed: {error}\n")
         return
@@ -554,11 +737,32 @@ def rollback(job: Job, name: str) -> None:
     STATE.update(name, rolled_back=snapshot[0]["file"])
 
 
+def _codes(name: str) -> dict[str, dict[str, str]]:
+    """The code each kept state was made with (backup file: the .env values), where it was not the one that came after:
+    a refreshed copy gets production's, which may be older than what it ran."""
+    return {file: code for file, code in (STATE.get(name).get("code_then") or {}).items() if backups.path_of(file)}
+
+
+def _code_of(framework: Framework, env: Mapping[str, str]) -> dict[str, str]:
+    code = framework.same_code(env)
+    return {**code.values, framework.built_image: code.image}
+
+
+def _remember_code(name: str, saved: Iterable[Path], code: dict[str, str]) -> None:
+    STATE.update(name, code_then={**_codes(name), **{path.name: code for path in saved}})
+
+
 def _bring_back(job: Job, name: str, file: str, first: str) -> None:
+    must_be_finished(name)  # before its code changes: the way on is another refresh
     title = frameworks.title_of(name)
+    framework, then = frameworks.of(name), _codes(name).get(file)
+    now = _code_of(framework, store.read_env(name)) if then else {}
     job.step("Saving the current state first")
     try:
-        job.note(f"The state before is kept as {', '.join(p.name for p in _last_state(job, name, first))}")
+        saved = _last_state(job, name, first)
+        if then:
+            _remember_code(name, saved, now)
+        job.note(f"The state before is kept as {', '.join(p.name for p in saved)}")
     except Exception as error:
         # a rollback goes on: that is the way back from a restore that failed halfway
         if first != "before-rollback" or not isinstance(error, JobError):
@@ -566,9 +770,12 @@ def _bring_back(job: Job, name: str, file: str, first: str) -> None:
             raise
         job.note(f"The current state could not be saved first ({error}); going on anyway.", "warning")
     job.step(f"Restoring {file}")
+    if then and then != now:
+        _use(job, name, then)
+        job.note(f"The code of that time is back too: {framework.same_code(store.read_env(name)).summary}.")
     _load(job, name, file)
     # the backup may be of older code than the image has now
-    service, step = frameworks.of(name).migration()
+    service, step = framework.migration()
     job.step("Migrating the data to the instance's code")
     _run(job, name, service, step, settings.job_command_max_hours * 3600)
     _password_of_now(job, name, file)

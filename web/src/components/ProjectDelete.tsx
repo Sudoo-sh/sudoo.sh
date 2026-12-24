@@ -39,6 +39,7 @@ const usePlan = (id: string, enabled: boolean) =>
 
 export function ProjectDangerZone({ project }: { project: ProjectDetail }) {
   const t = useT(words);
+  const said = project.repository ? t : t.alone;
   const total = project.instances.total;
   const plan = usePlan(project.id, true);
   const mode = deleteMode(total, plan.data);
@@ -51,7 +52,7 @@ export function ProjectDangerZone({ project }: { project: ProjectDetail }) {
       </div>
       <div className="card-body row-wrap">
         <p className="small muted spacer">
-          {mode === "empty" ? t.emptyText : mode === "with" ? t.withText : t.refusedText(total)}
+          {mode === "empty" ? said.emptyText : mode === "with" ? said.withText : said.refusedText(total)}
         </p>
         <Button variant="danger" icon={<Trash2 />} disabled={mode === "refused"} onClick={() => setOpen(true)}>
           {mode === "with" ? t.deleteWithInstances : t.deleteProject}
@@ -109,7 +110,7 @@ function DeleteEmpty({ project, onClose }: { project: ProjectDetail; onClose: ()
       }
     >
       <div className="stack">
-        <p className="small muted">{t.emptyText}</p>
+        <p className="small muted">{(project.repository ? t : t.alone).emptyText}</p>
         <Field label={<>{t.typeId(<code key="id">{project.id}</code>)}</>}>
           <Input dir="ltr" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
         </Field>

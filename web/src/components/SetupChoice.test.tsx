@@ -39,8 +39,10 @@ describe("what the server will run", () => {
     expect(draw({}).textContent).not.toContain(t.needs);
     expect(draw({ runs: "both" }).textContent).toContain(t.needs);
     expect(draw({ runs: "both", check: null }).textContent).toContain(t.needs);
-    for (const less of [{ memory_mb: 2000 }, { disk_free_gb: 10 }])
+    for (const less of [{ memory_mb: 3900 }, { disk_free_gb: 25 }])
       expect(draw({ runs: "erpnext", check: { ...BIG, ...less } }).textContent).toContain(t.tooSmall);
+    const enough = { memory_mb: 7800, disk_free_gb: 30 }; // what a server of 8 GB reports
+    expect(draw({ runs: "erpnext", check: { ...BIG, ...enough } }).textContent).not.toContain(t.tooSmall);
     expect(draw({ runs: "erpnext" }).textContent).toContain(t.trademark);
     expect(Object.values(t).join(" ")).not.toMatch(/docker|buildx|container|حاوي|دوكر/i);
   });

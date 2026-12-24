@@ -67,7 +67,8 @@ import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWo
 import { CreateMenu } from "@/components/CreateMenu";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
-import { PlainInstances, ProjectConnect } from "@/components/ProjectConnect";
+import { ProjectInstances } from "@/components/ProjectInstances";
+import { PlainInstances } from "@/components/ProjectConnect";
 import { OdooshMove } from "@/components/OdooshMove";
 import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
@@ -531,6 +532,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const [name, setName] = useState(project.name);
   const nameState = useProjectNameCheck(name, project.id, project.name);
   const updatesWords = useT(odooUpdateWords);
+  const nameHint = useT(words).names;
   const editable = can("projects.manage");
   const save = useCall(
     (body: Record<string, unknown>) => api.patch<Project>(`/projects/${project.id}`, body),
@@ -595,12 +597,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <h2>{s.general}</h2>
               </div>
               <div className="card-body stack">
-                <p className="small muted">{project.odoo ? s.generalText : s.generalTextOther}</p>
+                <p className="small muted">
+                  {!project.odoo ? s.generalTextOther : project.repository ? s.generalText : s.generalTextAlone}
+                </p>
                 <div className="form-grid">
                   <ProjectNameField
                     label={s.name}
                     value={name}
                     state={nameState}
+                    hint={project.repository ? undefined : nameHint.hintAlone}
                     disabled={!editable}
                     onChange={setName}
                     onBlur={() => {
@@ -640,7 +645,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           ),
           "project-settings:address": <ProjectAddress project={project} />,
           "project-settings:pictures": <ProjectPictures project={project} />,
-          "project-settings:automation": (
+          "project-settings:automation": project.repository && (
             <section className="card">
               <div className="card-head">
                 <h2>{s.automation}</h2>
@@ -678,7 +683,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
-          "project-settings:odoo-updates": project.odoo_updates && (
+          "project-settings:odoo-updates": project.odoo && project.odoo_updates && (
             <OdooUpdatesSetting
               summary={project.odoo_updates}
               editable={editable}
@@ -687,7 +692,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               onChoose={(choice) => setOption("odoo_auto_update", choice)}
             />
           ),
-          "project-settings:build-defaults": project.odoo && (
+          "project-settings:build-defaults": project.odoo && project.repository && (
             <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
           ),
           "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
@@ -712,11 +717,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
             />
           ),
           "project-settings:starter-data": project.odoo && <ProjectStarterData project={project} />,
-          "project-settings:staging-refresh": project.odoo && <StagingRefresh project={project} />,
+          "project-settings:staging-refresh": project.odoo && project.repository && (
+            <StagingRefresh project={project} />
+          ),
           "project-settings:move": <ProjectMove project={project} />,
-          "project-settings:odoosh-move": project.odoo && <OdooshMove project={project} />,
-          "project-settings:odoosh-ssh": project.odoo && <OdooshSsh project={project} />,
-          "project-settings:pr-previews": project.odoo && <PullRequestPreviews project={project} />,
+          "project-settings:odoosh-move": project.odoo && project.repository && <OdooshMove project={project} />,
+          "project-settings:odoosh-ssh": project.odoo && project.repository && <OdooshSsh project={project} />,
+          "project-settings:pr-previews": project.odoo && project.repository && (
+            <PullRequestPreviews project={project} />
+          ),
           "project-settings:lifetimes": (
             <section className="card">
               <div className="card-head">
@@ -732,8 +741,8 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
-          "project-settings:github-check": project.odoo && <GitHubCheckCard project={project} />,
-          "project-settings:repo-guard": project.odoo && <RepoGuard project={project} />,
+          "project-settings:github-check": project.odoo && project.repository && <GitHubCheckCard project={project} />,
+          "project-settings:repo-guard": project.odoo && project.repository && <RepoGuard project={project} />,
           "project-settings:handoff": <ProjectHandoff project={project} />,
         }}
       />
@@ -781,7 +790,7 @@ function useLastTab(
       const meta = data.meta.permissions;
       const may = (permission: Permission) => (meta ? meta.includes(permission) : can(permission));
       const open: Record<string, boolean> = {
-        builds: true,
+        builds: Boolean(data.project.repository),
         status: true,
         settings: true,
         notifications: may("projects.manage"),
@@ -802,13 +811,12 @@ function useLastTab(
 export function ProjectPage() {
   const { id = "", tab: pageTab = "", branch, view = "" } = useParams();
   // a branch (/projects/<id>/branches/<branch>/<view>) is shown in the Branches tab, the workspace
-  const tab =
+  const asked =
     branch === undefined &&
     ["builds", "status", "notifications", "settings", "backups", "access", "clients"].includes(pageTab)
       ? pageTab
       : "";
   const can = useCan();
-  const { offered } = useOdoo();
   const { data, isPending, error, refetch } = useProject(id);
   const t = useT(words).page;
   const b = useT(buildWords).builds;
@@ -819,6 +827,8 @@ export function ProjectPage() {
   const instances = useInstanceMap();
   useSubCrumb(data?.project.name ?? null);
   usePageTitleParts(branch ? [branch] : null); // a branch's page: "main · Acme · Projects · Sudoo.sh"
+  // a project without a repository has no builds: an address of theirs shows its first tab
+  const tab = asked === "builds" && data && !data.project.repository ? "" : asked;
   useLastTab(id, pageTab, branch, tab, data);
   if (isPending)
     return (
@@ -892,18 +902,6 @@ export function ProjectPage() {
                 <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
-          ) : project.kind === "plain" && project.odoo ? (
-            <>
-              {/* with Odoo switched off, New instance offers it only for a project that exists */}
-              {!offered && can("instances.create") && (
-                <Button asChild>
-                  <Link to={`/new?project=${encodeURIComponent(project.id)}`} viewTransition>
-                    <Plus /> {t.newInstance}
-                  </Link>
-                </Button>
-              )}
-              {mayManage && <ProjectConnect project={project} />}
-            </>
           ) : undefined
         }
       >
@@ -916,7 +914,7 @@ export function ProjectPage() {
           {version && <Tag mono>{version}</Tag>}
           <Tag>{projectKind(project)}</Tag>
           <ProjectAuditLink project={project.id} />
-          <PlainInstances names={project.plain_instances} odoo={!!project.odoo} />
+          {project.repository && <PlainInstances names={project.plain_instances} odoo={!!project.odoo} />}
         </span>
       </PageHead>
       <OverflowLinks
@@ -924,8 +922,10 @@ export function ProjectPage() {
         more={more}
         links={(
           [
-            ["", t.branchesTab, <GitBranch />, true],
-            ["builds", b.tab, <Layers />, true],
+            // without a repository there are no branches and no builds: the instances themselves come first
+            ["", t.branchesTab, <GitBranch />, !!project.repository],
+            ["", t.instancesTab, <Boxes />, !project.repository],
+            ["builds", b.tab, <Layers />, !!project.repository],
             ["status", status.status, <Activity />, true],
             ["notifications", status.notifications, <Bell />, mayManage],
             ["settings", t.settingsTab, <Hammer />, true],
@@ -954,7 +954,7 @@ export function ProjectPage() {
   return (
     <Page wide>
       <CreateMenu />
-      {tab !== "" && head()}
+      {(tab !== "" || !project.repository) && head()}
       {tab === "access" ? (
         <AccessTab key={project.id} project={project} permitted={mayManageAccess} />
       ) : tab === "clients" ? (
@@ -969,6 +969,8 @@ export function ProjectPage() {
         <ProjectBuilds key={project.id} project={project} />
       ) : tab === "settings" ? (
         <SettingsTab key={project.id} project={project} meta={meta} />
+      ) : !project.repository ? (
+        <ProjectInstances project={project} mayCreate={can("instances.create")} mayConnect={mayManage} />
       ) : (
         <ProjectWorkspace
           project={project}

@@ -210,6 +210,24 @@ describe("work on an ERPNext instance", () => {
     expect((await get<Instance>(`/instances/${COPY}`)).rollback).toBeNull();
   });
 
+  test("a safe copy is refreshed from production, with the way back", async () => {
+    expect((await get<Instance>(`/instances/${LIVE}`)).safe_copy ?? null).toBeNull();
+    const refused = await call("POST", `/instances/${LIVE}/actions/refresh-copy`, { confirm_production: true });
+    expect([refused.status, refused.detail]).toEqual([409, expect.stringContaining("is not a safe copy")]);
+    const before = (await get<Instance>(`/instances/${COPY}`)).safe_copy!;
+    await act(COPY, "refresh-copy");
+    const copy = await get<Instance>(`/instances/${COPY}`);
+    expect(copy.safe_copy!.refreshed_at! > before.refreshed_at!).toBe(true);
+    expect(copy.apps).toEqual((await get<Instance>(`/instances/${LIVE}`)).apps);
+    expect(copy.rollback?.backups).toHaveLength(1);
+  });
+
+  test("a project without a branch has production's address and says what it can do", async () => {
+    expect(await get(`/projects/orchard-foods/address`)).toMatchObject({ instance: LIVE });
+    const project = await get<{ capabilities: string[] }>(`/projects/orchard-foods`);
+    expect(project.capabilities).toContain("mail_catcher");
+  });
+
   test("pause and start, and no step of any of its jobs names Odoo", async () => {
     await act(COPY, "pause");
     expect((await get<Instance>(`/instances/${COPY}`)).status).toBe("paused");

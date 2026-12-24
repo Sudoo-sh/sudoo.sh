@@ -1704,7 +1704,7 @@ function createWithApps(body: Record<string, unknown>): Answer {
   if (body.auto_update || body.auto_upgrade)
     throw new Problem(
       400,
-      `A ERPNext instance does not update by itself yet: send ${body.auto_update ? "auto_update" : "auto_upgrade"} false or leave it out.`,
+      `Instances of ERPNext do not update by themselves yet: send ${body.auto_update ? "auto_update" : "auto_upgrade"} false or leave it out.`,
     );
   if (body.server && body.server !== "main") throw new Problem(400, "ERPNext instances run on the main server only.");
   const apps = source ? (source.apps ?? []) : erpnext.chosenApps(body.apps, version);
@@ -1742,6 +1742,7 @@ function createWithApps(body: Record<string, unknown>): Answer {
     onDone: () => {
       erpnext.ready(instance, apps);
       instance.disk = { ...disk };
+      if (source) erpnext.markCopy(instance, source.name, now);
       const days = instance.settings.delete_after_days;
       instance.expires_at = days ? iso(now + days * DAY) : null;
       wake(instance);
@@ -2019,6 +2020,7 @@ route("PATCH", "/instances/:name", ({ params, body }) => {
 const ACTIONS: Record<string, [title: string, kind: string, permission: Permission]> = {
   update: ["Get latest code", "update", "instances.update"],
   "update-submodules": ["Update submodules", "update", "instances.update"],
+  "refresh-copy": ["Refresh from production", "restore", "instances.restore"],
   restart: ["Restart", "restart", "instances.update"],
   start: ["Start", "wake", "instances.update"],
   "add-submodule": ["Add submodule", "submodule", "instances.update"],
@@ -2232,6 +2234,29 @@ function runForApps(
           note(job, `Restored ${backup.file}`);
         },
         onDone: () => wake(instance),
+      });
+    }
+    case "refresh-copy": {
+      const source = instances.get(erpnext.copyOf.get(instance.name) ?? "");
+      if (!instance.safe_copy) throw new Problem(409, `${instance.name} is not a safe copy of a production instance.`);
+      if (!source) throw new Problem(409, `The instance ${instance.name} is a copy of does not exist any more.`);
+      const keeps = erpnext.keepsState();
+      const apps = source.apps ?? [];
+      return startJob({
+        ...base,
+        steps: erpnext.STEPS.refresh(source.name, keeps),
+        status: "busy",
+        onFinish: (job) => {
+          if (keeps) note(job, `The state before is kept as ${keepBefore(instance)}`);
+          note(job, erpnext.copyNote(source.name));
+          note(job, erpnext.codeNote(apps));
+        },
+        onDone: () => {
+          instance.apps = apps.map((app) => ({ ...app }));
+          if (source.disk) instance.disk = { ...source.disk };
+          erpnext.markCopy(instance, source.name, Date.now());
+          wake(instance);
+        },
       });
     }
     case "rollback": {

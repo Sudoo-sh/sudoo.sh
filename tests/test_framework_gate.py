@@ -12,7 +12,7 @@ from tests.test_framework_lifecycle import NAME, World, world
 
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
-from sudoo.instances import backups, operations, store
+from sudoo.instances import backups, built_code, operations, store
 from sudoo.web import framework_gate
 from sudoo.web.framework_gate import ACTIONS, ALLOWED, INSTANCE
 
@@ -66,6 +66,7 @@ def test_the_actions_every_instance_has(admin: Client, world: World, monkeypatch
     saved = {"file": "sampleone__site__20260101-000000__manual.zip", "db": "site", "kind": "manual", "created": 1.0}
     monkeypatch.setattr(backups, "own_backups", lambda name, kinds=(): [saved])
     monkeypatch.setattr(backups, "rollback_snapshot", lambda name: [saved])
+    monkeypatch.setattr(built_code, "refresh_problem", lambda name: None)
     for action in sorted(ACTIONS):
         body = {"confirm": NAME} if action == "delete" else {}
         answer = admin[0].post(f"/api/v1/instances/{NAME}/actions/{action}", json=body, headers=admin[1])
@@ -73,6 +74,7 @@ def test_the_actions_every_instance_has(admin: Client, world: World, monkeypatch
     assert set(started.values()) == {
         operations.wake, operations.restart, operations.pause, operations.switch_off, operations.update_code,
         operations.backup, operations.restore, operations.rollback, operations.repair, operations.delete, operations.change_release,
+        built_code.refresh,
     }  # fmt: skip
     other = {"file": "other__site__20260101-000000__manual.zip"}
     assert admin[0].post(f"/api/v1/instances/{NAME}/actions/restore", json=other, headers=admin[1]).status_code == 409

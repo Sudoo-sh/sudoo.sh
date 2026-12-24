@@ -14,8 +14,8 @@ const en = {
   levelHints: {
     none: "Hidden: the project or branch is not shown.",
     view: "Sees branches, their status, history and builds.",
-    tester: "Opens staging and development in Odoo to try them; nothing in production.",
-    developer: "Also gets new code, restarts, reads caught e-mails and opens the Odoo shell.",
+    tester: "Opens staging and development to try them; nothing in production.",
+    developer: "Also gets new code, restarts, reads caught e-mails and opens the shell.",
     maintainer: "Also creates, operates and restores instances and changes the project's settings and stages.",
     admin: "Everything the role allows in this project, access and locks included.",
   },
@@ -79,6 +79,12 @@ const en = {
       "projects.resources": "Project resources",
       "projects.branding": "Project icon and banner",
     } as Record<string, string>,
+    /** the ones that name what the instances run, for a project of another application than Odoo */
+    rightsOf: (name: string): Record<string, string> => ({
+      "instances.view": "See instances, their status and history",
+      "instances.credentials": `See ${name} passwords and ports`,
+      "instances.shell": `Open the ${name} shell`,
+    }),
   },
   people: {
     title: "Who can do what",
@@ -242,8 +248,8 @@ const ar: typeof en = {
   levelHints: {
     none: "مخفي: لا يظهر المشروع أو الفرع.",
     view: "يرى الفروع وحالتها وسجلها وعمليات بنائها.",
-    tester: "يفتح بيئات الاختبار والتطوير في أودو لتجربتها؛ ولا شيء في الإنتاج.",
-    developer: "ويجلب الشيفرة الجديدة ويعيد التشغيل ويقرأ الرسائل الملتقطة ويفتح طرفية أودو.",
+    tester: "يفتح بيئات الاختبار والتطوير لتجربتها؛ ولا شيء في الإنتاج.",
+    developer: "ويجلب الشيفرة الجديدة ويعيد التشغيل ويقرأ الرسائل الملتقطة ويفتح الطرفية.",
     maintainer: "وينشئ النسخ ويديرها ويستعيدها ويغيّر إعدادات المشروع ومراحله.",
     admin: "كل ما يسمح به الدور في هذا المشروع، بما في ذلك الوصول والأقفال.",
   },
@@ -302,6 +308,11 @@ const ar: typeof en = {
       "projects.resources": "موارد المشروع",
       "projects.branding": "أيقونة المشروع وغلافه",
     },
+    rightsOf: (name) => ({
+      "instances.view": "رؤية البيئات وحالتها وسجلها",
+      "instances.credentials": `رؤية كلمات مرور ${name} والمنافذ`,
+      "instances.shell": `فتح طرفية ${name}`,
+    }),
   },
   people: {
     title: "من يستطيع ماذا",

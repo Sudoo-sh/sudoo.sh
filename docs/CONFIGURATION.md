@@ -69,7 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
-34. [Frappe (being built)](#frappe-being-built)
+34. [ERPNext and Frappe (beta)](#erpnext-and-frappe-beta)
 
 ---
 
@@ -1225,11 +1225,12 @@ then restart the panel.
 
 ---
 
-## Frappe (being built)
+## ERPNext and Frappe (beta)
 
-Frappe instances next to Odoo ones ([Frameworks](FRAMEWORKS.md) has the design). Not offered yet: `FRAPPE_ENABLED`
-is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
-ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
+ERPNext instances, and other applications that run on Frappe, next to Odoo ones ([Admin guide, ERPNext
+instances](ADMIN_GUIDE.md#43-erpnext-instances-beta)). This is an early version, so it is off: turn it on in
+**Settings > Instances > ERPNext (beta)**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
+backed up and restored as before. A setting that ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every other setting is `.env` only.
 
 A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
 network until it was checked (for staging not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on), the encryption key of production is not
@@ -1240,7 +1241,10 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `FRAPPE_ENABLED` | bool | `false` | `.env` only | Offer Frappe for new instances. Being built: leave it off, nothing uses it yet. |
+| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `ODOO_ENABLED` | bool | `true` | **live** | Offer Odoo for new instances. Off, for a server of ERPNext only: no new Odoo instance, project or demo is made, nothing new is sold (the store shows the Products on sale as paused), and the Odoo instances and projects that exist go on in full (updates, new branches, previews, backups, restores, upgrades). While nothing of Odoo exists either, the settings, menu items and downloads that are for Odoo only step back. Odoo or ERPNext always stays on: the panel refuses to turn the last one off, and with both off in `.env` Odoo counts as on and Settings says so. |
+| `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
+| `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
 | `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
 | `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
@@ -1347,6 +1351,7 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `MARKETPLACE` | bool | `off` | **live** | Off by default until the marketplace opens. `on`: register with the hub, send a signed heartbeat every 15 minutes (version, core hash, fingerprint, installed plugins and coarse server figures) and install plugins from the Plugins page. `off`: the panel never contacts the hub; installed free plugins keep working, paid ones stop at their `run_until` (the last lease's end plus 96 hours, about 7 days). |
+| `MARKETPLACE_RECOMMENDED_ABOVE` | int | `6` | **live** | Show **Recommended** on the Plugins page when the marketplace has more plugins than this (0 to 60). In a small one it would only repeat the list right below it. 0: always show it. |
 | `SHARE_TOPOLOGY_WITH_SUDOO` | bool | `off` | **live** | Share this panel's topology with Sudoo.sh for its staff's live infrastructure view: servers, projects and instances with their parts (gateway, Odoo, PostgreSQL), statuses, replicas, CPU and memory, request and error rates. Pseudonymous ids, no names unless `TOPOLOGY_INCLUDE_NAMES`, no customer data. Needs `MARKETPLACE`. Switching it off deletes what the hub kept (while `MARKETPLACE` is off, at the next time it is on; the pseudonym key is forgotten at once). See [Sharing the topology](MARKETPLACE.md#13-sharing-the-topology). |
 | `TOPOLOGY_INCLUDE_NAMES` | bool | `off` | **live** | With `SHARE_TOPOLOGY_WITH_SUDOO`: send the real names of servers, projects and instances too. Off: short pseudonyms only. |
 | `TOPOLOGY_INTERVAL_SECONDS` | int | `30` | **live** | Seconds between two topology snapshots (30 to 300); the hub may ask for a longer interval. |

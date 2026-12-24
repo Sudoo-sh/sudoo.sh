@@ -9375,6 +9375,20 @@
     "description": "Use the Sudoo.sh marketplace: register with the hub, send a signed heartbeat every 15 minutes, install plugins. Off: the panel never contacts the hub; installed free plugins keep working."
   },
   {
+    "key": "marketplace_recommended_above",
+    "env": "MARKETPLACE_RECOMMENDED_ABOVE",
+    "value": 6,
+    "env_value": 6,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Show Recommended on the Plugins page when the marketplace has more plugins than this: in a small one it would only repeat the list right below it. 0: always show it."
+  },
+  {
     "key": "hub_url",
     "env": "HUB_URL",
     "value": "https://hub.sudoo.sh",
@@ -9695,6 +9709,34 @@
     "type": "string",
     "minimum": null,
     "description": "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one."
+  },
+  {
+    "key": "frappe_enabled",
+    "env": "FRAPPE_ENABLED",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env."
+  },
+  {
+    "key": "odoo_enabled",
+    "env": "ODOO_ENABLED",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first."
   },
   {
     "key": "build_failed_modules_status",

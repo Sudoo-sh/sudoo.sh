@@ -127,6 +127,7 @@ import {
   type Scope,
 } from "./access";
 import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence";
+import { PLUGIN_ICONS } from "./plugin-icons";
 import { configureEffect, currentEffect, effectItems, EFFECTS, effectSummary, turnedOn } from "./visual-effects";
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
@@ -317,6 +318,7 @@ export function me(): Session {
     effects: { on: setting("panel_effects") !== false },
     visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
+    odoo: { offered: setting("odoo_enabled") !== false, shown: true }, // the samples are Odoo projects
     project_list: {
       pins: setting("project_pins") !== false,
       tags: Number(setting("project_tags_max") ?? 8) > 0,
@@ -471,6 +473,7 @@ route("GET", "/contact", () => {
 const setupDraft: Record<string, unknown> = {
   step: "welcome",
   language: defaultLanguage(),
+  runs: "odoo",
   engine: "docker",
   needs: { grow: null, separation: null, team: null },
   exposure: "direct",
@@ -3077,6 +3080,8 @@ route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
   if (Object.keys(body).some((key) => key.startsWith("offsite_"))) need("offsite.configure");
   if (Object.keys(body).some((key) => SECURITY_SETTINGS.has(key))) confirmed();
+  if (!["odoo_enabled", "frappe_enabled"].some((key) => body[key] ?? setting(key)))
+    throw new Problem(400, "Odoo or ERPNext must stay on for new instances. Turn the other one on first.");
   for (const [key, value] of Object.entries(body)) {
     const s = settings.find((x) => x.key === key);
     if (!s) throw new Problem(400, `${key.toUpperCase()}: unknown setting.`);
@@ -4436,31 +4441,45 @@ route("GET", "/docs/:*path", ({ params }) => {
 
 // ---------------------------------------------------------------- plugins and the marketplace
 
-function pluginJob(id: string, title: string, steps: string[], onDone: () => void) {
+const unfinishedPluginJobs = () =>
+  jobs.filter((j) => j.instance === "panel:plugins" && (j.status === "running" || j.status === "queued")).reverse();
+const pluginOf = new Map<string, { plugin: string; restarts: boolean }>(); // by the job's id
+const pluginWork = () => unfinishedPluginJobs().map((job) => ({ ...pluginOf.get(job.id)!, job }));
+
+function pluginJob(id: string, title: string, steps: string[], onDone: () => void, kind = "plugin-install") {
   need("settings.manage");
-  if (jobs.some((j) => j.instance === "panel:plugins" && (j.status === "running" || j.status === "queued")))
-    throw new Problem(409, "Another plugin is being installed. Try again when it has finished.");
+  if (pluginWork().some((work) => work.plugin === id))
+    throw new Problem(409, "This plugin is being worked on already. Wait until that has finished.");
+  const before = unfinishedPluginJobs();
   const job = startJob({
     instance: "panel:plugins",
     action: title,
-    kind: "plugin-install",
+    kind,
     steps,
     seconds: 1.6,
     panel: true,
+    waits: () => before.some((j) => j.status === "running" || j.status === "queued"),
     context: { name: id, database: "", version: "", edition: "community" },
     onDone: () => {
       onDone();
       publish("plugins", "", {});
     },
   });
+  pluginOf.set(job.id, { plugin: id, restarts: !EFFECTS[id] });
+  publish("plugins", "", {});
   return accepted(job);
 }
 
 route("GET", "/plugins", () => {
   need("plugins.view", "/api/v1/plugins");
-  return ok(plugins, { restart_pending: false });
+  const shown = plugins.map((plugin) => ({ ...plugin, icon_url: PLUGIN_ICONS[plugin.id] ?? null }));
+  return ok(shown, { restart_pending: false });
 });
 route("GET", "/plugins/notices", () => ok([]));
+route("GET", "/plugins/work", () => {
+  need("plugins.view", "/api/v1/plugins/work");
+  return ok(pluginWork());
+});
 route("GET", "/health", () => {
   need("plugins.view", "/api/v1/health");
   return ok({ status: "ok", problems: [], plugins: [] });
@@ -4617,6 +4636,7 @@ route("DELETE", "/plugins/:id", ({ params }) => {
     () => {
       plugins.splice(plugins.indexOf(plugin), 1);
     },
+    "plugin-uninstall",
   );
 });
 route("GET", "/visual-effects", () => {
@@ -4635,7 +4655,9 @@ route("PATCH", "/visual-effects/:id", ({ params, body }) => {
   publish("plugins", "", {});
   return ok(item);
 });
-route("GET", "/marketplace", () => ok(marketplace));
+route("GET", "/marketplace", () =>
+  ok({ ...marketplace, recommended_above: Number(setting("marketplace_recommended_above") ?? 6) }),
+);
 route("POST", "/marketplace/heartbeat", () => {
   marketplace.last_heartbeat_at = iso(Date.now());
   return ok(marketplace);

@@ -11,6 +11,7 @@ from flask import Flask
 
 from sales_support import person, project, wipe
 from sudoo import accounts, projects
+from sudoo.config import live
 from sudoo.projects import clients
 from sudoo.sales import orders
 from sudoo.storage import storage
@@ -73,6 +74,33 @@ def test_first_order_makes_one_project_and_replays_are_idempotent(app: Flask, ad
     assert made["bound_to"].startswith("api:")
     assert clients.entries(made) == []  # the order never makes a client: only the seller's staff add one
     assert projects.by_repository("Acme/crm-plus") is None  # kept out of the one-project-per-repo index
+
+
+def test_with_odoo_off_what_the_store_took_goes_through_and_staff_enter_nothing_new(app: Flask, admin: Any) -> None:
+    """Nobody pays and is refused after: the store takes no order while Odoo is off (tests/test_products.py), so one it
+    pushes was placed there, a new customer's first Workspace included."""
+    _product()
+    store = _store(app, admin)
+    client, headers = admin
+    staff = {"customer_name": "Shop", "solution": "CRM Plus", "product": "crm-plus", "project": project(),
+             "branch": "main", "finance": {"amount": "1", "currency": "USD", "term": "yearly"}}  # fmt: skip
+
+    def enter(key: str) -> Any:
+        return client.post("/api/v1/orders", json=staff, headers={**headers, "Idempotency-Key": key})
+
+    assert enter("s1").status_code == 201
+    live.change({"odoo_enabled": False, "frappe_enabled": True})
+    try:
+        first = _push(store, _body(WS2, "wsowner2"), "o2")
+        assert first.status_code == 201, first.get_json()
+        assert projects.by_workspace(WS2)["id"] == first.get_json()["data"]["panel_project"]
+        before = len(orders.all_orders())
+        refused = enter("s2")
+        assert refused.status_code == 409 and "does not offer Odoo" in refused.get_json()["detail"]
+        assert enter("s1").status_code == 200  # entered before: the same answer as ever
+        assert len(orders.all_orders()) == before
+    finally:
+        live.change({"odoo_enabled": None, "frappe_enabled": None})
 
 
 def test_two_workspaces_of_one_product_stay_separate(app: Flask, admin: Any) -> None:

@@ -22,10 +22,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import DEMO_SOURCES, settings
 from sudoo.core import audit, events
 
 EDITIONS = ("community", "enterprise")
+NEW_PROJECT = ("product", "plain")
+"""The sources that may make a project: only while new ones are offered."""
 
 
 class DemoSourceError(Exception):
@@ -88,6 +91,9 @@ def check(source: str, data: Mapping[str, Any], user: Mapping[str, Any]) -> dict
         return {"source": "none"}
     if source not in enabled():
         raise DemoSourceError(f"Demo instances from {source} are turned off (DEMO_SOURCES).", 403)
+    refusal = frameworks.not_offered()
+    if refusal and source in NEW_PROJECT:
+        raise DemoSourceError(refusal, 409)
     if source == "product":
         return {"source": "product"}
     if source == "plain":
@@ -132,7 +138,7 @@ def options_for(user: Mapping[str, Any]) -> dict[str, Any]:
     from sudoo.instances import odoo
     from sudoo.projects import access
 
-    sources = enabled()
+    sources = [one for one in enabled() if one not in NEW_PROJECT or not frameworks.not_offered()]
     offered = []
     if "branch" in sources:
         for project in projects.all_projects():

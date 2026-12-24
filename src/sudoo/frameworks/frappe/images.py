@@ -102,13 +102,21 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
     seconds = settings.frappe_download_timeout_seconds
     # the recipe's address is the administrator's own; the others somebody typed in
     ours = url == settings.frappe_recipe_repository
-    allowed = PROTOCOLS if ours else guarded_git.options(url, settings.frappe_app_allowed_hosts)
-    git = ["git", "-C", str(folder), *allowed]
     slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
-    command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
+
+    def fetched() -> bool:
+        try:
+            allowed = PROTOCOLS if ours else guarded_git.options(url, settings.frappe_app_allowed_hosts)
+        except guarded_git.NotReached as error:
+            job.write(f"{error}\n")
+            return False
+        git = ["git", "-C", str(folder), *allowed]
+        command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
+        return job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0
+
     for left in range(settings.frappe_download_retries, -1, -1):
         start = len(job.log)
-        if job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0:
+        if fetched():
             break
         if _FULL.search("".join(job.log[start:])):  # trying again does not help, and it is not the connection
             raise JobError(

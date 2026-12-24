@@ -2,6 +2,7 @@
 // most of them never need to ask again.
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { WorkItem } from "@/lib/plugin-work";
 import { api, ApiError } from "./client";
 import type {
   PushRepository,
@@ -363,11 +364,12 @@ export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: ()
 export const useVersions = () =>
   useQuery({ queryKey: ["versions"], queryFn: () => api.get<Version[]>("/versions"), staleTime: 600_000 });
 /** What instances can run on this panel; with only Odoo offered, no page shows a choice. */
-export const useFrameworks = () =>
+export const useFrameworks = (enabled = true) =>
   useQuery({
     queryKey: ["frameworks"],
     queryFn: () => api.get<FrameworkInfo[]>("/frameworks"),
-    staleTime: 600_000,
+    enabled,
+    staleTime: 30_000, // it says whether the server has the memory and disk for one now
     retry: false,
   });
 /** The apps a new instance of another framework can be made of, with their newest releases. */
@@ -582,10 +584,23 @@ export const useBranchCreateAccess = (projectId: string) =>
   });
 
 export const usePlugins = () =>
-  useQuery({ queryKey: keys.plugins, queryFn: () => api.get<InstalledPlugin[]>("/plugins") });
-/** The visual effects, installed and offered, and whether the panel allows them and reached the marketplace. */
-export const useVisualEffects = () =>
   useQuery({
+    queryKey: keys.plugins,
+    queryFn: () => api.get<InstalledPlugin[]>("/plugins"),
+    // the panel is about to restart for a plugin: ask until it is back and has loaded it
+    refetchInterval: (query) => (query.state.data?.some((plugin) => plugin.restart_pending) ? 3_000 : false),
+  });
+/** The plugin jobs under way, whoever started them (missing from older panels: none). */
+export const usePluginWorkList = () =>
+  useQuery({
+    queryKey: [...keys.plugins, "work"],
+    queryFn: () => api.get<WorkItem[]>("/plugins/work"),
+    retry: false,
+  });
+/** The visual effects, installed and offered, and whether the panel allows them and reached the marketplace. */
+export const useVisualEffects = (enabled = true) =>
+  useQuery({
+    enabled,
     queryKey: ["visual-effects", "list"],
     queryFn: async () => {
       const answer = await api.page<VisualEffectItem[]>("/visual-effects");

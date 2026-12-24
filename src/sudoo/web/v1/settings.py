@@ -28,9 +28,10 @@ from typing import Any
 from flask import Blueprint, Response, abort, g
 from pydantic import ValidationError
 
-from sudoo import accounts, config, licence
+from sudoo import accounts, config, frameworks, licence
 from sudoo.config import Settings, live, settings
 from sudoo.core import events
+from sudoo.products import status as product_status
 
 from .. import credential_gate
 from .. import validation as check
@@ -66,12 +67,29 @@ def _invalid_value(key: str) -> str | None:
     return None if raw is None else raw[:200]
 
 
+def _in_the_way() -> set[str]:
+    """The settings of each framework that is switched off and that nothing runs, except the one that offers it: they
+    would only be in the way (unless .env has a wrong value for one)."""
+    present = {one.manifest.id for one in frameworks.present()}
+    absent = [one for one in frameworks.loaded() if one.manifest.id not in present]
+    return {
+        key
+        for one in absent
+        for key in Settings.model_fields
+        if key != one.switch
+        and (key in one.own_settings or (one.settings_prefix and key.startswith(one.settings_prefix)))
+    }
+
+
 def resource() -> list[dict[str, Any]]:
     overrides = live.overrides()
     problems = live.problems()
+    in_the_way = _in_the_way()
     result = []
     for key, field in Settings.model_fields.items():
         if key in _FIXED or key in _HIDDEN:
+            continue
+        if key in in_the_way and key not in problems:
             continue
         minimum = next((getattr(m, "ge", None) for m in field.metadata if getattr(m, "ge", None) is not None), None)
         result.append(
@@ -246,6 +264,7 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
     if sensitive:
         _guard_sensitive(sensitive, confirmation or {})
     before = {key: getattr(settings, key) for key in sensitive}
+    offered, chosen = frameworks.not_offered() is None, live.overrides().get("odoo_enabled")
     if "exposure" in values:
         check_exposure(values["exposure"])
     if values.get("tunnel_token"):
@@ -281,6 +300,14 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
             for k, v in values.items()
         ),
     )
+    if offered != (frameworks.not_offered() is None):
+        waiting = product_status.settle_sales()
+        if offered and waiting:  # the store would go on selling what cannot be made: as it was
+            live.change({"odoo_enabled": True if chosen is None else chosen})
+            product_status.settle_sales()
+            log("settings changed back", ok=False, detail=f"ODOO_ENABLED: the store was not told ({len(waiting)})")
+            abort(503, "ODOO_ENABLED stays on: the store could not be told to stop selling "
+                  f"{', '.join(waiting)}. Try again later, or pause their sales first.")  # fmt: skip
 
 
 def _renew_connector() -> None:

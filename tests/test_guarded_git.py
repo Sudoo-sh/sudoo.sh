@@ -73,6 +73,16 @@ def test_an_unknown_host_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> Non
         guarded_git.options(f"https://{HOST}/team/app")
 
 
+def test_a_name_that_cannot_be_looked_up_now_is_no_typing_mistake(monkeypatch: pytest.MonkeyPatch) -> None:
+    def getaddrinfo(*_: object, **__: object) -> list[object]:
+        raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
+
+    monkeypatch.setattr(guarded_git.socket, "getaddrinfo", getaddrinfo)
+    with pytest.raises(guarded_git.NotReached, match="could not be reached") as raised:
+        guarded_git.options(f"https://{HOST}/team/app")
+    assert "internet connection" in raised.value.hint
+
+
 def test_git_connects_to_the_address_that_was_checked(monkeypatch: pytest.MonkeyPatch) -> None:
     answers(monkeypatch, PUBLIC, "2606:2800:220:1::1")
     given = guarded_git.options(f"https://{HOST}:8443/team/app")

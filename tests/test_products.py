@@ -25,6 +25,7 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import monitor, planning, store
 from sudoo.products import apply, catalog
+from sudoo.products import status as status_module
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -868,3 +869,89 @@ def test_a_newer_version_is_shown_on_the_branch_and_never_applied_by_itself(admi
     assert found["update_available"] is True and started == []
     now, added, removed = apply.changes("pr-main")
     assert [e["id"] for e in added] == ["crm-plus"]  # Apply again takes it
+
+
+# ---------------------------------------------------------------- Odoo switched off for new instances
+
+
+@pytest.fixture
+def on_sale(admin: Client, partner: dict[str, Any], started: list[Any]) -> Iterator[Any]:
+    """A product on sale, and the store as it was told; turns the switch of the Settings page."""
+    client, headers = admin
+    _create(admin)
+    products.refresh("crm-plus", "t")
+    answer = _status(client, headers, {"sales_status": "on_sale", "pricing": PRICE}, "sales")
+    assert answer.status_code == 200, answer.get_json()
+    partner["published"].clear()
+
+    def turn(on: bool) -> Any:
+        return client.patch("/api/v1/settings", json={"odoo_enabled": on, "frappe_enabled": True}, headers=headers)
+
+    yield turn
+    live.change({"odoo_enabled": None, "frappe_enabled": None})
+
+
+def _told(partner: dict[str, Any]) -> list[str]:
+    found = [status for _, status, _ in partner["published"]]
+    partner["published"].clear()
+    return found
+
+
+def test_the_store_sells_nothing_while_odoo_is_off(admin: Client, partner: dict[str, Any], on_sale: Any) -> None:
+    client, headers = admin
+    hold = lambda: client.get("/api/v1/sales").get_json()["data"]["on_hold"]  # noqa: E731
+    assert hold() is None
+    assert on_sale(False).status_code == 200 and _told(partner) == ["paused"]
+    assert hold() == {"store_told": True}
+    found = client.get("/api/v1/products/crm-plus").get_json()["data"]
+    assert found["sales_status"] == "on_sale"  # what the administrator chose
+    pricing = client.put("/api/v1/products/crm-plus/pricing", json={"pricing": PRICE}, headers=headers)
+    assert pricing.status_code == 200 and _told(partner) == ["paused"]  # a new price does not sell it again
+    status_module.settle_sales()
+    assert _told(partner) == []  # told once
+    assert on_sale(True).status_code == 200 and _told(partner) == ["on_sale"] and hold() is None
+
+
+def test_nothing_is_put_on_sale_while_odoo_is_off(admin: Client, partner: dict[str, Any], on_sale: Any) -> None:
+    client, headers = admin
+    assert on_sale(False).status_code == 200
+    assert (
+        _status(client, headers, {"sales_status": "paused", "reason": "New version soon"}, "sales").status_code == 200
+    )
+    refused = _status(client, headers, {"sales_status": "on_sale"}, "sales")
+    assert refused.status_code == 409 and "does not offer Odoo" in refused.get_json()["detail"]
+    partner["published"].clear()
+    assert on_sale(True).status_code == 200 and _told(partner) == []  # paused by hand: it stays paused
+    assert _status(client, headers, {"sales_status": "on_sale"}, "sales").status_code == 200
+
+
+def test_odoo_stays_on_when_the_store_cannot_be_told(admin: Client, partner: dict[str, Any], on_sale: Any) -> None:
+    partner["down"] = True
+    refused = on_sale(False)
+    assert refused.status_code == 503 and "CRM Plus" in refused.get_json()["detail"]
+    assert settings.odoo_enabled and not products.get("crm-plus").get("store_held")
+    # switched off in .env: the timer tells the store as soon as it can, and the selling pages say it is waiting
+    live.change({"odoo_enabled": False, "frappe_enabled": True})
+    assert status_module.settle_sales() == [products.get("crm-plus")["name"]]
+    assert admin[0].get("/api/v1/sales").get_json()["data"]["on_hold"] == {"store_told": False}
+    partner["down"] = False
+    assert status_module.settle_sales() == [] and _told(partner) == ["paused"]
+    partner["down"] = True
+    assert on_sale(True).status_code == 200  # nothing can be sold by mistake: told later
+    partner["down"] = False
+    assert status_module.settle_sales() == [] and _told(partner) == ["on_sale"]
+
+
+def test_the_selling_pages_go_only_when_nothing_was_ever_sold(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.sales import orders
+
+    shown = lambda: admin[0].get("/api/v1/sales").get_json()["data"]["show_selling"]  # noqa: E731
+    assert shown()
+    live.change({"odoo_enabled": False, "frappe_enabled": True})
+    try:
+        for found, sold, there in (([], [], False), ([{"id": "a"}], [], True), ([], [{"id": "o"}], True)):
+            monkeypatch.setattr(products, "all_products", lambda found=found: found)
+            monkeypatch.setattr(orders, "all_orders", lambda sold=sold: sold)
+            assert shown() is there
+    finally:
+        live.change({"odoo_enabled": None, "frappe_enabled": None})

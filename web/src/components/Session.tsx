@@ -7,6 +7,7 @@ import { setCsrfToken } from "@/api/client";
 import { useSession } from "@/api/queries";
 import type { Permission, Session } from "@/api/types";
 import { applyEffects } from "@/lib/effects";
+import { ODOO, OdooContext } from "@/lib/odoo";
 import { applyContextMenu } from "@/lib/row-menu";
 import { applyBrandColor, applyTextSelection } from "@/lib/theme";
 import { LoadFailed, Spinner } from "./app/basics";
@@ -62,7 +63,9 @@ export function RequireSession() {
   if (!task && session.licence_required && location.pathname !== "/licence") return <Navigate to="/licence" replace />;
   return (
     <SessionContext.Provider value={session}>
-      <Outlet />
+      <OdooContext.Provider value={session.odoo ?? ODOO}>
+        <Outlet />
+      </OdooContext.Provider>
     </SessionContext.Provider>
   );
 }

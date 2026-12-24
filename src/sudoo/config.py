@@ -5584,10 +5584,10 @@ class Settings(BaseSettings):
         24, ge=1, le=8760, description="Hours a Frappe image without an instance is kept at least."
     )
     frappe_images_max_gb: int = Field(
-        30,
+        0,
         ge=0,
         le=10000,
-        description="Disk space, in GB, the Frappe images may take together, what they share counted once; 0: any. Above "
+        description="Disk space, in GB, the Frappe images may take together, what they share counted once; 0: no limit. Above "
         "it the oldest images without an instance go first, whatever the two settings before say. One that an instance, or "
         "a backup that is kept with its code, needs is never removed.",
     )

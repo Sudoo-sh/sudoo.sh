@@ -348,7 +348,8 @@ def test_an_image_somebody_needs_stays_whatever_the_limit(shelf: list[str]) -> N
     assert made_room("i:90 i:50", 20) == ["i:70", "i:30", "i:1"] == shelf
 
 
-def test_no_limit_removes_nothing(shelf: list[str]) -> None:
+def test_without_a_limit_nothing_is_removed_for_the_space(shelf: list[str]) -> None:
+    assert Settings().frappe_images_max_gb == 0  # as before there was a limit
     assert made_room("", 0) == shelf == []
 
 

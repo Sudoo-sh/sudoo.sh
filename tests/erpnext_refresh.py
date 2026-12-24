@@ -22,12 +22,15 @@ import tarfile
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any
+from unittest import mock
 
 from sudoo import exposure, frameworks
 from sudoo.config import settings
-from sudoo.core.jobs import Job
+from sudoo.core.jobs import JOBS, Job
 from sudoo.engines import compose
+from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import images, staging
 from sudoo.frameworks.frappe.copying import written
 from sudoo.instances import backups, built_code, gateway, integrity, operations, store
@@ -307,6 +310,42 @@ def fail_a_refresh() -> None:
         kind.safe_copy = real
 
 
+def networks(name: str) -> list[str]:
+    label = f"label=com.docker.compose.project={PROJECTS[name]}"
+    form = "{{.Name}} {{.ID}} internal={{.Internal}}"
+    return sorted(docker("network", "ls", "--no-trunc", "--filter", label, "--format", form).stdout.splitlines())
+
+
+def containers(name: str) -> list[str]:
+    label = f"label=com.docker.compose.project={PROJECTS[name]}"
+    form = "{{.Names}} {{.ID}} {{.CreatedAt}}"
+    return sorted(docker("ps", "-a", "--no-trunc", "--filter", label, "--format", form).stdout.splitlines())
+
+
+def reaches(name: str, wanted: bool, when: str) -> None:
+    for how, address in (("by name", "https://github.com"), ("by IP", "https://1.1.1.1")):
+        ran = docker("exec", web(name), "curl", "-sS", "-m", "15", "-o", "/dev/null", address)
+        what = f"{when}: {name} {'reaches' if wanted else 'does not reach'} outside {how}"
+        expect(what, (ran.returncode == 0) is wanted, ran.stderr.strip())
+
+
+def close_an_open_copy() -> None:
+    """A copy that runs on an open network, as development copies made before 3.17.1 do, is closed when the panel
+    starts. Production, which is no copy, keeps its containers and its network."""
+    with mock.patch.object(frappe, "layout", partial(frappe.layout, outgoing=True)):
+        do("open the copy", operations.restart, COPY, COPY)
+    reaches(COPY, True, "opened")
+    before, theirs, held = containers(LIVE), networks(LIVE), notes(COPY)
+    built_code.close_copies()
+    done = [(job.instance, job.status) for job in JOBS.values() if job.action == built_code.CLOSE_COPY]
+    expect("one job closed the copy", done == [(COPY, "success")], done)
+    reaches(COPY, False, "after the panel's start")
+    expect("its data is still there", notes(COPY) == held and "ERR" not in held, notes(COPY))
+    expect("it answers on its own address", sign_in(COPY, store.admin_password(COPY)) == "200")
+    expect("production keeps its containers and its network", (containers(LIVE), networks(LIVE)) == (before, theirs))
+    reaches(LIVE, True, "after the panel's start")
+
+
 def check() -> None:
     do("create production", operations.create, LIVE, plan_of(LIVE))
     password = store.admin_password(LIVE)
@@ -326,6 +365,7 @@ def check() -> None:
     do("safe copy", operations.create, COPY, plan_of(COPY, stage="staging", copy_of=LIVE, apps=apps))
     copy_password, copy_port = store.admin_password(COPY), store.read_env(COPY)["FRAPPE_PORT"]
     note(COPY, "only in the copy")
+    close_an_open_copy()
     note(LIVE, "production 2")
 
     # quiet first: nothing of production may act on what is switched on in it now

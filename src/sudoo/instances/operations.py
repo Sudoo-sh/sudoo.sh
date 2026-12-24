@@ -609,6 +609,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     """Back up every database, then remove the instance completely. No backup, no deletion, unless `without_backup`
     (asked for by someone who may manage backups): then a failed backup is noted and audit-logged, and the instance
     is removed anyway. Code running in the instance can make its own backup fail; this keeps it from staying.
+    An unfinished copy of production is never backed up: its data is not safe, and it may not be started for it.
     `no_backup`: no backup is taken at all (a pull request's preview, projects/previews.py: its data is throw-away).
     `expired`: the automatic deletion at the end of its lifetime (the history says so instead of naming a person)."""
     job.expect(3)
@@ -617,8 +618,11 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         # is left to back up or remove, so the deletion is done (not "failed", which would suggest something stayed)
         job.note("Nothing was left to delete: the instance's creation had failed and was already cleaned up.")
         return
-    job.step("Backing up the database and files" if not no_backup else "Leaving out the backup")
-    if no_backup:
+    unfinished = integrity.unfinished(name)
+    job.step("Backing up the database and files" if not (no_backup or unfinished) else "Leaving out the backup")
+    if unfinished:
+        job.note("No backup: this copy of production was not finished, so nothing of what it holds is kept.")
+    elif no_backup:
         job.note("No backup: this instance's data is throw-away.")
     else:
         _backup_before_deletion(job, name, without_backup)

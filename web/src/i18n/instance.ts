@@ -443,6 +443,8 @@ const en = {
     productionWarning: "This is the production instance.",
     productionText: " Its users lose it, and it is not created again by itself.",
     withoutBackup: "Delete even if the backup fails",
+    unfinished: " This copy of production is not finished, so no backup is taken: nothing it holds now is kept.",
+    unfinishedStarted: "No backup is taken: this copy was not finished",
   },
   creating: {
     waiting: "Waiting to start",
@@ -918,6 +920,8 @@ const ar: typeof en = {
     productionWarning: "هذه بيئة الإنتاج.",
     productionText: " يفقدها مستخدموها، ولا تُنشأ من جديد من تلقاء نفسها.",
     withoutBackup: "احذف حتى إن فشل النسخ الاحتياطي",
+    unfinished: " هذه النسخة من الإنتاج غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية: لا يُحفظ شيء مما فيها الآن.",
+    unfinishedStarted: "لا تُؤخذ نسخة احتياطية: لم تكتمل هذه النسخة",
   },
   creating: {
     waiting: "في انتظار البدء",

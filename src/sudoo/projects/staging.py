@@ -63,16 +63,18 @@ def copy_problem(production: str | None, version: str, edition: str) -> str | No
     return None
 
 
-def copy_of_production(job: Job, production: str) -> dict[str, Any]:
+def copy_of_production(job: Job, production: str, named: bool = True) -> dict[str, Any]:
     """A new backup of `production` (kind staging-copy), taken while no other job runs on it; the backup's listing
-    entry (backups.all_backups) of its main database."""
-    job.step(f"Copying the data of {production} (production)")
+    entry (backups.all_backups) of its main database. Not `named`: the job, which everybody who sees the copy can
+    read, does not say which instance that is."""
+    called = production if named else "production"
+    job.step(f"Copying the data of {production} (production)" if named else "Copying the data of production")
     lock = jobs.INSTANCE_LOCKS[production]
     if not lock.acquire(timeout=PRODUCTION_WAIT_SECONDS):
-        raise JobError(f"{production} has been busy for half an hour; try again when its job has finished.")
+        raise JobError(f"{called} has been busy for half an hour; try again when its job has finished.")
     try:
         if not store.exists(production):
-            raise JobError(f"The production instance {production} no longer exists.")
+            raise JobError(f"The production instance{f' {production}' if named else ''} no longer exists.")
         with sleeping.after_work(job, production, operations._paused(production)):
             saved = backups.create(job, production, "staging-copy")
     finally:
@@ -81,8 +83,8 @@ def copy_of_production(job: Job, production: str) -> dict[str, Any]:
     chosen = next((path for path in saved if f"__{database}__" in path.name), saved[0] if saved else None)
     found = next((b for b in backups.all_backups() if chosen and b["file"] == chosen.name), None)
     if found is None:
-        raise JobError(f"The copy of {production} could not be read back.")
-    job.note(f"Copied the data of {production} ({found['file']})")
+        raise JobError(f"The copy of {called} could not be read back.")
+    job.note(f"Copied the data of {called}" + (f" ({found['file']})" if named else ""))
     return found
 
 

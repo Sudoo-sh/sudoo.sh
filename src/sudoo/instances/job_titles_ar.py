@@ -202,6 +202,7 @@ AR_EXACT: dict[str, str] = {
     "Checking the restored copy": "فحص النسخة المستعادة",
     "Fetching the latest off-site copy": "جلب أحدث نسخة من خارج الخادم",
     "Installing and updating": "التثبيت والتحديث",
+    "Copying the data of production": "نسخ بيانات الإنتاج",
     "Leaving out the backup": "تخطي النسخ الاحتياطي",
     "Neutralising the imported data": "تحييد البيانات المستوردة",
     "No modules to install": "لا توجد وحدات للتثبيت",

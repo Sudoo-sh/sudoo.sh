@@ -383,6 +383,45 @@ def test_what_became_of_production_is_not_for_everybody(
     assert answer.status_code == 404 and "live" not in json.dumps(answer.json)
 
 
+@pytest.mark.parametrize("change", [{"COPY_OF": "vanished-shop"}, {"COPY_OF": "live"}])
+def test_the_refusal_of_a_refresh_does_not_name_production(
+    admin: Client, copied: list[Any], change: dict[str, str]
+) -> None:
+    store.update_env("live", STAGE="staging")
+    store.update_env("try", **change)
+    answer = refresh(admin)
+    assert answer.status_code == 409 and not copied
+    assert change["COPY_OF"] not in json.dumps(answer.json)
+
+
+def test_an_unfinished_copy_is_not_moved_to_production(admin: Client, copied: list[Any]) -> None:
+    """It would lose its warning, and could not be refreshed any more."""
+
+    def move(stage: str) -> Any:
+        return admin[0].patch("/api/v1/instances/try", json={"stage": stage}, headers=admin[1])
+
+    store.update_env("try", FRAPPE_COPYING="live")
+    answer = move("production")
+    assert (answer.status_code, answer.json["code"]) == (409, "copy_unfinished")
+    assert "not finished" in answer.json["detail"] and "live" not in json.dumps(answer.json)
+    assert store.read_env("try")["STAGE"] == "staging"
+    assert move("development").status_code == 200
+    store.update_env("try", FRAPPE_COPYING="")
+    store.update_env("live", STAGE="staging")  # a project has one production instance
+    assert move("production").status_code == 200
+
+
+def test_the_branch_of_an_unfinished_copy_is_not_moved_to_production(admin: Client, copied: list[Any]) -> None:
+    project = store.read_env("try")["PROJECT"]
+    store.update_env("try", FRAPPE_COPYING="live", GIT_BRANCH="trial")
+    answer = admin[0].put(
+        f"/api/v1/projects/{project}/branches/trial/stage",
+        json={"stage": "production", "confirm_production": True, "promote_anyway": True}, headers=admin[1],
+    )  # fmt: skip
+    assert (answer.status_code, answer.json.get("code")) == (409, "copy_unfinished"), answer.json
+    assert store.read_env("try")["STAGE"] == "staging"
+
+
 def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(admin: Client, copied: list[Any]) -> None:
     STATE.update("try", rebuilt_at=1_700_000_000.0, rebuilt_from="live")
 

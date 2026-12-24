@@ -830,6 +830,7 @@ export function InstanceView({
           name={name}
           runs={applicationOf(instance)}
           production={production}
+          unfinished={unfinished}
           after={afterDelete}
           onClose={() => setDialog(null)}
         />

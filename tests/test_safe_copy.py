@@ -346,6 +346,77 @@ def test_what_cannot_be_refreshed(
     assert copies.events == [] and world.running(OTHER)
 
 
+def test_a_copy_moved_to_production_while_production_is_copied_keeps_its_data(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copying may wait half an hour for production, and a busy instance can get another stage meanwhile."""
+    make(world)
+    data = world.engine.inside(OTHER, "web", "/data.txt")
+    data.write_text("somebody's work\n")
+    copy = built_code._copy
+
+    def meanwhile(job: Job, source: str, framework: Any) -> Any:
+        found = copy(job, source, framework)
+        store.update_env(OTHER, STAGE="production")
+        return found
+
+    monkeypatch.setattr(built_code, "_copy", meanwhile)
+    with pytest.raises(JobError, match="is a production instance now"):
+        refreshed(world, copies)
+    assert copies.events == [] and world.running(OTHER) and store.read_env(OTHER)[MARK] == ""
+    assert world.engine.inside(OTHER, "web", "/data.txt").read_text() == "somebody's work\n"
+
+
+def test_the_job_of_a_copy_does_not_say_whose_copy_it_is(world: World, copies: CopiedSample) -> None:
+    """Its steps and notes are for everybody who sees the copy."""
+
+    def said(job: Job) -> str:
+        return str([[step["title"] for step in job.steps], job.notes, job.expected_steps])
+
+    assert NAME not in said(make(world)).replace(OTHER, "")
+    job = refreshed(world, copies)
+    assert NAME not in said(job).replace(OTHER, "") and "production" in said(job)
+
+
+def test_an_unfinished_copy_is_deleted_without_a_backup(world: World, copies: CopiedSample) -> None:
+    """Its data is not safe, so it is neither started for a backup nor kept."""
+    make(world)
+    before = [found["file"] for found in backups.all_backups()]
+    store.update_env(OTHER, **{MARK: NAME})
+    job = world.job(OTHER)
+    operations.delete(job, OTHER)
+    assert not store.exists(OTHER) and [found["file"] for found in backups.all_backups()] == before
+    assert any("not finished" in str(note) and "nothing" in str(note) for note in job.notes)
+
+
+def test_a_finished_copy_is_still_backed_up_before_it_is_deleted(world: World, copies: CopiedSample) -> None:
+    make(world)
+    operations.delete(world.job(OTHER), OTHER)
+    assert [found["kind"] for found in backups.of_instance(OTHER)] == ["deletion"]
+
+
+def test_one_instance_never_stops_the_check_of_the_others(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One of a framework this panel does not have, and one whose check fails for another reason."""
+    make(world)
+    monkeypatch.setattr(store, "names", lambda: ["broken", NAME, OTHER])
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    checked: list[str] = []
+
+    def findings(name: str, containers: Any = None) -> list[integrity.Finding]:
+        if name == "broken":
+            raise RuntimeError("its record cannot be read")
+        return []
+
+    monkeypatch.setattr(integrity, "findings", findings)
+    monkeypatch.setattr(integrity, "handle", lambda name, found: checked.append(name))
+    store.update_env(NAME, FRAMEWORK="elsewhere")
+    assert integrity.unfinished(NAME) is False
+    integrity.check_all(force=True)
+    assert checked == [NAME, OTHER]
+
+
 def test_docker_removes_the_networks_and_keeps_the_data(monkeypatch: pytest.MonkeyPatch) -> None:
     ran: list[list[str]] = []
     monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: ran.append(cmd))

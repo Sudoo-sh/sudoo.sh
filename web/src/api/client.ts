@@ -3,6 +3,7 @@
 
 import { words } from "@/i18n";
 import common from "@/i18n/common";
+import refusals from "@/i18n/refusals";
 import subAddress from "@/i18n/sub-address";
 import { noteError } from "@/lib/diagnostics";
 import { isActivity } from "@/lib/presence";
@@ -142,11 +143,12 @@ export const api = {
 };
 
 /** A refusal the web app words itself, in the reader's language (the server's text is English): a sub-addressed
- *  e-mail address refused by SUB_ADDRESS_POLICY. */
+ *  e-mail address refused by SUB_ADDRESS_POLICY, an unfinished copy that was to become a production instance. */
 function ownWords(error: ApiError): string | null {
   const t = words(subAddress);
   if (error.code === "sub_address_tag") return t.sub_address_tag(String(error.extra.base ?? ""));
   if (error.code === "sub_address_shared") return t.sub_address_shared;
+  if (error.code === "copy_unfinished") return words(refusals).copy_unfinished;
   return null;
 }
 

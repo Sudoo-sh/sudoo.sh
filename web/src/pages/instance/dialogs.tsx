@@ -284,6 +284,7 @@ export function DeleteDialog({
   name,
   runs,
   production,
+  unfinished = false,
   after = "/",
   onClose,
 }: {
@@ -291,6 +292,8 @@ export function DeleteDialog({
   /** what the instance runs: "Odoo" */
   runs: string;
   production: boolean;
+  /** a copy of production that was not made safe: it is deleted without a backup */
+  unfinished?: boolean;
   after?: string;
   onClose: () => void;
 }) {
@@ -324,7 +327,7 @@ export function DeleteDialog({
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: () => {
-                  toast("success", t.started, t.startedText);
+                  toast("success", t.started, unfinished ? t.unfinishedStarted : t.startedText);
                   navigate(after, { viewTransition: true });
                 },
                 onError: (e) => toast("error", t.notDeleted, errorText(e)),
@@ -339,8 +342,7 @@ export function DeleteDialog({
       <div className="stack">
         <Callout tone="danger">
           <b>{t.removed(runs)}</b>
-          {t.backupFirst}
-          {withoutBackup ? t.evenIfFails : t.nothingIfFails}
+          {unfinished ? t.unfinished : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
         </Callout>
         {production && (
           <Callout tone="danger">
@@ -349,7 +351,7 @@ export function DeleteDialog({
           </Callout>
         )}
         {typed.field}
-        {can("backups.manage") && (
+        {can("backups.manage") && !unfinished && (
           <Switch checked={withoutBackup} onChange={setWithoutBackup} label={t.withoutBackup} />
         )}
       </div>

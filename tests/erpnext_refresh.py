@@ -787,7 +787,7 @@ def refresh_until_killed() -> None:
                 continue
             busy = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
                           "label=com.docker.compose.oneoff=True", "--no-trunc", "--format", "{{.Command}}").stdout  # fmt: skip
-            if "restore" in busy:
+            if " restore " in busy:  # the command itself; the path of its files has the word too
                 time.sleep(1)
                 say("    killed while this ran:", busy.strip())
                 os.killpg(os.getpid(), signal.SIGKILL)

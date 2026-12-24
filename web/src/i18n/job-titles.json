@@ -109,6 +109,7 @@
     "Checking the signature",
     "Closing the network",
     "Comparing the instance with the panel's configuration",
+    "Copying the data of production",
     "Copying the data of {} (production)",
     "Copying {} while Odoo keeps serving",
     "Creating a new database {}",

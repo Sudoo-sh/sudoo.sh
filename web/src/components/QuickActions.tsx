@@ -56,6 +56,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
           name={instance.name}
           runs={applicationOf(instance)}
           production={instance.stage === "production"}
+          unfinished={!!instance.safe_copy?.unfinished}
           onClose={() => setDeleting(false)}
         />
       )}

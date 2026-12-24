@@ -265,6 +265,26 @@ describe("a safe copy of production", () => {
     expect(await menu()).not.toContain(t.refreshCopy);
   });
 
+  it("is deleted without a backup while it is unfinished, and the question says so", async () => {
+    for (const unfinished of [true, false]) {
+      await show(copy(unfinished));
+      await settle();
+      const offered = await menu();
+      const remove = offered.find((text) => text === t.delete)!;
+      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (one) => one.textContent?.trim() === remove,
+      )!;
+      await act(async () => fireEvent.click(item));
+      const dialog = await until("the question", () => document.querySelector('[role="dialog"]'));
+      expect(dialog.textContent!.includes(words.en.remove.unfinished)).toBe(unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.backupFirst)).toBe(!unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.withoutBackup)).toBe(!unfinished);
+      act(() => root.unmount());
+      host.remove();
+      document.body.innerHTML = "";
+    }
+  });
+
   it("says that it stays off while it is unfinished", async () => {
     await show(copy(true));
     await settle();

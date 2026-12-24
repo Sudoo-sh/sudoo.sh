@@ -79,6 +79,7 @@ def build(network: Filter | None = FILTER) -> Job:
         memory_setting="THE_LIMIT",
         cache_gb=1,
         timeout=60,
+        timeout_setting="THE_TIME",
         network=network,
     )
     return job

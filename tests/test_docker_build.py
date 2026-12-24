@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 
-from sudoo.core.jobs import CommandFailed, Job, JobError
+from sudoo.core.jobs import CommandFailed, Job, JobError, TimedOut
 from sudoo.engines import docker_build
 from sudoo.engines.docker_build import Work
 
@@ -52,6 +52,7 @@ def build(stall: float) -> None:
         memory_setting="THE_LIMIT",
         cache_gb=1,
         timeout=60,
+        timeout_setting="THE_TIME",
         stall=stall,
     )
 
@@ -106,6 +107,21 @@ def test_a_build_that_needs_more_memory_says_which_setting(monkeypatch: pytest.M
         build(stall=60)
     shown = f"{raised.value} {raised.value.hint}".lower()
     assert "the_limit" in shown and not any(word in shown for word in ("docker", "buildx", "container"))
+
+
+def test_a_build_that_takes_too_long_says_why_it_may_be_and_which_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    Builder(monkeypatch, slowly())
+
+    def run(job: Job, cmd: list[str], timeout: float | None = None, input: str | None = None) -> None:
+        if "bake" in cmd:
+            raise TimedOut("this step took too long and was stopped")
+
+    monkeypatch.setattr(Job, "run", run)
+    with pytest.raises(JobError, match="stopped after 1 minutes, the most it may take") as raised:
+        build(stall=60)
+    shown = f"{raised.value} {raised.value.hint}".lower()
+    assert "slow internet connection" in shown and "the_time" in shown
+    assert not any(word in shown for word in ("docker", "buildx", "container"))
 
 
 def test_a_failed_download_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> None:

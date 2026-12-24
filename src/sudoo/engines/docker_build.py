@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sudoo.core.jobs import CommandFailed, JobError
+from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.core.shared import SharedLock
 
 from . import build_network
@@ -132,11 +132,13 @@ def build(
     memory_setting: str,
     cache_gb: int,
     timeout: float,
+    timeout_setting: str,
     stall: float = 0,
     network: build_network.Filter | None = None,
 ) -> None:
     """Build what `definition` describes and load it into this server's Docker. `folders`: those the build may read,
-    and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `stall`:
+    and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `timeout`:
+    the seconds it may take, `timeout_setting`: likewise. `stall`:
     seconds without any work after which it is ended. `network`: what it may reach (engines/build_network.py); None:
     whatever this server can. One build at a time: two would need twice the memory.
     """
@@ -171,6 +173,12 @@ def build(
                                 f"the build needed more memory than it may take ({memory})",
                                 hint=f"An administrator can allow more with the setting {memory_setting}, if the server has it "
                                 "to spare.",
+                            ) from error
+                        if not watch.stalled and isinstance(error, TimedOut):
+                            raise JobError(
+                                f"the build was stopped after {round(timeout / 60)} minutes, the most it may take",
+                                hint="It was still working. A slow internet connection can be the reason: a build downloads "
+                                f"a lot. An administrator can allow more time with the setting {timeout_setting}.",
                             ) from error
                         raise _plain(error, watch.stalled, stall, log, way.refused if way else ()) from error
             finally:

@@ -59,6 +59,13 @@ def networks(world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
     return found
 
 
+def last_job() -> jobs.Job:
+    job = [job for job in jobs.JOBS.values() if job.instance == OTHER][-1]
+    while job.finished is None:
+        time.sleep(0.01)
+    return job
+
+
 def test_the_panels_start_closes_a_running_copy_and_touches_nothing_else(world: World, networks: Networks) -> None:
     networks.wrong = {NAME, OTHER}  # NAME is no copy: whatever its networks are, it goes on running
     built_code.close_copies()
@@ -106,9 +113,7 @@ def test_an_administrator_is_told_of_a_copy_that_stays_open(
     monkeypatch.setattr(built_code, "_CLOSE_PASSES", 3)
     monkeypatch.setattr(capacity, "admission_refusal", lambda name: "the server is full")
     built_code.close_copies()
-    job = [job for job in jobs.JOBS.values() if job.instance == OTHER][-1]
-    while job.finished is None:
-        time.sleep(0.01)
+    job = last_job()
     assert (job.action, job.status) == (built_code.CLOSE_COPY, "failed")
     said = "".join(job.log)
     assert "may still reach other services" in said and "the server is full" in said
@@ -126,7 +131,7 @@ def test_a_copy_whose_networks_cannot_be_read_gets_a_failed_job(
 
     monkeypatch.setattr(world.engine, "networks_differ", unreadable)
     built_code.close_copies()
-    job = [job for job in jobs.JOBS.values() if job.instance == OTHER][-1]
+    job = last_job()
     assert (job.action, job.status) == (built_code.CLOSE_COPY, "failed") and world.running(OTHER)
 
 

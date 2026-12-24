@@ -9722,7 +9722,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "Off: New instance offers ERPNext only, and no new Odoo project or demo is made. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first."
+    "description": "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first."
   },
   {
     "key": "build_failed_modules_status",

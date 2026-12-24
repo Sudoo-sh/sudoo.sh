@@ -312,10 +312,80 @@ def test_images_of_stopped_instances_count_as_used(monkeypatch: pytest.MonkeyPat
     removed: list[str] = []
     monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES if framework == "frappe" else [])
     monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
+    monkeypatch.setattr(docker_build, "layers", lambda reference: ((reference, 1),))
     monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
     assert (
         images.clean_up([{"FRAPPE_IMAGE": "i:70"}, {"ODOO_VERSION": "19.0"}], Settings()) == ["i:50", "i:90"] == removed
     )
+
+
+GB = 1000**3
+
+
+@pytest.fixture
+def shelf(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Five images, i:1 the newest, each 10 GB of its own on 5 GB that all share: 55 GB. Which were removed."""
+    removed: list[str] = []
+    monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES)
+    monkeypatch.setattr(docker_build, "layers", lambda reference: (("base", 5 * GB), (reference, 10 * GB)))
+    monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
+    monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
+    return removed
+
+
+def made_room(used: str, most: int, **more: Any) -> list[str]:
+    settings = Settings(frappe_images_max_gb=most, frappe_images_keep_unused=5)
+    return images.clean_up([{"FRAPPE_IMAGE": one} for one in used.split()], settings, **more)
+
+
+def test_the_oldest_unused_images_go_until_the_rest_fits(shelf: list[str]) -> None:
+    assert made_room("", 55) == []
+    assert made_room("", 40) == ["i:90", "i:70"] == shelf  # 35 GB are left
+
+
+def test_an_image_somebody_needs_stays_whatever_the_limit(shelf: list[str]) -> None:
+    # the .env of an instance and the code of a kept backup are given in the same way (instances/built_code.py)
+    assert made_room("i:90 i:50", 20) == ["i:70", "i:30", "i:1"] == shelf
+
+
+def test_no_limit_removes_nothing(shelf: list[str]) -> None:
+    assert made_room("", 0) == shelf == []
+
+
+def test_nothing_is_removed_from_the_moment_another_job_is_at_work(shelf: list[str]) -> None:
+    assert made_room("", 1, busy=lambda: bool(shelf)) == ["i:90"] == shelf
+
+
+def test_nothing_is_removed_to_make_room_when_a_size_is_not_known(
+    shelf: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(docker_build, "layers", lambda reference: None if reference == "i:1" else ((reference, 1),))
+    assert made_room("", 1) == shelf == []
+
+
+def test_an_image_in_use_by_a_container_still_counts(shelf: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(docker_build, "remove", lambda reference: reference != "i:90" and not shelf.append(reference))
+    assert made_room("", 40) == ["i:70", "i:50"]
+
+
+def test_the_layers_of_an_image_are_read_lowest_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [{"CreatedAt": "2026-12-23", "CreatedBy": by, "Size": size} for by, size in (("COPY", "7"), ("FROM", "5"))]
+
+    def answers(text: str, code: int = 0) -> None:
+        monkeypatch.setattr(docker_build, "docker", lambda *a, **k: subprocess.CompletedProcess(a, code, text, ""))
+
+    answers("\n".join(map(json.dumps, rows)))
+    assert docker_build.layers("i:1") == (("2026-12-23 FROM", 5), ("2026-12-23 COPY", 7))
+    for text, code in (("", 1), ("", 0), ("not json", 0), (json.dumps({**rows[0], "Size": "7MB"}), 0)):
+        answers(text, code)
+        assert docker_build.layers("i:1") is None
+
+
+def test_only_what_images_start_with_is_shared() -> None:
+    base = ("base", 5)
+    assert docker_build.disk_space([(base, ("a", 1)), (base, ("b", 2))]) == 8
+    assert docker_build.disk_space([(base, ("a", 1), ("c", 3)), (base, ("b", 2), ("c", 3))]) == 14
+    assert docker_build.disk_space([]) == 0
 
 
 def test_an_image_docker_refuses_to_remove_is_not_forced(monkeypatch: pytest.MonkeyPatch) -> None:

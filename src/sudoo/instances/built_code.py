@@ -655,13 +655,28 @@ def clean_up(job: Job, framework: Framework) -> None:
     try:
         envs = [store.read_env(name) for name in store.names()]
         removed = framework.clean_up_images(
-            [*envs, *(code for name in store.names() for code in _codes(name).values())]
+            [*envs, *(code for name in store.names() for code in _codes(name).values())],
+            lambda: _others_at_work(job, framework),
         )
     except Exception as error:  # noqa: BLE001 - tried again after the next update
         job.write(f"Images that are not needed any more could not be removed: {error}\n")
         return
     if removed:
         job.write(f"Removed images that are not needed any more: {', '.join(removed)}\n")
+
+
+def _others_at_work(job: Job, framework: Framework) -> bool:
+    """Whether another job of an instance of `framework` waits or runs: it may have built an image, or need the one from
+    before when it fails, and only that job knows. The images are looked at again after the next update."""
+
+    def its(other: Job) -> bool:
+        if other.kind == "create":
+            return (other.details.get("framework") or frameworks.DEFAULT) == framework.manifest.id
+        return (
+            store.exists(other.instance) and frameworks.id_of(store.read_env(other.instance)) == framework.manifest.id
+        )
+
+    return any(other.id != job.id and its(other) for other in jobs.live() if not jobs.is_panel_job(other.instance))
 
 
 # ------------------------------------------------------------------ backups

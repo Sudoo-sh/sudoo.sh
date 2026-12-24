@@ -19,7 +19,7 @@ from tests.test_framework_lifecycle import world as world
 
 from sudoo import engines, frameworks
 from sudoo.config import live, settings
-from sudoo.core import vault
+from sudoo.core import jobs, vault
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
@@ -48,6 +48,7 @@ class BuiltSample(SampleFramework):
     ready = True
     fails: str = ""
     removed: list[str]
+    busy = False
     asked: Mapping[str, str]
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
@@ -93,7 +94,8 @@ class BuiltSample(SampleFramework):
     def answers(self, env: Mapping[str, str]) -> bool:
         return self.ready or env[KEY] == "built:1"
 
-    def clean_up_images(self, envs: Any) -> list[str]:
+    def clean_up_images(self, envs: Any, busy: Any) -> list[str]:
+        self.busy = busy()
         used = {env.get(KEY) for env in envs}
         self.removed = [image for image in ("built:0", "built:1", "built:2") if image not in used]
         return self.removed
@@ -564,6 +566,25 @@ def test_old_secrets_go_when_their_backup_is_gone(world: World, built: BuiltSamp
 def test_the_images_are_cleaned_up_after_a_deletion(world: World, built: BuiltSample) -> None:
     operations.delete(world.job(), NAME, no_backup=True)
     assert built.removed == ["built:0", "built:1", "built:2"]
+
+
+def test_no_image_is_removed_while_another_job_may_need_it(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An image is built before any .env names it, and the one from before is needed when an update is put back."""
+    own, others = world.job(), Job(OTHER, "Create", "create", "admin1")
+    monkeypatch.setattr(jobs, "live", lambda: [own, others])
+    built_code.clean_up(own, built)
+    assert not built.busy  # an Odoo instance is created
+    others.details["framework"] = "sample"
+    built_code.clean_up(own, built)
+    assert built.busy
+    monkeypatch.setattr(jobs, "live", lambda: [own, world.job()])  # another job of an instance that exists
+    built_code.clean_up(own, built)
+    assert built.busy
+    monkeypatch.setattr(jobs, "live", lambda: [own])
+    built_code.clean_up(own, built)
+    assert not built.busy
 
 
 def plan(**more: Any) -> dict[str, Any]:

@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+- **ERPNext: a limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, 30 GB by
+  default, 0 for none). Above it the oldest images that nothing needs are removed after an update or a deletion. An image
+  that an instance runs, that a kept backup needs, or that another job may be about to use is never removed.
 
 ### Changed
 

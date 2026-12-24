@@ -313,7 +313,7 @@ def test_the_code_of_a_kept_state_is_not_cleaned_up(world: World, copies: Copied
     make(world)
     store.update_env(OTHER, **{KEY: "built:9"})
     asked: list[set[str]] = []
-    copies.clean_up_images = lambda envs: asked.append({env.get(KEY, "") for env in envs}) or []  # type: ignore[method-assign]
+    copies.clean_up_images = lambda envs, busy: asked.append({env.get(KEY, "") for env in envs}) or []  # type: ignore[method-assign]
     refreshed(world, copies)
     assert asked == [{"built:1", "built:9"}]
 

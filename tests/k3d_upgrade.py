@@ -12,6 +12,11 @@ With Docker, three instances are written by the release (development, staging, a
 the last one runs. The changed code reads the release's own state and .env and applies each twice: the Compose file, the
 configuration, .env and the panel's record must stay as they are to the byte, and the containers must be the same ones.
 
+The time a command in an instance on Kubernetes takes is measured with both and printed: each is a process of its own.
+
+`apply` also builds the two images the panel makes for itself, of the code checks and of the profiler, with the docker
+command line and the plugins the panel's image has (Dockerfile), and runs them.
+
 `apply` deletes the instances at the end. A release that changes an instance's objects on purpose restarts its pods and
 fails here: say so in the pull request.
 """
@@ -19,6 +24,7 @@ fails here: say so in the pull request.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -142,7 +148,79 @@ def apply_docker(before: dict[str, Any]) -> None:
             engines.of(name).remove(docker_job(name), name, checked=False)
 
 
+# ---------------------------------------------------------------- the images the panel builds for itself
+
+
+def panel_command_line() -> list[str]:
+    """The docker of the panel's image, for the Docker of this machine: nothing this machine has beside it is used."""
+    dockerfile = (Path(__file__).parent.parent / "Dockerfile").read_text()
+    [image] = set(re.findall(r"^COPY --from=(docker:\S+) ", dockerfile, re.M))
+    socket = "/var/run/docker.sock"
+    return ["docker", "run", "--rm", "--interactive", "--volume", f"{socket}:{socket}", image, "docker"]
+
+
+def build_images() -> None:
+    from sudoo.checks import runner
+    from sudoo.instances import profiler
+
+    prefix, answers = panel_command_line(), []
+    print(subprocess.run([*prefix, "version"], capture_output=True, text=True).stdout, flush=True)
+
+    def ours(cmd: list[str], timeout: float, stdin: bytes | None) -> subprocess.CompletedProcess[bytes]:
+        done = subprocess.run([*prefix, *cmd], input=stdin, capture_output=True, timeout=timeout)
+        answers.append((cmd[0], done.returncode, done.stdout.decode().strip(), done.stderr.decode().strip()))
+        return done
+
+    def for_checks(args: list[str], timeout: float, stdin: bytes | None = None, stop: Any = None) -> tuple[int, bytes]:
+        done = ours(args[1:], timeout, stdin)
+        return done.returncode, done.stdout + done.stderr
+
+    def for_profiler(
+        args: list[str], timeout: float = 60, stdin: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        done = ours(args, timeout, stdin.encode() if stdin is not None else None)
+        return subprocess.CompletedProcess(args, done.returncode, done.stdout.decode(), done.stderr.decode())
+
+    runner._run, profiler.docker = for_checks, for_profiler
+    broken = "FROM python:3.12-slim\nRUN echo what went wrong >&2; exit 3\n"
+    for what, ensure, runs in (
+        ("code checks", lambda: runner.ensure_image(), ["sh", "-c", "ruff --version && eslint --version"]),
+        ("profiler", lambda: (profiler.ensure_image(), None), ["py-spy", "--version"]),
+    ):
+        started = time.monotonic()
+        reference, problem = ensure()
+        if problem:
+            sys.exit(f"The image of the {what} could not be built: {problem}\n{answers[-1]}")
+        [(_, code, out, _)] = [one for one in answers if one[0] == "build"]
+        if code != 0 or not re.fullmatch(r"sha256:[0-9a-f]{64}", out):
+            sys.exit(f"Building the image of the {what} answered {code}, {out!r}.")
+        # the tag is there for the next look and for whatever runs the image
+        answers.clear()
+        assert ensure() == (reference, None) and [one[0] for one in answers] == ["image"], answers
+        done = subprocess.run(
+            ["docker", "run", "--rm", "--network", "none", reference, *runs], capture_output=True, text=True
+        )
+        if done.returncode != 0:
+            sys.exit(f"The image of the {what} does not run: {done.stderr}")
+        print(f"Built {reference} in {time.monotonic() - started:.0f} s; it says {done.stdout.split()}.", flush=True)
+        answers.clear()
+    code, said = for_checks(["docker", "build", "--quiet", "--tag", "sudoo-broken", "-"], 300, broken.encode())
+    if code == 0 or "exit code: 3" not in runner._last_line(said):
+        sys.exit(f"A build that fails answered {code}; its last line does not say why: {runner._last_line(said)!r}")
+    print(f"A build that fails says: {runner._last_line(said)}", flush=True)
+
+
 # ---------------------------------------------------------------- Kubernetes
+
+
+def command_seconds() -> float:
+    """What a command that does nothing takes in the instance's database pod: the median of seven."""
+    taken = []
+    for _ in range(7):
+        started = time.monotonic()
+        subprocess.run(engines.of(NAME).exec_cmd(NAME, "db", "true"), check=True, timeout=60)
+        taken.append(time.monotonic() - started)
+    return sorted(taken)[3]
 
 
 def make(state: Path) -> None:
@@ -171,14 +249,18 @@ def make(state: Path) -> None:
     found = what_runs()
     assert len(found["pods"]) == 2, found
     settings.backups_dir.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({**found, "docker": make_docker()}, indent=2))
+    seconds = command_seconds()
+    state.write_text(json.dumps({**found, "command_seconds": seconds, "docker": make_docker()}, indent=2))
 
 
 def apply(state: Path) -> None:
     kube, job = engines.named("kubernetes"), Job()
     before = json.loads(state.read_text())
+    seconds = before.pop("command_seconds")
     apply_docker(before.pop("docker"))
+    build_images()
     try:
+        print(f"A command in an instance: {seconds:.2f} s with the release, {command_seconds():.2f} s now.", flush=True)
         assert what_runs() == before, "the pods changed before anything was applied"
         for _ in range(2):
             kube.apply(job, NAME)  # type: ignore[arg-type]

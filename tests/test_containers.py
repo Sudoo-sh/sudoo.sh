@@ -270,3 +270,21 @@ def test_the_start_is_read_anew_after_a_restart() -> None:
     assert containers.started_at({"State": {"StartedAt": stamp(0)}}) == pytest.approx(NOW, abs=1)
     assert containers.started_at({"State": {"StartedAt": NEVER}}) is None
     assert containers.moment("2027-01-15T08:00:00Z") == NOW
+
+
+def test_an_instance_deleted_while_the_list_is_made_is_left_out(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo import frameworks
+
+    before = containers._expected()
+    assert before
+    services_of = frameworks.services_of
+
+    def gone(name: str) -> tuple[str, ...]:
+        raise FileNotFoundError(name)  # its .env was there a moment ago
+
+    monkeypatch.setattr(frameworks, "services_of", gone)
+    assert containers._expected() == set()
+    monkeypatch.setattr(frameworks, "services_of", services_of)
+    assert containers._expected() == before

@@ -163,7 +163,7 @@
   "sudoo/web/v1/resources.py": 20,
   "sudoo/web/v1/restore_copy.py": 3,
   "sudoo/web/v1/session.py": 4,
-  "sudoo/web/v1/settings.py": 6,
+  "sudoo/web/v1/settings.py": 10,
   "sudoo/web/v1/shell.py": 1,
   "sudoo/web/validation.py": 2,
   "sudoo/webshell/policy.py": 35,

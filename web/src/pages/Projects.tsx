@@ -808,6 +808,7 @@ export function ProjectPage() {
       ? pageTab
       : "";
   const can = useCan();
+  const { offered } = useOdoo();
   const { data, isPending, error, refetch } = useProject(id);
   const t = useT(words).page;
   const b = useT(buildWords).builds;
@@ -891,8 +892,18 @@ export function ProjectPage() {
                 <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
-          ) : project.kind === "plain" && project.odoo && mayManage ? (
-            <ProjectConnect project={project} />
+          ) : project.kind === "plain" && project.odoo ? (
+            <>
+              {/* with Odoo switched off, New instance offers it only for a project that exists */}
+              {!offered && can("instances.create") && (
+                <Button asChild>
+                  <Link to={`/new?project=${encodeURIComponent(project.id)}`} viewTransition>
+                    <Plus /> {t.newInstance}
+                  </Link>
+                </Button>
+              )}
+              {mayManage && <ProjectConnect project={project} />}
+            </>
           ) : undefined
         }
       >

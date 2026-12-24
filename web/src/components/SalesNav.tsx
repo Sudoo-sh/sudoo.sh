@@ -3,6 +3,7 @@
 // company. Who is in which layer comes from GET /sales; the server checks everything again.
 
 import { CalendarClock, ClipboardCheck, Lightbulb, Repeat } from "lucide-react";
+import { Link } from "react-router";
 import { useSales } from "@/api/sales";
 import { useT } from "@/i18n";
 import words from "@/i18n/sales";
@@ -57,10 +58,32 @@ export function SalesGate() {
   const t = useT(words).gate;
   const { data } = useSales();
   const state = data?.gate.state;
-  if (!state || state === "on") return null;
   return (
-    <Callout tone={state === "grace" ? "warning" : "info"}>
-      {state === "grace" ? t.grace(dateTime(data.gate.until)) : t[state]}
+    <>
+      <SalesOnHold />
+      {state && state !== "on" && (
+        <Callout tone={state === "grace" ? "warning" : "info"}>
+          {state === "grace" ? t.grace(dateTime(data.gate.until)) : t[state]}
+        </Callout>
+      )}
+    </>
+  );
+}
+
+/** Odoo is switched off for new instances, so nothing new can be sold; what was sold goes on. */
+export function SalesOnHold() {
+  const t = useT(words).hold;
+  const can = useCan();
+  const { data } = useSales();
+  if (!data?.on_hold) return null;
+  return (
+    <Callout tone="warning">
+      {t.text} {!data.on_hold.store_told && `${t.waiting} `}
+      {can("settings.manage") && (
+        <Link to="/settings?tab=instances&focus=odoo_enabled" viewTransition>
+          {t.settings}
+        </Link>
+      )}
     </Callout>
   );
 }

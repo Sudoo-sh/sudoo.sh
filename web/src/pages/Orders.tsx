@@ -21,7 +21,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, errorText } from "@/api/client";
 import { useCall, useProjects } from "@/api/queries";
-import { salesKeys, useOrder, useOrders, type Order, type Term, type TimelineStep } from "@/api/sales";
+import { salesKeys, useOrder, useOrders, useSales, type Order, type Term, type TimelineStep } from "@/api/sales";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
@@ -61,6 +61,7 @@ export function OrdersPage() {
   const can = useCan();
   const navigate = useNavigate();
   const { data, isPending, isError, error, refetch } = useOrders();
+  const { data: sales } = useSales();
   const [creating, setCreating] = useState(false);
   const open = useSellingOpen();
   const manage = can("orders.manage");
@@ -81,7 +82,7 @@ export function OrdersPage() {
             <Button
               variant="primary"
               icon={<Plus />}
-              disabled={!open}
+              disabled={!open || !!sales?.on_hold}
               onClick={() => setCreating(true)}
               data-tour="orders-new"
             >

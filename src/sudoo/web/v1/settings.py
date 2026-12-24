@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from sudoo import accounts, config, frameworks, licence
 from sudoo.config import Settings, live, settings
 from sudoo.core import events
+from sudoo.products import status as product_status
 
 from .. import credential_gate
 from .. import validation as check
@@ -263,6 +264,7 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
     if sensitive:
         _guard_sensitive(sensitive, confirmation or {})
     before = {key: getattr(settings, key) for key in sensitive}
+    offered, chosen = frameworks.not_offered() is None, live.overrides().get("odoo_enabled")
     if "exposure" in values:
         check_exposure(values["exposure"])
     if values.get("tunnel_token"):
@@ -298,6 +300,14 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
             for k, v in values.items()
         ),
     )
+    if offered != (frameworks.not_offered() is None):
+        waiting = product_status.settle_sales()
+        if offered and waiting:  # the store would go on selling what cannot be made: as it was
+            live.change({"odoo_enabled": True if chosen is None else chosen})
+            product_status.settle_sales()
+            log("settings changed back", ok=False, detail=f"ODOO_ENABLED: the store was not told ({len(waiting)})")
+            abort(503, "ODOO_ENABLED stays on: the store could not be told to stop selling "
+                  f"{', '.join(waiting)}. Try again later, or pause their sales first.")  # fmt: skip
 
 
 def _renew_connector() -> None:

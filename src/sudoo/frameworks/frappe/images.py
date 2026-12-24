@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings, memory_bytes
-from sudoo.core.jobs import JobError
+from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.repos import guarded_git
@@ -97,6 +97,10 @@ def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: 
     job.run([*git, "checkout", "--quiet", "-B", branch, "FETCH_HEAD"], timeout=600)
 
 
+class NotDownloaded(JobError):
+    """The code of an app could not be fetched, or not be stored."""
+
+
 def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settings) -> None:
     """Download one more commit into the repository in `folder`; nothing there changes."""
     seconds = settings.frappe_download_timeout_seconds
@@ -119,13 +123,13 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
         if fetched():
             break
         if _FULL.search("".join(job.log[start:])):  # trying again does not help, and it is not the connection
-            raise JobError(
+            raise NotDownloaded(
                 f"the code of {folder.name} could not be stored",
                 hint="There is no room for it on the server's disk. Delete instances or backups that are no longer "
                 "needed, then try again.",
             )
         if not left:
-            raise JobError(
+            raise NotDownloaded(
                 f"the code of {folder.name} could not be downloaded",
                 hint="The log says why. Check the server's internet connection and its access to the repository.",
             )
@@ -246,20 +250,22 @@ def ensure(
     inspect: Callable[[Path], None] | None = None,
 ) -> str:
     """The reference of the image with these apps, built first when this server does not have it. `inspect`: given the
-    folder with the code of every app before a build; what it raises stops the build."""
+    folder with the code of every app before a build; what it raises stops the build. An image that is there already does
+    not need the code: when that cannot be downloaded, `inspect` is not finished and the image is used all the same."""
     apps = app_list(apps)
     check_refs(apps, settings)
     reference = image_ref(recipe, apps)
     if docker_build.present(reference):
         job.write(f"The image with these apps is on this server already: {reference}\n")
+        if inspect is not None:
+            _look(job, apps, settings, inspect)
         return reference
     reach = network(settings)  # before anything is downloaded
     with tempfile.TemporaryDirectory(prefix="sudoo-frappe-") as temporary:
         work = Path(temporary)
         sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
         sources.mkdir()
-        for app in apps:
-            fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
+        _fetch_all(job, apps, sources, settings)
         check_sources(apps, sources)
         if inspect is not None:
             inspect(sources)
@@ -282,6 +288,21 @@ def ensure(
         )
     _check_image(reference, [app.name for app in apps])
     return reference
+
+
+def _fetch_all(job: Job, apps: Iterable[App], sources: Path, settings: Settings) -> None:
+    for app in apps:
+        fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
+
+
+def _look(job: Job, apps: Iterable[App], settings: Settings, inspect: Callable[[Path], None]) -> None:
+    """Let `inspect` see the code of an image that needs no build."""
+    with tempfile.TemporaryDirectory(prefix="sudoo-frappe-") as temporary:
+        try:
+            _fetch_all(job, apps, Path(temporary), settings)
+            inspect(Path(temporary))
+        except (NotDownloaded, CommandFailed, TimedOut) as error:
+            job.write(f"What changed could not be looked at ({error}), so its data is migrated to be safe.\n")
 
 
 def _check_image(reference: str, wanted: list[str]) -> None:

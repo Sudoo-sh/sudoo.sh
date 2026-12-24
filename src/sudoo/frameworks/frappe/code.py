@@ -284,7 +284,7 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
     changed = [(a, b) for a, b in zip(old, new, strict=True) if a.commit != b.commit]
     if not changed:
         return None
-    # an image that is there already was built without looking at the changes; then nobody knows, so: migrate
+    # stays so when the image is there already and the code cannot be downloaded: then nobody knows, so: migrate
     found = [Needs(Answer.UNSURE, assets=True, packages=True, restart=True)]
 
     def inspect(sources: Path) -> None:

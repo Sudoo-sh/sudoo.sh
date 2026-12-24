@@ -4,13 +4,13 @@
 
 import {
   RESOURCE_KNOBS,
-  type Instance,
   type InstanceResources,
   type ResourceKnob,
   type ResourceLimits,
   type ResourcePlan,
   type Stage,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { memoryBytes, memoryText } from "@/lib/memory";
 import { instances, setting } from "./state";
 import { Problem } from "./util";

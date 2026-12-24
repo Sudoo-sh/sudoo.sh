@@ -2,7 +2,8 @@
 
 An instance lives in INSTANCES_DIR/<name>/:
     .env                  its settings (version, edition, ports, database, automation switches); mode 600,
-                          the Odoo master password in it is encrypted (vault.py)
+                          the Odoo master password in it is encrypted (vault.py). A FRAMEWORK key names what the
+                          instance runs (frameworks/); without one it is Odoo
     docker-compose.yml    its two containers: odoo and db (PostgreSQL); kubernetes.json instead for an instance of
                           the Kubernetes engine (ENGINE=kubernetes in .env, engines/kubernetes/)
     config/odoo.conf      Odoo configuration
@@ -121,18 +122,22 @@ def unsafe_env_value(value: object) -> bool:
     return bool(_CONTROL_RE.search(str(value)))
 
 
+ADMIN_LOGIN = "ODOO_ADMIN_LOGIN"  # who has the admin password; the same key whatever the instance runs
 ADMIN_SEALED = "ODOO_ADMIN_PASSWORD_SEALED"
 ADMIN_PENDING = "ODOO_ADMIN_PASSWORD_PENDING"
 # set (a time) just before the database step of a change begins and cleared only by the whole promote write: while it
 # is there the database may hold the new password or the old one, and nobody can tell which from here
 ADMIN_ATTEMPT = "ODOO_ADMIN_PASSWORD_ATTEMPT"
+# when (Unix time) the panel last changed the password, of an instance whose framework says how it is set: a backup from
+# before holds an older one (instances/built_code.py)
+ADMIN_CHANGED = "ADMIN_PASSWORD_CHANGED_AT"
 # encrypted values of an unfinished rotation that could not be read back: kept byte for byte, never shown, so an
 # operator can still try them; a bounded number of slots (instances/admin_credential.py)
 ADMIN_RECOVERY = ("ODOO_ADMIN_PASSWORD_RECOVERY_1", "ODOO_ADMIN_PASSWORD_RECOVERY_2")
 
 
 def admin_password_label(name: str) -> str:
-    """Vault label of the instance's own Odoo admin password (stored encrypted in .env)."""
+    """Vault label of the instance's own admin password (stored encrypted in .env)."""
     return f"odoo-admin-password:{name}"
 
 
@@ -155,7 +160,7 @@ def admin_password_state(env: Mapping[str, str]) -> str:
 
 
 def admin_password(name: str, env: Mapping[str, str] | None = None) -> str:
-    """The password the instance's Odoo administrator is meant to have: its own sealed one, else the plain value of
+    """The password the instance's administrator is meant to have: its own sealed one, else the plain value of
     an earlier version, else the panel-wide setting. Raises VaultError when the sealed value cannot be read."""
     from sudoo.core import vault
 
@@ -229,6 +234,18 @@ def update_env(name: str, **values: object) -> None:
     modify_env(name, lambda env: env.update({key: str(value) for key, value in values.items()}))
 
 
+def project(name: str) -> str:
+    """The Compose project of the instance, whatever it runs: its containers, networks and volumes are named after
+    it, so it can never change."""
+    return f"odoo-{name}"
+
+
+def candidate_project(name: str) -> str:
+    """The Compose project of the instance's candidate, the new code of a seamless update beside the running one. An
+    underscore never appears in an instance name (NAME_RE), so no instance's own project can be called the same."""
+    return f"{project(name)}_next"
+
+
 _STARTING = ("up", "run", "create", "start", "restart")  # Compose commands that create or start containers
 
 
@@ -246,13 +263,13 @@ def compose(name: str, *args: str) -> list[str]:
     if integrity.hardened(name):
         if args and args[0] in _STARTING:
             integrity.rewrite_if_changed(name)
-        command += ["-p", f"odoo-{name}", "--env-file", "/dev/null"]
+        command += ["-p", project(name), "--env-file", "/dev/null"]
     return [*command, *args]
 
 
 def container(name: str, service: str) -> str:
-    """Docker container name of a service ("odoo" or "db") of the instance."""
-    return f"odoo-{name}-{service}-1"
+    """Docker container name of a service of the instance."""
+    return f"{project(name)}-{service}-1"
 
 
 # --------------------------------------------------------------------------- ports
@@ -289,11 +306,13 @@ def _next_free(start: int, used: set[int]) -> int:
     return port
 
 
-def reserve_ports(extra: dict[str, int], only: dict[str, int] | None = None) -> dict[str, int]:
-    """Reserve ports for a new instance: GATEWAY_PORT, ODOO_PORT and the `extra` ones the exposure plugin needs,
-    given as {.env key: first port}; or `only` those given (a port an existing instance needs later, such as
-    ODOO_GEVENT_PORT). Returns {.env key: port}."""
-    wanted = only or {"GATEWAY_PORT": settings.gateway_port_start, "ODOO_PORT": settings.odoo_port_start, **extra}
+def reserve_ports(
+    extra: dict[str, int], only: dict[str, int] | None = None, *, port: str = "ODOO_PORT"
+) -> dict[str, int]:
+    """Reserve ports for a new instance: GATEWAY_PORT, the framework's own (`port`, Framework.port_key) and the `extra`
+    ones the exposure plugin needs, given as {.env key: first port}; or `only` those given (a port an existing
+    instance needs later, such as ODOO_GEVENT_PORT). Returns {.env key: port}."""
+    wanted = only or {"GATEWAY_PORT": settings.gateway_port_start, port: settings.odoo_port_start, **extra}
     with _PORT_LOCK:
         used = _used_ports()
         ports: dict[str, int] = {}
@@ -301,8 +320,8 @@ def reserve_ports(extra: dict[str, int], only: dict[str, int] | None = None) -> 
             ports[key] = _next_free(start, used)
             used.add(ports[key])
         until = time.time() + RESERVATION_SECONDS
-        for port in ports.values():
-            _RESERVED.put(str(port), {"expires": until})
+        for number in ports.values():
+            _RESERVED.put(str(number), {"expires": until})
         return ports
 
 

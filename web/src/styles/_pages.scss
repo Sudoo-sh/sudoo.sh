@@ -1400,6 +1400,27 @@
 
 // ---------------------------------------------------------------- new instance
 // the form, and its options beside it (staying in view while the form scrolls); one column on a phone
+/* New instance, the apps of a framework: a switch with the app's name, and its release at the end of the row */
+.new-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 200px);
+  gap: var(--s3);
+  align-items: center;
+}
+.new-app-problem {
+  color: var(--negative);
+}
+.new-app-extra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hairline);
+}
+.new-app-extra > .full {
+  grid-column: 1 / -1;
+}
+
 .new-instance-grid {
   display: grid;
   gap: var(--s4);

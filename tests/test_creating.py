@@ -19,6 +19,7 @@ from sudoo.config import live
 from sudoo.core import jobs
 from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import Image
 from sudoo.instances import integrity, store
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -214,9 +215,9 @@ def test_failed_download_removes_everything_and_keeps_its_error(monkeypatch: pyt
     tripping over the missing ports, and the job reports the download's error, not the cleanup's."""
     from sudoo.instances import operations
 
-    def no_image(job: jobs.Job, version: str) -> None:
-        job.step(f"Downloading Odoo {version} image")
-        raise JobError(f"command failed: docker pull odoo:{version}")
+    def no_image(job: jobs.Job, images: tuple[Image, ...]) -> None:
+        job.step(f"Downloading {images[0]} image")
+        raise JobError(f"command failed: docker pull {images[0].reference}")
 
     monkeypatch.setattr(operations, "_download_images", no_image)
     deleted: list[str] = []
@@ -246,7 +247,7 @@ def test_a_new_instance_gets_its_stage_workers_in_odoo_conf(monkeypatch: pytest.
         seen["workers"] = odoo.read_config(name).get("options", "workers", fallback=None)
         raise Stop
 
-    monkeypatch.setattr(operations, "_download_images", lambda job, version: None)
+    monkeypatch.setattr(operations, "_download_images", lambda job, images: None)
     monkeypatch.setattr(operations, "refresh_addons_path", lambda job, name: None)
     monkeypatch.setattr(operations.integrity, "apply", at_apply)
     monkeypatch.setattr(operations.events, "publish", lambda topic, key, data=None: None)

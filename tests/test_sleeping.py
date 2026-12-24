@@ -48,8 +48,8 @@ class Server:
         self.running -= set(services or ("odoo", "db"))
         self.done.append(" ".join(("stop", *services)))
 
-    def candidate_running(self, name: str) -> bool:
-        return self.candidate
+    def candidate_running(self, name: str, service: str) -> bool:
+        return self.candidate and service == "odoo"
 
     def exec_cmd(self, name: str, service: str, *args: str, **_: Any) -> list[str]:
         return ["true"]

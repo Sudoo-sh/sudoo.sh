@@ -226,3 +226,50 @@ describe("the error timeline", () => {
     expect(performance.now() - started).toBeLessThan(3000);
   });
 });
+
+describe("the log of an instance that runs something else", () => {
+  const ids = [1, 2, 3, 4, 5].map((n) => `2026-12-23T10:00:0${n}.500000000Z`);
+  const lines = [
+    "Booting...",
+    "2026-12-23 10:00:02,1 ERROR shop.api No",
+    "Site: one",
+    "10:00:04 job: failed",
+    "Traceback (most recent call last):",
+  ];
+  const heads = [
+    null,
+    { level: "ERROR", logger: "shop.api", message: "No" },
+    null,
+    { level: "", logger: "", message: "job: failed" },
+    null,
+  ];
+
+  it("takes the server's word on where an entry starts, and the engine's time", () => {
+    const found = appendLines([], lines, ids, heads);
+    expect(found.map((e) => [e.level, e.logger, e.message, e.more.length])).toEqual([
+      [null, null, "Booting...", 0],
+      ["ERROR", "shop.api", "No", 1],
+      ["ERROR", null, "job: failed", 1],
+    ]);
+    expect(found[1]!.time).toBe("2026-12-23 10:00:02,500");
+    expect(found[1]!.at).toBe(Date.parse("2026-12-23T10:00:02.500Z"));
+    expect(found[2]!.traceback).toBe(true);
+  });
+
+  it("joins the first line of a new batch to the entry before it", () => {
+    const first = appendLines([], lines.slice(0, 2), ids, heads);
+    expect(appendLines(first, [lines[2]!], [ids[2]!], [null])[1]!.more).toEqual(["Site: one"]);
+  });
+
+  it("reads a page as the live log", () => {
+    const [entry, plain] = fromServer(
+      [
+        { id: ids[1]!, text: `${lines[1]}\nSite: one`, level: "ERROR", logger: "shop.api", message: "No" },
+        { id: ids[0]!, text: "Booting...", level: null, logger: null },
+      ],
+      true,
+    );
+    expect([entry!.level, entry!.message, entry!.more, entry!.head]).toEqual(["ERROR", "No", ["Site: one"], lines[1]]);
+    expect([plain!.time, plain!.message]).toEqual([null, "Booting..."]);
+  });
+});

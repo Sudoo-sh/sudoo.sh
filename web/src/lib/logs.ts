@@ -96,8 +96,30 @@ export function parseRequest(message: string): Request | null {
   };
 }
 
-function entryOf(line: string, id: string | undefined): LogEntry {
-  const head = parseHead(line);
+/** The parts of a line that starts an entry, as the server gives them for an instance of another framework, whose
+ *  programs each have a format of their own. */
+export interface LineHead {
+  level: string;
+  logger: string;
+  message: string;
+}
+
+/** The engine's time stamp of a line ("2026-12-23T10:00:02.500000000Z"), written as Odoo writes its own. */
+const stampTime = (id: string | undefined) => (id ? id.slice(0, 23).replace("T", " ").replace(".", ",") : null);
+
+const givenHead = (head: LineHead, id: string | undefined) => ({
+  time: stampTime(id),
+  pid: null,
+  level: LEVEL_OF[head.level] ?? null,
+  db: null,
+  logger: head.logger || null,
+  message: head.message,
+});
+
+/** `given`: the server's word on the line: its parts, null when it goes on with the one before it; left out for a
+ *  line of Odoo, which says so itself. */
+function entryOf(line: string, id: string | undefined, given?: LineHead | null): LogEntry {
+  const head = given === undefined ? parseHead(line) : given && givenHead(given, id);
   if (!head)
     return {
       id: id || `~${++made}`,
@@ -116,7 +138,7 @@ function entryOf(line: string, id: string | undefined): LogEntry {
   return {
     id: id || `~${++made}`,
     time: head.time,
-    at: odooTime(head.time),
+    at: head.time ? odooTime(head.time) : null,
     pid: head.pid,
     level: head.level,
     db: head.db,
@@ -132,23 +154,32 @@ function entryOf(line: string, id: string | undefined): LogEntry {
 /** `lines` (with the server's `ids`, one per line, when it gives them) added to `entries` as entries: a line in
  *  Odoo's format starts one; any other line joins the entry before it, also across calls (the first lines of a new
  *  batch may finish the last entry). Returns a new list; the entries before the last are the same objects. */
-export function appendLines(entries: LogEntry[], lines: string[], ids?: string[]): LogEntry[] {
+export function appendLines(
+  entries: LogEntry[],
+  lines: string[],
+  ids?: string[],
+  heads?: (LineHead | null | undefined)[],
+): LogEntry[] {
   const out = entries.slice();
   let last: LogEntry | undefined = out[out.length - 1];
   let lastCopied = false;
   lines.forEach((raw, i) => {
     const line = raw.replace(/\r$/, "");
-    if (last && last.level && !HEAD.test(line)) {
+    const given = heads?.[i];
+    if (last && (last.level || last.time) && (given === undefined ? !HEAD.test(line) : given === null)) {
       if (!lastCopied) {
         last = { ...last, more: last.more.slice() };
         out[out.length - 1] = last;
         lastCopied = true;
       }
       last.more.push(line);
-      if (line.startsWith("Traceback (most recent call last)")) last.traceback = true;
+      if (line.startsWith("Traceback (most recent call last)")) {
+        last.traceback = true;
+        last.level ??= "ERROR"; // as on the server
+      }
       return;
     }
-    last = entryOf(line, ids?.[i]);
+    last = entryOf(line, ids?.[i], given);
     lastCopied = true;
     out.push(last);
   });
@@ -166,11 +197,16 @@ export const parseLog = (text: string): LogEntry[] =>
   );
 
 /** The server's entries (GET .../logs/entries) as the view reads them. */
-export function fromServer(items: { id: string; text: string }[]): LogEntry[] {
+export function fromServer(
+  items: { id: string; text: string; level?: string | null; logger?: string | null; message?: string }[],
+  heads = false,
+): LogEntry[] {
   const out: LogEntry[] = [];
   for (const item of items) {
     const [first = "", ...rest] = item.text.split("\n");
-    const entry = entryOf(first, item.id);
+    const { level, logger, message } = item;
+    const parts = message === undefined ? null : { level: level ?? "", logger: logger ?? "", message };
+    const entry = entryOf(first, item.id, heads ? parts : undefined);
     entry.more = rest;
     entry.traceback = rest.some((l) => l.startsWith("Traceback (most recent call last)"));
     out.push(entry);

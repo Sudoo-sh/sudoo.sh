@@ -1,0 +1,752 @@
+[
+ {
+  "apiVersion": "v1",
+  "kind": "Namespace",
+  "metadata": {
+   "name": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie",
+    "sudoo.sh/stage": "development",
+    "sudoo.sh/project": "",
+    "pod-security.kubernetes.io/enforce": "restricted",
+    "pod-security.kubernetes.io/enforce-version": "latest",
+    "pod-security.kubernetes.io/warn": "restricted",
+    "pod-security.kubernetes.io/audit": "restricted"
+   }
+  }
+ },
+ {
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "RoleBinding",
+  "metadata": {
+   "name": "sudoo-panel",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "roleRef": {
+   "apiGroup": "rbac.authorization.k8s.io",
+   "kind": "ClusterRole",
+   "name": "sudoo-instance"
+  },
+  "subjects": [
+   {
+    "kind": "ServiceAccount",
+    "name": "sudoo-panel",
+    "namespace": "sudoo-system"
+   }
+  ]
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "ResourceQuota",
+  "metadata": {
+   "name": "sudoo",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "hard": {
+    "limits.cpu": "8.0",
+    "limits.memory": "8192Mi",
+    "requests.storage": "22Gi",
+    "persistentvolumeclaims": "3",
+    "pods": "5",
+    "services": "2",
+    "services.nodeports": "0",
+    "services.loadbalancers": "0"
+   }
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "LimitRange",
+  "metadata": {
+   "name": "sudoo",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "limits": [
+    {
+     "type": "Container",
+     "default": {
+      "cpu": "2000m",
+      "memory": "2048Mi"
+     },
+     "defaultRequest": {
+      "cpu": "50m",
+      "memory": "128Mi"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "default-deny",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {}
+   },
+   "policyTypes": [
+    "Ingress",
+    "Egress"
+   ]
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "dns",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {}
+   },
+   "policyTypes": [
+    "Egress"
+   ],
+   "egress": [
+    {
+     "to": [
+      {
+       "namespaceSelector": {
+        "matchLabels": {
+         "kubernetes.io/metadata.name": "kube-system"
+        }
+       },
+       "podSelector": {
+        "matchLabels": {
+         "k8s-app": "kube-dns"
+        }
+       }
+      }
+     ],
+     "ports": [
+      {
+       "protocol": "UDP",
+       "port": 53
+      },
+      {
+       "protocol": "TCP",
+       "port": 53
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "odoo-to-db",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {
+     "sudoo.sh/role": "odoo"
+    }
+   },
+   "policyTypes": [
+    "Egress"
+   ],
+   "egress": [
+    {
+     "to": [
+      {
+       "podSelector": {
+        "matchLabels": {
+         "sudoo.sh/role": "db"
+        }
+       }
+      }
+     ],
+     "ports": [
+      {
+       "protocol": "TCP",
+       "port": 5432
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "db-from-odoo",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {
+     "sudoo.sh/role": "db"
+    }
+   },
+   "policyTypes": [
+    "Ingress"
+   ],
+   "ingress": [
+    {
+     "from": [
+      {
+       "podSelector": {
+        "matchLabels": {
+         "sudoo.sh/role": "odoo"
+        }
+       }
+      }
+     ],
+     "ports": [
+      {
+       "protocol": "TCP",
+       "port": 5432
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "odoo-to-mail",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {
+     "sudoo.sh/role": "odoo"
+    }
+   },
+   "policyTypes": [
+    "Egress"
+   ],
+   "egress": []
+  }
+ },
+ {
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+   "name": "odoo-from-gateway",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "podSelector": {
+    "matchLabels": {
+     "sudoo.sh/role": "odoo",
+     "sudoo.sh/component": "server"
+    }
+   },
+   "policyTypes": [
+    "Ingress"
+   ],
+   "ingress": [
+    {
+     "from": [
+      {
+       "ipBlock": {
+        "cidr": "10.42.0.0/32"
+       }
+      },
+      {
+       "ipBlock": {
+        "cidr": "10.42.0.1/32"
+       }
+      },
+      {
+       "ipBlock": {
+        "cidr": "10.42.1.0/32"
+       }
+      },
+      {
+       "ipBlock": {
+        "cidr": "10.42.1.1/32"
+       }
+      }
+     ],
+     "ports": [
+      {
+       "protocol": "TCP",
+       "port": 28100
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "Secret",
+  "metadata": {
+   "name": "odoo-config",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "type": "Opaque",
+  "stringData": {
+   "odoo.conf": "[options]\ndb_host = db\ndb_password = s3cret$pw\n\n"
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "Secret",
+  "metadata": {
+   "name": "db",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "type": "Opaque",
+  "stringData": {
+   "password": "s3cret$pw"
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+   "name": "odoo-data",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "accessModes": [
+    "ReadWriteOnce"
+   ],
+   "resources": {
+    "requests": {
+     "storage": "10Gi"
+    }
+   },
+   "storageClassName": "local-path"
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+   "name": "db-data",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "accessModes": [
+    "ReadWriteOnce"
+   ],
+   "resources": {
+    "requests": {
+     "storage": "10Gi"
+    }
+   },
+   "storageClassName": "local-path"
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+   "name": "addons",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "accessModes": [
+    "ReadWriteOnce"
+   ],
+   "resources": {
+    "requests": {
+     "storage": "2Gi"
+    }
+   },
+   "storageClassName": "local-path"
+  }
+ },
+ {
+  "apiVersion": "apps/v1",
+  "kind": "StatefulSet",
+  "metadata": {
+   "name": "db",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "serviceName": "db",
+   "replicas": 0,
+   "selector": {
+    "matchLabels": {
+     "app.kubernetes.io/managed-by": "sudoo",
+     "sudoo.sh/instance": "goldie",
+     "sudoo.sh/role": "db"
+    }
+   },
+   "template": {
+    "metadata": {
+     "labels": {
+      "app.kubernetes.io/managed-by": "sudoo",
+      "sudoo.sh/instance": "goldie",
+      "sudoo.sh/role": "db",
+      "sudoo.sh/component": "server"
+     }
+    },
+    "spec": {
+     "automountServiceAccountToken": false,
+     "enableServiceLinks": false,
+     "securityContext": {
+      "runAsNonRoot": true,
+      "runAsUser": 999,
+      "runAsGroup": 999,
+      "fsGroup": 999,
+      "fsGroupChangePolicy": "OnRootMismatch",
+      "seccompProfile": {
+       "type": "RuntimeDefault"
+      }
+     },
+     "terminationGracePeriodSeconds": 60,
+     "containers": [
+      {
+       "name": "db",
+       "image": "postgres:16",
+       "env": [
+        {
+         "name": "POSTGRES_USER",
+         "value": "odoo"
+        },
+        {
+         "name": "POSTGRES_DB",
+         "value": "postgres"
+        },
+        {
+         "name": "PGDATA",
+         "value": "/var/lib/postgresql/data/pgdata"
+        },
+        {
+         "name": "POSTGRES_PASSWORD",
+         "valueFrom": {
+          "secretKeyRef": {
+           "name": "db",
+           "key": "password"
+          }
+         }
+        }
+       ],
+       "ports": [
+        {
+         "name": "postgres",
+         "containerPort": 5432
+        }
+       ],
+       "volumeMounts": [
+        {
+         "name": "data",
+         "mountPath": "/var/lib/postgresql/data"
+        },
+        {
+         "name": "run",
+         "mountPath": "/var/run/postgresql"
+        }
+       ],
+       "readinessProbe": {
+        "exec": {
+         "command": [
+          "pg_isready",
+          "-q",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "odoo"
+         ]
+        },
+        "periodSeconds": 3,
+        "failureThreshold": 3
+       },
+       "resources": {
+        "requests": {
+         "cpu": "50m",
+         "memory": "128Mi"
+        }
+       },
+       "securityContext": {
+        "allowPrivilegeEscalation": false,
+        "capabilities": {
+         "drop": [
+          "ALL"
+         ]
+        },
+        "runAsNonRoot": true
+       }
+      }
+     ],
+     "volumes": [
+      {
+       "name": "data",
+       "persistentVolumeClaim": {
+        "claimName": "db-data"
+       }
+      },
+      {
+       "name": "run",
+       "emptyDir": {}
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+   "name": "db",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "type": "ClusterIP",
+   "selector": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie",
+    "sudoo.sh/role": "db"
+   },
+   "ports": [
+    {
+     "name": "postgres",
+     "port": 5432,
+     "targetPort": 5432
+    }
+   ],
+   "clusterIP": "10.43.0.18"
+  }
+ },
+ {
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+   "name": "odoo",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "replicas": 0,
+   "strategy": {
+    "type": "Recreate"
+   },
+   "selector": {
+    "matchLabels": {
+     "app.kubernetes.io/managed-by": "sudoo",
+     "sudoo.sh/instance": "goldie",
+     "sudoo.sh/role": "odoo",
+     "sudoo.sh/component": "server"
+    }
+   },
+   "template": {
+    "metadata": {
+     "labels": {
+      "app.kubernetes.io/managed-by": "sudoo",
+      "sudoo.sh/instance": "goldie",
+      "sudoo.sh/role": "odoo",
+      "sudoo.sh/component": "server"
+     },
+     "annotations": {
+      "sudoo.sh/config-hash": "642aa850a80b2f22"
+     }
+    },
+    "spec": {
+     "automountServiceAccountToken": false,
+     "enableServiceLinks": false,
+     "securityContext": {
+      "runAsNonRoot": true,
+      "runAsUser": 100,
+      "runAsGroup": 101,
+      "fsGroup": 101,
+      "fsGroupChangePolicy": "OnRootMismatch",
+      "seccompProfile": {
+       "type": "RuntimeDefault"
+      }
+     },
+     "terminationGracePeriodSeconds": 30,
+     "containers": [
+      {
+       "name": "odoo",
+       "image": "odoo:18.0",
+       "volumeMounts": [
+        {
+         "name": "config",
+         "mountPath": "/etc/odoo",
+         "readOnly": true
+        },
+        {
+         "name": "data",
+         "mountPath": "/var/lib/odoo"
+        },
+        {
+         "name": "addons",
+         "mountPath": "/mnt/extra-addons",
+         "readOnly": true
+        },
+        {
+         "name": "tmp",
+         "mountPath": "/tmp"
+        }
+       ],
+       "resources": {
+        "requests": {
+         "cpu": "50m",
+         "memory": "256Mi"
+        }
+       },
+       "securityContext": {
+        "allowPrivilegeEscalation": false,
+        "capabilities": {
+         "drop": [
+          "ALL"
+         ]
+        },
+        "runAsNonRoot": true
+       },
+       "ports": [
+        {
+         "name": "http",
+         "containerPort": 8069
+        },
+        {
+         "name": "gevent",
+         "containerPort": 8072
+        }
+       ],
+       "readinessProbe": {
+        "tcpSocket": {
+         "port": 8069
+        },
+        "periodSeconds": 5,
+        "failureThreshold": 3
+       }
+      }
+     ],
+     "volumes": [
+      {
+       "name": "config",
+       "secret": {
+        "secretName": "odoo-config",
+        "defaultMode": 288
+       }
+      },
+      {
+       "name": "data",
+       "persistentVolumeClaim": {
+        "claimName": "odoo-data"
+       }
+      },
+      {
+       "name": "addons",
+       "persistentVolumeClaim": {
+        "claimName": "addons"
+       }
+      },
+      {
+       "name": "tmp",
+       "emptyDir": {}
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+   "name": "odoo",
+   "namespace": "sudoo-goldie",
+   "labels": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie"
+   }
+  },
+  "spec": {
+   "type": "ClusterIP",
+   "selector": {
+    "app.kubernetes.io/managed-by": "sudoo",
+    "sudoo.sh/instance": "goldie",
+    "sudoo.sh/role": "odoo",
+    "sudoo.sh/component": "server"
+   },
+   "ports": [
+    {
+     "name": "http",
+     "port": 28100,
+     "targetPort": 8069
+    }
+   ],
+   "clusterIP": "10.43.0.17"
+  }
+ }
+]

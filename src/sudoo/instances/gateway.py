@@ -49,7 +49,7 @@ from aiohttp import web
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
-from sudoo import exposure
+from sudoo import exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import jobs, vault
 from sudoo.core.state import STATE
@@ -88,7 +88,13 @@ _HOP_BY_HOP = frozenset(
     }
 )
 _SET_BY_GATEWAY = frozenset({"cookie", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-sudoo-client-ip"})
-_NOT_A_VISIT = ("/websocket", "/longpolling", "/web/health", "/bus/")  # background traffic of an open tab
+_NOT_A_VISIT = (
+    "/websocket",
+    "/longpolling",
+    "/web/health",
+    "/bus/",
+    "/socket.io/",
+)  # background traffic of an open tab
 _PANEL_COOKIES = {"sudoo_session", access_gate.PASS_COOKIE}  # never sent to Odoo, nor set by it
 _UPSTREAM_DOWN = (aiohttp.ClientConnectorError, aiohttp.ServerDisconnectedError, aiohttp.ClientOSError)
 _CLIENT_GONE = (ConnectionResetError, aiohttp.ClientConnectionResetError, aiohttp.ClientPayloadError)
@@ -266,7 +272,7 @@ def served_ports(env: Mapping[str, str], deploy: Mapping[str, Any] | None) -> tu
     if deploy.get("serving") == "candidate" and env.get("ODOO_NEXT_PORT", "").isdigit():
         gevent = env.get("ODOO_NEXT_GEVENT_PORT", "")
         return int(env["ODOO_NEXT_PORT"]), (int(gevent) if websocket and gevent.isdigit() else None), generation
-    return int(env["ODOO_PORT"]), websocket, generation
+    return int(env[frameworks.port_key(env)]), websocket, generation
 
 
 def hold_of(deploy: Mapping[str, Any] | None) -> Hold | None:

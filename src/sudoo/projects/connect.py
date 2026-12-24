@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.storage import Document
 
 
@@ -31,6 +31,10 @@ def check(project: dict[str, Any], repository: str) -> None:
         )
     if not projects.is_plain(project):
         raise ConnectRefused(f"{project.get('name')} has a repository already.", 409)
+    if projects.framework_of(project) != frameworks.DEFAULT:
+        raise ConnectRefused(
+            "The code of this project's instances is a set of apps: it has no repository of its own.", 409
+        )
     other = projects.by_repository(repository)
     if other is not None:
         raise ConnectRefused(f"{repository} belongs to the project {other.get('name') or other['id']} already.", 409)

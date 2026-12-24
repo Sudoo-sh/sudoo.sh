@@ -16,9 +16,20 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
-import { keys, useCall, useCapacity, usePlan, useProjects, useQuota, useSettings, useVersions } from "@/api/queries";
+import {
+  keys,
+  useCall,
+  useCapacity,
+  useFrameworks,
+  usePlan,
+  useInstances,
+  useProjects,
+  useQuota,
+  useSettings,
+  useVersions,
+} from "@/api/queries";
 import { isWaiting, type Engine, type Job, type RepoAccess, type Stage, type WaitingRequest } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
@@ -27,10 +38,11 @@ import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
-import { STAGE_ICON, STAGES } from "@/components/StageTag";
 import { Tag, Button, Callout, Field, Segmented, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
+import { NewInstanceWithApps } from "@/components/NewInstanceWithApps";
+import { CapacityNote, LifetimeField, ProjectChoice, RunsChoice, StageChoice } from "@/components/NewInstanceParts";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/new-instance";
@@ -42,9 +54,7 @@ import { ago, number } from "@/lib/format";
 import { useDebounced } from "@/lib/debounced";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
 import { radioGroupKeys, rovingTabIndex } from "@/lib/radio-group";
-import { LearnMore } from "@/components/app/effects";
 
-const LIFETIMES = [7, 14, 30, 60, 90];
 export function NewInstancePage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -63,7 +73,16 @@ export function NewInstancePage() {
   const [name, setName] = useState("");
   // plain Odoo lives in a plain project too: one that exists, or a new one made with the instance
   const { data: projectList } = useProjects();
-  const plainProjects = (projectList?.projects ?? []).filter((p) => p.kind === "plain");
+  const plainProjects = (projectList?.projects ?? []).filter(
+    (p) => p.kind === "plain" && (p.framework ?? "odoo") === "odoo",
+  );
+  // the choice of what the instance runs shows only when this panel offers more than Odoo
+  const others = (useFrameworks().data ?? []).filter((f) => f.offered && f.id !== "odoo");
+  const copyOf = useSearchParams()[0].get("copy") ?? ""; // from "Make a safe copy" on a production instance
+  const copied = useInstances().data?.find((one) => one.name === copyOf)?.runtime?.framework;
+  const [chosenRuns, setRuns] = useState("");
+  const runs = chosenRuns || copied || "odoo";
+  const other = others.find((f) => f.id === runs);
   const [projectChoice, setProjectChoice] = useState(""); // "": a new project
   const [newProject, setNewProject] = useState("");
   // the name field shows the suggested name (GET /instance-plan without a name) until someone types in it
@@ -255,12 +274,21 @@ export function NewInstancePage() {
       onError: (error) => toast("error", t.notCreated, errorText(error)),
     });
 
+  if (other)
+    return (
+      <Page>
+        <PageHead title={t.title}>{t.appsText}</PageHead>
+        <RunsChoice others={others} runs={runs} onChange={setRuns} />
+        <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
+      </Page>
+    );
   return (
     <Page>
       <PageHead title={t.title} tour={NEW_INSTANCE_TOUR}>
         {t.text}
       </PageHead>
 
+      {others.length > 0 && <RunsChoice others={others} runs={runs} onChange={setRuns} />}
       {(waiting || full) && (
         <Callout tone="warning">
           {full ? t.limitReached : t.cooldown(number(quota?.cooldown_minutes), ago(quota!.next_creation_at))}
@@ -309,27 +337,13 @@ export function NewInstancePage() {
               </div>
               {plain ? (
                 <>
-                  <Field className="full" label={t.project} hint={t.projectHint}>
-                    <SelectBox value={projectChoice} onValueChange={(value) => setProjectChoice(value)}>
-                      <option value="">{t.projectNew}</option>
-                      {plainProjects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </SelectBox>
-                  </Field>
-                  {!projectChoice && (
-                    <Field className="full" label={t.projectNewName}>
-                      <Input
-                        clearable
-                        placeholder={t.projectNewPlaceholder}
-                        value={newProject}
-                        onChange={(e) => setNewProject(e.target.value)}
-                        maxLength={80}
-                      />
-                    </Field>
-                  )}
+                  <ProjectChoice
+                    projects={plainProjects}
+                    chosen={projectChoice}
+                    onChoose={setProjectChoice}
+                    newName={newProject}
+                    onNewName={setNewProject}
+                  />
                   <Field className="full" label={t.name} hint={nameHint(t.suggestedPlain)}>
                     <Input
                       dir="ltr"
@@ -517,29 +531,7 @@ export function NewInstancePage() {
               <h2>{t.stage}</h2>
             </div>
             <div className="card-body stack">
-              <div className="grid-3" role="radiogroup" aria-label={t.stage} onKeyDown={radioGroupKeys}>
-                {STAGES.map((st) => {
-                  const Icon = STAGE_ICON[st.value];
-                  return (
-                    <button
-                      key={st.value}
-                      type="button"
-                      className="choice"
-                      role="radio"
-                      aria-checked={stage === st.value}
-                      tabIndex={stage === st.value ? 0 : -1}
-                      onClick={() => chooseStage(st.value)}
-                    >
-                      <Icon />
-                      <span>
-                        <span className="t">{st.label}</span>
-                        <br />
-                        <span className="d">{st.text}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <StageChoice stage={stage} onChange={chooseStage} />
               {productionRefused && <Callout tone="warning">{productionRefused}</Callout>}
             </div>
           </section>
@@ -658,19 +650,7 @@ export function NewInstancePage() {
               ) : (
                 <>
                   <Switch checked={autoPause} onChange={setAutoPause} label={t.autoPause} hint={t.autoPauseHint} />
-                  <Field label={t.lifetime} hint={t.lifetimeHint}>
-                    <SelectBox value={lifetime ?? 30} onValueChange={(value) => setLifetime(Number(value))}>
-                      {[...new Set([...LIFETIMES, lifetime ?? 30])]
-                        .filter((d) => d > 0)
-                        .sort((a, b) => a - b)
-                        .map((d) => (
-                          <option key={d} value={d}>
-                            {t.days(d)}
-                          </option>
-                        ))}
-                      <option value={0}>{t.keep}</option>
-                    </SelectBox>
-                  </Field>
+                  <LifetimeField days={lifetime ?? 30} onChange={setLifetime} />
                 </>
               )}
             </div>
@@ -704,21 +684,5 @@ export function NewInstancePage() {
         </aside>
       </div>
     </Page>
-  );
-}
-
-/** Before one more instance starts: says when the server already runs as many as it takes comfortably (never
- * blocks, unless MAX_RUNNING_INSTANCES is set and reached). Shown on New instance and before Start. */
-export function CapacityNote() {
-  const capacity = useCapacity();
-  const t = useT(words).capacity;
-  if (!capacity) return null;
-  if (capacity.blocked) return <Callout tone="danger">{t.blocked(capacity.hard_limit ?? 0, capacity.running)}</Callout>;
-  if (!capacity.warning || !capacity.message) return null;
-  return (
-    <Callout tone="warning">
-      {capacity.message}{" "}
-      <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.why}</LearnMore>
-    </Callout>
   );
 }

@@ -4,7 +4,7 @@
 // latest module installs and updates). Pages and filters as the server's (web/v1/logs.py, instances/logs.py), with
 // the web app's own filter code (lib/logs.ts).
 
-import type { Instance } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import {
   appendLines,
   entryText,

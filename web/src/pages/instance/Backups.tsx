@@ -24,6 +24,7 @@ import toolWords from "@/i18n/tools";
 import { ago, bytes, count, dateTime } from "@/lib/format";
 import { commitPage } from "@/lib/git";
 import { useCanIn } from "./permissions";
+import { type OdooInstance, runsOdoo } from "@/lib/runs";
 
 export function BackupsCard({
   instance,
@@ -41,6 +42,7 @@ export function BackupsCard({
   const [picking, setPicking] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const [fromStorage, setFromStorage] = useState(false);
+  const odoo = runsOdoo(instance); // the others have their own backups, on this server
   const list = instance.backups ?? [];
   const latest = list.find((b) => b.file === instance.restorable_backup);
   const all = useT(words);
@@ -72,7 +74,7 @@ export function BackupsCard({
             run: () => setRestoring(b),
             button: { icon: false as const },
           },
-          ...(toNew ? [restoreToNewAction(n, () => setCopying(b))] : []),
+          ...(odoo && toNew ? [restoreToNewAction(n, () => setCopying(b))] : []),
         ]
       : []),
   ];
@@ -97,17 +99,17 @@ export function BackupsCard({
             {t.restoreLatest}
           </Button>
         )}
-        {can("instances.restore") && can("backups.manage") && (
+        {odoo && can("instances.restore") && can("backups.manage") && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPicking(true)}>
             {t.restoreAnother}
           </Button>
         )}
-        {can("instances.restore") && can("backups.manage") && can("offsite.restore") && (
+        {odoo && can("instances.restore") && can("backups.manage") && can("offsite.restore") && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFromStorage(true)}>
             {t.restoreFromStorage}
           </Button>
         )}
-        {can("instances.restore") && <ImportDatabaseButton instance={instance} busy={busy} />}
+        {odoo && can("instances.restore") && <ImportDatabaseButton instance={instance} busy={busy} />}
       </div>
       {instance.backup_schedule && (
         <div className="card-body">
@@ -193,7 +195,7 @@ export function BackupsCard({
           onClose={() => setCopying(null)}
         />
       )}
-      {picking && (
+      {picking && runsOdoo(instance) && (
         <AnotherBackupDialog
           instance={instance}
           onClose={() => setPicking(false)}
@@ -260,17 +262,19 @@ function RestoreDialog({
               <b>{t.productionWarning}</b>{" "}
             </>
           )}
-          {t.restoreText(
-            <b key="db" className="mono">
-              {backup.database}
-            </b>,
-            dateTime(backup.created_at),
-          )}
+          {instance.odoo
+            ? t.restoreText(
+                <b key="db" className="mono">
+                  {backup.database}
+                </b>,
+                dateTime(backup.created_at),
+              )
+            : t.restoreData(<bdi key="n">{instance.name}</bdi>, dateTime(backup.created_at))}
         </Callout>
         <p className="small muted">
           {t.restoreAfter(<b key="r">{t.rollbackWord}</b>, <bdi key="n">{instance.name}</bdi>)}
         </p>
-        <RestorePreviewPanel instance={instance.name} file={backup.file} />
+        {instance.odoo && <RestorePreviewPanel instance={instance.name} file={backup.file} />}
         {typed.field}
       </div>
     </Modal>
@@ -282,7 +286,7 @@ function AnotherBackupDialog({
   onClose,
   onRun,
 }: {
-  instance: Instance;
+  instance: OdooInstance;
   onClose: () => void;
   onRun: (file: string) => void;
 }) {

@@ -28,7 +28,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g
 from pydantic import ValidationError
 
-from sudoo import accounts, config, licence
+from sudoo import accounts, config, frameworks, licence
 from sudoo.config import Settings, live, settings
 from sudoo.core import events
 
@@ -66,12 +66,23 @@ def _invalid_value(key: str) -> str | None:
     return None if raw is None else raw[:200]
 
 
+def _switched_off() -> dict[str, str]:
+    """How the settings of each framework begin that is switched off and that nothing runs, and the one that offers it:
+    the others would only be in the way (unless .env has a wrong value for one)."""
+    present = {one.manifest.id for one in frameworks.present()}
+    absent = [one for one in frameworks.loaded() if one.manifest.id not in present]
+    return {one.settings_prefix: one.switch for one in absent if one.settings_prefix}
+
+
 def resource() -> list[dict[str, Any]]:
     overrides = live.overrides()
     problems = live.problems()
+    switched_off = _switched_off()
     result = []
     for key, field in Settings.model_fields.items():
         if key in _FIXED or key in _HIDDEN:
+            continue
+        if key not in problems and any(key.startswith(off) and key != on for off, on in switched_off.items()):
             continue
         minimum = next((getattr(m, "ge", None) for m in field.metadata if getattr(m, "ge", None) is not None), None)
         result.append(

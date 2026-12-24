@@ -4,13 +4,13 @@
  * next default maintenance window.
  */
 import type {
-  Instance,
   InstanceOdooUpdates,
   OdooAutoUpdateChoice,
   OdooAutoUpdateMode,
   ProjectOdooUpdates,
   Stage,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { projects, type DemoProject } from "./projects";
 import { setting } from "./state";
 import { iso } from "./util";

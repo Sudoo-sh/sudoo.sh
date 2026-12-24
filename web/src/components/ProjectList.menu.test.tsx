@@ -97,6 +97,15 @@ describe("a right click on a project", () => {
     expect(menu()).toEqual([...LINKS, ...actions]);
   });
 
+  it("names the application of a project that is not Odoo", () => {
+    session.permissions = ["instances.logs"];
+    const other = { odoo: null, framework_name: "ERPNext", kind: "plain", repository: null };
+    card(row(other as unknown as Partial<Project>));
+    const words = ["Open ERPNext", "Logs", "Edit tags"];
+    expect([...screen.getByRole("group").querySelectorAll("a, button")]).toHaveLength(words.length);
+    expect(menu()).toEqual([...LINKS, ...words]);
+  });
+
   it("asks before a deploy, as the button does", () => {
     list();
     menu();

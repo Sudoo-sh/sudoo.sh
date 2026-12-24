@@ -2,15 +2,8 @@
 // tickets, and a simulated shell behind a fake WebSocket. No process runs anywhere: a fake prompt answers a few
 // commands (ls, odoo --version, psql -c "select 1", ...) with canned output; anything else gets a short note.
 
-import type {
-  Instance,
-  Permission,
-  ShellOptions,
-  ShellRecording,
-  ShellSession,
-  ShellTarget,
-  ShellTicket,
-} from "@/api/types";
+import type { Permission, ShellOptions, ShellRecording, ShellSession, ShellTarget, ShellTicket } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { ASLEEP, ME, record, roleInfo, session, setting, shellPermissions } from "./state";
 import { iso, MINUTE, OPENED, Problem } from "./util";
 
@@ -19,8 +12,16 @@ const PERMISSION: Record<ShellTarget, Permission> = {
   shell: "instances.shell",
   "odoo-shell": "instances.shell",
   psql: "instances.database_shell",
+  console: "instances.shell",
+  database: "instances.database_shell",
 };
-const USER: Record<ShellTarget, string> = { shell: "odoo", "odoo-shell": "odoo", psql: "postgres" };
+const USER: Record<ShellTarget, string> = {
+  shell: "odoo",
+  "odoo-shell": "odoo",
+  psql: "postgres",
+  console: "",
+  database: "",
+};
 
 type Refusal = { code: string; reason: string };
 

@@ -1,13 +1,16 @@
 """The project health score: one number from 0 to 100 and a colour per project and per production branch, the three
 things to fix first, and its history.
 
-Each production instance (one per production branch) is scored on these signals; each gives 0 to 100 points, or
-None when the panel has nothing to measure it with (left out of the score, never guessed):
+Each production instance (one per production branch) is scored on those of these signals its framework has
+(Framework.health_signals). Each gives 0 to 100 points, or None when the panel has nothing to measure it with (left
+out of the score, never guessed). A signal the framework does not have is nowhere: not in the
+score, the coverage, the fixes or the API:
 
     backups            the age of its newest backup: full points up to HEALTH_BACKUP_HOURS, none at four times as old
                        or with no backup at all
     restore_test       the last time production's data was proven to restore: a staging instance rebuilt from it
-                       (STATE "rebuilt_from"/"rebuilt_at"; a backup alone proves nothing). Full points up to
+                       or made as a safe copy of it (STATE "rebuilt_from"/"rebuilt_at"; a backup alone proves
+                       nothing). Full points up to
                        HEALTH_RESTORE_TEST_DAYS, none at three times as old or when there never was one
     code_checks        the branch's latest finished build and its tests: success 100, warning 60, failed 0
     errors             the share of requests answered with a 5xx error over the last hour (the gateway's metrics):
@@ -41,9 +44,10 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.storage import Document, storage
 
@@ -134,11 +138,21 @@ VALUES = {
 }  # fmt: skip
 
 
-def signals(facts: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Every signal of an instance's facts: {"key", "score" (0-100 or None), "value" (the fact it is read from),
+def signals_of(framework_id: str) -> tuple[str, ...]:
+    """The signals an instance of this framework can have, in the order of SIGNALS; none when this panel does not have
+    the framework: nothing can be said about such an instance."""
+    try:
+        has = frameworks.named(framework_id).health_signals
+    except frameworks.UnknownFramework:
+        return ()
+    return tuple(key for key in SIGNALS if key in has)
+
+
+def signals(facts: Mapping[str, Any], having: Collection[str] = SIGNALS) -> list[dict[str, Any]]:
+    """The signals `having` of an instance's facts: {"key", "score" (0-100 or None), "value" (the fact it is read from),
     "weight", "action" (where it is fixed: the web app's place for that signal)}."""
     found = []
-    for key in SIGNALS:
+    for key in having:
         value = facts.get(VALUES[key])
         if key == "growth" and facts.get("disk_level") in ("warning", "over"):
             value = facts.get("disk_level")
@@ -309,7 +323,7 @@ def facts(name: str, now: float | None = None) -> dict[str, Any]:
         "latest_major": max(versions) if versions else None,
         "update_failed": bool(state.get("update_failed") or state.get("odoo_update_failed")),
         "newer_odoo": newer,
-        "failed_crons": _failed_crons(name, now),
+        "failed_crons": _failed_crons(name, now) if "scheduled_actions" in signals_of(frameworks.id_of(env)) else None,
     }
 
 
@@ -319,11 +333,13 @@ def facts(name: str, now: float | None = None) -> dict[str, Any]:
 def evaluate(project: Mapping[str, Any], now: float | None = None) -> dict[str, Any]:
     """{"score", "colour", "coverage", "branches": [{"branch", "instance", "score", "colour", "coverage",
     "signals"}], "fixes", "disk": {instance: bytes}}: every production branch of the project, worst first."""
+    from sudoo.instances import store
+
     branches: list[dict[str, Any]] = []
     disk: dict[str, int] = {}
     for name, branch in production_instances(str(project["id"])):
         found = facts(name, now)
-        listed = signals(found)
+        listed = signals(found, signals_of(frameworks.id_of(store.read_env(name))))
         value = score(listed)
         if found.get("disk_bytes"):
             disk[name] = int(found["disk_bytes"])

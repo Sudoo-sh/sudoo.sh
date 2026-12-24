@@ -39,6 +39,7 @@ import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
 import { useEffectSurface } from "@/visual-effects/surfaces";
+import { otherVersion, projectKind, projectRuns, projectVersion } from "@/lib/runs";
 
 const ALL_ON: ProjectListSettings = {
   pins: true,
@@ -148,6 +149,9 @@ export function useProjectRows(projects: Project[] | undefined, instances: Map<s
   );
 }
 
+/** The instance that says the version of a project that is not Odoo: its production, else its first. */
+const mainMember = (row: Pick<ProjectRow, "production" | "members">) => row.production ?? row.members[0];
+
 /** What a search looks through: the name, repository, branches, addresses, company and Odoo version. */
 export const searchFields = (row: ProjectRow): string[] => [
   row.project.name,
@@ -155,7 +159,7 @@ export const searchFields = (row: ProjectRow): string[] => [
   ...row.branches,
   ...row.addresses.map((a) => a.replace(/^https?:\/\//, "")),
   row.workspace ?? "",
-  row.project.odoo.version,
+  projectVersion(row.project) || projectRuns(row.project, mainMember(row)),
   ...(row.project.tags ?? []),
 ];
 
@@ -259,8 +263,10 @@ function Source({ row, query }: { row: ProjectRow; query: string }) {
   if (!row.project.repository)
     return (
       <span className="pl-source truncate">
-        <span className="pl-badge">{t.plain}</span>
-        <bdi>Odoo {row.project.odoo.version}</bdi>
+        {row.project.odoo && <span className="pl-badge">{t.plain}</span>}
+        <bdi>
+          <Highlight text={projectRuns(row.project, mainMember(row))} query={query} />
+        </bdi>
       </span>
     );
   return row.workspace ? (
@@ -437,14 +443,15 @@ function useProjectActions(row: ProjectRow, onTags?: (project: Project) => void)
   const word = (text: string) => <span className="pl-action-word">{text}</span>;
   const actions: RowAction[] = [];
   if (shown.quick_actions && !project.shut) {
+    const open = project.odoo ? a.open : a.openOther(projectKind(project));
     if (row.address)
       actions.push({
         id: "open",
-        label: a.open,
+        label: open,
         icon: <ExternalLink aria-hidden />,
         href: row.address,
         newTab: true,
-        button: { words: word(a.open), name: a.openLabel(project.name) },
+        button: { words: word(open), name: project.odoo ? a.openLabel(project.name) : a.openOtherLabel(project.name) },
       });
     if (canDeploy)
       actions.push({
@@ -610,11 +617,15 @@ export function ProjectCard({
             <dd>{t.runningOf(row.running, row.members.length)}</dd>
           </div>
           <div>
-            <dt>{t.facts.version}</dt>
+            <dt>{project.odoo ? t.facts.version : projectKind(project)}</dt>
             <dd>
               <span className="pl-version" dir="ltr">
                 <Highlight
-                  text={`${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`}
+                  text={
+                    project.odoo
+                      ? `${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`
+                      : otherVersion(project, mainMember(row)) || "—"
+                  }
                   query={query}
                 />
               </span>

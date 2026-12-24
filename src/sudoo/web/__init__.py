@@ -24,7 +24,7 @@ from sudoo.config import settings
 from sudoo.core import event_bridge, resilience, shared, slots
 from sudoo.triggers import push_messages
 
-from . import admission, docs, mcp, security, v1
+from . import admission, docs, framework_gate, mcp, security, v1
 
 
 def default_password_warning() -> str | None:
@@ -84,6 +84,7 @@ def create_app() -> Flask:
     app.json.sort_keys = False  # type: ignore[attr-defined]  # answers keep the order they were built in: no sort per answer
     admission.install(app)  # first: a request waits for its turn before anything is done for it
     security.install(app)
+    framework_gate.install(app)  # after it: it asks what the caller may see
     from sudoo.premium import servers
 
     resilience.attempt("several servers", servers.install, app)  # requests about another server's instances

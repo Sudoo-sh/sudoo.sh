@@ -14,6 +14,8 @@ const en = {
   notConnected: "The repository was not connected",
   cancel: "Cancel",
   plainInstances: "Plain Odoo instances",
+  /** of a project that runs something else than Odoo */
+  instances: "Instances",
 };
 
 const ar: typeof en = {
@@ -29,6 +31,7 @@ const ar: typeof en = {
   notConnected: "لم يُربط المستودع",
   cancel: "إلغاء",
   plainInstances: "بيئات أودو عادي",
+  instances: "البيئات",
 };
 
 export default { en, ar };

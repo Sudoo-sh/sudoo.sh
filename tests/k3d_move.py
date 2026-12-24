@@ -91,7 +91,7 @@ def held() -> dict[str, str]:
               psql("SELECT sequencename, coalesce(last_value::text, '') FROM pg_sequences;")}  # fmt: skip
     folder = f"/var/lib/odoo/filestore/{odoo.databases(NAME)[0]}"
     script = 'cd "$1" && find . -type f -exec sha256sum {} +'  # in a container of its own: Odoo's may not exist yet
-    listed = subprocess.run(engines.of(NAME).filestore_cmd(NAME, script, folder), capture_output=True, text=True,
+    listed = subprocess.run(odoo.filestore_cmd(NAME, script, folder), capture_output=True, text=True,
                             timeout=300)  # fmt: skip
     assert listed.returncode == 0, listed.stderr[-800:]
     found |= {f"file {line[66:]}": line[:64] for line in listed.stdout.splitlines()}
@@ -456,7 +456,9 @@ for target in sys.argv[1:]:
     try:
         for command, expected in ((engines.of(NAME).pip_cmd, ["yes", "no", "no"]),
                                   (engines.of(NAME).script_cmd, ["no", "yes", "no"])):  # fmt: skip
-            found = subprocess.run(command(NAME, *script), input="", capture_output=True, text=True, timeout=300)
+            found = subprocess.run(
+                command(NAME, "odoo", *script), input="", capture_output=True, text=True, timeout=300
+            )
             assert found.stdout.split() == expected, (command, found.stdout, found.stderr[-800:])
     finally:
         live.change({"kubernetes_requirements_ports": None})

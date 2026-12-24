@@ -388,7 +388,8 @@ export interface ProjectHealth {
   }[];
   fixes: HealthFix[];
   history: { at: string; score: number | null }[];
-  weights: Record<HealthSignalKey, number>;
+  /** of the signals the project's application can have */
+  weights: Partial<Record<HealthSignalKey, number>>;
   thresholds: { green: number; amber: number };
 }
 
@@ -830,7 +831,22 @@ export interface Instance {
   url: string | null;
   /** its managed name (every plan), or null */
   managed_name?: ManagedName | null;
-  odoo: { version: string; edition: "community" | "enterprise"; database: string };
+  /** null for another framework: `runtime` says what every instance runs (lib/runs.ts) */
+  odoo: { version: string; edition: "community" | "enterprise"; database: string } | null;
+  /** what it runs, whatever that is; missing from a server of an earlier version */
+  runtime?: {
+    framework: string;
+    name: string;
+    version: string;
+    edition: string | null;
+    database: string | null;
+    /** an early version, marked as such */
+    beta?: boolean;
+  };
+  /** the apps it is built from, for a framework whose code is a set of apps */
+  apps?: { name: string; url: string; ref: string; commit: string }[];
+  /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
+  capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
   source: "repository" | "plain";
   git: {
@@ -1212,7 +1228,10 @@ export interface Project {
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";
   repository: { full_name: string; url: string } | null;
-  odoo: { version: string; edition: "community" | "enterprise" };
+  /** what its instances run ("odoo" without it), and its name; for another framework `odoo` is null (lib/runs.ts) */
+  framework?: string;
+  framework_name?: string;
+  odoo: { version: string; edition: "community" | "enterprise" } | null;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
   created_at: string | null;
@@ -1396,7 +1415,9 @@ export interface ClientInstance {
   status: InstanceStatus;
   stage: Stage | null;
   url: string | null;
+  /** its Odoo version; null for another framework, whose name and version `runs` has ("ERPNext 16") */
   odoo: string | null;
+  runs?: string | null;
   branch: string | null;
   current_job?: string | null;
 }
@@ -2014,6 +2035,45 @@ export interface Alert {
 export interface Version {
   version: string;
   enterprise: boolean;
+}
+
+/** GET /frameworks: what instances can run here; `offered`: new ones can be made with it; `runs_on`: the framework
+ *  under it, when the name is an application's */
+export interface ServerProblem {
+  code: string;
+  detail: string;
+  needed_bytes: number;
+  free_bytes: number;
+}
+export interface FrameworkInfo {
+  id: string;
+  name: string;
+  runs_on: string | null;
+  offered: boolean;
+  /** an early version, marked as such */
+  beta?: boolean;
+  /** why this server cannot make one now (for those who may create); `code`: "server_version", "build_tool", "memory", "disk" */
+  problem?: ServerProblem | null;
+  versions: string[];
+  editions: string[];
+  capabilities: string[];
+}
+
+/** GET /instances/<name>/releases: an app at a release and the newer ones it can go to; `problem`: why none are known */
+export interface AppReleases {
+  name: string;
+  ref: string;
+  releases: string[];
+  problem: string | null;
+}
+
+/** GET /frameworks/<id>/apps: an app the form lists, its newest release first; `problem`: why it has none */
+export interface OfferedApp {
+  name: string;
+  url: string;
+  required: boolean;
+  releases: string[];
+  problem: string | null;
 }
 
 export interface Plan {
@@ -2887,7 +2947,7 @@ export interface Domains {
 
 // ---------------------------------------------------------------- web shell (GET /api/v1/instances/<name>/shell)
 
-export type ShellTarget = "shell" | "odoo-shell" | "psql";
+export type ShellTarget = "shell" | "odoo-shell" | "psql" | "console" | "database";
 export type ShellChoice =
   { allowed: true; user: string; recorded: boolean } | { allowed: false; code: string; reason: string };
 export interface ShellOptions {
@@ -2895,7 +2955,8 @@ export interface ShellOptions {
   production: boolean;
   running: boolean;
   status: string;
-  targets: Record<ShellTarget, ShellChoice>;
+  /** what this instance has to open; which ones depends on what it runs */
+  targets: Partial<Record<ShellTarget, ShellChoice>>;
   root: { allowed: true; recorded: boolean } | { allowed: false; code: string; reason: string };
   limits: { idle_minutes: number; max_minutes: number; per_user: number; per_instance: number };
   open: number;

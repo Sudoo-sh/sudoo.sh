@@ -100,6 +100,10 @@ class CommandFailed(JobError):
     """A command run by Job.run ended with an error: its message is technical, for the server's log only."""
 
 
+class TimedOut(JobError):
+    """A command was stopped because its time was over."""
+
+
 class Job:
     def __init__(self, instance: str, action: str, kind: str, user: str) -> None:
         self.id = uuid.uuid4().hex[:12]
@@ -329,7 +333,7 @@ class Job:
             left = None if deadline is None else deadline - time.monotonic()
             if left is not None and left <= 0:
                 _stop(proc, container)
-                raise JobError("this step took too long and was stopped")
+                raise TimedOut("this step took too long and was stopped")
             wait = left if on_silence is None else min(silence_seconds, silence_seconds if left is None else left)
             try:
                 line = lines.get(timeout=None if wait is None else max(0.05, wait))
@@ -348,7 +352,7 @@ class Job:
             return proc.wait(timeout=None if deadline is None else max(0.05, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
             _stop(proc, container)
-            raise JobError("this step took too long and was stopped") from None
+            raise TimedOut("this step took too long and was stopped") from None
 
     def _odoo_progress(self, line: str) -> None:
         """While Odoo installs or upgrades modules, the module it is working on, as the step's progress."""

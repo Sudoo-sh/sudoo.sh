@@ -14,6 +14,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
 
+### Changed
+
+- **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
+  on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
+  field any more.
+
+### Fixed
+
+- **ERPNext: a development copy of production cannot reach other services any more**, as a staging copy could not
+  before. What reaches out was already switched off in its data, but its network was open. It stays closed when the copy
+  gets another stage, except production. `FRAPPE_STAGING_OUTGOING` opens it, as for staging. When the panel starts after
+  the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
+  when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
+  next start. Other instances are not touched.
+
+## [3.17.0] - 2026-12-24
+
+### Added
+
+- **Winter: play with the snow.** An effect's snow can now get deeper while it snows, and people can brush it with the
+  pointer, roll and throw snowballs, and build a snowman. It takes hold only where there is snow and nothing else under
+  the pointer: links, buttons, fields, text, right clicks and scrolling work as before. Snow, balls and snowmen stay off
+  words and controls, and with reduced motion or a pause the snow only lies there. Everyone can switch off just the
+  playing in **My account**, **Visual effects**. An effect asks for it with two new optional fields, `settle.deep` and
+  `play` ([PLUGINS](docs/PLUGINS.md#10-visual-effects)); effects without them look and behave as before. New settings:
+  `VISUAL_EFFECTS_PLAY`, `VISUAL_EFFECTS_MAX_SNOW`, `VISUAL_EFFECTS_MAX_BALLS` and `VISUAL_EFFECTS_MAX_GRAINS`.
+- **Visual effects give way on slow computers sooner.** An effect now looks at how many frames a second the page really
+  gets, not only at its own drawing time. Below `VISUAL_EFFECTS_MIN_FPS` (30, new, live; 0: off) twice in a row it draws
+  one step less, and takes the step back when it did not help. Scrolling, typing, dialogs, hidden tabs and loading pages
+  do not count.
+
 ## [3.16.0] - 2026-12-24
 
 ### Added
@@ -24,7 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   on: **Settings > Instances > ERPNext (beta)**, without a restart. The server needs Docker 28 or later, 3 GB of free memory
   while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
   is made and the instances that exist go on. What works and what does not yet:
-  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances).
 - **Plugins, a button on every card:** Install, Buy, Update or Turn on, without opening the plugin first. The work stays
   where it was pressed: the button turns into a ring that fills, then a tick; press the ring for the steps. After the
   page is loaded again, or in someone else's browser, the card still shows it.
@@ -3199,7 +3231,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...HEAD
+[3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0

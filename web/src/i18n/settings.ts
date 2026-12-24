@@ -125,8 +125,8 @@ const en = {
     },
     odooOffer: { title: "Odoo", text: "Whether new instances can be made with Odoo" },
     erpnext: {
-      title: "ERPNext (beta)",
-      text: "Business software other than Odoo that this panel can run too, in an early version",
+      title: "ERPNext",
+      text: "Business software other than Odoo that this panel can run too",
     },
     accessRules: {
       title: "Production access rules (beta)",
@@ -963,10 +963,15 @@ const en = {
     visual_effects_strength: "Usual strength, percent",
     visual_effects_max_particles: "Most particles in one window",
     visual_effects_frame_ms: "Time for one frame, milliseconds",
+    visual_effects_min_fps: "Fewest frames a second",
     visual_effects_max_density: "Most particles an effect may ask for",
     visual_effects_max_images: "Most pictures in an effect",
     visual_effects_max_image_kb: "Largest picture, KB",
     visual_effects_max_image_px: "Largest picture side, px",
+    visual_effects_play: "Playing with the snow",
+    visual_effects_max_snow: "Deepest snow, px",
+    visual_effects_max_balls: "Most snowballs in one window",
+    visual_effects_max_grains: "Most grains of loose snow",
     panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -1380,7 +1385,7 @@ const en = {
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     frappe_enabled:
-      "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+      "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than other instances. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     odoo_enabled:
       "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
@@ -1603,10 +1608,17 @@ const en = {
       "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
     visual_effects_frame_ms:
       "When a browser needs longer than this to draw a frame, the effect draws fewer particles, then stops moving.",
+    visual_effects_min_fps:
+      "When a page keeps getting fewer than this while the effect moves, the effect draws less, step by step. A step that does not help is taken back. 0: off.",
     visual_effects_max_density: "Particles per million pixels. An effect that asks for more is refused.",
     visual_effects_max_images: "0: only effects without pictures.",
     visual_effects_max_image_kb: "Only still PNG pictures are accepted.",
     visual_effects_max_image_px: "Widest and tallest a picture of an effect may be.",
+    visual_effects_play:
+      "Where the effect allows it, people can brush its snow, roll and throw snowballs and build a snowman. Links, buttons and text always come first, and each person can switch it off in My account. Off: the snow only lies there.",
+    visual_effects_max_snow: "Whatever the effect asks for. Snow never reaches words or controls above the card.",
+    visual_effects_max_balls: "A new one takes the place of the oldest. 0: no snowballs.",
+    visual_effects_max_grains: "In the air at once, from brushing and bursting snowballs. A slow browser gets fewer.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
@@ -2662,7 +2674,7 @@ const ar: typeof en = {
   lead: (env) => [
     "تُطبَّق التغييرات فورًا وتُحفظ فوق ملف ",
     env,
-    " على الخادم. يعيد زر «استخدم .env» قيمته. تُخزَّن كلمات المرور مشفّرة ولا تُعرض أبدًا.",
+    " على الخادم. يعيد زر «استخدم ‎.env» قيمته. تُخزَّن كلمات المرور مشفّرة ولا تُعرض أبدًا.",
   ],
   tabsLabel: "الإعدادات",
   tabs: {
@@ -2752,7 +2764,7 @@ const ar: typeof en = {
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
     odooOffer: { title: "Odoo", text: "إمكان إنشاء بيئات جديدة بـ Odoo" },
-    erpnext: { title: "ERPNext (تجريبي)", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا، في إصدار مبكر" },
+    erpnext: { title: "ERPNext", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
       text: "تتيح لبيئات الإنتاج تحديد من يمكنه فتحها حسب الدولة والعنوان؛ والقواعد نفسها في تبويب الإعدادات لكل بيئة",
@@ -3561,10 +3573,15 @@ const ar: typeof en = {
     visual_effects_strength: "القوة المعتادة بالنسبة المئوية",
     visual_effects_max_particles: "أكثر عدد للجسيمات في النافذة",
     visual_effects_frame_ms: "وقت رسم الإطار الواحد بالمللي ثانية",
+    visual_effects_min_fps: "أقل عدد للإطارات في الثانية",
     visual_effects_max_density: "أكثر عدد جسيمات يطلبه المؤثر",
     visual_effects_max_images: "أكثر عدد صور في المؤثر",
     visual_effects_max_image_kb: "أكبر حجم للصورة (كيلوبايت)",
     visual_effects_max_image_px: "أكبر ضلع للصورة (بكسل)",
+    visual_effects_play: "اللعب بالثلج",
+    visual_effects_max_snow: "أكبر عمق للثلج (بكسل)",
+    visual_effects_max_balls: "أكثر عدد لكرات الثلج في النافذة",
+    visual_effects_max_grains: "أكثر عدد لحبيبات الثلج المتطايرة",
     panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -3738,7 +3755,7 @@ const ar: typeof en = {
       proxy: "وكيل: خلف وكيل عكسي أو موزّع أحمال خاص بي",
       tunnel: "نفق: لخادم لا يمكنه فتح منافذ",
       "cloudflare-quick": "نفق (الاسم السابق)",
-      "host-ports": "منافذ الخادم (خيار سابق، في .env فقط)",
+      "host-ports": "منافذ الخادم (خيار سابق، في ‎.env فقط)",
     },
     drift_action: { restore: "أبلغ عنه واستعد إعدادات اللوحة", warn: "أبلغ عنه فقط" },
     backup_keep_week_start: {
@@ -3951,7 +3968,7 @@ const ar: typeof en = {
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     frappe_enabled:
-      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. تعمل بيئات ERPNext على هذا الخادم فقط، وتحتاج إلى ذاكرة أكثر من البيئات الأخرى. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
     odoo_enabled:
       "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:
@@ -4160,10 +4177,17 @@ const ar: typeof en = {
     visual_effects_max_particles:
       "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
     visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",
+    visual_effects_min_fps:
+      "إذا ظلت الصفحة تعرض عددًا أقل أثناء حركة المؤثر، يخفف المؤثر ما يرسمه خطوة بعد خطوة، ويتراجع عن الخطوة التي لا تفيد. 0: بلا فحص.",
     visual_effects_max_density: "عدد الجسيمات لكل مليون بكسل. يُرفض المؤثر الذي يطلب أكثر.",
     visual_effects_max_images: "0: المؤثرات التي لا تستخدم صورًا فقط.",
     visual_effects_max_image_kb: "تُقبل صور PNG الثابتة فقط.",
     visual_effects_max_image_px: "أكبر عرض وارتفاع لصورة المؤثر.",
+    visual_effects_play:
+      "حيث يسمح المؤثر بذلك، يستطيع المستخدمون دفع الثلج ودحرجة كرات الثلج ورميها وبناء رجل ثلج. الأولوية دائمًا للروابط والأزرار والنصوص، ويستطيع كل شخص إيقاف اللعب لنفسه في صفحة حسابي. عند الإيقاف يبقى الثلج في مكانه فقط.",
+    visual_effects_max_snow: "مهما طلب المؤثر. لا يصل الثلج أبدًا إلى النصوص أو عناصر التحكم فوق البطاقة.",
+    visual_effects_max_balls: "تحل الكرة الجديدة محل الأقدم. 0: بلا كرات ثلج.",
+    visual_effects_max_grains: "في الهواء معًا، من دفع الثلج وتفتت الكرات. المتصفح البطيء يحصل على عدد أقل.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:
@@ -4676,7 +4700,7 @@ const ar: typeof en = {
     upgrade_methods:
       "مفصولة بفواصل: enterprise (خدمة الترقية من Odoo S.A. برمز اشتراك Enterprise الخاص بالعميل) وopenupgrade (OpenUpgrade من OCA لـ Community). فارغ: لا ترقيات.",
     upgrade_service_url:
-      "المكان الذي يُنزَّل منه سكربت الترقية من Odoo عند تشغيل الترقية. في ملف .env فقط: يُرسل إليه رمز الاشتراك.",
+      "المكان الذي يُنزَّل منه سكربت الترقية من Odoo عند تشغيل الترقية. في ملف ‎.env فقط: يُرسل إليه رمز الاشتراك.",
     openupgrade_repository:
       "مستودع OpenUpgrade في GitHub (رخصة AGPL-3.0)؛ تنزّل العملية المؤقتة التي تشغّل الترقية مصادره دون تعديل.",
     openupgrade_refs:
@@ -5004,18 +5028,18 @@ const ar: typeof en = {
   },
   env: {
     empty: "فارغ",
-    useEnv: "استخدم .env",
-    backToEnv: (title) => `عاد «${title}» إلى قيمة .env`,
+    useEnv: "استخدم ‎.env",
+    backToEnv: (title) => `عاد «${title}» إلى قيمة ‎.env`,
   },
   invalid: {
     notice: (n) =>
       n === 1
-        ? "لإعداد واحد قيمة خاطئة في .env، لذا تُستخدم قيمته الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحه هنا أو في .env:"
-        : `لـ ${n} إعدادات قيم خاطئة في .env، لذا تُستخدم قيمها الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحها هنا أو في .env:`,
+        ? "لإعداد واحد قيمة خاطئة في ‎.env، لذا تُستخدم قيمته الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحه هنا أو في ‎.env:"
+        : `لـ ${n} إعدادات قيم خاطئة في ‎.env، لذا تُستخدم قيمها الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحها هنا أو في ‎.env:`,
     row: (value, why) =>
       value === null
-        ? [`القيمة في .env خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`]
-        : ["القيمة في .env، ", value, `، خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`],
+        ? [`القيمة في ‎.env خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح ‎.env.`]
+        : ["القيمة في ‎.env، ", value, `، خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح ‎.env.`],
   },
   testEmail: {
     title: "أرسل رسالة تجريبية",
@@ -5071,7 +5095,7 @@ const ar: typeof en = {
       "أبقِ هذه الصفحة مفتوحة على العنوان الحالي إلى أن يعمل العنوان الجديد. وإن تعذّر الوصول إلى اللوحة بعد ذلك فأعد EXPOSURE إلى قيمته في /opt/odoo/manager/.env ثم شغّل: docker compose up -d.",
     to: {
       direct:
-        "تجيب البوابة على المنفذين 80 و443 لهذا الخادم. افتحهما للإنترنت (تتحقق جهة إصدار الشهادات من المنفذ 80). تنتقل اللوحة إلى اسمها (اسم اللوحة، أو الاسم العام للخادم) بعد إصدار شهادته، وحتى ذلك الحين إلى https://<عنوان الخادم> بشهادة اللوحة الخاصة التي تحذّر منها المتصفحات مرة واحدة. تنتقل البيئات إلى أسمائها المُدارة ونطاقاتها المخصصة وتتغير روابطها. وتُفعَّل النطاقات المخصصة (acme) ما لم يُضبط CUSTOM_DOMAINS في .env.",
+        "تجيب البوابة على المنفذين 80 و443 لهذا الخادم. افتحهما للإنترنت (تتحقق جهة إصدار الشهادات من المنفذ 80). تنتقل اللوحة إلى اسمها (اسم اللوحة، أو الاسم العام للخادم) بعد إصدار شهادته، وحتى ذلك الحين إلى https://<عنوان الخادم> بشهادة اللوحة الخاصة التي تحذّر منها المتصفحات مرة واحدة. تنتقل البيئات إلى أسمائها المُدارة ونطاقاتها المخصصة وتتغير روابطها. وتُفعَّل النطاقات المخصصة (acme) ما لم يُضبط CUSTOM_DOMAINS في ‎.env.",
       proxy:
         "تستمع اللوحة والبوابات على 127.0.0.1 فقط. يجب أن يوجّه وكيلك اسم اللوحة إلى منفذ اللوحة وعنوان كل بيئة إلى منفذ بوابتها، وأن يرسل عنوان الزائر في X-Real-IP. تتغير الروابط إلى العناوين التي يقدّمها وكيلك.",
       tunnel:

@@ -15,6 +15,10 @@ from dataclasses import dataclass
 from .data import Restore
 from .update import Step
 
+COPY_OF = "COPY_OF"
+"""The key of the .env of a copy with the name of the production instance it is a copy of. It stays when the copy is
+finished, whatever stage it gets."""
+
 Ask = Callable[[str, tuple[str, ...], str], str]
 """Runs a command in one of `Framework.data_services` with a text on its standard input and returns what it wrote.
 Raises JobError when it fails; the command and its text never contain a secret."""

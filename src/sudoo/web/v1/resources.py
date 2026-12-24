@@ -271,9 +271,9 @@ def runtime(
     try:
         framework = frameworks.named(framework_id)
         title = framework.manifest.name if apps is None else framework.name_with(apps)
-        capabilities, beta = sorted(framework.manifest.capabilities), framework.manifest.beta
+        capabilities = sorted(framework.manifest.capabilities)
     except frameworks.UnknownFramework:
-        title, capabilities, beta = framework_id, [], False
+        title, capabilities = framework_id, []
     facts: dict[str, Any] = {
         "framework": framework_id,
         "name": title,
@@ -281,8 +281,6 @@ def runtime(
         "edition": edition,
         "database": database,
     }
-    if beta:
-        facts["beta"] = True
     return {"runtime": facts, "capabilities": capabilities}
 
 

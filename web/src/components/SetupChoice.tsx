@@ -75,7 +75,6 @@ export function RunsStep({
         />
         <SetupChoice
           name={t.names.erpnext}
-          beta
           text={t.erpnext}
           icon={<Boxes />}
           chosen={runs === "erpnext"}

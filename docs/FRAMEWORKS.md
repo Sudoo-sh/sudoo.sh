@@ -5,8 +5,8 @@
 hooks a framework implements, capabilities, the naming and migration rules, who owns which setting, the API and the
 web app, and the order the work is done in.
 
-> Odoo stays the default and built in. **Frappe, with ERPNext, is the second framework**: an early version that
-> administrators turn on with `FRAPPE_ENABLED` ([Admin guide](ADMIN_GUIDE.md#43-erpnext-instances-beta)). Nothing here
+> Odoo stays the default and built in. **Frappe, with ERPNext, is the second framework**: it is off until
+> administrators turn it on with `FRAPPE_ENABLED` ([Admin guide](ADMIN_GUIDE.md#43-erpnext-instances)). Nothing here
 > changes what an existing instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which
 > part is built when.
 
@@ -45,7 +45,7 @@ another one (Frappe with ERPNext is the first) can be added without touching the
 | | Engine | Framework |
 | :--- | :--- | :--- |
 | Question | **Where** does an instance run? | **What** runs? |
-| Examples | Docker, Kubernetes (beta) | Odoo, Frappe (beta) |
+| Examples | Docker, Kubernetes (beta) | Odoo, Frappe |
 | Knows | containers, volumes, networks, pods | services, commands, versions, modules, backups |
 | Does not know | what the application is | which platform runs it |
 | Package | `src/sudoo/engines/` | `src/sudoo/frameworks/` |
@@ -266,15 +266,17 @@ Compose file and keeps the record of what was applied for any framework:
 rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
 when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
 
-**A safe copy of production** (`frameworks/copies.py`, `Framework.safe_copy`) is a new instance with production's data and
-code. From before the data is there until everything was checked, its .env and the panel's record have a mark
-(`copying_key`). With the mark the instance has no network with a way out, and nothing but the services that hold the data
-(`data_services`) runs: the panel refuses to start, update or back it up, also after it was restarted itself. The steps
-of a restore run in containers of their own. What reaches out is switched off in the database, before any code of the
-application sees the data, and is counted again at the end. A failure removes the copy. A backup of production is never
-restored into another instance. Refreshing a copy (`built_code.refresh`) sets the mark first, removes the data of the copy
-and goes through the same steps; its code becomes production's. A failure leaves it off, with the mark. A state kept from
-before a change of code this way is put back together with the code it was made with (STATE `code_then`).
+**A safe copy of production** (`frameworks/copies.py`, `Framework.safe_copy`) is a new instance with production's data
+and code. From before the data is there until everything was checked, its .env and the panel's record have a mark
+(`copying_key`). With the mark the instance has no network with a way out, and nothing but the services that hold the
+data (`data_services`) runs: the panel refuses to start, update or back it up, also after it was restarted itself. The
+steps of a restore run in containers of their own. What reaches out is switched off in the database, before any code of
+the application sees the data, and is counted again at the end. A failure removes the copy. `COPY_OF` in its .env stays:
+a framework gives such an instance no way out in any stage but production. When the panel starts, running copies whose
+network is still open are started again on a closed one (`built_code.close_copies`). A backup of production is never
+restored into another instance. Refreshing a copy (`built_code.refresh`) sets the mark first, removes the data of the
+copy and goes through the same steps; its code becomes production's. A failure leaves it off, with the mark. A state
+kept from before a change of code this way is put back together with the code it was made with (STATE `code_then`).
 
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is

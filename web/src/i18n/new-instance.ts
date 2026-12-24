@@ -83,10 +83,6 @@ const en = {
   runsOdoo: "Your modules from GitHub, or the official Odoo.",
   runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
   nothingOffered: "What can be created here could not be read. Load the page again.",
-  beta: "Beta",
-  betaTitle: "An early version (beta)",
-  betaText: (name: string) =>
-    `${name} instances are new in this panel. Try one in development first, and keep backups outside this server.`,
   cannotNow: (name: string) => `This server cannot make a new ${name} instance now.`,
   /** why, by the server's code; another code: the server's own words */
   serverProblem: {
@@ -132,7 +128,7 @@ const en = {
       : "It goes on running while it is copied.",
   copySafe: "What reaches out is switched off before the copy starts",
   copySafeText:
-    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
+    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy cannot reach other services, unless an administrator allowed it. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
   copyTime: "How long it takes depends on how much data production has.",
   capacity: {
     blocked: (limit: number, running: number) =>
@@ -217,10 +213,6 @@ const ar: typeof en = {
   runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
   runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
   nothingOffered: "تعذّرت قراءة ما يمكن إنشاؤه هنا. أعد تحميل الصفحة.",
-  beta: "تجريبي",
-  betaTitle: "إصدار مبكر (تجريبي)",
-  betaText: (name) =>
-    `بيئات ${ltr(name)} جديدة في هذه اللوحة. جرّب واحدة في التطوير أولًا، واحتفظ بنسخ احتياطية خارج هذا الخادم.`,
   cannotNow: (name) => `لا يستطيع هذا الخادم إنشاء بيئة ${ltr(name)} جديدة الآن.`,
   serverProblem: {
     server_version: () =>
@@ -264,7 +256,7 @@ const ar: typeof en = {
       : "تستمر في العمل أثناء نسخها.",
   copySafe: "يُوقَف ما يتصل بالخارج قبل أن تبدأ النسخة",
   copySafeText:
-    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
+    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. ولا تستطيع النسخة الاتصال بخدمات أخرى، ما لم يسمح مسؤول بذلك. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
   copyTime: "تعتمد المدة على حجم بيانات بيئة الإنتاج.",
   capacity: {
     blocked: (limit, running) =>

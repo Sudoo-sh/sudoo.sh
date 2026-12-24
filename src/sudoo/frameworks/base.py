@@ -172,8 +172,6 @@ class Manifest:
     capabilities: frozenset[str] = frozenset()
     runs_on: str = ""
     """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
-    beta: bool = False
-    """An early version, marked as such wherever new instances are made and shown."""
     code: tuple[str, ...] = ()
     """Modules of the panel outside frameworks/<id>/ that belong to this framework only, until they move there."""
 

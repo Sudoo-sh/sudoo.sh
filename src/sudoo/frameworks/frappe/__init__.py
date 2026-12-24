@@ -1,5 +1,5 @@
-"""Frappe, which ERPNext runs on (docs/FRAMEWORKS.md). An early version: new instances are offered only while
-FRAPPE_ENABLED is on. Those that exist go on being managed when it is turned off."""
+"""Frappe, which ERPNext runs on (docs/FRAMEWORKS.md). New instances are offered only while FRAPPE_ENABLED is
+on. Those that exist go on being managed when it is turned off."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
 from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
-from ..copies import SafeCopy
+from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
@@ -42,7 +42,6 @@ class FrappeFramework(Framework):
         services=("proxy", "web", "live", "cache", "queue", "db"),
         logs=("web", "worker", "worker-short", "worker-long", "scheduler", "live", "proxy", "db"),
         capabilities=CAPABILITIES,
-        beta=True,
     )
 
     shells = (
@@ -60,7 +59,7 @@ class FrappeFramework(Framework):
         Shell("database", "web", USER, ("bench", "--site", SITE, "mariadb"), BENCH),
     )  # fmt: skip
 
-    inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT, COPYING)
+    inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT, COPYING, COPY_OF)
     built_image = IMAGE
     data_services = ("db", "cache", "queue")
     copying_key = COPYING

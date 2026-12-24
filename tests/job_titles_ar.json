@@ -49,6 +49,8 @@
   "Checking the repository's modules": "فحص وحدات المستودع",
   "Checking the restored copy": "فحص النسخة المستعادة",
   "Checking the signature": "التحقق من التوقيع",
+  "Close the copy's network": "إغلاق شبكة النسخة",
+  "Closing the network": "إغلاق الشبكة",
   "Comparing the instance with the panel's configuration": "مقارنة البيئة بإعدادات اللوحة",
   "Connect a repository": "ربط مستودع",
   "Copying my-value_1.2 while Odoo keeps serving": "نسخ ⁦my-value_1.2⁩ بينما يواصل Odoo الخدمة",

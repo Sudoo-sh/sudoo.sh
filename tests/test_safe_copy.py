@@ -4,7 +4,7 @@ sample framework and commands that really run."""
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -252,6 +252,29 @@ def test_a_refresh_that_fails_leaves_the_copy_off_and_can_be_repeated(
     setattr(copies, what, before)
     refreshed(world, copies)
     assert world.running(OTHER) and store.read_env(OTHER)[MARK] == ""
+
+
+@pytest.mark.parametrize("back", [operations.rollback, lambda job, name: operations.restore(job, name, None)])
+def test_an_unfinished_copy_cannot_go_back_and_a_finished_one_can(
+    world: World, copies: CopiedSample, back: Callable[[Job, str], None]
+) -> None:
+    make(world)
+    operations.backup(world.job(OTHER), OTHER)
+    world.engine.inside(OTHER, "web", "/data.txt").write_text("rows of the copy\n")
+    store.update_env(NAME, **{KEY: "built:2"})  # production got other code since
+    copies.cleaning, before = "exit 1", copies.cleaning
+    with pytest.raises(JobError, match="could not be refreshed"):
+        refreshed(world, copies)
+    env, job = store.read_env(OTHER), world.job(OTHER)
+    with pytest.raises(JobError, match="was not finished"):
+        back(job, OTHER)
+    assert store.read_env(OTHER) == env and not job.notes and not world.engine.running.get(OTHER)
+    copies.cleaning = before
+    refreshed(world, copies)
+    operations.rollback(world.job(OTHER), OTHER)
+    assert world.engine.inside(
+        OTHER, "web", "/data.txt"
+    ).read_text() == "rows of the copy\nmigrated\n" and world.running(OTHER)
 
 
 def test_nothing_changes_when_the_state_before_cannot_be_kept(

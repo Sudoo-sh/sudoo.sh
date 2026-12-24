@@ -42,14 +42,7 @@ import { Tag, Button, Callout, Field, Segmented, Skeleton, Switch } from "@/comp
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { NewInstanceWithApps } from "@/components/NewInstanceWithApps";
-import {
-  BetaNote,
-  CapacityNote,
-  LifetimeField,
-  ProjectChoice,
-  RunsChoice,
-  StageChoice,
-} from "@/components/NewInstanceParts";
+import { CapacityNote, LifetimeField, ProjectChoice, RunsChoice, StageChoice } from "@/components/NewInstanceParts";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import { useOdoo } from "@/lib/odoo";
@@ -293,11 +286,7 @@ export function NewInstancePage() {
     return (
       <Page>
         <PageHead title={t.title}>{t.appsText}</PageHead>
-        {odoo || others.length > 1 ? (
-          <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />
-        ) : (
-          <BetaNote of={other} />
-        )}
+        {(odoo || others.length > 1) && <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />}
         <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
       </Page>
     );

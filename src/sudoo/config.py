@@ -846,6 +846,14 @@ class Settings(BaseSettings):
         description="How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the "
         "effect draws fewer particles, then stops moving.",
     )
+    visual_effects_min_fps: int = Field(
+        30,
+        ge=0,
+        le=60,
+        description="Fewest frames a second a page should get while a visual effect moves. A browser that keeps getting "
+        "fewer draws less of the effect, step by step, and takes a step back that did not help. 0: only the time for one "
+        "frame counts.",
+    )
     visual_effects_max_density: int = Field(
         160,
         ge=10,
@@ -861,6 +869,32 @@ class Settings(BaseSettings):
     )
     visual_effects_max_image_px: int = Field(
         256, ge=16, le=1024, description="Widest and tallest a picture of an effect may be, in pixels."
+    )
+    visual_effects_play: bool = Field(
+        True,
+        description="Let people play with an effect's snow, where the effect allows it: brush it with the pointer, roll "
+        "and throw snowballs, build a snowman. Links, buttons, fields and text always come first, and each "
+        "person can switch it off in My account. Off: the snow only lies there.",
+    )
+    visual_effects_max_snow: int = Field(
+        34,
+        ge=4,
+        le=60,
+        description="Deepest the snow on a card may lie, in pixels, whatever the effect asks for. It never reaches words "
+        "or controls above the card.",
+    )
+    visual_effects_max_balls: int = Field(
+        14,
+        ge=0,
+        le=40,
+        description="Most snowballs in one browser window; a new one then takes the place of the oldest. 0: no snowballs.",
+    )
+    visual_effects_max_grains: int = Field(
+        700,
+        ge=0,
+        le=2000,
+        description="Most grains of loose snow in the air at once in one browser window, from brushing and bursting "
+        "snowballs. A slow browser gets fewer.",
     )
     overview_recent_activity: bool = Field(
         False,
@@ -5414,11 +5448,12 @@ class Settings(BaseSettings):
         description="k3s version new nodes install (for example v1.36.6+k3s1); empty: the server's own.",
     )
 
-    # -- Frappe and ERPNext (frameworks/frappe/, an early version)
+    # -- Frappe and ERPNext (frameworks/frappe/)
     frappe_enabled: bool = Field(
         False,
-        description="New instance then asks first what the instance runs. An early version: try it in development first. "
-        "Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+        description="New instance then asks first what the instance runs. ERPNext instances run on this server only and "
+        "need more memory than other instances. Off: nothing new can be made with it, and the ERPNext instances that "
+        "exist go on. Its other settings are in .env.",
     )
     odoo_enabled: bool = Field(
         True,
@@ -5627,7 +5662,9 @@ class Settings(BaseSettings):
         "out keeps its default.",
     )
     frappe_staging_outgoing: bool = Field(
-        False, description="Let Frappe staging instances reach other networks. Off: nothing leaves them."
+        False,
+        description="Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves "
+        "them.",
     )
     copy_refresh_backup: bool = Field(
         True,
@@ -5972,10 +6009,15 @@ EDITABLE = (
     "visual_effects_strength",
     "visual_effects_max_particles",
     "visual_effects_frame_ms",
+    "visual_effects_min_fps",
     "visual_effects_max_density",
     "visual_effects_max_images",
     "visual_effects_max_image_kb",
     "visual_effects_max_image_px",
+    "visual_effects_play",
+    "visual_effects_max_snow",
+    "visual_effects_max_balls",
+    "visual_effects_max_grains",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",

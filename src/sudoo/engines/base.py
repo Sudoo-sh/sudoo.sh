@@ -160,6 +160,15 @@ class Engine(ABC):
         they are described then."""
         raise NotImplementedError(f"the {self.kind} engine cannot take an instance down and keep its data")
 
+    def networks_differ(self, name: str) -> bool:
+        """Whether a network the instance has is open where it has to be closed (Network.internal), or the other way.
+        Raises JobError when that cannot be told."""
+        return False
+
+    def runs(self, name: str) -> bool:
+        """Whether anything of the instance runs now. Raises JobError when that cannot be told."""
+        return name in (seen := self.observe([name])) and bool(seen[name].services)
+
     # ------------------------------------------------------------ commands
 
     @abstractmethod

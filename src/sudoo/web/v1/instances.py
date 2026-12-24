@@ -2105,7 +2105,6 @@ def installed_frameworks() -> Response:
                 "name": framework.manifest.name,
                 "runs_on": framework.manifest.runs_on or None,
                 "offered": framework.offered(),
-                "beta": framework.manifest.beta,
                 "problem": _server_problem(framework) if may_create else None,
                 "versions": framework.versions(),
                 "editions": list(framework.manifest.editions),

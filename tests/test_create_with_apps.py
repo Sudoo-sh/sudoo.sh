@@ -412,8 +412,8 @@ def test_a_server_that_cannot_make_one_says_so_before_anything_starts(
     assert (answer.status_code, answer.json["detail"]) == (409, problem.text)
     assert not started and len(projects.all_projects()) == before
     odoo, erpnext = admin[0].get("/api/v1/frameworks").json["data"]
-    assert (odoo["id"], odoo["beta"], odoo["problem"]) == ("odoo", False, None)
-    assert (erpnext["offered"], erpnext["beta"]) == (True, True)
+    assert (odoo["id"], odoo["problem"]) == ("odoo", None)
+    assert erpnext["offered"] is True
     assert erpnext["problem"] == {
         "code": "memory", "detail": problem.text, "needed_bytes": 3 * GIB, "free_bytes": GIB,
     }  # fmt: skip
@@ -477,7 +477,7 @@ def test_switched_off_nothing_of_it_can_be_reached(
 def test_the_switch_works_at_once_in_both_directions(
     admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Settings > Instances > ERPNext (beta): no restart, and the instance that exists does not mind."""
+    """Settings > Instances > ERPNext: no restart, and the instance that exists does not mind."""
     monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))  # the panel's own, as it runs
     client, headers = admin
 

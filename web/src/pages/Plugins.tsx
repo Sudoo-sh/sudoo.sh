@@ -1,12 +1,12 @@
 // Plugins: the marketplace's catalogue, the installed plugins (versions, updates, licences) and the purchases of
-// this server. Installing is one click for a free plugin: a job downloads and verifies the package, then the backend
-// restarts on its own and a toast says when the plugin is ready. Buying opens a checkout session: the account owner
+// this server. Installing is one click for a free plugin, on its card: a job downloads and verifies the package, the
+// card shows how far it is, and the backend restarts on its own (components/PluginWork.tsx). Buying opens a checkout session: the account owner
 // pays on app.sudoo.sh in another tab, this page follows it and installs once paid. The panel never charges anything
 // and never shows a plugin's code.
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Download,
+  Check,
   ExternalLink,
   FileDown,
   MapPin,
@@ -18,7 +18,7 @@ import {
   ThumbsUp,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { api, ApiError, errorText } from "@/api/client";
 import {
@@ -27,18 +27,18 @@ import {
   useCatalog,
   useCatalogPlugin,
   useCategories,
-  useJob,
   useMarketplace,
   usePlugins,
   usePurchases,
   useReceipts,
   useRecommendations,
+  useVisualEffects,
 } from "@/api/queries";
-import type { CatalogPlugin, CheckoutSession, InstalledPlugin, Job, PricePlan, Recommendation } from "@/api/types";
-import { JobLine, Monogram } from "@/components/InstanceCard";
-import { JobDrawer } from "@/components/JobDrawer";
+import type { CatalogPlugin, CheckoutSession, InstalledPlugin, Job, PricePlan } from "@/api/types";
+import { Monogram } from "@/components/InstanceCard";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
 import { PluginSettings } from "@/components/PluginSettings";
+import { PluginWorkProvider, usePluginWork, WorkButton } from "@/components/PluginWork";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
 import { EffectsTab } from "./Effects";
@@ -64,8 +64,20 @@ import { getLocale, useT, words } from "@/i18n";
 import common from "@/i18n/common";
 import settingsWords from "@/i18n/plugin-settings";
 import dict from "@/i18n/plugins";
-import { ago, day, money, number } from "@/lib/format";
+import effectWords from "@/i18n/visual-effects";
+import { ago, day, dayOfYear, money, number } from "@/lib/format";
+import { useReducedMotion } from "@/lib/motion";
+import {
+  cardState,
+  effectNote,
+  suggested,
+  underWay,
+  worthSuggesting,
+  type CardState,
+  type Verb,
+} from "@/lib/plugin-work";
 import { waitForBackend } from "@/lib/restart";
+import { useVisualEffect } from "@/lib/visual-effects";
 import { useTilt } from "@/components/app/effects";
 
 /** An amount without ".00" when it is whole: 10000, "usd" -> "$100". */
@@ -150,100 +162,7 @@ function newIdempotencyKey() {
 const reasonText = (reason: string | null) =>
   reason ? (words(dict).reasons[reason] ?? reason.replace(/_/g, " ")) : "";
 
-// ---------------------------------------------------------------- the running plugin job, then the restart
-
-type Verb = "installed" | "updated" | "uninstalled";
-interface Work {
-  jobId: string;
-  name: string;
-  verb: Verb;
-  /** a visual effect: data only, so the panel does not restart for it */
-  still: boolean;
-}
-type Started = (job: Job, name: string, verb?: Verb, type?: string | null) => void;
-
-function useInstaller() {
-  const client = useQueryClient();
-  const toast = useToast();
-  const [work, setWork] = useState<Work | null>(null);
-  const t = useT(dict).work;
-  const start: Started = (job, name, verb = "installed", type) =>
-    setWork({ jobId: job.id, name, verb, still: type === "effect" });
-  const finish = async (job: Job) => {
-    if (!work) return;
-    if (job.status === "failed") {
-      toast("error", t.notDone[work.verb](work.name), job.error ?? t.openDetails);
-      return;
-    }
-    if (work.still) {
-      await client.invalidateQueries();
-      setWork(null);
-      toast("success", t.done[work.verb](work.name));
-      return;
-    }
-    toast("info", t.restarting, t.restartingText);
-    const back = await waitForBackend();
-    await client.invalidateQueries();
-    setWork(null);
-    if (back) toast("success", t.done[work.verb](work.name));
-    else toast("error", t.slow, t.slowText);
-  };
-  return { work, start, finish, clear: () => setWork(null) };
-}
-
-function WorkCard({ work, onFinished, onClear }: { work: Work; onFinished: (job: Job) => void; onClear: () => void }) {
-  const { data: job } = useJob(work.jobId);
-  const [details, setDetails] = useState(false);
-  const reported = useRef<string | null>(null);
-  const t = useT(dict).work;
-  useEffect(() => {
-    if (job && (job.status === "success" || job.status === "failed") && reported.current !== job.status) {
-      reported.current = job.status;
-      onFinished(job);
-    }
-  }, [job, onFinished]);
-  return (
-    <div className="card pad rise stack-sm">
-      <div className="row">
-        <Puzzle className="faint" />
-        <bdi className="spacer truncate" style={{ fontWeight: 600 }}>
-          {work.name}
-        </bdi>
-        <Button size="sm" variant="ghost" onClick={() => setDetails(true)}>
-          {t.details}
-        </Button>
-        {job?.status === "failed" && (
-          <Button size="sm" variant="ghost" onClick={onClear}>
-            {t.dismiss}
-          </Button>
-        )}
-      </div>
-      {job ? (
-        job.status === "success" && !work.still ? (
-          <div className="row small muted">
-            <MarkSpinner /> {t.loading}
-          </div>
-        ) : (
-          <JobLine job={job} />
-        )
-      ) : (
-        <Skeleton height={24} />
-      )}
-      {job?.status === "failed" && job.error && <Callout tone="danger">{job.error}</Callout>}
-      {details && <JobDrawer id={work.jobId} onClose={() => setDetails(false)} />}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- catalogue
-
-const ACTION_TONE: Partial<Record<CatalogPlugin["action"], "positive" | "accent" | "caution">> = {
-  update: "accent",
-  installed: "positive",
-  renew: "caution",
-  incompatible: "caution",
-  coming_soon: "accent",
-};
 
 /** An announced plugin in the reader's language: the marketplace gives those an Arabic name and text. */
 function announcedText(plugin: CatalogPlugin): CatalogPlugin {
@@ -255,63 +174,163 @@ function announcedText(plugin: CatalogPlugin): CatalogPlugin {
   };
 }
 
-/** A plugin card that leans a little towards the pointer while the catalogue is browsed (useTilt). */
-function TiltCard(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">) {
-  const tilt = useTilt<HTMLButtonElement>();
-  return <button ref={tilt} type="button" {...props} />;
+/** Installing, buying, turning on: what a plugin's button does. Buying asks for a plan first, in the plugin's own
+ *  window (`onOpen`). */
+function PluginAction({
+  plugin,
+  installed,
+  onOpen,
+  primary,
+}: {
+  plugin: CatalogPlugin;
+  installed?: InstalledPlugin;
+  onOpen: () => void;
+  primary?: boolean;
+}) {
+  const t = useT(dict);
+  const manage = useCan()("settings.manage");
+  const { works, start, turn, details } = usePluginWork();
+  const work = works[plugin.id];
+  const state = cardState(plugin, installed, work);
+  if (state === "coming_soon") return <Tag tone="accent">{t.actionTags.coming_soon}</Tag>;
+  if (state === "incompatible") return <Tag tone="caution">{t.actionTags.incompatible}</Tag>;
+  if (state === "installed" || !manage)
+    return installed || plugin.installed_version ? (
+      <Tag tone="positive" icon={<Check />}>
+        {t.card.installed}
+      </Tag>
+    ) : state === "renew" ? (
+      <Tag tone="caution">{t.actionTags.renew}</Tag>
+    ) : null;
+  if (state === "restarting" && !work)
+    return (
+      <span className="row small muted">
+        <MarkSpinner /> {t.card.restarting}
+      </span>
+    );
+  const effect = plugin.type === "effect";
+  const install = (verb: Verb) =>
+    void start(plugin, verb, () =>
+      // the one press that installs an effect also turns it on; an update leaves it as it was
+      api.post<Job>("/plugins", { id: plugin.id, ...(effect && !installed && { turn_on: true }) }),
+    );
+  const press: Partial<Record<CardState, () => void>> = {
+    failed: () => install(work?.verb === "updated" ? "updated" : "installed"),
+    turn_on: () => (installed ? void turn(plugin, true) : install("installed")),
+    turn_off: () => void turn(plugin, false),
+    update: () => install("updated"),
+    buy: onOpen,
+    renew: onOpen,
+  };
+  const label = state in t.card.actions ? t.card.actions[state]! : t.card.actions.install!;
+  return (
+    <>
+      {state === "failed" && work?.job && (
+        <Button size="sm" variant="ghost" onClick={() => details(work.job!)}>
+          {t.work.details}
+        </Button>
+      )}
+      <WorkButton
+        plugin={plugin}
+        label={label}
+        variant={primary && state !== "turn_off" ? "primary" : undefined}
+        accent={!primary && state !== "turn_off" && state !== "update"}
+        onPress={press[state] ?? (() => install("installed"))}
+      />
+    </>
+  );
 }
 
-function PluginCard({ plugin, onOpen, first }: { plugin: CatalogPlugin; onOpen: () => void; first?: boolean }) {
+/** What the card says: what the plugin does (`text`) or, in its place so that the card keeps its height, the restart
+ *  that comes, or why an effect that is on is not seen here. */
+function CardText({ plugin, installed, text }: { plugin: CatalogPlugin; installed?: InstalledPlugin; text: string }) {
   const t = useT(dict);
-  const label = t.actionTags[plugin.action] ?? "";
-  const tone = ACTION_TONE[plugin.action];
-  // browsing the catalogue: the card leans a little towards the pointer
-  const tilt = useTilt<HTMLButtonElement>();
+  const effects = useT(effectWords);
+  const work = usePluginWork().works[plugin.id];
+  const { choice } = useVisualEffect();
+  const reduced = useReducedMotion();
+  const on = plugin.type === "effect" && !!installed?.enabled;
+  const { data } = useVisualEffects(on);
+  if (work?.stage === "running" && work.restarts) return <p className="pc-text pc-note">{t.card.restarts}</p>;
+  if (work?.stage === "restarting" || (!work && installed?.restart_pending))
+    return <p className="pc-text pc-note">{t.card.comesBack}</p>;
+  if (work?.stage === "failed")
+    return <p className="pc-text pc-note failed">{t.work.notDone[work.verb](plugin.name)}</p>;
+  const item = data?.items.find((one) => one.id === plugin.id);
+  const note = on ? effectNote(item, choice, reduced) : null;
+  if (!note) return <p className="pc-text">{text}</p>;
+  const dates = item?.effect?.dates;
   return (
-    <button
-      ref={tilt}
-      type="button"
-      className="card link plugin-card"
-      onClick={onOpen}
-      data-tour={first ? "plugins-card" : undefined}
-    >
+    <p className="pc-text pc-note">
+      {note === "out_of_season" && dates
+        ? effects.note.season(dayOfYear(dates.from), dayOfYear(dates.to))
+        : effects.note[note]}
+    </p>
+  );
+}
+
+/** A plugin of the store. Its name opens the plugin's window and covers the whole card (.pc-open::after); the button
+ *  lies above it. The card leans a little towards the pointer while the catalogue is browsed (useTilt). */
+export function PluginCard({
+  plugin,
+  installed,
+  onOpen,
+  why,
+  tour,
+}: {
+  plugin: CatalogPlugin;
+  installed?: InstalledPlugin;
+  onOpen: () => void;
+  /** why it is suggested, instead of what it does */
+  why?: string;
+  tour?: string;
+}) {
+  const t = useT(dict);
+  const tilt = useTilt<HTMLElement>();
+  return (
+    <article ref={tilt} className="card link plugin-card" data-plugin-card={plugin.id} data-tour={tour}>
       <div className="pc-head">
         <PluginIcon plugin={plugin} />
         <div className="pc-titles">
-          <bdi className="pc-name truncate">{plugin.name}</bdi>
+          <h3 className="pc-name">
+            <button type="button" className="pc-open" aria-haspopup="dialog" onClick={onOpen}>
+              <bdi className="truncate">{plugin.name}</bdi>
+            </button>
+          </h3>
           <PublisherBadge publisher={plugin.publisher} />
         </div>
       </div>
-      <p className="pc-text">{plugin.description}</p>
+      <CardText plugin={plugin} installed={installed} text={why ?? plugin.description} />
+      {plugin.action !== "coming_soon" && !why && (
+        <p className="pc-meta">
+          <span className="row">
+            <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
+          </span>
+          <span>{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+        </p>
+      )}
       <div className="pc-foot">
         {plugin.action !== "coming_soon" && (
-          <>
-            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
-            <span className="row xsmall faint">
-              <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
-            </span>
-            <span className="xsmall faint">{t.installs(plugin.install_count, number(plugin.install_count))}</span>
-          </>
+          <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
         )}
+        <Countries plugin={plugin} />
         <span className="spacer" />
-        {label ? <Tag tone={tone}>{label}</Tag> : <Countries plugin={plugin} />}
+        <div className="pc-action">
+          <PluginAction plugin={plugin} installed={installed} onOpen={onOpen} />
+        </div>
       </div>
-    </button>
+    </article>
   );
 }
 
 function PluginSheet({
   plugin,
   installed,
-  busy,
   onClose,
-  onStarted,
 }: {
   plugin: CatalogPlugin;
   installed?: InstalledPlugin;
-  busy: boolean;
   onClose: () => void;
-  onStarted: Started;
 }) {
   const { data: detail } = useCatalogPlugin(plugin.id);
   const all = useT(dict);
@@ -329,14 +348,17 @@ function PluginSheet({
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const chosen = plans.find((p) => p.id === plan) ?? plans[0];
-  const repair = installed?.status === "modified";
-  const action = repair ? "install" : plugin.action;
+  const { works, start } = usePluginWork();
+  const state = cardState(plugin, installed, works[plugin.id]);
+  const action = plugin.action;
 
-  const install = async (verb: Verb = "installed") => {
-    const job = await api.post<Job>("/plugins", { id: plugin.id });
-    onStarted(job, plugin.name, verb, plugin.type);
-    onClose();
-  };
+  // work that begins here goes on, and is shown, on the plugin's card
+  const working = !!works[plugin.id];
+  const wasWorking = useRef(working);
+  useEffect(() => {
+    if (working && !wasWorking.current) onClose();
+    wasWorking.current = working;
+  }, [working]);
 
   // a checkout session the owner pays on app.sudoo.sh: follow it every 4 seconds and when this tab gets the focus
   // back, while it is open, processing or on Stripe; install once it succeeded
@@ -355,10 +377,11 @@ function PluginSheet({
           stop = true;
           toast("success", t.paymentReceived, t.installing(plugin.name));
           void client.invalidateQueries({ queryKey: keys.purchases });
-          try {
-            await install();
-          } catch (err) {
-            toast("error", t.paidNotInstalled(plugin.name), `${errorText(err)}${t.installFromMarketplace}`);
+          const began = await start(plugin, "installed", () =>
+            api.post<Job>("/plugins", { id: plugin.id, ...(plugin.type === "effect" && { turn_on: true }) }),
+          );
+          if (!began) {
+            toast("error", t.paidNotInstalled(plugin.name), t.installFromMarketplace.trim());
             setStep("idle");
           }
         } else if (current.status === "expired" || current.status === "cancelled" || current.status === "failed") {
@@ -394,16 +417,6 @@ function PluginSheet({
     };
   }, [step, session?.id]);
 
-  const installNow = async () => {
-    setStep("working");
-    try {
-      await install(action === "update" ? "updated" : "installed");
-    } catch (err) {
-      toast("error", t.notInstalled(plugin.name), errorText(err));
-      setStep("idle");
-    }
-  };
-
   const buy = async () => {
     if (!chosen) return;
     setStep("working");
@@ -437,26 +450,19 @@ function PluginSheet({
   };
 
   const button = () => {
-    if (!manage || action === "coming_soon") return null;
-    if (action === "installed")
+    if (state === "coming_soon") return null;
+    if (state === "installed")
       return <Tag tone="positive">{t.installedVersion(installed?.version ?? plugin.installed_version ?? "")}</Tag>;
-    if (action === "incompatible") return <Button disabled>{t.needsNewer}</Button>;
-    if (action === "install" || action === "update")
-      return (
-        <Button variant="primary" icon={<Download />} loading={step === "working"} disabled={busy} onClick={installNow}>
-          {repair
-            ? t.installAgain
-            : action === "update"
-              ? t.updateTo(plugin.compatible_version?.version ?? "")
-              : t.install}
-        </Button>
-      );
+    if (!manage) return null;
+    if (state === "incompatible") return <Button disabled>{t.needsNewer}</Button>;
+    if (state !== "buy" && state !== "renew")
+      return <PluginAction plugin={plugin} installed={installed} onOpen={onClose} primary />;
     return (
       <Button
         variant="primary"
         icon={<ShoppingBag />}
         loading={step === "working"}
-        disabled={busy || !billing?.can_buy || !chosen || step === "paying"}
+        disabled={!billing?.can_buy || !chosen || step === "paying"}
         onClick={buy}
       >
         {action === "renew" ? t.renew : t.buy}
@@ -651,15 +657,7 @@ export function catalogueEmpty(
     : { title: t.noneFound, text: t.noneFoundText };
 }
 
-export function Catalogue({
-  installed,
-  busy,
-  onStarted,
-}: {
-  installed: InstalledPlugin[];
-  busy: boolean;
-  onStarted: Started;
-}) {
+export function Catalogue({ installed }: { installed: InstalledPlugin[] }) {
   const { data: status } = useMarketplace();
   const all = useT(dict);
   const t = all.catalogue;
@@ -680,21 +678,7 @@ export function Catalogue({
   const { data: recommended } = useRecommendations(usable);
   const byId = Object.fromEntries(installed.map((p) => [p.id, p]));
   const browsing = !q && !type && !tier;
-  /** A suggested plugin as the sheet needs it: the catalogue's entry when loaded, else built from the suggestion. */
-  const openSuggestion = (pick: Recommendation) => {
-    const known = plugins?.find((p) => p.id === pick.plugin.id);
-    setOpen(
-      known ?? {
-        ...pick.plugin,
-        plans: [],
-        latest_version: null,
-        compatible_version: null,
-        installed_version: null,
-        license: null,
-        action: pick.plugin.tier === "free" ? "install" : "buy",
-      },
-    );
-  };
+  const picks = browsing ? worthSuggesting(recommended, plugins, installed, status?.recommended_above ?? 6) : [];
 
   if (!usable) return null;
   return (
@@ -745,31 +729,23 @@ export function Catalogue({
           ))}
         </SelectBox>
       </div>
-      {browsing && !!recommended?.length && (
+      {picks.length > 0 && (
         <section className="stack-sm rise" aria-labelledby="recommended">
           <h2 id="recommended" className="row small">
-            <ThumbsUp className="faint" /> {t.recommended}
+            <ThumbsUp className="faint" size={16} /> {t.recommended}
           </h2>
           <div className="reco-row">
-            {recommended.map((pick) => (
-              <TiltCard key={pick.plugin.id} className="card link plugin-card" onClick={() => openSuggestion(pick)}>
-                <div className="pc-head">
-                  <PluginIcon plugin={pick.plugin} />
-                  <div className="pc-titles">
-                    <bdi className="pc-name truncate">{pick.plugin.name}</bdi>
-                    <PublisherBadge publisher={pick.plugin.publisher} />
-                  </div>
-                </div>
-                <span className="reco-why">{pick.reasons[0] ?? t.suggested}</span>
-                <div className="pc-foot">
-                  <Tag tone={pick.plugin.tier === "free" ? "positive" : undefined}>
-                    {pick.plugin.tier === "free" ? all.price.free : all.price.paid}
-                  </Tag>
-                  <span className="spacer" />
-                  <Countries plugin={pick.plugin} />
-                </div>
-              </TiltCard>
-            ))}
+            {picks.map((pick) => {
+              const plugin = announcedText(suggested(pick, plugins));
+              return (
+                <PluginCard
+                  key={plugin.id}
+                  plugin={plugin}
+                  onOpen={() => setOpen(plugin)}
+                  why={pick.reasons[0] ?? t.suggested}
+                />
+              );
+            })}
           </div>
         </section>
       )}
@@ -788,21 +764,19 @@ export function Catalogue({
           </Empty>
         </div>
       ) : (
-        <div className="plugin-grid rise">
+        <section aria-label={t.everyPlugin} className="plugin-grid rise">
           {plugins.map(announcedText).map((plugin, index) => (
-            <PluginCard key={plugin.id} plugin={plugin} onOpen={() => setOpen(plugin)} first={index === 0} />
+            <PluginCard
+              key={plugin.id}
+              plugin={plugin}
+              installed={byId[plugin.id]}
+              onOpen={() => setOpen(plugin)}
+              tour={index === 0 ? "plugins-card" : undefined}
+            />
           ))}
-        </div>
+        </section>
       )}
-      {open && (
-        <PluginSheet
-          plugin={open}
-          installed={byId[open.id]}
-          busy={busy}
-          onClose={() => setOpen(null)}
-          onStarted={onStarted}
-        />
-      )}
+      {open && <PluginSheet plugin={open} installed={byId[open.id]} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -829,7 +803,7 @@ const PHASE: Record<string, "positive" | "caution" | "negative"> = {
   unlicensed: "negative",
 };
 
-function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; busy: boolean; onStarted: Started }) {
+function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
   const can = useCan();
   const t = useT(dict).installed;
   const c = useT(common).common;
@@ -840,39 +814,26 @@ function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; b
   const manage = can("settings.manage");
   const navigate = useNavigate();
   const openSettings = useT(settingsWords).open;
+  const { works, start, turn } = usePluginWork();
 
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
+    if (plugin.type === "effect") return turn(plugin, on);
     try {
       await api.post(`/plugins/${plugin.id}/${on ? "enable" : "disable"}`);
-      const restarts = plugin.type !== "effect";
-      toast("info", t.switched(plugin.name, on), restarts ? t.restartsToApply : undefined);
-      if (restarts) await waitForBackend();
+      toast("info", t.switched(plugin.name, on), t.restartsToApply);
+      await waitForBackend();
       await client.invalidateQueries();
     } catch (error) {
       toast("error", t.notChanged, errorText(error));
     }
   };
-  const update = async (plugin: InstalledPlugin) => {
-    try {
-      onStarted(await api.post<Job>(`/plugins/${plugin.id}/update`), plugin.name, "updated", plugin.type);
-    } catch (error) {
-      toast("error", t.notUpdated, errorText(error));
-    }
-  };
-  const uninstall = async () => {
+  const update = (plugin: InstalledPlugin) =>
+    void start(plugin, "updated", () => api.post<Job>(`/plugins/${plugin.id}/update`));
+  const uninstall = () => {
     if (!removing) return;
-    try {
-      onStarted(
-        await api.del<Job>(`/plugins/${removing.id}`, { confirm }),
-        removing.name,
-        "uninstalled",
-        removing.type,
-      );
-      setRemoving(null);
-      setConfirm("");
-    } catch (error) {
-      toast("error", t.notUninstalled, errorText(error));
-    }
+    void start(removing, "uninstalled", () => api.del<Job>(`/plugins/${removing.id}`, { confirm }));
+    setRemoving(null);
+    setConfirm("");
   };
 
   if (!plugins.length)
@@ -897,6 +858,7 @@ function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; b
         </TableHeader>
         <TableBody>
           {plugins.map((p) => {
+            const busy = underWay(works[p.id]);
             const cls = STATUS[p.status] ?? "unknown";
             const label = t.status[p.status] ?? p.status;
             const phase = p.licence?.phase
@@ -999,16 +961,20 @@ function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; b
                     )}
                   </TableCell>
                   <TableCell className="actions">
-                    {manage && (
-                      <Menu
-                        trigger={(toggle) => (
-                          <Button size="sm" variant="ghost" onClick={toggle} disabled={busy}>
-                            {t.manage}
-                          </Button>
-                        )}
-                      >
-                        {items}
-                      </Menu>
+                    {manage && (busy || works[p.id]?.stage === "done") ? (
+                      <WorkButton plugin={p} label={t.manage} onPress={() => {}} />
+                    ) : (
+                      manage && (
+                        <Menu
+                          trigger={(toggle) => (
+                            <Button size="sm" variant="ghost" onClick={toggle} disabled={busy}>
+                              {t.manage}
+                            </Button>
+                          )}
+                        >
+                          {items}
+                        </Menu>
+                      )
                     )}
                   </TableCell>
                 </TableRow>
@@ -1227,24 +1193,17 @@ const TABS = ["", "effects", "installed", "purchases"];
 export function PluginsPage() {
   const { tab = "", plugin } = useParams();
   const can = useCan();
-  const navigate = useNavigate();
   const { data: status } = useMarketplace();
   const { data: installed, isPending } = usePlugins();
-  const installer = useInstaller();
   const t = useT(dict).page;
   const problem = marketplaceProblem(status);
   const updates = installed?.filter((p) => p.update_available).length ?? 0;
-  const started: Started = (job, name, verb, type) => {
-    installer.start(job, name, verb, type);
-    if (tab !== "installed") navigate("/plugins/installed", { viewTransition: true });
-  };
   return (
     <Page>
       <PageHead title={t.title} tour={PLUGINS_TOUR}>
         {t.text}
       </PageHead>
       {problem && <Callout tone={problem.tone}>{problem.text}</Callout>}
-      {installer.work && <WorkCard work={installer.work} onFinished={installer.finish} onClear={installer.clear} />}
       <nav className="tabs" data-tour="plugins-tabs">
         {TABS.map((id) => (
           <NavLink
@@ -1262,23 +1221,25 @@ export function PluginsPage() {
           </NavLink>
         ))}
       </nav>
-      <div className="rise tab-panel" key={`${tab}/${plugin ?? ""}`}>
-        {tab === "installed" && plugin && can("settings.manage") ? (
-          <PluginSettings id={plugin} />
-        ) : tab === "installed" ? (
-          isPending ? (
-            <Skeleton height={160} />
+      <PluginWorkProvider>
+        <div className="rise tab-panel" key={`${tab}/${plugin ?? ""}`}>
+          {tab === "installed" && plugin && can("settings.manage") ? (
+            <PluginSettings id={plugin} />
+          ) : tab === "installed" ? (
+            isPending ? (
+              <Skeleton height={160} />
+            ) : (
+              <Installed plugins={installed ?? []} />
+            )
+          ) : tab === "effects" ? (
+            <EffectsTab />
+          ) : tab === "purchases" ? (
+            <Purchases />
           ) : (
-            <Installed plugins={installed ?? []} busy={!!installer.work} onStarted={started} />
-          )
-        ) : tab === "effects" ? (
-          <EffectsTab />
-        ) : tab === "purchases" ? (
-          <Purchases />
-        ) : (
-          <Catalogue installed={installed ?? []} busy={!!installer.work} onStarted={started} />
-        )}
-      </div>
+            <Catalogue installed={installed ?? []} />
+          )}
+        </div>
+      </PluginWorkProvider>
     </Page>
   );
 }

@@ -63,7 +63,7 @@ Open **Plugins** in the sidebar (under Administration). It has three tabs:
 
 | Tab | Shows |
 | :--- | :--- |
-| **Marketplace** | A **Recommended** row first: plugins the hub suggests for this server, each with the reason ("Because you use Sample mailer", "Made for your country"). Then the catalogue: search, a category list, Free or Paid, and the order (official and verified first, most installed, best rated, newest, name). Each card shows the plugin's icon, the publisher and its badge, the price (the cheapest plan), the rating, how many panels run it, the countries it is made for (or **Made for your country**), and whether it is installed, has an update, needs a newer Sudoo.sh, or its licence ended. Click a card for its details: what it asks permission to do, which other plugins it needs, its plans and prices. Opening a plugin's details tells the hub which plugin was viewed, for better suggestions; the hub keeps it only while the account owner allows personalised recommendations on app.sudoo.sh. |
+| **Marketplace** | A **Recommended** row first: plugins the hub suggests for this server, each with the reason ("Because you use Sample mailer", "Made for your country"). Then the catalogue: search, a category list, Free or Paid, and the order (official and verified first, most installed, best rated, newest, name). Each card shows the plugin's icon, the publisher and its badge, the price (the cheapest plan), the rating, how many panels run it, the countries it is made for (or **Made for your country**), and whether it is installed, has an update, needs a newer Sudoo.sh, or its licence ended; its button installs, buys, updates or turns it on. Click a card for its details: what it asks permission to do, which other plugins it needs, its plans and prices. Opening a plugin's details tells the hub which plugin was viewed, for better suggestions; the hub keeps it only while the account owner allows personalised recommendations on app.sudoo.sh. |
 | **Installed** | Each installed plugin with its version, whether a newer one exists (**Update to vX**), whether it runs, and for a paid plugin its licence: the date it ends and the date it stops. **Manage** switches it off or on, or uninstalls it. |
 | **Purchases** | **Receipts**: every payment and renewal of this server's plugins (number, date, plugin, plan, who asked, total) and credit notes for refunds. **Purchases**: every purchase asked for from this server and how it ended (paid, waiting for payment with a link to the payment page, cancelled, expired, failed and why). Each list has **Export CSV** for your accounting; the full receipts (with tax and the invoice) are on app.sudoo.sh. |
 
@@ -74,13 +74,17 @@ so at the top of every page for super admins and administrators.
 
 ## 4. Installing a free plugin
 
-1. On **Marketplace**, open the plugin and choose **Install**.
-2. A card follows the work: asking the hub, downloading, checking the signature, checking that it suits this
-   panel, installing. Nothing else is asked of you.
+1. On **Marketplace**, press **Install** on the plugin's card (or open it first and install it from there). A visual
+   effect says **Turn on**: it is installed and shown with that one press.
+2. The button turns into a ring that follows the work: asking the hub, downloading, checking the signature, checking
+   that it suits this panel, installing. Nothing else is asked of you.
 3. The panel then restarts its backend by itself, which takes a few seconds; the web app, the links and every
-   instance keep running. A message says when the plugin is ready.
+   instance keep running. The card says **Installed** when the plugin is ready.
 
-Installing is refused while other jobs run (a restart would cut them off): wait until they finish. If a step fails,
+The plugin's card shows how far it is; press it to see the steps. Several plugins install one after the other, and the
+panel restarts once, after the last. One plugin is never installed twice at the same time, also not by two people.
+
+Installing is refused while instances' jobs run (a restart would cut them off): wait until they finish. If a step fails,
 the card says why in plain words; **Details** shows the job's steps and why it failed. The technical log is in the server's log (`docker logs sudoo-panel`).
 
 ---

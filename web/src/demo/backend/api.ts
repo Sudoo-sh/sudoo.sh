@@ -5159,7 +5159,9 @@ route("GET", "/projects/:id", ({ params }) => {
     ...b,
     checks: branchBuilds(project.id, b.name, b.instances).find((e) => e.type === "build")?.checks ?? null,
   }));
-  return ok({ ...projectResource(project), branches_list: branches }, projectMeta(project));
+  const loose = membersOf(project.id).filter((i) => i.source === "plain" && !i.git.branch);
+  const plain = loose.map((i) => i.name).sort();
+  return ok({ ...projectResource(project), branches_list: branches, plain_instances: plain }, projectMeta(project));
 });
 
 route("POST", "/projects", ({ body }) => {

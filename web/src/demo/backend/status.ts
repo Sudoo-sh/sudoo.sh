@@ -12,7 +12,7 @@ import type {
   StatusDay,
   StatusTarget,
 } from "@/api/status";
-import { branchList, projects, type DemoProject } from "./projects";
+import { branchList, membersOf, projects, type DemoProject } from "./projects";
 import { instances, ME } from "./state";
 import { DAY, hash, hex, HOUR, MINUTE, OPENED, Problem, seeded } from "./util";
 
@@ -53,6 +53,9 @@ function productionOf(project: DemoProject): { name: string; branch: string }[] 
       const instance = instances.get(name);
       if (instance?.stage === "production" && instance.status !== "creating") found.push({ name, branch: branch.name });
     }
+  // an instance without a repository has no branch, and is watched too
+  for (const { name, stage, status, git } of membersOf(project.id))
+    if (!git.branch && stage === "production" && status !== "creating") found.push({ name, branch: "" });
   return found;
 }
 

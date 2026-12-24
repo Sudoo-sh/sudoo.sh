@@ -322,7 +322,7 @@ export function AccessTab({ project, permitted }: { project: ProjectDetail; perm
       />
       {data.model === "project_roles" && <RolesMatrix project={project} data={data} editable={permitted} />}
       <PeopleCard project={project} />
-      <GitHubAccessCard project={project} data={data} permitted={permitted} />
+      {project.repository && <GitHubAccessCard project={project} data={data} permitted={permitted} />}
       {data.model === "project_roles" && (
         <RequestsCard project={project} maxHours={data.request_max_hours} enabled={data.requests_enabled} />
       )}

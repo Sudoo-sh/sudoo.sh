@@ -32,7 +32,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from sudoo import engines, exposure
+from sudoo import engines, exposure, frameworks, projects
 from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job
@@ -94,10 +94,21 @@ def _renamer() -> Any | None:
     return plugin if getattr(plugin, "renames_addresses", False) else None
 
 
+def production(project: Mapping[str, Any]) -> str | None:
+    """The project's production instance: its production branch's or, in a project without a repository, the first one
+    (by name) in production."""
+    found = staging.production_instance(project)
+    if found or not projects.is_plain(project):
+        return found
+    from sudoo.status import checks
+
+    return next((name for name, _ in checks.production_instances(project["id"])), None)
+
+
 def offer(project: Mapping[str, Any]) -> dict[str, Any]:
     """What the dialog shows: {"supported", "reason" (off, exposure, no_production or ""), "instance", "address",
     "label", "suggested", "domain", "redirect_days", "risks"}."""
-    instance = staging.production_instance(project)
+    instance = production(project)
     plugin = _renamer()
     reason = ""
     if not settings.project_address_rename:
@@ -193,11 +204,15 @@ def check(project: Mapping[str, Any], label: str) -> dict[str, Any]:
 
 
 def apply(job: Job, name: str, url: str) -> None:
-    """The job after a rename: the instance's databases get the new public address (web.base.url)."""
-    job.step("Telling Odoo its new address")
-    from sudoo.instances import operations, sleeping
+    """The job after a rename: the instance is told its new public address (Odoo's databases: web.base.url)."""
+    job.step(f"Telling {frameworks.title_of(name)} its new address")
+    from sudoo.instances import built_code, operations, sleeping
 
     with sleeping.after_work(job, name, operations._paused(name)):
+        if frameworks.of(name).built_image:
+            built_code.tell_address(job, name, url)
+            job.note(f"The public address is now {url}.")
+            return
         engines.of(name).up(job, name, "db", timeout=300)
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)

@@ -3,7 +3,7 @@
 // from. What the caller may do is the branch's own permissions (role, project access and the branch's lock).
 
 import { useQuery } from "@tanstack/react-query";
-import { Archive, Download, GitBranch, History, Trash2 } from "lucide-react";
+import { Archive, Box, Download, GitBranch, History, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
@@ -45,8 +45,11 @@ export function useProjectBackups(projectId: string, enabled = true) {
 /** The kinds a person takes (or that keep a deleted instance): the rest are automatic. */
 const OWN_KINDS: string[] = ["manual", "deletion"];
 
+/** What backups are listed under: a branch, or an instance on its own (`alone`) in a project without a repository. */
+type Place = Pick<ProjectBranch, "name" | "stage" | "instances" | "permissions"> & { alone?: boolean };
+
 /** What the caller may do in a branch: its own permissions when the server sent them, else the role's. */
-function useCanInBranch(branch: ProjectBranch) {
+function useCanInBranch(branch: Pick<ProjectBranch, "permissions">) {
   const roleCan = useCan();
   return (permission: Permission) =>
     branch.permissions ? branch.permissions.includes(permission) : roleCan(permission);
@@ -60,11 +63,20 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
   const [automatic, setAutomatic] = useState(true);
   const t = useT(words).backups;
   const o = useT(operations).backups;
+  const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
 
-  // each branch with its backups, newest first; the branches with the newest backups first within each stage
+  // each branch (or instance, in a project without a repository) with its backups, newest first; the branches with the newest backups first within each stage
   const groups = useMemo(() => {
     const list = backups ?? [];
-    return project.branches_list
+    const places: Place[] = project.repository
+      ? project.branches_list
+      : project.instances.names.map((name) => ({
+          name,
+          stage: byName.get(name)?.stage ?? "development",
+          instances: [name],
+          alone: true,
+        }));
+    return places
       .map((branch) => ({
         branch,
         // the person's own backups (manual, before a deletion) come first, then the automatic ones, each newest first
@@ -80,18 +92,17 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
       .sort(
         (a, b) => STAGE_ORDER[a.branch.stage] - STAGE_ORDER[b.branch.stage] || b.rows[0]!.created - a.rows[0]!.created,
       );
-  }, [backups, project, automatic]);
-  const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
+  }, [backups, project, automatic, byName]);
   const total = groups.reduce((sum, g) => sum + g.rows.reduce((s, b) => s + b.size, 0), 0);
   const shown = groups.reduce((sum, g) => sum + g.rows.length, 0);
 
   return (
     <div className="stack tab-panel">
       <p className="small muted">
-        {t.text}
+        {project.repository ? t.text : t.textInstances}
         {shown ? o.summary(count(shown, "backup"), bytes(total)) : ""}
       </p>
-      <KeepPolicy enabled={roleCan("backups.manage")} />
+      <KeepPolicy enabled={roleCan("backups.manage")} odoo={!!project.odoo} />
       <Switch checked={automatic} onChange={setAutomatic} label={t.showAutomatic} hint={t.showAutomaticHint} />
       {isPending ? (
         <div className="card">
@@ -102,7 +113,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
       ) : !groups.length ? (
         <div className="card">
           <Empty icon={<Archive />} title={t.none}>
-            {automatic || !(backups ?? []).length ? t.noneText : t.noOwn}
+            {automatic || !(backups ?? []).length ? (project.repository ? t.noneText : t.noneTextInstances) : t.noOwn}
           </Empty>
         </div>
       ) : (
@@ -111,7 +122,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
         ))
       )}
       {jobId && <JobDrawer id={jobId} onClose={() => setJobId(null)} />}
-      <BackToOdoosh />
+      {project.odoo && <BackToOdoosh />}
     </div>
   );
 }
@@ -122,7 +133,7 @@ function BranchBackups({
   instances,
   onJob,
 }: {
-  branch: ProjectBranch;
+  branch: Place;
   rows: Backup[];
   instances: Map<string, Instance>;
   onJob: (id: string) => void;
@@ -193,24 +204,32 @@ function BranchBackups({
     <section className="card" aria-label={branch.name}>
       {askDialog}
       <div className="card-head">
-        <GitBranch />
+        {branch.alone ? <Box /> : <GitBranch />}
         <div className="spacer">
           <h2 className="row-wrap" style={{ gap: 8 }}>
-            <bdi dir="ltr">{branch.name}</bdi>
+            {branch.alone ? (
+              <Link to={`/i/${encodeURIComponent(branch.name)}/backups`} viewTransition>
+                <bdi dir="ltr">{branch.name}</bdi>
+              </Link>
+            ) : (
+              <bdi dir="ltr">{branch.name}</bdi>
+            )}
             <StageTag stage={branch.stage} />
           </h2>
           <div className="sub">
-            {branch.instances.length
-              ? branch.instances.map((name, i) => (
-                  <span key={name}>
-                    {i > 0 && " · "}
-                    <Link to={`/i/${name}/backups`} viewTransition>
-                      <bdi>{name}</bdi>
-                    </Link>
-                  </span>
-                ))
-              : t.noInstance}
-            {" · "}
+            {branch.alone
+              ? null
+              : branch.instances.length
+                ? branch.instances.map((name, i) => (
+                    <span key={name}>
+                      {i > 0 && " · "}
+                      <Link to={`/i/${name}/backups`} viewTransition>
+                        <bdi>{name}</bdi>
+                      </Link>
+                    </span>
+                  ))
+                : t.noInstance}
+            {!branch.alone && " · "}
             {o.local(rows.length)}
           </div>
         </div>

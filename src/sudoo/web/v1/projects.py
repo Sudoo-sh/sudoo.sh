@@ -320,6 +320,7 @@ def project_resource(
         ),
         "framework": projects.framework_of(project),
         "framework_name": frameworks.title_among(projects.framework_of(project), names),
+        "capabilities": frameworks.capabilities(projects.framework_of(project)),
         "odoo": (
             {"version": project["odoo_version"], "edition": project["edition"]}
             if projects.framework_of(project) == frameworks.DEFAULT

@@ -1236,6 +1236,8 @@ export interface Project {
   /** what its instances run ("odoo" without it), and its name; for another framework `odoo` is null (lib/runs.ts) */
   framework?: string;
   framework_name?: string;
+  /** what that supports beyond what every framework does (docs/FRAMEWORKS.md, section 6); missing from older panels */
+  capabilities?: string[];
   odoo: { version: string; edition: "community" | "enterprise" } | null;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";

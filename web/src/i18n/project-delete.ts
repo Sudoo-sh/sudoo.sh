@@ -4,6 +4,13 @@ import type { ReactNode } from "react";
 
 const en = {
   danger: "Delete the project",
+  /** the same for a project without a repository */
+  alone: {
+    emptyText: "Only a project without instances can be deleted.",
+    withText: "Deletes the project and all its instances, one by one. Each instance is backed up first.",
+    refusedText: (n: number) =>
+      `This project still has ${n === 1 ? "1 instance" : `${n} instances`}. Delete them first.`,
+  },
   emptyText: "Only a project without instances can be deleted. The repository on GitHub is never touched.",
   withText:
     "Deletes the project and all its instances, one by one. Each instance is backed up first. The repository on GitHub is never touched.",
@@ -43,6 +50,12 @@ const en = {
 
 const ar: typeof en = {
   danger: "حذف المشروع",
+  alone: {
+    emptyText: "لا يُحذف إلا مشروع بلا بيئات.",
+    withText: "يحذف المشروع وكل بيئاته، واحدة تلو الأخرى. تُنسخ كل بيئة احتياطيًا أولًا.",
+    refusedText: (n) =>
+      `ما زال في هذا المشروع ${n === 1 ? "بيئة واحدة" : n === 2 ? "بيئتان" : `${n} بيئات`}. احذفها أولًا.`,
+  },
   emptyText: "لا يُحذف إلا مشروع بلا بيئات. ولا يُمسّ المستودع في GitHub أبدًا.",
   withText: "يحذف المشروع وكل بيئاته، واحدة تلو الأخرى. تُنسخ كل بيئة احتياطيًا أولًا. ولا يُمسّ المستودع في GitHub أبدًا.",
   refusedText: (n) =>

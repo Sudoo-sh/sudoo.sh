@@ -82,13 +82,16 @@ export function NewInstancePage() {
   // from the page of a project of plain Odoo: one that exists gets its instances also while Odoo is switched off
   const into = plainProjects.find((p) => p.id === params.get("project"));
   const odoo = forNew || !!into;
+  // the same from the page of a project of another application
+  const asked = (projectList?.projects ?? []).find((p) => p.kind === "plain" && p.id === params.get("project"));
+  const intoOther = asked && !into ? asked : undefined;
   const { data: frameworks, isPending: looking } = useFrameworks();
   const others = (frameworks ?? []).filter((f) => f.offered && f.id !== "odoo");
   const plain = (source ?? (into ? "plain" : "repository")) === "plain";
   const copyOf = params.get("copy") ?? ""; // from "Make a safe copy" on a production instance
   const copied = useInstances().data?.find((one) => one.name === copyOf)?.runtime?.framework;
   const [chosenRuns, setRuns] = useState("");
-  const runs = chosenRuns || copied || "odoo";
+  const runs = chosenRuns || copied || intoOther?.framework || "odoo";
   const other = others.find((f) => f.id === runs) ?? (odoo ? undefined : others[0]);
   const [pickedProject, setProjectChoice] = useState<string | null>(null);
   const projectChoice = pickedProject ?? into?.id ?? ""; // "": a new project
@@ -286,8 +289,15 @@ export function NewInstancePage() {
     return (
       <Page>
         <PageHead title={t.title}>{t.appsText}</PageHead>
-        {(odoo || others.length > 1) && <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />}
-        <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
+        {(odoo || others.length > 1) && !intoOther && (
+          <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />
+        )}
+        <NewInstanceWithApps
+          key={other.id}
+          framework={other}
+          copyOf={copied === other.id ? copyOf : ""}
+          into={intoOther?.framework === other.id ? intoOther.id : ""}
+        />
       </Page>
     );
   if (!odoo)

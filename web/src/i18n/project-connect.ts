@@ -16,6 +16,12 @@ const en = {
   plainInstances: "Plain Odoo instances",
   /** of a project that runs something else than Odoo */
   instances: "Instances",
+  none: "No instances yet",
+  noneText: "The instances of this project are listed here, with their stage, state and address.",
+  newInstance: "New instance",
+  open: "Open",
+  openLabel: (name: string) => `Open ${name}`,
+  noRepository: "This project has no repository.",
 };
 
 const ar: typeof en = {
@@ -32,6 +38,12 @@ const ar: typeof en = {
   cancel: "إلغاء",
   plainInstances: "بيئات أودو عادي",
   instances: "البيئات",
+  none: "لا بيئات بعد",
+  noneText: "تُعرض هنا بيئات هذا المشروع مع مرحلة كل منها وحالتها وعنوانها.",
+  newInstance: "بيئة جديدة",
+  open: "فتح",
+  openLabel: (name) => `فتح ${name}`,
+  noRepository: "هذا المشروع بلا مستودع.",
 };
 
 export default { en, ar };

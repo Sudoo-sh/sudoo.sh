@@ -12,7 +12,7 @@ vi.mock("@/components/charts/Sparkline", () => ({ Sparkline: chart }));
 vi.mock("@/components/charts/Bars", () => ({ Bars: chart }));
 vi.mock("@/components/charts/Ring", () => ({ Ring: chart }));
 
-import { projects } from "@/demo/backend/projects";
+import { membersOf, projects } from "@/demo/backend/projects";
 import { renderPage, startDemo } from "@/test/demo-page";
 import { ProjectPage, ProjectsPage } from "./Projects";
 
@@ -28,6 +28,7 @@ const asProject = (project: Facts): Facts => ({
   name: `Books ${String(project.name).replace(/odoo/gi, "x")}`, // a name people gave says nothing
   framework: "frappe",
   framework_name: "ERPNext",
+  capabilities: ["mail_catcher"],
   odoo: null,
   // an older panel sends it for every project, whatever it runs
   odoo_updates: UPDATES,
@@ -57,6 +58,7 @@ beforeAll(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const reply = await demo(input, init);
     const path = new URL(String(input), "http://panel.test/").pathname.replace("/api/v1", "");
+    if (path === "/frameworks") return Response.json({ data: [{ id: "frappe", name: "ERPNext", offered: true }] });
     const change = /^\/projects(\/[^/]+)?$/.test(path) ? asProject : path === "/instances" ? asInstance : null;
     if (!change || !reply.ok) return reply;
     const body = (await reply.json()) as { data: Facts | Facts[] };
@@ -65,8 +67,10 @@ beforeAll(() => {
 });
 
 /** What people read or hear on the page at `path`. */
+let shown: HTMLElement;
 async function read(path: string): Promise<string> {
   const page = document.createElement("div");
+  shown = page;
   page.innerHTML = await renderPage(
     path,
     <Routes>
@@ -82,6 +86,12 @@ async function read(path: string): Promise<string> {
 }
 const odoo = (text: string) => text.match(/.{0,60}odoo.{0,60}/gi) ?? [];
 
+/** The same page as elements. */
+async function draw(path: string): Promise<HTMLElement> {
+  await read(path);
+  return shown;
+}
+
 describe("a project of another application", () => {
   it.each(["grid", "list"])("is not called Odoo among the projects: %s", async (view) => {
     const text = await read(`/projects?view=${view}`);
@@ -89,7 +99,7 @@ describe("a project of another application", () => {
     expect(odoo(text)).toEqual([]);
   });
 
-  it.each(["", "/settings", "/status"])("is not called Odoo on its own page%s", async (tab) => {
+  it.each(["", "/settings", "/status", "/backups", "/access"])("is not called Odoo on its own page%s", async (tab) => {
     const id = [...projects.keys()][0]!;
     const text = await read(`/projects/${id}${tab}`);
     expect(text).toContain("ERPNext");
@@ -98,5 +108,48 @@ describe("a project of another application", () => {
       expect(text).toContain("Last restore test"); // the health score is there, with what this application can have
       expect(text).not.toMatch(/Code checks|scheduled actions/i);
     }
+  });
+
+  it("has its instances first, and nothing of branches, builds or a repository", async () => {
+    const id = [...projects.keys()][0]!;
+    const page = await draw(`/projects/${id}`);
+    const links = [...page.querySelectorAll("a")].map((link) => link.getAttribute("href") ?? "");
+    const own = membersOf(id);
+    expect(own.length).toBeGreaterThan(1);
+    const rows = [...page.querySelectorAll("[data-testid=project-instances] li")].map((row) => row.textContent ?? "");
+    expect(rows).toHaveLength(own.length);
+    for (const one of own) {
+      expect(links).toContain(`/i/${one.name}`);
+      expect(rows.find((row) => row.includes(one.name))).toContain("16ERPNext");
+    }
+    expect(links).toContain(`/new?project=${id}`);
+    expect(links).not.toContain(`/projects/${id}/builds`);
+    expect(page.textContent).not.toMatch(/git (init|push|remote)|Branches|Connect a repository/);
+  });
+
+  it("shows its first tab where a build list was asked for", async () => {
+    expect(
+      (await draw(`/projects/${[...projects.keys()][0]!}/builds`)).querySelector("[data-testid=project-instances]"),
+    ).toBeTruthy();
+  });
+
+  it("has no GitHub settings", async () => {
+    expect(await read(`/projects/${[...projects.keys()][0]!}/settings`)).not.toMatch(/GitHub|pull request|branches/i);
+  });
+
+  it("lists its backups by instance", async () => {
+    const id = [...projects.keys()][0]!;
+    const page = await draw(`/projects/${id}/backups`);
+    const headings = [...page.querySelectorAll("section.card h2 a")].map((link) => link.textContent);
+    expect(headings.length).toBeGreaterThan(0);
+    expect(membersOf(id).map((one) => one.name)).toEqual(expect.arrayContaining(headings));
+  });
+
+  it("lists only the rights that mean something there", async () => {
+    const text = await read(`/projects/${[...projects.keys()][0]!}/access`);
+    expect(text).toContain("See ERPNext passwords and ports");
+    expect(text).toContain("Open the ERPNext shell");
+    expect(text).toContain("Read caught e-mails");
+    expect(text).not.toMatch(/\(Connect\)|newer|profiler/i);
   });
 });

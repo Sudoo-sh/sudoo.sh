@@ -5134,7 +5134,52 @@ tr.invited {
   opacity: 0.6;
 }
 .health-history {
+  position: relative; // the chart takes its size from here
+  min-width: 0;
   height: 48px;
+}
+
+// the instances of a project without a repository (components/ProjectInstances.tsx)
+.project-instances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 92px;
+    align-items: center;
+    gap: var(--s2) var(--s5);
+    padding: var(--s3) var(--s5);
+    border-bottom: 1px solid var(--hairline);
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  .pi-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    > * {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    > a {
+      font-weight: 500;
+    }
+  }
+  .pi-open {
+    justify-self: end;
+  }
+  @media (max-width: 639px) {
+    > li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .pi-facts {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
 }
 
 // personal data masked in copies (components/ProjectMasking.tsx)

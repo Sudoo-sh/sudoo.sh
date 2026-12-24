@@ -47,6 +47,16 @@ class Image:
 
 
 @dataclass(frozen=True, slots=True)
+class ServerProblem:
+    """Why this server cannot make an instance now."""
+
+    code: str  # the web app has its own words for it: "docker", "buildx", "memory", "disk"
+    text: str  # as people read it, with what helps
+    needed: int = 0  # in bytes, for "memory" and "disk"
+    free: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class Mount:
     """Something a service sees at `target`: a folder of the server (`source` is its path) or a volume that keeps the
     instance's data (`source` is its name)."""
@@ -162,6 +172,8 @@ class Manifest:
     capabilities: frozenset[str] = frozenset()
     runs_on: str = ""
     """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
+    beta: bool = False
+    """An early version, marked as such wherever new instances are made and shown."""
     code: tuple[str, ...] = ()
     """Modules of the panel outside frameworks/<id>/ that belong to this framework only, until they move there."""
 
@@ -286,6 +298,11 @@ class Framework(ABC):
         """Why an instance of `version` cannot be made of these apps, in a sentence, before anything is downloaded; None
         when nothing speaks against it. `apps`: as for `first_code`."""
         return f"{self.manifest.name} instances cannot be created from apps."
+
+    def server_problem(self) -> ServerProblem | None:
+        """Why this server cannot make a new instance now; None when nothing speaks against it. Asked before
+        a creation, not for a copy: that one runs the code of the other."""
+        return None
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
         """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a

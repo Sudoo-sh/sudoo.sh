@@ -69,6 +69,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
         code = copied.code
     else:
         job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
+        if problem := framework.server_problem():  # it may have waited in the queue since it was accepted
+            raise JobError("this server cannot make the instance now", hint=problem.text)
         job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
         code = framework.first_code(job, plan["apps"], str(plan["version"]))
     engine.prepare_images(job, framework.images(str(plan["version"])))

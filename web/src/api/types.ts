@@ -833,7 +833,15 @@ export interface Instance {
   /** null for another framework: `runtime` says what every instance runs (lib/runs.ts) */
   odoo: { version: string; edition: "community" | "enterprise"; database: string } | null;
   /** what it runs, whatever that is; missing from a server of an earlier version */
-  runtime?: { framework: string; name: string; version: string; edition: string | null; database: string | null };
+  runtime?: {
+    framework: string;
+    name: string;
+    version: string;
+    edition: string | null;
+    database: string | null;
+    /** an early version, marked as such */
+    beta?: boolean;
+  };
   /** the apps it is built from, for a framework whose code is a set of apps */
   apps?: { name: string; url: string; ref: string; commit: string }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
@@ -2030,11 +2038,21 @@ export interface Version {
 
 /** GET /frameworks: what instances can run here; `offered`: new ones can be made with it; `runs_on`: the framework
  *  under it, when the name is an application's */
+export interface ServerProblem {
+  code: string;
+  detail: string;
+  needed_bytes: number;
+  free_bytes: number;
+}
 export interface FrameworkInfo {
   id: string;
   name: string;
   runs_on: string | null;
   offered: boolean;
+  /** an early version, marked as such */
+  beta?: boolean;
+  /** why this server cannot make one now (for those who may create); `code`: "docker", "buildx", "memory", "disk" */
+  problem?: ServerProblem | null;
   versions: string[];
   editions: string[];
   capabilities: string[];

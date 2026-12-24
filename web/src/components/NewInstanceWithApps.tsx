@@ -2,6 +2,7 @@
 // version, the apps with the release or branch of each, the stage, the project and the options.
 
 import { Blocks, Copy, Database, Layers, Package, Plus, SlidersHorizontal, Tag as TagIcon, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
@@ -16,7 +17,7 @@ import {
   useQuota,
 } from "@/api/queries";
 import { isWaiting, type FrameworkInfo, type Job, type Stage, type WaitingRequest } from "@/api/types";
-import { CapacityNote, LifetimeField, ProjectChoice, StageChoice } from "@/components/NewInstanceParts";
+import { CannotNow, CapacityNote, LifetimeField, ProjectChoice, StageChoice } from "@/components/NewInstanceParts";
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Field, Segmented, Skeleton, Switch } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
@@ -34,6 +35,7 @@ const ADDRESS = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+/;
 
 export function NewInstanceWithApps({ framework, copyOf = "" }: { framework: FrameworkInfo; copyOf?: string }) {
   const can = useCan();
+  const client = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
   const t = useT(words);
@@ -119,7 +121,10 @@ export function NewInstanceWithApps({ framework, copyOf = "" }: { framework: Fra
     (quota?.max_instances != null && quota.instances >= quota.max_instances) ||
     (quota?.max_instances_per_user != null && quota.own_instances >= quota.max_instances_per_user);
   const cooling = !!quota?.next_creation_at && quota.next_creation_at * 1000 > Date.now();
+  // a copy runs the code of the other instance: nothing is built for it
+  const cannot = !copying && !!framework.problem;
   const canCreate =
+    !cannot &&
     (copying ? !!source : apps !== null && (!!project || !!newProject.trim())) &&
     !!shownName.trim() &&
     !refused &&
@@ -143,6 +148,9 @@ export function NewInstanceWithApps({ framework, copyOf = "" }: { framework: Fra
   return (
     <>
       {full && <Callout tone="warning">{t.limitReached}</Callout>}
+      {cannot && (
+        <CannotNow framework={framework} onRetry={() => void client.invalidateQueries({ queryKey: ["frameworks"] })} />
+      )}
       <div className="new-instance-grid">
         <div className="stack">
           {(sources.length > 0 || copying) && (

@@ -817,6 +817,10 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
         problem = framework.apps_problem(apps, version)
         if problem:
             abort(400, problem)
+        cannot = framework.server_problem()
+        if cannot:
+            log("instance creation refused (this server)", ok=False, detail=cannot.text[:300])
+            abort(409, cannot.text)
     _, plain_id, new_project = _plain_project(data, custom_name, framework_id)
     key = request_key("create", data)
     with quotas.LOCK:
@@ -2048,11 +2052,20 @@ def job(job_id: str) -> Response:
 # ---------------------------------------------------------------- versions
 
 
+def _server_problem(framework: Framework) -> dict[str, Any] | None:
+    found = framework.server_problem() if framework.offered() else None
+    if found is None:
+        return None
+    return {"code": found.code, "detail": found.text, "needed_bytes": found.needed, "free_bytes": found.free}
+
+
 @blueprint.get("/frameworks")
 @require("instances.view")
 def installed_frameworks() -> Response:
-    """What instances can run on this panel; `offered`: whether new ones can be made with it."""
+    """What instances can run on this panel; `offered`: whether new ones can be made with it; `problem`: why this server
+    cannot make one now, for those who may create."""
     found = [frameworks.named(framework_id) for framework_id in frameworks.installed()]
+    may_create = access.refusal(g.user, "instances.create") is None
     return ok(
         [
             {
@@ -2060,6 +2073,8 @@ def installed_frameworks() -> Response:
                 "name": framework.manifest.name,
                 "runs_on": framework.manifest.runs_on or None,
                 "offered": framework.offered(),
+                "beta": framework.manifest.beta,
+                "problem": _server_problem(framework) if may_create else None,
                 "versions": framework.versions(),
                 "editions": list(framework.manifest.editions),
                 "capabilities": sorted(framework.manifest.capabilities),

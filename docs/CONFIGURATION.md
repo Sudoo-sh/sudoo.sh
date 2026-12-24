@@ -69,7 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
-34. [Frappe (being built)](#frappe-being-built)
+34. [ERPNext and Frappe (beta)](#erpnext-and-frappe-beta)
 
 ---
 
@@ -1225,11 +1225,12 @@ then restart the panel.
 
 ---
 
-## Frappe (being built)
+## ERPNext and Frappe (beta)
 
-Frappe instances next to Odoo ones ([Frameworks](FRAMEWORKS.md) has the design). Not offered yet: `FRAPPE_ENABLED`
-is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
-ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
+ERPNext instances, and other applications that run on Frappe, next to Odoo ones ([Admin guide, ERPNext
+instances](ADMIN_GUIDE.md#43-erpnext-instances-beta)). This is an early version, so it is off: set `FRAPPE_ENABLED=true` to
+offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
+backed up and restored as before. A setting that ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
 
 A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
 network until it was checked (for staging not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on), the encryption key of production is not
@@ -1239,7 +1240,9 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRA
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `FRAPPE_ENABLED` | bool | `false` | `.env` only | Offer Frappe for new instances. Being built: leave it off, nothing uses it yet. |
+| `FRAPPE_ENABLED` | bool | `false` | `.env` only | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
+| `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
 | `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
 | `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |

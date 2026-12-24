@@ -5401,9 +5401,20 @@ class Settings(BaseSettings):
         description="k3s version new nodes install (for example v1.36.6+k3s1); empty: the server's own.",
     )
 
-    # -- Frappe (frameworks/frappe/, not offered yet)
+    # -- Frappe and ERPNext (frameworks/frappe/, an early version)
     frappe_enabled: bool = Field(
-        False, description="Offer Frappe for new instances. Being built: leave it off, nothing uses it yet."
+        False,
+        description="Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by "
+        "default. Instances that exist go on when it is turned off.",
+    )
+    frappe_check_server: bool = Field(
+        True,
+        description="Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older "
+        "than 28, no buildx, less free memory than FRAPPE_BUILD_MEMORY or less free disk than FRAPPE_BUILD_DISK_GB. Off: "
+        "the creation starts all the same.",
+    )
+    frappe_build_disk_gb: int = Field(
+        15, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
     frappe_versions: str = Field(
         "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."

@@ -82,6 +82,22 @@ const en = {
   runs: "What it runs",
   runsOdoo: "Your modules from GitHub, or the official Odoo.",
   runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
+  beta: "Beta",
+  betaTitle: "An early version (beta)",
+  betaText: (name: string) =>
+    `${name} instances are new in this panel. Try one in development first, and keep backups outside this server.`,
+  cannotNow: (name: string) => `This server cannot make a new ${name} instance now.`,
+  /** why, by the server's code; another code: the server's own words */
+  serverProblem: {
+    docker: () =>
+      "Docker on this server is too old: 28 or later is needed, so that building the instance is kept away from the server's own network. An administrator can update it.",
+    buildx: () =>
+      "Docker's build tool (buildx) does not answer. An administrator can find the reason in the panel's log.",
+    memory: (needed: string, free: string) =>
+      `Too little free memory: ${needed} are needed, ${free} are free. Pause instances nobody uses, or try again later.`,
+    disk: (needed: string, free: string) =>
+      `Too little free disk: ${needed} are needed, ${free} are free. Delete instances or backups that are no longer needed.`,
+  } as Record<string, (needed: string, free: string) => string>,
   appsText:
     "Pick a version and the apps to install. Sudoo.sh downloads their code, prepares it, starts the instance with its own database and gives it a link.",
   appsVersionHint: (name: string) => `The ${name} version. The releases below belong to it.`,
@@ -200,6 +216,20 @@ const ar: typeof en = {
   runs: "ما الذي تشغّله",
   runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
   runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
+  beta: "تجريبي",
+  betaTitle: "إصدار مبكر (تجريبي)",
+  betaText: (name) =>
+    `بيئات ${ltr(name)} جديدة في هذه اللوحة. جرّب واحدة في التطوير أولًا، واحتفظ بنسخ احتياطية خارج هذا الخادم.`,
+  cannotNow: (name) => `لا يستطيع هذا الخادم إنشاء بيئة ${ltr(name)} جديدة الآن.`,
+  serverProblem: {
+    docker: () =>
+      "إصدار Docker على هذا الخادم قديم: يلزم الإصدار 28 أو أحدث، حتى يبقى بناء البيئة معزولًا عن شبكة الخادم نفسه. يستطيع مدير النظام تحديثه.",
+    buildx: () => "أداة البناء في Docker (buildx) لا تستجيب. يجد مدير النظام السبب في سجل اللوحة.",
+    memory: (needed, free) =>
+      `الذاكرة المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. أوقف مؤقتًا بيئات لا يستخدمها أحد، أو حاول لاحقًا.`,
+    disk: (needed, free) =>
+      `مساحة القرص المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. احذف بيئات أو نسخًا احتياطية لم تعد لازمة.`,
+  },
   appsText:
     "اختر الإصدار والتطبيقات المطلوب تثبيتها. ينزّل Sudoo.sh شيفرتها ويجهّزها، ويشغّل البيئة بقاعدة بيانات خاصة بها، ويمنحها رابطًا.",
   appsVersionHint: (name) => `إصدار ${ltr(name)}. الإصدارات الفرعية أدناه تابعة له.`,

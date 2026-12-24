@@ -12,10 +12,10 @@ import pytest
 from flask.testing import FlaskClient
 
 from sudoo import frameworks, projects
-from sudoo.config import live, settings
+from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
-from sudoo.frameworks import frappe
+from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import capacity, planning, resources, store
 from sudoo.limits import queue, quotas
@@ -38,7 +38,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[dict[str, An
         return Job(name, action, kind, more["user"])
 
     monkeypatch.setattr(jobs, "start", start)
-    monkeypatch.setattr(frappe, "CREATABLE", True)
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: None)  # tests/frappe/test_frappe_server.py
     offered = settings.model_copy(update={"frappe_enabled": True})
     monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(offered))
     before = {one["id"] for one in projects.all_projects()}
@@ -185,7 +185,7 @@ def test_the_apps_the_form_lists(admin: Client, started: list[Any], monkeypatch:
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").json["data"] == listed
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=12").status_code == 400
     assert admin[0].get("/api/v1/frameworks/other/apps?version=16").status_code == 404
-    monkeypatch.setattr(frappe, "CREATABLE", False)
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
 
 
@@ -296,3 +296,64 @@ def test_a_copy_of_a_production_without_a_project_makes_one(
         lambda user, permission, name: (403, "Your role cannot do this.") if permission == "backups.manage" else None,
     )  # fmt: skip
     assert copy_of(admin, production).status_code == 403 and not started
+
+
+def test_a_server_that_cannot_make_one_says_so_before_anything_starts(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch, production: str
+) -> None:
+    problem = ServerProblem("memory", "This server has too little free memory.", 3 * GIB, GIB)
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: problem)
+    before = len(projects.all_projects())
+    answer = post(admin)
+    assert (answer.status_code, answer.json["detail"]) == (409, problem.text)
+    assert not started and len(projects.all_projects()) == before
+    odoo, erpnext = admin[0].get("/api/v1/frameworks").json["data"]
+    assert (odoo["id"], odoo["beta"], odoo["problem"]) == ("odoo", False, None)
+    assert (erpnext["offered"], erpnext["beta"]) == (True, True)
+    assert erpnext["problem"] == {
+        "code": "memory", "detail": problem.text, "needed_bytes": 3 * GIB, "free_bytes": GIB,
+    }  # fmt: skip
+    assert copy_of(admin, production).status_code == 202  # nothing is built for a copy
+
+
+def test_switched_off_nothing_of_it_can_be_reached(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FRAPPE_ENABLED off, as every panel starts: nothing new, and an instance that exists goes on being managed."""
+    assert Settings().frappe_enabled is False
+    off = FrappeFramework(settings.model_copy(update={"frappe_enabled": False}))
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", off)
+    asked: list[str] = []
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: asked.append("server"))
+    monkeypatch.setattr(FrappeFramework, "offered_apps", lambda self, version: asked.append("apps"))
+    client, headers = admin
+    before = len(projects.all_projects())
+    assert post(admin).status_code == 400 and copy_of(admin, production).status_code == 400
+    assert client.get("/api/v1/instance-plan?framework=frappe&version=16").status_code == 400
+    assert client.get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
+    listed = {one["id"]: one for one in client.get("/api/v1/frameworks").json["data"]}
+    assert listed["odoo"]["offered"] and not listed["frappe"]["offered"] and listed["frappe"]["problem"] is None
+    assert not started and not asked and len(projects.all_projects()) == before
+    # not a word about it where an administrator of Odoo looks
+    shown = client.get("/api/v1/settings").json["data"]
+    assert len(shown) > 100 and not [one["key"] for one in shown if "frappe" in one["key"] or "erpnext" in one["key"]]
+
+    # the one that exists: shown, listed, and everything that keeps it running is still accepted
+    assert client.get(f"/api/v1/instances/{production}").json["data"]["runtime"]["name"] == "Frappe"
+    releases = [{"name": "frappe", "ref": "v16.68.0", "releases": ["v16.69.0"], "problem": None}]
+    monkeypatch.setattr(FrappeFramework, "newer_releases", lambda self, env: releases)
+    assert client.get(f"/api/v1/instances/{production}/releases").json["data"] == releases
+    done: list[str] = []
+
+    def start(name: str, action: str, kind: str, *args: Any, **more: Any) -> Job:
+        done.append(kind)
+        return Job(name, action, kind, more["user"])
+
+    monkeypatch.setattr(jobs, "start", start)
+    for action, body in (
+        ("restart", {}), ("backup", {}), ("update", {}), ("pause", {"confirm_production": True}),
+        ("change-release", {"releases": {"frappe": "v16.69.0"}, "confirm_production": True}),
+    ):  # fmt: skip
+        answer = client.post(f"/api/v1/instances/{production}/actions/{action}", json=body, headers=headers)
+        assert answer.status_code == 202, (action, answer.json)
+    assert len(done) == 5

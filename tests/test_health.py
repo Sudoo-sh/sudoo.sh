@@ -3,6 +3,7 @@ what was measured, the colour, the three things to fix first, the history kept, 
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -312,11 +313,10 @@ def test_the_history_never_shows_the_score_of_something_hidden(
     monkeypatch.setattr(health, "production_instances",
                         lambda project_id: [("health-prod", "main"), ("health-eu", "eu")])  # fmt: skip
     monkeypatch.setattr(health, "facts", lambda name, now=None: {**HEALTHY, "update_failed": name == "health-prod"})
-    now = 1_800_000_000.0
+    now = time.time()
     storage().put(health.COLLECTION, pid, {"project": pid, "points": [
         {"at": now - 7200, "score": 11, "branches": {"main": 11, "eu": 88}, "disk": {}},
         {"at": now - 3600, "score": 12, "branches": {"main": 12}, "disk": {}}]})  # fmt: skip
-    monkeypatch.setattr(health.time, "time", lambda: now)
     restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
                                                                          "level": "admin"}]}}}  # fmt: skip
     projects.change(pid, lambda p: {**p, "access": restricted})

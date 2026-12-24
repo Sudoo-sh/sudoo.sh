@@ -3,7 +3,7 @@
 // for), never where there is no room, never steeper than it stands, and never a number that is none.
 
 import { describe, expect, it } from "vitest";
-import { createBalls, isHead, snowAt, type Balls, type Box, type World } from "./balls";
+import { createBalls, isHead, snowAt, type Ball, type Balls, type Box, type World } from "./balls";
 import { brush } from "./brush";
 import {
   carry,
@@ -348,6 +348,47 @@ describe("a snowball", () => {
     expect(balls.all).toHaveLength(0);
   });
 
+  /** Whether two balls on one card do not stand in each other. */
+  const apart = (a: Ball, b: Ball) => Math.abs(a.x - b.x) >= 2 * Math.sqrt(a.r * b.r) * 0.9;
+
+  it("never comes to rest inside another: a rolling ball stops there, or pushes it on", () => {
+    for (const speed of [120, 300, 600]) {
+      const ledge = card({ depth: 5, w: 900 });
+      const balls = createBalls(world([ledge]));
+      const [other, ball] = [500, 300].map((x) => {
+        balls.take(x, surfaceAt(ledge, x - ledge.x));
+        Object.assign(balls.held!, { x, y: 272, r: 26 });
+        const one = balls.held!;
+        balls.letGo(0, 0);
+        return one;
+      }) as [Ball, Ball];
+      const { x } = other;
+      ball.vx = speed;
+      for (let t = 0; t < 4; t += 0.016) {
+        balls.step(0.016, { x: 0, y: 0 });
+        expect(ball.x).toBeLessThan(other.x); // it does not pass through
+      }
+      expect(apart(ball, other)).toBe(true);
+      if (speed > 300) expect(other.x).toBeGreaterThan(x + 5);
+    }
+  });
+
+  it("moves aside when it is let go inside another", () => {
+    const ledge = card({ depth: 5 });
+    const balls = createBalls(world([ledge], { stack: false }));
+    for (const [from, x] of [
+      [250, 400],
+      [600, 410],
+    ] as const) {
+      balls.take(from, surfaceAt(ledge, from - ledge.x));
+      Object.assign(balls.held!, { x, y: 272, r: 26 });
+      balls.letGo(0, 0);
+    }
+    expect(balls.all).toHaveLength(2);
+    pass(balls, 3);
+    expect(apart(balls.all[0]!, balls.all[1]!)).toBe(true);
+  });
+
   it("makes room for a new one when there are enough; with none allowed there is none", () => {
     const ledge = card({ w: 1000 });
     const balls = createBalls(world([ledge], { most: 3 }));
@@ -440,6 +481,20 @@ describe("a snowman", () => {
     const { head } = build({ free: (box) => !overlaps(box, { x: 0, y: 0, w: 385, h: 400 }) });
     expect(head.under).not.toBeNull();
     expect(head.arms).toEqual([false, true]);
+  });
+
+  it("stays where it is when a ball rolls against it", () => {
+    const { ledge, balls, body, head } = build();
+    const { x } = body;
+    balls.take(560, surfaceAt(ledge, 460));
+    Object.assign(balls.held!, { x: 560, y: 278, r: 20 });
+    const ball = balls.held!;
+    balls.letGo(0, 0);
+    ball.vx = -400;
+    pass(balls, 3);
+    expect(Math.abs(body.x - x)).toBeLessThan(3);
+    expect(head.under).toBe(body);
+    expect(ball.x - body.x).toBeGreaterThan(2 * Math.sqrt(ball.r * body.r) * 0.9);
   });
 
   it("falls apart when its body is taken away", () => {

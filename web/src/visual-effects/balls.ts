@@ -20,6 +20,8 @@ const SINKS = 0.86;
 /** A smaller ball on top is no head. */
 const SMALLEST_HEAD = 6;
 const REST_SECONDS = 4 * 3600;
+/** Balls that stand in each other move apart this fast, in pixels a second. */
+const PUSHED = 240;
 /** A ball at rest looks around for words that appeared this often. */
 const LOOK_SECONDS = 0.25;
 /** So long it may roll on to find room. */
@@ -213,6 +215,24 @@ export function createBalls(world: World): Balls {
     if (way > 0.3) gather(ball, Math.min(0.8, 0.12 + way * 0.05));
   }
 
+  /** Balls on one card do not stand in each other: a rolling one pushes the other on, a snowman stays. */
+  function keepApart(ball: Ball, on: DeepLedge, seconds: number) {
+    for (const other of all) {
+      if (other === ball || other.on !== on || (ball.above && !other.above)) continue;
+      const way = Math.sign(ball.x - other.x) || (all.indexOf(ball) < all.indexOf(other) ? -1 : 1);
+      // so far apart are the middles of two balls that touch on a level ground
+      const within = 2 * Math.sqrt(ball.r * other.r) - Math.abs(ball.x - other.x);
+      if (within <= 0) continue;
+      ball.x += way * Math.min(within, PUSHED * seconds);
+      const speed = (ball.vx - other.vx) * -way;
+      if (speed <= 0) continue;
+      const weight = ball.r ** 2 / (ball.r ** 2 + other.r ** 2);
+      const passed = other.above ? 0 : speed * weight;
+      other.vx -= way * passed;
+      ball.vx = other.above ? way * speed * 0.2 : ball.vx + way * speed * (1 - weight);
+    }
+  }
+
   function lie(ball: Ball, on: DeepLedge, seconds: number) {
     const at = ball.x - on.x;
     ball.vx *= 1 - Math.min(1, seconds * (ball.homeless ? 0.4 : 2.2));
@@ -221,6 +241,7 @@ export function createBalls(world: World): Balls {
     if (Math.abs(ball.vx) < 5) ball.vx = 0;
     ball.x += ball.vx * seconds;
     ball.turn += (ball.vx * seconds) / ball.r;
+    keepApart(ball, on, seconds);
     if (Math.abs(ball.vx) > 30) gather(ball, 0.05);
     const now = ball.x - on.x;
     if (now < 2 || now > on.w - 2) {

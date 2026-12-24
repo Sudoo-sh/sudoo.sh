@@ -4,11 +4,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { useCall, useProjects } from "@/api/queries";
-import type { AskAiUsage, PluginSetting, PluginSettingsPage } from "@/api/types";
+import type { AskAiUsage, PluginDestination, PluginSetting, PluginSettingsPage } from "@/api/types";
 import { Input } from "@/components/ui/input";
 import { getLocale, intlTag, useT } from "@/i18n";
 import dict from "@/i18n/plugin-settings";
@@ -35,7 +35,8 @@ function useHint(item: PluginSetting) {
         : high != null
           ? t.most(String(high))
           : "";
-  const secret = item.type === "secret" ? (item.is_set ? t.secretSet : t.secretNone) : "";
+  const secret =
+    item.type === "secret" ? (item.ask_again ? t.secretAgain : item.is_set ? t.secretSet : t.secretNone) : "";
   const fallback =
     item.type !== "secret" && item.type !== "boolean" && item.default != null && item.default !== ""
       ? t.default(String(item.default))
@@ -93,6 +94,85 @@ function SettingField({
     </Field>
   );
 }
+
+const address = (one: PluginDestination) => one.host + (one.port === 443 ? "" : `:${one.port}`);
+
+/** What an administrator approves besides the address itself, and what of it changed since the last approval. */
+function DestinationDetails({
+  one,
+  nameOf,
+}: {
+  one: PluginSettingsPage["hosts"][number];
+  nameOf: (setting: string | null) => string;
+}) {
+  const t = useT(dict);
+  const code = (text: string) => (
+    <code className="mono" dir="ltr">
+      {text}
+    </code>
+  );
+  const paths = (of: PluginDestination) => (
+    <span className="row-wrap" style={{ gap: "2px 10px" }}>
+      {of.paths.map((path) => (
+        <span key={path}>{code(path)}</span>
+      ))}
+    </span>
+  );
+  const value = (of: PluginDestination) => (of.secret ? <bdi>{nameOf(of.secret)}</bdi> : t.noValue);
+  const header = (of: PluginDestination) =>
+    of.secret && of.header ? code(of.prefix ? `${of.header}: ${of.prefix.trim()} …` : of.header) : t.noValue;
+  const parts: [string, (of: PluginDestination) => ReactNode, (of: PluginDestination) => unknown][] = [
+    [t.address, (of) => code(address(of)), address],
+    [t.paths, paths, (of) => JSON.stringify(of.paths)],
+    [t.sentValue, value, (of) => of.secret],
+    [t.header, header, (of) => (of.secret ? `${of.header}: ${of.prefix}` : null)],
+  ];
+  const was = one.was;
+  const changed = was ? parts.filter(([, , same]) => same(was) !== same(one)) : [];
+  return (
+    <>
+      <dl className="small" style={LIST}>
+        {parts.slice(1, one.secret ? undefined : 3).map(([label, shown]) => (
+          <Fragment key={label}>
+            <dt className="muted">{label}</dt>
+            <dd style={VALUE}>{shown(one)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {!one.approved && one.changed && (
+        <div data-testid="plugin-host-changes">
+          <Callout tone="warning">
+            {was && changed.length > 0 ? (
+              <div className="stack-sm">
+                <strong>{t.changedTitle}</strong>
+                <dl style={LIST}>
+                  {changed.map(([label, shown]) => (
+                    <Fragment key={label}>
+                      <dt>{label}</dt>
+                      <dd style={VALUE}>
+                        <div className="row-wrap" style={{ gap: "2px 8px" }}>
+                          <span className="muted">{t.before}</span> {shown(was)}
+                        </div>
+                        <div className="row-wrap" style={{ gap: "2px 8px" }}>
+                          <span className="muted">{t.now}</span> {shown(one)}
+                        </div>
+                      </dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </div>
+            ) : (
+              t.changedUnknown
+            )}
+          </Callout>
+        </div>
+      )}
+    </>
+  );
+}
+
+const LIST = { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 14px", margin: 0 } as const;
+const VALUE = { margin: 0, overflowWrap: "anywhere" } as const;
 
 /** This month's use of a plugin that answers "Ask AI", against the limits set in Settings; nothing for the others. */
 function MonthlyUse({ id }: { id: string }) {
@@ -227,17 +307,16 @@ export function PluginSettings({ id }: { id: string }) {
             <p className="small muted">{t.hostsText}</p>
             <Callout tone="warning">{t.warning}</Callout>
             {found.hosts.map((one) => (
-              <div key={one.name} className="row-wrap">
-                <div className="stack-sm spacer" style={{ gap: 2 }}>
+              <div key={one.name} className="row-wrap" data-testid="plugin-host">
+                <div className="stack-sm spacer" style={{ gap: 6 }}>
                   <span className="row-wrap">
                     <span className="mono" dir="ltr">
-                      {one.host}
-                      {one.port === 443 ? "" : `:${one.port}`}
+                      {address(one)}
                     </span>
                     <Tag tone={one.approved ? "positive" : "caution"}>{one.approved ? t.approved : t.waiting}</Tag>
                   </span>
                   <span className="small muted">{arabic(one.purpose, one.purpose_ar)}</span>
-                  {one.secret && <span className="xsmall faint">{t.uses(nameOf(one.secret))}</span>}
+                  <DestinationDetails one={one} nameOf={nameOf} />
                 </div>
                 <Button
                   size="sm"

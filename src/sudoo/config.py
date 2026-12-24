@@ -3782,6 +3782,22 @@ class Settings(BaseSettings):
         description="Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was "
         "allowed for MCP. Off: /mcp does not exist.",
     )
+    mcp_plugin: str = Field(
+        "",
+        description="The MCP plugin that answers at /mcp when several are installed, by its id such as com.sudoo.mcp. "
+        "Empty: the first by name. While the chosen one does not run, /mcp does not exist.",
+    )
+
+    @field_validator("mcp_plugin")
+    @classmethod
+    def _mcp_plugin(cls, value: str) -> str:
+        import re
+
+        value = value.strip()
+        if value and (len(value) > 128 or not re.fullmatch(r"[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){2,6}", value)):
+            raise ValueError("must be a plugin's id such as com.sudoo.mcp, or empty")
+        return value
+
     mcp_requests_per_minute: int = Field(
         60, ge=1, le=10_000, description="MCP requests one API token may send per minute."
     )
@@ -6037,6 +6053,7 @@ EDITABLE = (
     "plugin_log_lines",
     "plugin_wait_seconds",
     "mcp_enabled",
+    "mcp_plugin",
     "ask_ai_enabled",
     "ask_ai_who",
     "ask_ai_questions_per_month",

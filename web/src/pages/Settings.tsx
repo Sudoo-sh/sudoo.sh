@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
-import { keys, useAlerts, useCall, useCapacity, useServer, useSettings } from "@/api/queries";
+import { keys, useAlerts, useCall, useCapacity, usePlugins, useServer, useSettings } from "@/api/queries";
 import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/types";
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
@@ -80,6 +80,30 @@ const describe = (t: (typeof words)["en"], locale: string, setting: Setting) =>
 
 type Value = string | number | boolean;
 
+/** Which of the installed MCP plugins answers: a list, since its id is nothing to type. */
+function McpPluginSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT(words).editor;
+  const plugins = usePlugins();
+  const found = (plugins.data ?? [])
+    .filter((plugin) => plugin.type === "mcp")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <SelectBox value={value} onValueChange={onChange}>
+      <option value="">{t.firstByName}</option>
+      {found.map((plugin) => (
+        <option key={plugin.id} value={plugin.id}>
+          {found.some((other) => other !== plugin && other.name === plugin.name)
+            ? `${plugin.name} (${plugin.id})`
+            : plugin.name}
+        </option>
+      ))}
+      {value && !found.some((plugin) => plugin.id === value) && (
+        <option value={value}>{plugins.data ? t.notInstalled(value) : value}</option>
+      )}
+    </SelectBox>
+  );
+}
+
 function Editor({
   setting,
   value,
@@ -113,6 +137,7 @@ function Editor({
         ))}
       </SelectBox>
     );
+  if (setting.key === "mcp_plugin") return <McpPluginSelect value={String(value)} onChange={onChange} />;
   if (setting.key === "brand_color")
     return (
       <div className="row">

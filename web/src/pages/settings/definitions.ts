@@ -935,7 +935,10 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         id: "pluginRequests",
         keys: ["plugin_http_timeout_seconds", "plugin_http_request_kb", "plugin_http_answer_kb"],
       },
-      { id: "mcp", keys: ["mcp_enabled", "mcp_requests_per_minute", "mcp_stream_seconds", "mcp_max_streams"] },
+      {
+        id: "mcp",
+        keys: ["mcp_enabled", "mcp_plugin", "mcp_requests_per_minute", "mcp_stream_seconds", "mcp_max_streams"],
+      },
       { id: "pluginServices", keys: ["plugin_log_lines", "plugin_wait_seconds"] },
     ],
   },

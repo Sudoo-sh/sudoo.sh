@@ -24,7 +24,7 @@ from typing import Any
 
 from sudoo import engines
 from sudoo.engines.kubernetes import engine
-from sudoo.instances import store
+from sudoo.instances import odoo, store
 
 NAMES = ("k3sm-1", "k3sm-2", "k3sm-3")
 MIB = 1024 * 1024
@@ -82,7 +82,7 @@ def create(name: str, index: int) -> None:
     kube, job = engines.named("kubernetes"), Job()
     kube.apply(job, name)  # type: ignore[arg-type]
     kube.up(job, name, "db", timeout=900)  # type: ignore[arg-type]
-    init = subprocess.run(kube.odoo_cmd(name, "-d", db, "-i", "base", "--stop-after-init", "--no-http"), timeout=1800)
+    init = subprocess.run(odoo.run_cmd(name, "-d", db, "-i", "base", "--stop-after-init", "--no-http"), timeout=1800)
     if init.returncode:
         sys.exit(f"odoo -i base failed for {name}")
     kube.up(job, name, "odoo", timeout=900)  # type: ignore[arg-type]

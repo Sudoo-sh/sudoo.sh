@@ -1,0 +1,622 @@
+"""Instances whose code is in an image built on this server (Framework.built_image): creating, updating, backing up, restoring.
+
+operations.py calls these for such an instance, in the place of its own steps, which change a folder of code. The new
+image is built while the instance runs on the old one. Then the data is backed up, the image is exchanged and, unless
+it is certain that no migration is needed, the data is migrated. When any of it fails, the old image comes back, with
+the backup when the data may have been changed.
+"""
+
+from __future__ import annotations
+
+import secrets
+import subprocess
+import tempfile
+import time
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sudoo import engines, exposure, frameworks
+from sudoo.config import settings
+from sudoo.core import audit, vault
+from sudoo.core.hints import panel_hint
+from sudoo.core.jobs import Job, JobError
+from sudoo.core.state import STATE
+from sudoo.engines.base import Engine
+from sudoo.frameworks import data
+from sudoo.frameworks.base import Framework
+from sudoo.frameworks.data import Restore
+from sudoo.frameworks.update import NewCode, Step
+from sudoo.instances import (
+    backups,
+    integrity,
+    log_lines,
+    monitor,
+    public_link,
+    sleeping,
+    stages,
+    store,
+    undone_state,
+)
+
+DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
+COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
+READY_SECONDS = 300.0
+_CHECK_SECONDS = 3.0
+
+
+def _secrets_folder() -> Path:
+    return settings.manager_dir / "backup-secrets"
+
+
+# ------------------------------------------------------------------ creating
+
+
+def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, engine: Engine) -> None:
+    """Create an instance from `plan`, as operations._create does for one with a folder of code. The caller removes what
+    was made when this fails."""
+    name, title = str(plan["name"]), framework.name_with(app["name"] for app in plan["apps"])
+    if plan.get("from_backup") or plan.get("from_production"):
+        raise JobError(f"a new {title} instance cannot start from a backup yet")
+    copied: Copied | None = None
+    if plan.get("copy_of"):
+        if plan.get("stage") == stages.PRODUCTION:
+            raise JobError("a copy of production cannot be a production instance")
+        job.expect(10)  # copying, images, preparing, database, preparing the copy, restoring, making safe, link, ...
+        copied = _copy(job, str(plan["copy_of"]), framework)
+        code = copied.code
+    else:
+        job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
+        if problem := framework.server_problem():  # it may have waited in the queue since it was accepted
+            raise JobError("this server cannot make the instance now", hint=problem.text)
+        job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
+        code = framework.first_code(job, plan["apps"], str(plan["version"]))
+    engine.prepare_images(job, framework.images(str(plan["version"])))
+
+    job.step("Preparing the instance")
+    config = store.folder(name) / "config"
+    config.mkdir(mode=0o700)
+    engine.remove_leftovers(job, name)
+    password = secrets.token_urlsafe(24)  # sealed below, never shown here
+    job.mask(password)
+    store.write_env(
+        name,
+        {
+            frameworks.ENV_KEY: framework.manifest.id,
+            **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
+            **{key: str(port) for key, port in plan["ports"].items()},
+            framework.built_image: code.image,
+            **code.values,
+            "GIT_BRANCH": "",
+            store.ADMIN_SEALED: vault.encrypt(password, store.admin_password_label(name)),
+            "AUTO_UPDATE": str(plan["auto_update"]).lower(),
+            "AUTO_UPGRADE": "false",  # there are no modules to upgrade one by one
+            "AUTO_PAUSE": str(plan["auto_pause"]).lower(),
+            "DELETE_AFTER_DAYS": plan["delete_after_days"],
+            "CREATED_AT": int(time.time()),
+            "CREATED_BY": plan.get("created_by", ""),
+            "INSTANCE_ID": secrets.token_hex(16),
+            "STAGE": plan.get("stage") or stages.DEFAULT,
+            **({"PROJECT": plan["project"]} if plan.get("project") else {}),
+            **({framework.copying_key: copied.name, COPY_OF: copied.name} if copied else {}),
+        },
+    )
+    framework.prepare(config)
+    install = framework.installation(store.read_env(name), password)
+    store.update_env(name, **{store.ADMIN_LOGIN: install.login})
+    STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
+    engine.apply(job, name)
+
+    job.step("Starting the database")
+    _up(job, name, *install.start, timeout=900, ready=True)
+    job.step("Preparing the copy" if copied else f"Installing {title}")
+    for service, step in install.steps:
+        _run_once(job, name, service, step, settings.job_command_max_hours * 3600)
+    if copied:
+        _fill_safely(job, name, framework, copied, password)
+
+    job.step("Creating the public link")
+    url = public_link.open_link(name)
+    if url:
+        _run_once(job, name, *framework.address(url), timeout=600)
+    else:
+        job.note("No public address yet: the instance gets one with its managed name or a custom domain.")
+
+    job.step(f"Starting {title}")
+    start(job, name)
+    STATE.update(name, built_seconds=int(time.time() - job.started))
+    if copied:  # production's data was restored and works: what the health score calls a restore test
+        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=plan["copy_of"])
+    job.note(f"Code: {code.summary}.")
+    job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
+
+
+# ------------------------------------------------------------------ a safe copy of production (frameworks/copies.py)
+
+
+@dataclass(frozen=True, slots=True)
+class Copied:
+    """The data of a production instance, and the code it is of."""
+
+    name: str
+    env: dict[str, str]
+    code: NewCode
+    file: str  # the backup
+
+
+def _copy(job: Job, source: str, framework: Framework) -> Copied:
+    from sudoo.projects import staging  # late: projects/ uses this package
+
+    env = store.read_env(source) if store.exists(source) else {}
+    if not env or frameworks.id_of(env) != framework.manifest.id or not stages.is_production(env):
+        raise JobError(f"{source} is not a production instance that can be copied")
+    file = staging.copy_of_production(job, source)["file"]
+    now = store.read_env(source)
+    if now.get(framework.built_image) != env.get(framework.built_image):
+        raise JobError(f"{source} got new code while it was copied", hint="Create the copy again.")
+    return Copied(source, now, framework.same_code(now), file)
+
+
+def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, password: str) -> None:
+    """Give the new instance the data of `copied`, with everything that reaches out switched off before any service of
+    the application starts. Raises when one part fails: the instance then keeps its mark, and cannot start."""
+    engine, hours = engines.of(name), settings.job_command_max_hours * 3600
+    copy = framework.safe_copy(
+        copied.env, stages.of(store.read_env(name)), time.strftime("%Y%m%d-%H%M%S"),
+        data.unseal(copied.file, _secrets_folder()),
+    )  # fmt: skip
+
+    def ask(service: str, command: tuple[str, ...], text: str) -> str:
+        if service not in framework.data_services:
+            raise JobError(f"{service} may not run while a copy is made")
+        done = subprocess.run(
+            engine.exec_cmd(name, service, *command, stdin=True),
+            input=text,
+            capture_output=True,
+            text=True,
+            timeout=hours,
+        )
+        if done.returncode:
+            job.write(done.stderr[-2000:])
+            raise JobError("the copy could not be made safe", hint="The log says why. Production was not changed.")
+        return done.stdout
+
+    for service, step in copy.configure:
+        _run_once(job, name, service, step, 600)
+    job.step("Restoring the data")
+    with _unpacked(copied.file) as folder:
+        _put(job, name, copy.restore, folder, lambda *args, stdin=False: engine.run_cmd(name, copy.restore.service, *args),
+             lambda step: _run_once(job, name, copy.restore.service, step, hours))  # fmt: skip
+    job.step("Switching off what reaches out")
+    for done in copy.clean(ask):
+        job.write(f"{done}\n")
+    _run_once(job, name, *framework.admin_password(password), timeout=600)
+    copy.check(ask)
+    # the services of the copy never saw another network: they are made anew once it is safe
+    engine.take_down(job, name)
+    integrity.set_inputs(job, name, {framework.copying_key: ""})
+    for note in copy.notes:
+        job.note(note, "warning")
+    job.note(f"This is a copy of {copied.name}. What reaches out was switched off before it started.")
+
+
+def must_be_finished(name: str) -> None:
+    """Raises JobError for a copy of production that was not made safe: starting it could write to production's
+    customers."""
+    key = frameworks.of(name).copying_key
+    if key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)):
+        raise JobError(
+            "this copy of production was not finished, so it is not started",
+            hint="It may still hold what lets it write e-mails and call other services for production. Delete it and "
+            "create a new copy.",
+        )
+
+
+# ------------------------------------------------------------------ running
+
+
+def _up(job: Job, name: str, *services: str, **options: Any) -> None:
+    """Start services. When that fails, the log of the job gets the last lines of those that failed: the engine only
+    says which one ended, and their output goes with them when they are made anew."""
+    engine = engines.of(name)
+    try:
+        engine.up(job, name, *services, **options)
+    except JobError:
+        try:
+            said = engine.last_words(name, max(settings.failure_log_lines, 1))
+        except Exception as error:  # noqa: BLE001 - what failed first is what people need to read
+            said = {"the services": f"could not be read: {error!r}"}
+        for service, text in said.items():
+            job.write(f"\nThe last lines of {service}:\n{log_lines.hide(text).strip()}\n")
+        raise
+
+
+def start(job: Job, name: str, strict: bool = False) -> None:
+    """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
+    must_be_finished(name)
+    engines.of(name).apply(job, name)
+    exposure.ensure(name)
+    _up(job, name, timeout=900, orphans=True)
+    if not sleeping.at_work(job, name):
+        STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
+        STATE.record_visit(name)
+    wait(job, name, strict)
+
+
+def wait(job: Job, name: str, strict: bool = False) -> None:
+    """Wait until the instance answers; when it does not in time: a warning, or with `strict` a failed step."""
+    framework = frameworks.of(name)
+    until, env = time.monotonic() + READY_SECONDS, store.read_env(name)
+    title = framework.name_of(env)
+    job.step(f"Waiting for {title} to be ready")
+    while not framework.answers(env):
+        if time.monotonic() >= until:
+            if strict:
+                raise JobError(f"{title} did not answer after it was started")
+            job.note(f"{title} is taking longer than usual to answer.", "warning")
+            return
+        time.sleep(_CHECK_SECONDS)
+    monitor.mark_running(name)
+
+
+def _only(job: Job, name: str, service: str) -> None:
+    """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
+    must_be_finished(name)
+    engines.of(name).stop(job, name, timeout=900)
+    _up(job, name, service, timeout=900)
+
+
+def _last_state(job: Job, name: str, kind: str) -> list[Path]:
+    """Back up what is about to be migrated or replaced, with nobody using the instance any more: what is written
+    after this backup would be lost when it is put back. The instance stays stopped; when the backup fails, the caller
+    has to start it again (_as_it_was)."""
+    nobody_writes(job, name)
+    return backups.create(job, name, kind)
+
+
+def nobody_writes(job: Job, name: str) -> None:
+    """Stop everything that writes the instance's data, whatever its services are, and keep what a backup needs."""
+    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
+
+
+def _as_it_was(job: Job, name: str) -> None:
+    """Nothing was changed, but the instance was stopped for a backup that failed: running again, or asleep again.
+    Never raises: why the backup failed is what people need to read."""
+    job.mark_failure()
+    if sleeping.at_work(job, name):
+        return  # sleeping.after_work stops it
+    try:
+        if any(STATE.get(name).get(mark) for mark in sleeping.MARKS):
+            engines.of(name).stop(job, name)
+            monitor.mark_stopped(name)
+            return
+        job.step(f"Starting {frameworks.title_of(name)}")
+        _up(job, name, timeout=900, orphans=True)
+        wait(job, name)
+    except Exception as error:  # noqa: BLE001 - said in the log
+        job.write(f"The instance could not be started again: {error}\n")
+
+
+def set_admin_password(job: Job, name: str, password: str) -> None:
+    """Give the administrator of the instance this password. A sleeping instance sleeps again afterwards."""
+    must_be_finished(name)
+    asleep = any(STATE.get(name).get(mark) for mark in sleeping.MARKS)
+    service, step = frameworks.of(name).admin_password(password)
+    with sleeping.after_work(job, name, asleep):
+        _up(job, name, service, timeout=900, recreate=False)
+        _run(job, name, service, step, 600)
+
+
+def _password_of_now(job: Job, name: str, file: str) -> None:
+    """After backup `file` was put back: when the panel changed the administrator's password since, the data has an
+    older one than the panel shows, so it gets that again. Otherwise nothing: people may have set one of their own."""
+    env, taken = store.read_env(name), backups.FILE_RE.match(file)
+    if not taken or store.admin_password_state(env) != "sealed":
+        return
+    if float(env.get(store.ADMIN_CHANGED) or 0) < time.mktime(time.strptime(taken["stamp"], "%Y%m%d-%H%M%S")):
+        return
+    try:
+        set_admin_password(job, name, store.admin_password(name, env))
+    except Exception as error:  # noqa: BLE001 - the data is back, which matters more
+        job.write(f"The administrator's password was not set: {error}\n")
+        job.note("The administrator has the password from the time of the backup, not the one shown under Access: "
+                 "set a new one there.", "warning")  # fmt: skip
+
+
+def _input(name: str, step: Step) -> str:
+    if not step.secret:
+        return step.stdin
+    return (store.folder(name) / "config" / step.secret).read_text().strip() + "\n" + step.stdin
+
+
+def _run(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
+    text = _input(name, step)
+    job.run(
+        engines.of(name).exec_cmd(name, service, *step.command, stdin=bool(text)), timeout=timeout, input=text or None
+    )
+
+
+def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
+    """The step in a new container of the service, which need not run."""
+    job.run(engines.of(name).run_cmd(name, service, *step.command), timeout=timeout, input=_input(name, step) or None)
+
+
+# ------------------------------------------------------------------ updating
+
+
+def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None = None) -> None:
+    """Get the newest code, as operations.update_code does for an instance with a folder of code. `releases`: these
+    apps at these releases instead, with a backup first whatever SAFE_UPDATES says."""
+    framework, env = frameworks.of(name), store.read_env(name)
+    safe = stages.safe_updates(env) or releases is not None
+    if releases is None:
+        job.step("Building the newest code")
+        new = framework.new_code(job, name, env)
+    else:
+        job.step("Building the code")
+        new = framework.code_at(job, env, releases)
+    if new is None:
+        job.note("Already up to date: there is nothing new.")
+        STATE.update(name, update_failed=None)
+        return
+    failed = STATE.get(name).get("update_failed") or {}
+    if job.user == "system" and failed.get("target") == new.target:
+        job.note(
+            "The update to this code failed before and the instance was put back, so it is not tried again "
+            "automatically. Push a fix, or use Get latest code to try it again."
+        )
+        return
+    migrate = new.needs.migration.migrate
+    job.note(f"New code: {new.summary}.")
+    for reason in new.needs.reasons:
+        job.write(f"Migration, {reason.migration.value}: {reason.path}: {reason.why}\n")
+    job.safe_point(last=True)
+    with sleeping.after_work(job, name, paused):
+        _exchange(job, name, framework, new, migrate, safe)
+    STATE.update(name, update_failed=None)
+    clean_up(job, framework)
+
+
+def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: bool, safe: bool) -> None:
+    env, title = store.read_env(name), framework.name_of(store.read_env(name))
+    before = {key: env.get(key, "") for key in (framework.built_image, *new.values)}
+    saved: list[Path] = []
+    stage, touched, started = "backing up the data", False, False
+    try:
+        if safe:
+            job.step("Backing up the data before the update")
+            # without a migration the data is never put back: no need to stop the instance for the backup
+            saved = (_last_state if migrate else backups.create)(job, name, "before-update")
+        stage = "exchanging the image"
+        _use(job, name, {framework.built_image: new.image, **new.values})
+        if migrate:
+            stage, touched = "migrating the data", True
+            job.step("Migrating the data to the new code")
+            service, step = framework.migration()
+            _only(job, name, service)
+            _run(job, name, service, step, settings.job_command_max_hours * 3600)
+        stage = f"starting {title}"
+        job.step(f"Starting {title}")
+        started = True
+        start(job, name, strict=safe)
+    except Exception as error:
+        if safe and not saved and migrate:
+            _as_it_was(job, name)
+        if not safe or not saved:
+            raise  # nothing was changed yet, or there is nothing to put back
+        _put_back(job, name, before, saved if touched else [], saved, new.target, stage, error, started)
+
+
+def _use(job: Job, name: str, values: dict[str, str]) -> None:
+    key = frameworks.of(name).built_image
+    store.update_env(name, **{k: v for k, v in values.items() if k != key})
+    integrity.put_back_images(job, name, {key: values[key]})  # in the record too, which decides
+
+
+def _put_back(
+    job: Job,
+    name: str,
+    before: dict[str, str],
+    restore: list[Path],
+    saved: list[Path],
+    target: str,
+    stage: str,
+    error: Exception,
+    started: bool,
+) -> None:
+    """The image from before, the backup when the data may have changed, and the instance started. What was written
+    since it `started` on the new code is kept first, in a backup of its own (undone_state.py). Always raises."""
+    job.mark_failure()
+    job.write(f"\nThe update failed ({error}); putting the instance back.\n")
+    written = ""
+    if restore and started:  # on the new code still, which its data is of
+        undone_state.stop(job, name)  # when that fails, _load stops it again before the restore
+        written = undone_state.keep(job, name, restore, "update")
+    job.step("Putting the instance back")
+    problem = ""
+    try:
+        _use(job, name, before)
+        for path in restore:
+            _load(job, name, path.name)
+        start(job, name, strict=True)
+    except Exception as undo_error:  # noqa: BLE001 - said in the job's message, which ends it
+        problem = str(undo_error) or type(undo_error).__name__
+        job.write(f"Putting the instance back failed: {problem}\n")
+    if problem:
+        files = [path.name for path in saved]
+        message = (
+            f"The update failed at {stage}, and putting the instance back failed too. The backup taken before the "
+            f"update is kept for a restore by hand: {', '.join(files)}."
+        )
+        kept = list(STATE.get(name).get("keep_backups") or [])
+        STATE.update(name, keep_backups=kept + [file for file in files if file not in kept])
+    else:
+        message = f"The update failed at {stage}; the instance was put back to the code it had."
+    message += written
+    STATE.update(
+        name,
+        update_failed={
+            "target": target, "message": message, "at": time.time(), "job": job.id, "rolled_back": not problem,
+        },
+    )  # fmt: skip
+    audit.record(job.user, None, "update failed, instance put back" if not problem else "update failed, rollback failed",
+                 name, ok=False, detail=message)  # fmt: skip
+    job.write(panel_hint(message))
+    raise JobError(message) from error
+
+
+# ------------------------------------------------------------------ images nobody needs
+
+
+def clean_up(job: Job, framework: Framework) -> None:
+    """Remove the images of `framework` that no instance needs. Never fails the job: they only take space."""
+    try:
+        removed = framework.clean_up_images([store.read_env(name) for name in store.names()])
+    except Exception as error:  # noqa: BLE001 - tried again after the next update
+        job.write(f"Images that are not needed any more could not be removed: {error}\n")
+        return
+    if removed:
+        job.write(f"Removed images that are not needed any more: {', '.join(removed)}\n")
+
+
+# ------------------------------------------------------------------ backups
+
+
+def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) -> Path:
+    """Write one backup of the instance (backups.create); its secret files are kept apart, encrypted."""
+    must_be_finished(name)
+    framework, engine = frameworks.of(name), engines.of(name)
+    plan = framework.backup(name, stamp)
+    target = settings.backups_dir / f"{name}__{DATABASE}__{stamp}__{kind}.zip"
+    _up(job, name, plan.service, timeout=900, recreate=False)
+    about = {
+        **{key: value for key, value in facts.items() if value or key in ("project", "branch")},
+        "framework": framework.manifest.id, "instance": name, "created_by": "Sudoo",
+    }  # fmt: skip
+    with tempfile.TemporaryDirectory(dir=settings.backups_dir) as temporary:
+        folder = Path(temporary)
+        try:
+            job.run(engine.exec_cmd(name, plan.service, *plan.command), timeout=settings.job_command_max_hours * 3600)
+            for file in plan.files:
+                command = engine.exec_cmd(name, plan.service, "cat", "--", file.path)
+                backups._run_to_file(command, folder / file.name, f"the copy of {file.name}")
+        finally:
+            job.run_unchecked(engine.exec_cmd(name, plan.service, *plan.clean_up), timeout=600)
+        # the secrets first: a backup without them would look complete
+        data.seal(target.name, folder, plan, _secrets_folder())
+        try:
+            data.pack(target, folder, plan, about)
+        except BaseException:
+            data.forget(target.name, _secrets_folder())
+            raise
+    _sweep(job)
+    job.write(f"Backup written: {target.name} ({target.stat().st_size // 1024} KB)\n")
+    return target
+
+
+def _sweep(job: Job) -> None:
+    if not settings.backup_secrets_keep_days:
+        return
+    before = time.time() - settings.backup_secrets_keep_days * 86400
+    here = {backup["file"] for backup in backups.all_backups()}
+    for name in data.sweep(_secrets_folder(), here, before):
+        job.write(f"Removed the secrets of {name}, which is not on this server any more\n")
+
+
+def restore(job: Job, name: str, file_name: str | None) -> None:
+    """Put a backup of this instance back, the latest or `file_name`; what is there now is backed up first."""
+    own = backups.own_backups(name)
+    if file_name:
+        wanted = [b for b in own if b["file"] == file_name]
+    else:  # never the kept state of an update that was undone: only someone who chooses it
+        wanted = [b for b in own if b["kind"] in backups.RESTORABLE and not backups.undone(b["file"])]
+    if not wanted and file_name and any(b["file"] == file_name for b in backups.all_backups()):
+        raise JobError(
+            "this backup is of another instance, and is not restored here",
+            hint="With its data this instance could write e-mails and call other services for the other one. Create a "
+            "safe copy of production instead: everything that reaches out is switched off in it.",
+        )
+    if not wanted:
+        raise JobError("There is no such backup of this instance to restore.")
+    _bring_back(
+        job, name, wanted[0]["file"], "before-rollback" if wanted[0]["kind"] == "before-restore" else "before-restore"
+    )
+
+
+def rollback(job: Job, name: str) -> None:
+    """Put back the state from before the last restore, while it is kept."""
+    snapshot = backups.rollback_snapshot(name)
+    if not snapshot:
+        raise JobError("There is nothing to roll back to.")
+    _bring_back(job, name, snapshot[0]["file"], "before-rollback")
+    STATE.update(name, rolled_back=snapshot[0]["file"])
+
+
+def _bring_back(job: Job, name: str, file: str, first: str) -> None:
+    title = frameworks.title_of(name)
+    job.step("Saving the current state first")
+    try:
+        job.note(f"The state before is kept as {', '.join(p.name for p in _last_state(job, name, first))}")
+    except Exception as error:
+        # a rollback goes on: that is the way back from a restore that failed halfway
+        if first != "before-rollback" or not isinstance(error, JobError):
+            _as_it_was(job, name)
+            raise
+        job.note(f"The current state could not be saved first ({error}); going on anyway.", "warning")
+    job.step(f"Restoring {file}")
+    _load(job, name, file)
+    # the backup may be of older code than the image has now
+    service, step = frameworks.of(name).migration()
+    job.step("Migrating the data to the instance's code")
+    _run(job, name, service, step, settings.job_command_max_hours * 3600)
+    _password_of_now(job, name, file)
+    job.step(f"Starting {title}")
+    start(job, name)
+    job.note(f"Restored {file}")
+
+
+def _load(job: Job, name: str, file: str) -> None:
+    """The data of backup `file` in the place of the instance's. Only the restoring service runs afterwards."""
+    engine = engines.of(name)
+    kept_apart = data.unseal(file, _secrets_folder())
+    if not kept_apart:
+        job.note("This server does not have the secrets of this backup: passwords saved in the instance cannot be read "
+                 "and have to be entered again.", "warning")  # fmt: skip
+    plan = frameworks.of(name).restore(name, time.strftime("%Y%m%d-%H%M%S"), kept_apart)
+    with _unpacked(file) as folder:
+        _only(job, name, plan.service)
+        _put(job, name, plan, folder, lambda *args, stdin=False: engine.exec_cmd(name, plan.service, *args, stdin=stdin),
+             lambda step: _run(job, name, plan.service, step, settings.job_command_max_hours * 3600))  # fmt: skip
+
+
+@contextmanager
+def _unpacked(file: str) -> Iterator[Path]:
+    """The files of backup `file`, checked, in a folder that is removed afterwards."""
+    path = backups.path_of(file)
+    if path is None:
+        raise JobError("the backup file is gone")
+    with tempfile.TemporaryDirectory(dir=settings.backups_dir) as temporary:
+        try:
+            data.unpack(path, Path(temporary))
+        except data.BackupError as error:
+            raise JobError(str(error)) from error
+        yield Path(temporary)
+
+
+def _put(
+    job: Job, name: str, plan: Restore, folder: Path, command: Callable[..., list[str]], run: Callable[[Step], None]
+) -> None:
+    """The files of `folder` into the instance, and the steps of `plan` with them. `command`: what runs a command where
+    the service's files are; `run`: a step."""
+    try:
+        job.run(command("mkdir", "-p", "--", plan.folder), timeout=60)
+        for wanted in plan.files:
+            with (folder / wanted.name).open("rb") as content:
+                write = command("sh", "-c", 'cat > "$1"', "-", wanted.path, stdin=True)
+                backups._feed(write, content, wanted.name)
+        for step in plan.steps:
+            run(step)
+    finally:
+        job.run_unchecked(command("rm", "-rf", "--", plan.folder), timeout=600)

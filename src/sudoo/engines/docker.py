@@ -7,6 +7,7 @@ instances/integrity.py), `docker exec` and `docker cp` in its containers, `docke
 
 from __future__ import annotations
 
+import subprocess
 from typing import TYPE_CHECKING, Any
 
 from sudoo.core.shell import capture
@@ -17,8 +18,10 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Image
 
-LOCAL = "127.0.0.1"  # Odoo is published on the server's 127.0.0.1 only (instances/odoo.py compose_spec)
+RUN = ("run", "--rm", "--no-deps", "-T")  # `docker compose` command of a container that runs once
+LOCAL = "127.0.0.1"  # Odoo is published on the server's 127.0.0.1 only (engines/compose.py)
 
 
 def _compose(name: str, *args: str) -> list[str]:
@@ -66,16 +69,22 @@ class DockerTerminal:
         await docker_exec.hang_up(target, session_id, user)
 
 
+_STATE = (
+    '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.State.Status}} {{.State.ExitCode}} '
+    "{{if .State.Health}}{{.State.Health.Status}}{{end}}"
+)
+
+
 class DockerEngine(Engine):
     kind = "docker"
     supports_seamless = True
 
     # ------------------------------------------------------------ definition
 
-    def prepare_images(self, job: Job, version: str) -> None:
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
         from sudoo.instances import operations
 
-        operations._download_images(job, version)
+        operations._download_images(job, images)
 
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
         from sudoo.instances import integrity
@@ -83,7 +92,9 @@ class DockerEngine(Engine):
         integrity.apply(job, name, pull=pull) if pull else integrity.apply(job, name)
 
     def remove_leftovers(self, job: Job, name: str) -> None:
-        label = f"label=com.docker.compose.project=odoo-{name}"
+        from sudoo.instances import store
+
+        label = f"label=com.docker.compose.project={store.project(name)}"
         containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
         volumes = capture(["docker", "volume", "ls", "-q", "--filter", label]).split()
         if containers:
@@ -94,10 +105,35 @@ class DockerEngine(Engine):
     # ------------------------------------------------------------ lifecycle
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         flags = ["-d", *(() if recreate else ("--no-recreate",)), *(("--remove-orphans",) if orphans else ())]
+        flags += ["--wait"] if ready else []
         job.run(_compose(name, "up", *flags, *services), timeout=timeout)
+
+    def last_words(self, name: str, lines: int) -> dict[str, str]:
+        from sudoo.instances import store
+
+        label = f"label=com.docker.compose.project={store.project(name)}"
+        containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
+        states = capture(["docker", "inspect", "--format", _STATE, *containers]) if containers else ""
+        found = {}
+        for service, container, status, code, *health in map(str.split, states.splitlines()):
+            ended = status in ("exited", "dead") and code != "0"
+            if ended or status == "restarting" or health == ["unhealthy"]:
+                said = subprocess.run(  # what a program writes when it fails is on both outputs
+                    ["docker", "logs", "--tail", str(lines), container],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=30,
+                )  # fmt: skip
+                found[service] = said.stdout
+        return found
 
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:
         command = _compose(name, "stop", *services)
@@ -116,39 +152,42 @@ class DockerEngine(Engine):
         else:
             job.run_unchecked(command, timeout=timeout)
 
+    def take_down(self, job: Job, name: str) -> None:
+        job.run(_compose(name, "down", "--remove-orphans"), timeout=900)
+
     # ------------------------------------------------------------ commands
 
     def exec_cmd(self, name: str, service: str, *args: str, stdin: bool = False) -> list[str]:
         return ["docker", "exec", *(("-i",) if stdin else ()), _container(name, service), *args]
 
-    def odoo_cmd(self, name: str, *args: str) -> list[str]:
-        return _compose(name, "run", "--rm", "--no-deps", "-T", "odoo", "odoo", *args)
-
-    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        return [*_compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo"), "-c", script, *args]
-
-    def odoo_image(self, env: Mapping[str, str]) -> str:
-        from sudoo.config import settings
-
-        return env.get("ODOO_IMAGE_REF") or f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"
+    def run_cmd(
+        self,
+        name: str,
+        service: str,
+        *args: str,
+        entrypoint: str | None = None,
+        user: str | None = None,
+        capabilities: tuple[str, ...] = (),
+    ) -> list[str]:
+        options = [
+            *(("--user", user) if user else ()),
+            *(option for capability in capabilities for option in ("--cap-add", capability)),
+            *(("--entrypoint", entrypoint) if entrypoint else ()),
+        ]
+        return _compose(name, *RUN, *options, service, *args)
 
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         # docker cp also works while the container is stopped; "-" writes the folder as a tar stream
         return ["docker", "cp", f"{_container(name, service)}:{path}", "-"]
 
-    def filestore_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        from sudoo.instances import odoo
-
-        # root in a short-lived container, with only what replacing files owned by Odoo's user needs (the
-        # instance's containers drop every capability otherwise)
-        capabilities = [arg for cap in odoo.FILESTORE_CAPABILITIES for arg in ("--cap-add", cap)]
-        command = _compose(
-            name, "run", "--rm", "--no-deps", "-T", "--user", "root", *capabilities, "--entrypoint", "sh"
-        )
-        return [*command, "odoo", "-c", script, "sh", *args]
-
     def logs_cmd(
-        self, name: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+        self,
+        name: str,
+        service: str,
+        tail: int,
+        follow: bool = False,
+        since: str | None = None,
+        until: str | None = None,
     ) -> list[str]:
         cmd = ["docker", "logs", "--timestamps"]
         if since:
@@ -159,14 +198,14 @@ class DockerEngine(Engine):
             cmd += ["--until", until]
         if follow:
             cmd.append("--follow")
-        return [*cmd, _container(name, "odoo")]
+        return [*cmd, _container(name, service)]
 
     def terminal(self) -> DockerTerminal:
         return DockerTerminal()
 
     # ------------------------------------------------------------ facts
 
-    def odoo_host(self, env: Mapping[str, str]) -> str:
+    def host(self, env: Mapping[str, str], service: str) -> str:
         return LOCAL
 
     def observe(self, names: list[str]) -> dict[str, Observation]:
@@ -197,14 +236,14 @@ class DockerEngine(Engine):
         path.write_text(odoo.compose_text(spec))
         path.chmod(0o600)  # the database password, as in the instance's own file
 
-    def candidate_odoo_cmd(self, name: str, *args: str) -> list[str]:
-        return _candidate_compose(name, "run", "--rm", "--no-deps", "-T", "odoo", "odoo", *args)
+    def candidate_run_cmd(self, name: str, service: str, *args: str) -> list[str]:
+        return _candidate_compose(name, *RUN, service, *args)
 
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
-        from sudoo.instances import odoo, store
+        from sudoo.instances import store
 
         path = store.folder(name) / CANDIDATE_COMPOSE
-        label = f"label=com.docker.compose.project={odoo.candidate_project(name)}"
+        label = f"label=com.docker.compose.project={store.candidate_project(name)}"
         containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
         if containers:  # never `compose down`: the networks and the volume are the instance's own
             command = ["docker", "rm", "-f", *containers]
@@ -214,30 +253,30 @@ class DockerEngine(Engine):
                 job.run_unchecked(command, timeout=300)
         path.unlink(missing_ok=True)
 
-    def candidate_exec_cmd(self, name: str, *args: str, stdin: bool = False) -> list[str]:
-        return ["docker", "exec", *(("-i",) if stdin else ()), _candidate_container(name), *args]
+    def candidate_exec_cmd(self, name: str, service: str, *args: str, stdin: bool = False) -> list[str]:
+        return ["docker", "exec", *(("-i",) if stdin else ()), _candidate_container(name, service), *args]
 
-    def candidate_logs_cmd(self, name: str) -> list[str]:
-        return ["docker", "logs", _candidate_container(name)]
+    def candidate_logs_cmd(self, name: str, service: str) -> list[str]:
+        return ["docker", "logs", _candidate_container(name, service)]
 
-    def candidate_running(self, name: str) -> bool:
-        return capture(["docker", "inspect", "-f", "{{.State.Running}}", _candidate_container(name)]) == "true"
+    def candidate_running(self, name: str, service: str) -> bool:
+        return capture(["docker", "inspect", "-f", "{{.State.Running}}", _candidate_container(name, service)]) == "true"
 
 
 CANDIDATE_COMPOSE = "docker-compose.next.yml"
 
 
-def _candidate_container(name: str) -> str:
-    from sudoo.instances import odoo
+def _candidate_container(name: str, service: str) -> str:
+    from sudoo.instances import store
 
-    return f"{odoo.candidate_project(name)}-odoo-1"
+    return f"{store.candidate_project(name)}-{service}-1"
 
 
 def _candidate_compose(name: str, *args: str) -> list[str]:
-    from sudoo.instances import odoo, store
+    from sudoo.instances import store
 
     path = store.folder(name)
     return [
         "docker", "compose", "--project-directory", str(path), "-f", str(path / CANDIDATE_COMPOSE),
-        "-p", odoo.candidate_project(name), "--env-file", "/dev/null", *args,
+        "-p", store.candidate_project(name), "--env-file", "/dev/null", *args,
     ]  # fmt: skip

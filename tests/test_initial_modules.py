@@ -247,7 +247,7 @@ def _run_creation(monkeypatch: pytest.MonkeyPatch, plan: dict[str, Any]) -> list
     def stop(job: Job, name: str, db: str | None = None) -> None:
         raise Stop
 
-    monkeypatch.setattr(operations, "_download_images", lambda job, version: None)
+    monkeypatch.setattr(operations, "_download_images", lambda job, images: None)
     monkeypatch.setattr(operations, "_remove_leftovers", lambda job, name: None)
     monkeypatch.setattr(operations, "refresh_addons_path", lambda job, name: None)
     monkeypatch.setattr(operations.integrity, "apply", lambda job, name, pull=False: None)

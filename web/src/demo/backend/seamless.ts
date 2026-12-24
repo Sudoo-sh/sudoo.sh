@@ -3,7 +3,8 @@
 // phases "Preparing new version -> Checking -> Switching -> Finishing -> Done" instead of a restart, and the job and
 // its build carry `switch` as the real panel's do. Nothing really restarts: the demo has no Odoo.
 
-import type { InstanceDeploy, Instance, Job, SwitchPhase, SwitchRecord } from "@/api/types";
+import type { InstanceDeploy, Job, SwitchPhase, SwitchRecord } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { SWITCH_PHASES } from "@/api/types";
 import { effective, projectById } from "./build-options";
 import { publish } from "./bus";

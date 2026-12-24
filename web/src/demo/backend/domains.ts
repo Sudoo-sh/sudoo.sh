@@ -2,7 +2,8 @@
 // the production instances, and an added domain that goes through DNS, the certificate and active on its own
 // (live event "domains"), as on a real server with the record already in place.
 
-import type { CustomDomain, Domains, Instance } from "@/api/types";
+import type { CustomDomain, Domains } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { publish } from "./bus";
 import { instances, instanceUrl, setting } from "./state";
 import { DAY, HOUR, iso, MINUTE, OPENED, SECOND } from "./util";

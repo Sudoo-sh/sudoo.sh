@@ -41,6 +41,7 @@ import historyWords from "@/i18n/search-history";
 import { addDestination } from "@/lib/search-history";
 import { useSearchHistory } from "@/lib/use-search-history";
 import { MarkSpinner } from "@/components/app/basics";
+import { projectRuns } from "@/lib/runs";
 
 const OPEN_EVENT = "sudoo:command-palette";
 const ASLEEP = ["paused", "switched_off", "stopped"];
@@ -118,6 +119,7 @@ function useItems() {
   const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
   const rows = useProjectRows(projects?.projects, byName);
   const fields = useMemo(() => new Map(rows.map((row) => [row.project.id, searchFields(row)])), [rows]);
+  const mainOf = useMemo(() => new Map(rows.map((row) => [row.project.id, row.production ?? row.members[0]])), [rows]);
   const items = useMemo(() => {
     const items: Item[] = [];
     const pages: [string, string, Permission | null][] = [
@@ -156,7 +158,7 @@ function useItems() {
         id: `project:${project.id}`,
         group: "projects",
         label: project.name,
-        detail: project.repository?.full_name ?? `Odoo ${project.odoo.version}`,
+        detail: project.repository?.full_name ?? projectRuns(project, mainOf.get(project.id)),
         keywords: [project.id, ...(fields.get(project.id) ?? [project.repository?.full_name ?? ""])],
         icon: FolderKanban,
         project,

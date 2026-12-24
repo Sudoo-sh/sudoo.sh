@@ -132,7 +132,7 @@ def write_settings() -> bool:
 
 def network(name: str) -> str:
     """The instance's own Compose network, where its Odoo container (not its database) is."""
-    return f"odoo-{name}_default"
+    return f"{store.project(name)}_default"
 
 
 CONTAINER_SECONDS = 60

@@ -56,6 +56,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core.hidden_text import without_hidden
 from sudoo.core.shared import SharedLock
@@ -219,6 +220,11 @@ def is_workspace(project: Mapping[str, Any]) -> bool:
 def is_plain(project: Mapping[str, Any]) -> bool:
     """A plain project (kind "plain"): no repository of its own."""
     return project.get("kind") == PLAIN
+
+
+def framework_of(project: Mapping[str, Any]) -> str:
+    """The id of the framework the project's instances run."""
+    return str(project.get("framework") or frameworks.DEFAULT)
 
 
 def no_repository(project: Mapping[str, Any]) -> bool:
@@ -505,9 +511,16 @@ def create(*, repository: str, odoo_version: str, edition: str, origin: str, use
 
 
 def create_plain(
-    *, name: str, odoo_version: str, edition: str = "community", origin: str = "created", user: str
+    *,
+    name: str,
+    odoo_version: str,
+    edition: str = "community",
+    origin: str = "created",
+    framework: str = frameworks.DEFAULT,
+    user: str,
 ) -> Document:
-    """A new plain project called `name` (NameTaken when another project has it). It has no repository."""
+    """A new plain project called `name` (NameTaken when another project has it). It has no repository. `framework`: what
+    its instances run; for another one than the default, the version and the edition are ""."""
     with LOCK:
         shown = claim_name(name)
         if not shown:
@@ -516,6 +529,7 @@ def create_plain(
             "id": _new_id(shown),
             "name": shown,
             "kind": PLAIN,
+            **({} if framework == frameworks.DEFAULT else {"framework": framework}),
             "repository": "",
             "repository_id": "",
             "odoo_version": odoo_version,

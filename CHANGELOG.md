@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **ERPNext instances (beta), off by default.** The panel can create and manage ERPNext next to Odoo: from releases of
+  ERPNext and Frappe 15 and 16 and your own apps, with projects, stages, backups and restores, newer releases that are put
+  back when they fail, logs, a terminal, and a safe copy of production. It is an early version, so an administrator turns it
+  on: **Settings > Instances > ERPNext (beta)**, without a restart. The server needs Docker 28 or later, 3 GB of free memory
+  while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
+  is made and the instances that exist go on. What works and what does not yet:
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+
+### Changed
+
+- **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
+  keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
+  instance's name, at the top of its page, opens its **...** menu.
+
 ### Fixed
 
 - **Winter on the Overview:** pointing at a part of the summary card no longer hides the frost behind it. The same holds

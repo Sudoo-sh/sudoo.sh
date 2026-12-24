@@ -101,7 +101,9 @@ def mark_forgotten(now: float | None = None) -> list[str]:
             continue
         try:
             state = STATE.get(name)  # read under the lock: a job that just ended is seen
-            if any(state.get(key) for key in (*MARKS, WOKEN, "deploy")) or engines.of(name).candidate_running(name):
+            if any(state.get(key) for key in (*MARKS, WOKEN, "deploy")) or engines.of(name).candidate_running(
+                name, "odoo"
+            ):
                 continue
             if _stopped_cleanly(name, before):
                 STATE.update(name, paused=True, switched_off=False)

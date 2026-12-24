@@ -282,11 +282,14 @@ export function SubmoduleDialog({
 
 export function DeleteDialog({
   name,
+  runs,
   production,
   after = "/",
   onClose,
 }: {
   name: string;
+  /** what the instance runs: "Odoo" */
+  runs: string;
   production: boolean;
   after?: string;
   onClose: () => void;
@@ -335,7 +338,7 @@ export function DeleteDialog({
     >
       <div className="stack">
         <Callout tone="danger">
-          <b>{t.removed}</b>
+          <b>{t.removed(runs)}</b>
           {t.backupFirst}
           {withoutBackup ? t.evenIfFails : t.nothingIfFails}
         </Callout>

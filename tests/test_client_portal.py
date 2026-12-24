@@ -531,3 +531,16 @@ def test_a_project_lock_stops_automatic_deploys_and_lets_only_emergency_through(
                       json={"reason": "Production is down for everyone", "confirm": project}, headers=headers)  # fmt: skip
     assert answer.status_code == 201, answer.get_json()
     assert access.allowed_instance(SUPER, "instances.credentials", "cp-dev")  # emergency, while the client allows it
+
+
+@pytest.mark.parametrize(("odoo", "said"), [({"version": "18.0"}, ("18.0", None)), (None, (None, "ERPNext 16"))])
+def test_an_instance_says_what_it_runs(
+    monkeypatch: pytest.MonkeyPatch, odoo: dict[str, str] | None, said: tuple[str | None, str | None]
+) -> None:
+    from sudoo.web.v1 import clients as pages
+    from sudoo.web.v1 import resources
+
+    found = {"status": "online", "odoo": odoo, "runtime": {"name": "ERPNext" if not odoo else "Odoo", "version": "16"}}
+    monkeypatch.setattr(resources, "instance_resource", lambda name: found)
+    shown = pages._instance("shop")
+    assert (shown["odoo"], shown["runs"]) == said

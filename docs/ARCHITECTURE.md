@@ -222,6 +222,20 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
 - **Considered:** one PostgreSQL for all instances (less memory, but one instance's problem or restore could affect
   the others, and deleting would need careful clean-up).
 
+### Frameworks beside engines
+- **Chosen:** what an instance runs is a second plugin axis next to where it runs. An engine (`sudoo.engines`) runs a
+  set of services without knowing the application; a framework (`sudoo.frameworks`) describes the application without
+  knowing the platform. Odoo is the first framework, stays in the panel's own package and keeps every name it uses.
+  The design and its phases: [Frameworks](FRAMEWORKS.md).
+- **Why:** most of the panel does not depend on Odoo, and with one axis every new application would need its own copy
+  of each engine. Instances without a `FRAMEWORK` key are Odoo, so none has to be migrated.
+- **Cost:** an interface between the two, and a long series of small changes to move Odoo's code behind it.
+- **Considered:** a separate panel for each application (the neutral part would be maintained twice); conditions on
+  the application inside the existing code (every feature would have to know every application); Odoo as a package of
+  its own from the first day (two releases to keep in step before the interface is proven; it can still be split
+  later); frameworks from other authors at once (such a plugin would run every command of every instance, and the
+  interface needs a second real framework first).
+
 ### A gateway in front of every Odoo
 - **Chosen:** visitors reach a small gateway, which forwards to Odoo. See [Gateway](concepts/GATEWAY.md).
 - **Why:** a stopped Odoo cannot start itself, and Odoo does not know when it was last used. The gateway sees every

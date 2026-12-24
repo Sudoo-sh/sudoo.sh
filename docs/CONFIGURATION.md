@@ -69,6 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
+34. [ERPNext and Frappe (beta)](#erpnext-and-frappe-beta)
 
 ---
 
@@ -625,6 +626,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `BACKUP_TIME_PRODUCTION` | text | empty | **live** | When production's daily backup runs (`HH:MM`, in `TIMEZONE`); empty: `DAILY_BACKUP_TIME`. |
 | `BACKUP_TIME_STAGING` | text | empty | **live** | The same for staging; empty: `DAILY_BACKUP_TIME`. |
 | `BACKUP_TIME_DEVELOPMENT` | text | empty | **live** | The same for development; empty: `DAILY_BACKUP_TIME`. |
+| `BACKUP_SECRETS_KEEP_DAYS` | int | `365` | `.env` only | Days the secrets of a backup (an encryption key, kept apart from the file people download) stay on this server after they were saved when the backup itself is not on it any more, for copies in other storage; 0: always. |
 | `BACKUP_KEEP_HOURLY` | int | `24` | **live** | Hourly backups kept per instance: the newest this many (1 to 1000); older ones are deleted when a new one is taken. |
 | `BACKUP_DELETE_PROTECT_HOURS` | float | `24` | **live** | Backups (and off-site copies) younger than this many hours cannot be deleted by hand (0 to 8760; `0`: no age protection). The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned, except the before-update backups beyond `BACKUPS_KEEP_BEFORE_UPDATE`, which wait for it too. |
 | `BACKUPS_KEEP_BEFORE_UPDATE` | int | `3` | **live** | Before-update backups kept per instance and database: the newest this many (0 to 1000; `0`: no limit). An update no longer deletes the previous one: an older one is deleted only once it is older than `BACKUP_DELETE_PROTECT_HOURS` and is not the instance's newest backup. Every deletion the panel makes on its own is written to the audit log with the reason. |
@@ -1220,6 +1222,77 @@ then restart the panel.
 | `KUBERNETES_JOIN_URL` | text | empty | `.env` only | Address new nodes reach the k3s server's API at (`https://<address>:6443`), written into the join command. |
 | `KUBERNETES_JOIN_TOKEN_MINUTES` | int | `60` | `.env` only | Minutes a node's join token stays valid (5 to 1440). |
 | `KUBERNETES_K3S_VERSION` | text | empty | `.env` only | k3s version new nodes install (for example `v1.36.6+k3s1`). Empty: the server's own. |
+
+---
+
+## ERPNext and Frappe (beta)
+
+ERPNext instances, and other applications that run on Frappe, next to Odoo ones ([Admin guide, ERPNext
+instances](ADMIN_GUIDE.md#43-erpnext-instances-beta)). This is an early version, so it is off: turn it on in
+**Settings > Instances > ERPNext (beta)**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
+backed up and restored as before. A setting that ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every other setting is `.env` only.
+
+A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
+network until it was checked (for staging not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on), the encryption key of production is not
+copied, and e-mail, notifications, webhooks, automations, payments, integrations, server scripts, sign-ins and API keys are
+switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
+The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRAPPE_STAGING_OUTGOING`. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
+| `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
+| `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
+| `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
+| `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
+| `FRAPPE_OFFERED_APPS` | text | `frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext` | `.env` only | Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still be added there by their address. |
+| `FRAPPE_APP_ALLOWED_HOSTS` | text | empty | `.env` only | Host names or networks, comma-separated (`git.internal`, `10.0.0.0/8`), that the repositories of apps may be on although they resolve to a private or local address. Cloud metadata services and link-local addresses are never asked. |
+| `FRAPPE_PASSWORD_SIGNS_OUT` | bool | `true` | `.env` only | A new administrator's password for a Frappe instance also signs out whoever is signed in as the administrator. |
+| `FRAPPE_RELEASES_SHOWN` | int | `10` | `.env` only | Releases of each of those apps the form lists, the newest first. |
+| `FRAPPE_APPS_MAX` | number | `20` | `.env` only | Most apps a Frappe instance can be created with, Frappe itself included. |
+| `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |
+| `FRAPPE_BUILD_NETWORK` | choice: `filtered`, `open` | `filtered` | `.env` only | What the code of apps may reach while a Frappe image is built. `filtered`: public addresses only, never this server, its instances or its network (needs Docker 28 or later); `open`: whatever this server can. |
+| `FRAPPE_BUILD_PORTS` | text | `443,80` | `.env` only | Ports a filtered build may connect to, comma-separated. |
+| `FRAPPE_BUILD_ALLOWED_HOSTS` | text | empty | `.env` only | Host names or networks, comma-separated (`packages.internal`, `10.0.0.0/8`), that a filtered build may reach although they are private. Cloud metadata services and link-local addresses are never reached. |
+| `FRAPPE_BUILD_ONLY_HOSTS` | text | empty | `.env` only | The only hosts a filtered build may reach, with those below them, comma-separated (`github.com` also means `codeload.github.com`). Empty: every public host. |
+| `FRAPPE_BUILD_EXIT_IMAGE` | text | empty | `.env` only | Image that runs the exit of a filtered build; empty: the panel's own. Only for a panel that does not run from its image. |
+| `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
+| `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `0` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`; 0: two fifths of it. |
+| `FRAPPE_BUILD_THREADS` | int | `1` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
+| `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `180` | `.env` only | Minutes building a Frappe image may take. A slow connection needs more: a build downloads a lot. One that does nothing any more is ended sooner (FRAPPE_BUILD_STALL_MINUTES). |
+| `FRAPPE_BUILD_STALL_MINUTES` | int | `10` | `.env` only | Minutes without any work after which building a Frappe image is stopped; 0: never. |
+| `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |
+| `FRAPPE_DOWNLOAD_RETRIES` | int | `5` | `.env` only | How often a download for a Frappe image is tried again. |
+| `FRAPPE_BUILD_CACHE_GB` | int | `10` | `.env` only | Disk space, in GB, kept to make the next build of a Frappe image faster. |
+| `FRAPPE_IMAGES_KEEP_UNUSED` | int | `2` | `.env` only | Newest Frappe images without an instance that are kept, to go back to. |
+| `FRAPPE_IMAGES_KEEP_HOURS` | int | `24` | `.env` only | Hours a Frappe image without an instance is kept at least. |
+| `FRAPPE_DATABASE_IMAGE` | text | `mariadb:11.8` | `.env` only | Database image of a Frappe instance. |
+| `FRAPPE_CACHE_IMAGE` | text | `valkey/valkey:8.1-alpine` | `.env` only | Image of the cache and the job queue of a Frappe instance (Valkey or Redis). |
+| `FRAPPE_WEB_WORKERS_DEVELOPMENT` | int | `1` | `.env` only | Web processes of a Frappe development instance. |
+| `FRAPPE_WEB_WORKERS_STAGING` | int | `2` | `.env` only | Web processes of a Frappe staging instance. |
+| `FRAPPE_WEB_WORKERS_PRODUCTION` | int | `2` | `.env` only | Web processes of a Frappe production instance. |
+| `FRAPPE_WEB_THREADS` | int | `4` | `.env` only | Threads of each web process of a Frappe instance. |
+| `FRAPPE_WEB_TIMEOUT_SECONDS` | int | `120` | `.env` only | Seconds one request to a Frappe instance may take. |
+| `FRAPPE_UPLOAD_MAX_MB` | int | `50` | `.env` only | Largest upload to a Frappe instance, in MB. |
+| `FRAPPE_WORKERS_DEVELOPMENT` | choice | `one` | `.env` only | Background workers of a Frappe development instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_WORKERS_STAGING` | choice | `one` | `.env` only | Background workers of a Frappe staging instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_WORKERS_PRODUCTION` | choice | `split` | `.env` only | Background workers of a Frappe production instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_SCHEDULER_DEVELOPMENT` | bool | `false` | `.env` only | Run the timed jobs of a Frappe development instance. |
+| `FRAPPE_SCHEDULER_STAGING` | bool | `false` | `.env` only | Run the timed jobs of a Frappe staging instance. |
+| `FRAPPE_SCHEDULER_PRODUCTION` | bool | `true` | `.env` only | Run the timed jobs of a Frappe production instance. |
+| `FRAPPE_DATABASE_BUFFER_MB_DEVELOPMENT` | int | `128` | `.env` only | MariaDB buffer pool of a Frappe development instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_DATABASE_BUFFER_MB_STAGING` | int | `256` | `.env` only | MariaDB buffer pool of a Frappe staging instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_DATABASE_BUFFER_MB_PRODUCTION` | int | `1024` | `.env` only | MariaDB buffer pool of a Frappe production instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_CPU_DEVELOPMENT` | float | `1` | `.env` only | Processor limit of each service of a Frappe development instance, in cores. |
+| `FRAPPE_CPU_STAGING` | float | `1` | `.env` only | Processor limit of each service of a Frappe staging instance, in cores. |
+| `FRAPPE_CPU_PRODUCTION` | float | `2` | `.env` only | Processor limit of each service of a Frappe production instance, in cores. |
+| `FRAPPE_MEMORY_DEVELOPMENT` | text | `proxy=48m,web=448m,live=160m,worker=288m,worker-short=320m,worker-long=320m,scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m` | `.env` only | Most memory each service of a Frappe development instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_MEMORY_STAGING` | text | `proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m` | `.env` only | Most memory each service of a Frappe staging instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances reach other networks. Off: nothing leaves them. |
+| `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
+| `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
 
 ---
 

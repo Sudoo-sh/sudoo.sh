@@ -52,6 +52,7 @@ domains and certificates, off-site copies of backups.
 40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
 41. [Plugin settings and MCP](#41-plugin-settings-and-mcp)
 42. [Ask AI](#42-ask-ai)
+43. [ERPNext instances (beta)](#43-erpnext-instances-beta)
 
 ---
 
@@ -1687,6 +1688,27 @@ anything; a ! is a warning. `sudo sudoo-install check` runs them all without cha
 | "These containers changed meanwhile" | The installer does not touch instances or connectors; the panel itself may have started or paused an instance. Check `docker ps`. |
 | "No earlier version is kept on this server." | A rollback needs an update made by this installer; install a given version with `update --version X`. |
 
+### An ERPNext instance is not created
+
+While an image is built, the code of its apps runs on this server. The panel therefore shuts the build in: it reaches
+public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
+
+Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
+tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
+`FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
+
+| Message | Reason | What to do |
+| :--- | :--- | :--- |
+| This server's software is too old to keep the building of an instance away from the server's own network | Docker is older than 28 | Upgrade Docker Engine to 28 or later from Docker's repository |
+| This server cannot build instances now | The panel cannot run `docker buildx` | `docker logs sudoo-panel` has the reason |
+| too little free memory, too little free disk | Building needs them for a while; the image stays on the disk | Pause instances nobody uses, delete what is no longer needed, or lower the setting the message names |
+| this server's software is too old to keep it away from the server's own network | Docker is older than 28; `docker logs sudoo-panel` says so too | Upgrade Docker Engine to 28 or later from Docker's repository |
+| it could not be kept away from this server's own network | The networks, or what checks the addresses, did not start, or the check before the build failed | `docker logs sudoo-panel` has the reason. Often there is no free address range for a new network (`docker network ls`) |
+| the build failed after it asked for addresses it may not reach | An app downloads from inside your network, or from another port | Allow the host in `FRAPPE_BUILD_ALLOWED_HOSTS` or the port in `FRAPPE_BUILD_PORTS` |
+
+`FRAPPE_BUILD_ONLY_HOSTS` allows a list of hosts and nothing else. `FRAPPE_BUILD_NETWORK=open` turns the protection
+off: any app can then connect to whatever this server can, other instances included.
+
 ---
 
 ## 14. Changing how the server is reached
@@ -2209,7 +2231,9 @@ the **Overview**) and, with the three things to fix first (each with a button to
 production branch's signals and a chart of its history, at the top of the project's **Status** tab. `HEALTH_SCORE`
 turns it off.
 
-Each production instance is scored on these signals, 0 to 100 points each:
+Each production instance is scored on these signals, 0 to 100 points each. An instance of another application than
+Odoo is scored only on those it can have. For ERPNext these are the last backup, the last restore test (its newest safe
+copy), the error rate, the response time, the growth, the certificate and the updates:
 
 | Signal | Full points | No points |
 | :--- | :--- | :--- |
@@ -4922,3 +4946,34 @@ plugin.
 * **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
 * **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,
   not a person who already has full control of the server. See [Security](SECURITY.md#7-what-is-not-protected).
+
+---
+
+## 43. ERPNext instances (beta)
+
+The panel can also run **ERPNext**, and other applications made with the Frappe framework, next to Odoo. This is an early
+version, so it is **off** until an administrator turns it on: **Settings > Instances > ERPNext (beta)**. It applies at once,
+without a restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first what the instance runs; ERPNext is marked **Beta** there and on its instances.
+While it is off, nothing of it is shown.
+
+**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
+later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
+from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
+an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
+
+**What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
+starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
+one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
+
+**What does not yet:** automatic updates after a push, running on Kubernetes or on another server, importing a database,
+restoring a backup into another instance, and everything made for Odoo only (modules, upgrades between versions, tools,
+the mail catcher, code checks).
+
+**Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
+them as before: updates, newer releases, backups, restores and deletion.
+
+Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
+only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
+`FRAPPE_ENABLED`.
+
+ERPNext and Frappe are trademarks of their owners; Sudoo.sh is not affiliated with them.

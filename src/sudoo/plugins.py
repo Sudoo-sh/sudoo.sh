@@ -19,9 +19,11 @@ which never raises: a plugin that fails is listed, and the built-in default of i
 from __future__ import annotations
 
 from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
 from typing import Any
 
 from sudoo.config import Settings
+from sudoo.config import settings as panel_settings
 
 EXPOSURE_GROUP = "sudoo.exposure"
 ADDON_SOURCE_GROUP = "sudoo.addon_sources"
@@ -31,6 +33,11 @@ AUTH_GROUP = "sudoo.auth"
 SECOND_FACTOR_GROUP = "sudoo.second_factors"
 MAILER_GROUP = "sudoo.mailers"
 RATE_LIMITER_GROUP = "sudoo.rate_limiters"
+ENGINE_GROUP = "sudoo.engines"
+FRAMEWORK_GROUP = "sudoo.frameworks"
+ENVIRONMENT_ONLY = (ENGINE_GROUP, FRAMEWORK_GROUP)
+"""Groups whose plugins run every command of the instances: only those of the panel's own Python environment are used,
+never one that came from the marketplace."""
 MCP_GROUP = "sudoo.mcp"
 FAILURE_HELPER_GROUP = "sudoo.failure_helpers"
 
@@ -41,16 +48,30 @@ class PluginError(RuntimeError):
 
 def _with_installed(group: str) -> None:
     """Before the first plugin other than storage is loaded: put the marketplace plugins on the path."""
-    if group != STORAGE_GROUP:
+    if group != STORAGE_GROUP and group not in ENVIRONMENT_ONLY:
         from sudoo import plugin_manager
 
         plugin_manager.activate()
 
 
+def _entries(group: str) -> list[EntryPoint]:
+    found = list(entry_points(group=group))
+    return [entry for entry in found if _in_environment(entry)] if group in ENVIRONMENT_ONLY else found
+
+
+def _in_environment(entry: EntryPoint) -> bool:
+    """Whether `entry` is of a package of the panel's environment, not of one the panel installed for itself."""
+    if entry.dist is None:
+        return False
+    root = Path(str(entry.dist.locate_file(""))).resolve()
+    manager = panel_settings.manager_dir.resolve()
+    return not any(root.is_relative_to(manager / folder) for folder in ("plugins", "premium"))
+
+
 def available(group: str) -> list[str]:
     """Names of the plugins installed for `group`."""
     _with_installed(group)
-    return sorted(entry.name for entry in entry_points(group=group))
+    return sorted(entry.name for entry in _entries(group))
 
 
 def _distribution(entry: EntryPoint) -> str:
@@ -64,7 +85,7 @@ def load(group: str, name: str, settings: Settings) -> Any:
     A name that two distributions provide is refused rather than guessed, and a marketplace plugin's entry point is
     used only when its own verified manifest declares it (plugin_manager.entry_allowed)."""
     _with_installed(group)
-    found = [entry for entry in entry_points(group=group) if entry.name == name]
+    found = [entry for entry in _entries(group) if entry.name == name]
     if len({_distribution(entry) for entry in found}) > 1:
         raise PluginError(f'Several installed plugins provide "{name}" for {group}; uninstall all but one.')
     if found:

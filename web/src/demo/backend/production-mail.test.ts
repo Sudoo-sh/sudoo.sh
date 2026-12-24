@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Instance } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { allow, block, checkPress, mailState, sendQueue } from "./production-mail";
 
 const prod = { name: "demo-prod-mail", stage: "production" } as Instance;

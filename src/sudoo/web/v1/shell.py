@@ -2,7 +2,7 @@
 
     GET    /api/v1/instances/<name>/shell             what the caller may open in this instance, and why not
     POST   /api/v1/instances/<name>/shell/tickets     a one-time ticket for the shell's WebSocket -> 201
-           {"target": "shell" | "odoo-shell" | "psql", "as_root": false, "confirm_production": false}
+           {"target": "shell" | "odoo-shell" | "psql" | "console" | "database", "as_root": false, "confirm_production": false}
     GET    /api/v1/instances/<name>/shell/socket      the WebSocket itself (shell_socket.py, on the events server)
     GET    /api/v1/shells                             open shells and past ones (?instance=)       shells.supervise
     DELETE /api/v1/shells/<id>                        end an open shell -> 204                     shells.supervise
@@ -43,7 +43,7 @@ def _refuse(refused: Refused, name: str | None = None) -> NoReturn:
 def _options(name: str) -> dict[str, Any]:
     targets: dict[str, Any] = {}
     production = False
-    for target in policy.TARGETS:
+    for target in policy.targets(name):
         try:
             plan = policy.plan(g.user, name, target, confirmed=True)
             production = plan.production
@@ -60,7 +60,7 @@ def _options(name: str) -> dict[str, Any]:
     status = monitor.status(name)
     return {
         "enabled": bool(settings.shell_enabled),
-        "production": production or targets["shell"].get("code", "").startswith("production"),
+        "production": production or targets.get("shell", {}).get("code", "").startswith("production"),
         "running": status not in ASLEEP,
         "status": status,
         "targets": targets,

@@ -21,6 +21,7 @@ import { useConfirm } from "./app/confirm";
 import { useTypedConfirm } from "./app/typed-confirm";
 import { Modal, useToast } from "./app/overlay";
 import { ActionButtons, actionItems, type RowAction } from "./app/row-actions";
+import { runsOdoo } from "@/lib/runs";
 import { RowMenu } from "./app/row-menu";
 import { CardStack } from "./app/effects";
 import { useEffectsOn } from "@/lib/effects";
@@ -164,7 +165,7 @@ function BranchBackups({
               disabled: !!instance.current_job,
               run: () => setRestoring({ backup, instance }),
             },
-            ...(toNew ? [restoreToNewAction(n, () => setCopying(backup))] : []),
+            ...(runsOdoo(instance) && toNew ? [restoreToNewAction(n, () => setCopying(backup))] : []),
           ]
         : []),
       ...(manage

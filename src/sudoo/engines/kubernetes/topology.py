@@ -1,8 +1,8 @@
 """What the Kubernetes engine adds to the topology shared with Sudoo.sh (sudoo/topology/engines.py, a contributor):
-the cluster's nodes, and for each instance its namespace, the node of its Odoo pod and its replicas.
+the cluster's nodes, and for each instance its namespace, the node of its application's pod and its replicas.
 
-Registered when the engine is first built (engines.named). Called from the topology loop's thread at most every
-10 seconds; an instance it cannot describe gives None, never an error.
+Registered when the engine is first built (engines.named, KubernetesEngine.topology). Called from the topology loop's
+thread at most every 10 seconds; an instance it cannot describe gives None, never an error.
 """
 
 from __future__ import annotations
@@ -48,21 +48,21 @@ class KubernetesTopology:
         ]
 
     def instance(self, name: str, env: dict[str, str]) -> InstanceFacts | None:
-        from .engine import api, server_pods
+        from sudoo.core.jobs import JobError
+        from sudoo.frameworks import UnknownFramework
+
+        from .engine import api, layout_of, server_pods
 
         try:
-            client = api()
+            client, layout = api(), layout_of(name)
             namespace = manifests.namespace_of(name)
-            pods = server_pods(client, name, "odoo")
+            pods = server_pods(client, name, layout.main)
             replicas = {
-                kind: found
-                for kind, found in (
-                    ("odoo", _replicas(client.get("Deployment", "odoo", namespace))),
-                    ("postgres", _replicas(client.get("StatefulSet", "db", namespace))),
-                )
-                if found is not None
+                workload.shown_as: found
+                for workload in layout.workloads.values()
+                if (found := _replicas(client.get(workload.kind, workload.object_name, namespace))) is not None
             }
-        except (AccessError, ApiError):
+        except (AccessError, ApiError, JobError, UnknownFramework):
             return None
         node = next((str((p.get("spec") or {}).get("nodeName") or "") for p in pods), "")
         return InstanceFacts(node=node, group=namespace, replicas=replicas)

@@ -5,7 +5,6 @@
 import {
   RESOURCE_KNOBS,
   type BranchResources,
-  type Instance,
   type ProjectResources,
   type ResourceKnob,
   type ResourceLayerView,
@@ -14,6 +13,7 @@ import {
   type Stage,
   type StorageUse,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { cleanLimits, memoryBytes } from "./resources";
 import { membersOf, stageOf, type DemoProject } from "./projects";
 import { setting } from "./state";

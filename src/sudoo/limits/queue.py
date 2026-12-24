@@ -212,7 +212,7 @@ def dispatch() -> list[str]:
                 try:
                     if item["kind"] == "create":
                         plan = dict(item["plan"])
-                        plan["ports"] = ports = _ports()
+                        plan["ports"] = ports = _ports(plan)
                         planning.start(plan, user)
                     else:
                         _start(name, user)
@@ -287,11 +287,12 @@ def _restore(item: Mapping[str, Any], ports: Mapping[str, int] | None = None) ->
             storage().put(COLLECTION, item_id, dict(item))
 
 
-def _ports() -> dict[str, int]:
-    from sudoo import exposure
+def _ports(plan: Mapping[str, Any]) -> dict[str, int]:
+    from sudoo import exposure, frameworks
     from sudoo.instances import store
 
-    return store.reserve_ports(exposure.provider().instance_ports())
+    port = frameworks.port_key({frameworks.ENV_KEY: str(plan.get("framework") or "")})
+    return store.reserve_ports(exposure.provider().instance_ports(), port=port)
 
 
 def _start(name: str, user: str) -> None:

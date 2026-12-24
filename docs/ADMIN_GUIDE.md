@@ -682,7 +682,8 @@ there is of it.
 
 An effect never covers text, fields, buttons, charts, logs, menus or dialogs. Only a snowball in the air or in the hand
 passes over the page for a moment. It stops while the browser tab is hidden
-or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it. To allow no effects at
+or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it: when one frame takes longer
+than `VISUAL_EFFECTS_FRAME_MS`, or the page gets fewer than `VISUAL_EFFECTS_MIN_FPS` frames a second. To allow no effects at
 all, turn off **Visual effects** in **Settings**, **General**. All the limits are in
 [CONFIGURATION](CONFIGURATION.md) (`VISUAL_EFFECTS_*`).
 

@@ -846,6 +846,14 @@ class Settings(BaseSettings):
         description="How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the "
         "effect draws fewer particles, then stops moving.",
     )
+    visual_effects_min_fps: int = Field(
+        30,
+        ge=0,
+        le=60,
+        description="Fewest frames a second a page should get while a visual effect moves. A browser that keeps getting "
+        "fewer draws less of the effect, step by step, and takes a step back that did not help. 0: only the time for one "
+        "frame counts.",
+    )
     visual_effects_max_density: int = Field(
         160,
         ge=10,
@@ -5993,6 +6001,7 @@ EDITABLE = (
     "visual_effects_strength",
     "visual_effects_max_particles",
     "visual_effects_frame_ms",
+    "visual_effects_min_fps",
     "visual_effects_max_density",
     "visual_effects_max_images",
     "visual_effects_max_image_kb",

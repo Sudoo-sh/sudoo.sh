@@ -74,6 +74,8 @@ export interface Effect {
 export interface Limits {
   particles: number;
   frame_ms: number;
+  /** fewest frames a second the page should get; 0 or missing: not looked at */
+  min_fps?: number;
   /** of an effect with deep snow or play; missing from older panels */
   snow?: number;
   balls?: number;

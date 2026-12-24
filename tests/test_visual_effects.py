@@ -312,7 +312,7 @@ def test_turn_on_installs_shows_and_needs_no_restart(
     assert shown == {"id": WINTER, "revision": "1.0.0-100", "play": True}
     now = web.get("/api/v1/visual-effects/current").get_json()["data"]
     assert now["effect"]["name"]["ar"] == "الشتاء"
-    assert now["limits"] == {"particles": 220, "frame_ms": 4, "snow": 34, "balls": 14, "grains": 700}
+    assert now["limits"] == {"particles": 220, "frame_ms": 4, "min_fps": 30, "snow": 34, "balls": 14, "grains": 700}
     listed = web.get("/api/v1/plugins").get_json()["data"]
     assert [(p["id"], p["status"], p["restart_pending"]) for p in listed] == [(WINTER, "active", False)]
 
@@ -479,12 +479,13 @@ def test_playing_is_the_panels_and_the_effects_to_allow(
         "visual_effects_max_snow": 12,
         "visual_effects_max_balls": 0,
         "visual_effects_max_grains": 50,
+        "visual_effects_min_fps": 0,
     }
     try:
         live.change(changes)  # at once, without a restart
         assert not playable()
         limits = web.get("/api/v1/visual-effects/current").get_json()["data"]["limits"]
-        assert (limits["snow"], limits["balls"], limits["grains"]) == (12, 0, 50)
+        assert (limits["snow"], limits["balls"], limits["grains"], limits["min_fps"]) == (12, 0, 50, 0)
     finally:
         live.change(dict.fromkeys(changes))
 

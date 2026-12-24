@@ -90,6 +90,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "visual_effects_strength",
           "visual_effects_max_particles",
           "visual_effects_frame_ms",
+          "visual_effects_min_fps",
           "visual_effects_max_density",
           "visual_effects_max_images",
           "visual_effects_max_image_kb",

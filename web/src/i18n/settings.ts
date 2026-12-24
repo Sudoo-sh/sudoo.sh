@@ -963,6 +963,7 @@ const en = {
     visual_effects_strength: "Usual strength, percent",
     visual_effects_max_particles: "Most particles in one window",
     visual_effects_frame_ms: "Time for one frame, milliseconds",
+    visual_effects_min_fps: "Fewest frames a second",
     visual_effects_max_density: "Most particles an effect may ask for",
     visual_effects_max_images: "Most pictures in an effect",
     visual_effects_max_image_kb: "Largest picture, KB",
@@ -1607,6 +1608,8 @@ const en = {
       "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
     visual_effects_frame_ms:
       "When a browser needs longer than this to draw a frame, the effect draws fewer particles, then stops moving.",
+    visual_effects_min_fps:
+      "When a page keeps getting fewer than this while the effect moves, the effect draws less, step by step. A step that does not help is taken back. 0: off.",
     visual_effects_max_density: "Particles per million pixels. An effect that asks for more is refused.",
     visual_effects_max_images: "0: only effects without pictures.",
     visual_effects_max_image_kb: "Only still PNG pictures are accepted.",
@@ -3570,6 +3573,7 @@ const ar: typeof en = {
     visual_effects_strength: "القوة المعتادة بالنسبة المئوية",
     visual_effects_max_particles: "أكثر عدد للجسيمات في النافذة",
     visual_effects_frame_ms: "وقت رسم الإطار الواحد بالمللي ثانية",
+    visual_effects_min_fps: "أقل عدد للإطارات في الثانية",
     visual_effects_max_density: "أكثر عدد جسيمات يطلبه المؤثر",
     visual_effects_max_images: "أكثر عدد صور في المؤثر",
     visual_effects_max_image_kb: "أكبر حجم للصورة (كيلوبايت)",
@@ -4173,6 +4177,8 @@ const ar: typeof en = {
     visual_effects_max_particles:
       "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
     visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",
+    visual_effects_min_fps:
+      "إذا ظلت الصفحة تعرض عددًا أقل أثناء حركة المؤثر، يخفف المؤثر ما يرسمه خطوة بعد خطوة، ويتراجع عن الخطوة التي لا تفيد. 0: بلا فحص.",
     visual_effects_max_density: "عدد الجسيمات لكل مليون بكسل. يُرفض المؤثر الذي يطلب أكثر.",
     visual_effects_max_images: "0: المؤثرات التي لا تستخدم صورًا فقط.",
     visual_effects_max_image_kb: "تُقبل صور PNG الثابتة فقط.",

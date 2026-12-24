@@ -14,6 +14,19 @@
   position: relative;
   isolation: isolate;
 }
+// Hovered, selected and tinted parts inside such a card lie over the frost. Their colour, --raised, is a tint here
+// instead of a solid colour: on the card it gives the same colour, and the frost shows through it. The names from
+// styles/globals.css that stand for --raised are set again, because a name keeps the value it got on :root.
+[data-effect-surface] > * {
+  --raised: color-mix(in srgb, var(--text) 4.7%, transparent);
+  --secondary: var(--raised);
+  --muted: var(--raised);
+  --accent: var(--raised);
+  // it overlaps its neighbour, which must not show through it
+  .pl-avatar.pl-more {
+    background: linear-gradient(var(--raised), var(--raised)), var(--surface);
+  }
+}
 .effect-frost {
   position: absolute !important;
   inset: -1px;

@@ -29,7 +29,7 @@ async function draw(path: string): Promise<HTMLElement> {
 const plain = () => [...projects.values()].find((one) => one.plain)!;
 const linked = () => [...projects.values()].find((one) => !one.plain && membersOf(one.id).length)!;
 const tabs = (page: HTMLElement, id: string) =>
-  [...page.querySelectorAll(`.overflow-links a[href^="/projects/${id}"]`)].map((link) => link.textContent?.trim());
+  [...page.querySelectorAll(`a[href^="/projects/${id}"]`)].map((link) => link.textContent?.trim());
 
 it("lists the instances of a project without a repository, and offers a new one and a repository", async () => {
   const { id } = plain();

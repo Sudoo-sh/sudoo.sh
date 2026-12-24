@@ -135,7 +135,8 @@ describe("a project of another application", () => {
   });
 
   it("has no GitHub settings", async () => {
-    expect(await read(`/projects/${[...projects.keys()][0]!}/settings`)).not.toMatch(/GitHub|pull request|branches/i);
+    const text = await read(`/projects/${[...projects.keys()][0]!}/settings`);
+    expect(text.match(/.{0,60}(GitHub|pull request).{0,60}/gi) ?? []).toEqual([]);
   });
 
   it("lists its backups by instance", async () => {

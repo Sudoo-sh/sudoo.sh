@@ -954,7 +954,7 @@ export function ProjectPage() {
   return (
     <Page wide>
       <CreateMenu />
-      {tab !== "" && head()}
+      {(tab !== "" || !project.repository) && head()}
       {tab === "access" ? (
         <AccessTab key={project.id} project={project} permitted={mayManageAccess} />
       ) : tab === "clients" ? (

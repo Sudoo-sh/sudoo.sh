@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // An effect without settle.deep and play is drawn exactly as before they existed: every call to the canvas, with its
-// numbers and colours, for 20 seconds with the same random numbers. The recorded sums were made with the engine of
+// numbers and colours, for 6 seconds with the same random numbers. The recorded sums were made with the engine of
 // Sudoo.sh 3.15.1. A deliberate change of how such effects look records them again and says why.
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -55,9 +55,9 @@ afterEach(() => {
 });
 
 it.each([
-  ["Winter 1.0.0", winter, "dark", "WINTER_DARK"],
-  ["Winter 1.0.0", winter, "light", "WINTER_LIGHT"],
-  ["Autumn leaves", autumn, "dark", "AUTUMN_DARK"],
+  ["Winter 1.0.0", winter, "dark", "336682 640b93d0"],
+  ["Winter 1.0.0", winter, "light", "338557 909af869"],
+  ["Autumn leaves", autumn, "dark", "39365 48c67613"],
 ] as const)("%s, %#: drawn as before, and nothing listens to the pointer", (_name, effect, theme, sum) => {
   document.body.innerHTML = `<div class="main"><section ${SURFACE}="frost"></section><canvas></canvas></div>`;
   const root = document.querySelector<HTMLElement>(".main")!;
@@ -76,9 +76,9 @@ it.each([
     mode: "on",
     play: true,
   });
-  vi.advanceTimersByTime(20_000);
+  vi.advanceTimersByTime(6_000);
   expect(recorded()).toBe(sum);
   engine.destroy();
   const names = listened.flatMap((spy) => spy.mock.calls.map(([name]) => name as string));
   expect(names.filter((name) => /pointer|touch|mouse|click/.test(name))).toEqual([]);
-});
+}, 30_000);

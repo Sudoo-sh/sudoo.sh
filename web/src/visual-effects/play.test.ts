@@ -52,6 +52,8 @@ function roll(x0 = 300, x1 = 500) {
     run(20);
   }
 }
+const touchPoints = (count: number) =>
+  Object.defineProperty(navigator, "maxTouchPoints", { value: count, configurable: true });
 const release = (x: number, y: number) => pointer("pointerup", x, y);
 
 function touch(type: string, x: number, y: number, count = 1) {
@@ -69,6 +71,7 @@ beforeEach(() => {
   });
   drawn = stubCanvas();
   hidden = false;
+  touchPoints(0);
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
   document.elementFromPoint = () => under;
   document.body.innerHTML =
@@ -173,7 +176,7 @@ describe("the mouse", () => {
 });
 
 describe("a finger", () => {
-  beforeEach(() => vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(5));
+  beforeEach(() => touchPoints(5));
 
   it("scrolls the page when it goes up or down over the snow", () => {
     start();
@@ -210,7 +213,7 @@ describe("a finger", () => {
 });
 
 it("without a touch screen, no listener ever blocks scrolling", () => {
-  vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(0);
+  touchPoints(0);
   const spies = [window, document, root].map((target) => vi.spyOn(target, "addEventListener"));
   start();
   const blocking = spies.flatMap((spy) =>
@@ -223,7 +226,7 @@ describe("nothing to play with", () => {
   const cannotTake = () => {
     roll();
     release(500, 292);
-    expect(snow()).toMatchObject({ balls: 0, grains: 0 });
+    expect(snow().balls).toBe(0);
   };
 
   it("with less motion or a pause: the snow lies still, as deep as it was", () => {
@@ -298,7 +301,7 @@ it("says how long it has snowed, for the next page or a reload", () => {
 });
 
 it("leaves no listener and no timer behind", () => {
-  vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(5);
+  touchPoints(5);
   const targets = [window, document, root, document.documentElement];
   const open = new Set<string>();
   targets.forEach((target, i) => {

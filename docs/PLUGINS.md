@@ -628,7 +628,29 @@ Each kind of particle:
 | `spin` | Optional `[lowest, highest]`, -360 to 360 degrees a second |
 
 `settle`: `on`; `look`, `layer` (a thin, soft, uneven layer: snow) or `pieces` (the fallen particles themselves:
-leaves); `height`, 1 to 12 pixels; `colours`, from the top of a layer to its foot; and `shadow` under it.
+leaves); `height`, 1 to 12 pixels; `colours`, from the top of a layer to its foot; `shadow` under it; and `deep`.
+
+`settle.deep` (optional, only with the look `layer`; Sudoo.sh 3.16.0 or later): the layer gets deeper while it snows.
+`height` is how high it lies in the end, 4 to 40 pixels and not lower than `settle.height`, where it begins; `minutes`
+is how long that takes, 1 to 240. It lies in soft hills, slides where it is too steep, and never reaches words, controls
+or the card above. `VISUAL_EFFECTS_MAX_SNOW` limits it.
+
+`play` (optional, needs `settle.deep`; Sudoo.sh 3.16.0 or later): what people may do with that snow. Each is `true` or
+`false`, and `false` when it is not named:
+
+| Field | Value |
+| :--- | :--- |
+| `brush` | Push the snow with the pointer, and stir what falls |
+| `balls` | Roll snowballs out of the snow and throw them |
+| `snowman` | Put one ball on another, which makes a snowman. Needs `balls` |
+
+```json
+"settle": { "on": true, "height": 5, "deep": { "height": 24, "minutes": 25 }, "colours": { "...": [] } },
+"play": { "brush": true, "balls": true, "snowman": true }
+```
+
+An older panel refuses a description with these fields. Set `min_sudoo_version` to `3.16.0` in the manifest of a package
+that uses them: the marketplace then keeps offering older panels the last version that runs there.
 
 `growth`: `on`; `corners`, one or two of `top-start`, `top-end`, `bottom-start`, `bottom-end`, the main one first (they
 are mirrored on right-to-left pages); `extent`, the share of the card's width it reaches, 0.1 to 0.6; `density` of its
@@ -652,4 +674,10 @@ once per card, behind the card's content. Nothing is drawn over words, fields, b
 marks. Only the cards that offer themselves in the code (`useEffectSurface`) carry snow or frost.
 
 It draws at most 60 times a second and at most 2 pixels per pixel, stops while the tab is hidden or a dialog is open,
-and draws fewer particles, then none that move, when a frame takes longer than `VISUAL_EFFECTS_FRAME_MS`.
+and draws fewer particles, then none that move, when a frame takes longer than `VISUAL_EFFECTS_FRAME_MS`. With `play`,
+it first has less loose snow, then no play.
+
+The play listens to the pointer without being in its way. A press is the snow's only when there is snow or a ball under
+it and the page has nothing there to press, type in, drag or read; right clicks, presses with a key held and everything
+else reach the page untouched. On a touch screen a finger scrolls as always: it takes a ball it is put on, or rolls one
+when it goes sideways through the snow. Nothing plays while the effect is still, paused or waiting.

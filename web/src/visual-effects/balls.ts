@@ -286,6 +286,19 @@ export function createBalls(world: World): Balls {
     }
   }
 
+  /** A ball let go while it touches the snow of a card lies there, also when the hand was a little too low. */
+  function putDown(ball: Ball) {
+    for (const ledge of deepOnes()) {
+      const at = ball.x - ledge.x;
+      if (at < 2 || at > ledge.w - 2 || ball.y > ledge.y + 6 || ball.y + ball.r < surfaceAt(ledge, at) - 1) continue;
+      ball.on = ledge;
+      ball.vy = 0;
+      ball.vx *= 0.8;
+      ball.looked = ball.homeless = 0;
+      return;
+    }
+  }
+
   return {
     all,
     get held() {
@@ -337,6 +350,7 @@ export function createBalls(world: World): Balls {
       if (!held) return;
       held.vx = Math.max(-1500, Math.min(1500, vx)) || 0;
       held.vy = Math.max(-1500, Math.min(1200, vy)) || 0;
+      if (held.vy > -120) putDown(held);
       held = null;
     },
     step(seconds, hand) {

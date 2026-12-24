@@ -427,9 +427,9 @@ describe("a snowman", () => {
   });
 
   it("keeps its arms to itself where words are beside it", () => {
-    const { head } = build({ free: (box) => box.x > 340 });
-    if (head.under) expect(head.arms).toEqual([false, true]);
+    const { head } = build({ free: (box) => !overlaps(box, { x: 0, y: 0, w: 385, h: 400 }) });
     expect(head.under).not.toBeNull();
+    expect(head.arms).toEqual([false, true]);
   });
 
   it("falls apart when its body is taken away", () => {

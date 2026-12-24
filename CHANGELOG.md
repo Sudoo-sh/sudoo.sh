@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Health score of a project with hidden parts:** people who may see only some of its production instances saw the score
+  of the whole project in the chart of its history. They now get the worst score of the instances they see. With several
+  production instances on one branch, or without a branch (plain Odoo), the project list showed them the best score
+  instead of the worst; each instance's score is kept on its own now. Points kept so far stay in the chart.
+- **What to fix first, for an instance without a branch (plain Odoo):** the buttons led to a page that does not exist.
+  They open the instance's own page, and its name is shown.
+
+## [3.15.1] - 2026-12-24
+
+### Fixed
+
+- **Links to a page that does not exist:** the instances beside a project's name, the instance of a pull request preview,
+  and the link to the whole audit log on the Overview opened "This page does not exist".
+
+## [3.15.0] - 2026-12-23
+
 ### Added
 
 - **Right-click menu:** a right click on a project, a branch, an instance, a backup, an account, a repository or a plugin
@@ -3137,7 +3155,9 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...HEAD
+[3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
+[3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0
 [3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0

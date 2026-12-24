@@ -9792,7 +9792,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env."
+    "description": "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than other instances. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env."
   },
   {
     "key": "odoo_enabled",

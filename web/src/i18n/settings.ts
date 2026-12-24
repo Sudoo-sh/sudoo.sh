@@ -1385,7 +1385,7 @@ const en = {
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     frappe_enabled:
-      "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+      "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than other instances. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     odoo_enabled:
       "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
@@ -3968,7 +3968,7 @@ const ar: typeof en = {
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     frappe_enabled:
-      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. تعمل بيئات ERPNext على هذا الخادم فقط، وتحتاج إلى ذاكرة أكثر من بيئات Odoo. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. تعمل بيئات ERPNext على هذا الخادم فقط، وتحتاج إلى ذاكرة أكثر من البيئات الأخرى. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
     odoo_enabled:
       "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:

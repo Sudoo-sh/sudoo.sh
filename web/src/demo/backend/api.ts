@@ -7342,7 +7342,7 @@ function peopleOf(project: DemoProject) {
         ? "grant"
         : team
           ? "team"
-          : u.github && u.name === "lena"
+          : u.github && !project.plain && u.name === "lena"
             ? "github"
             : "role";
     const label =

@@ -26,7 +26,7 @@ async function draw(path: string): Promise<HTMLElement> {
   );
   return page;
 }
-const plain = () => [...projects.values()].find((one) => one.plain)!;
+const plain = () => [...projects.values()].find((one) => one.plain && !one.framework)!;
 const linked = () => [...projects.values()].find((one) => !one.plain && membersOf(one.id).length)!;
 const tabs = (page: HTMLElement, id: string) =>
   [...page.querySelectorAll(`a[href^="/projects/${id}"]`)].map((link) => link.textContent?.trim());

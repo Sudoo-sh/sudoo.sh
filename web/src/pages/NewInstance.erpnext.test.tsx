@@ -83,7 +83,7 @@ describe("ERPNext on the New instance page", () => {
       expect(page).toContain(words[locale].appsText);
       expect(page).toContain(words[locale].betaTitle);
       expect(page).not.toContain(words[locale].runs); // nothing to choose
-      expect(page).not.toContain(words[locale].fromRepository); // the form for Odoo
+      expect(page).not.toContain(words[locale].fromRepositoryText); // the form for Odoo
     } finally {
       odoo.value = true;
       setLocale("en", false);

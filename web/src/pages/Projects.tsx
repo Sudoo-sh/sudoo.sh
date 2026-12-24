@@ -74,7 +74,6 @@ import { ProjectMove } from "@/components/ProjectMove";
 import { ProjectDangerZone } from "@/components/ProjectDelete";
 import { ProjectHandoff } from "@/components/ProjectHandoff";
 import { StagingRefresh } from "@/components/StagingRefresh";
-import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan, useMe, usePageTitleParts, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import {
@@ -104,6 +103,7 @@ import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/l
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import words from "@/i18n/projects";

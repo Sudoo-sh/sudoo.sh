@@ -4,9 +4,9 @@
 
 import { FolderPlus, Plus } from "lucide-react";
 import { PlusMenu, type PlusMenuItem } from "@/components/app/effects";
-import { useOdoo } from "@/components/Session";
 import { useCan } from "@/components/Shell";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import dashboard from "@/i18n/dashboard";
 
 export function CreateMenu() {

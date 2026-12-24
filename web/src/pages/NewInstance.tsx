@@ -37,7 +37,6 @@ import { ConnectRepositoryButton } from "@/components/ConnectRepository";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
-import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { Tag, Button, Callout, Field, Segmented, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
@@ -53,6 +52,7 @@ import {
 } from "@/components/NewInstanceParts";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import words from "@/i18n/new-instance";
 import moduleWords from "@/i18n/modules";
 import engineWords from "@/i18n/kubernetes";

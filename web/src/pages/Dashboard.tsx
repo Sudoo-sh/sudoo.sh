@@ -28,7 +28,6 @@ import { Ring } from "@/components/charts/Ring";
 import { CapacityQueue } from "@/components/CapacityQueue";
 import { ExpiringSoon } from "@/components/ExpiringSoon";
 import { RecentActivity } from "@/components/RecentActivity";
-import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { Parts } from "@/components/Customise";
 import { AREAS } from "@/lib/ui-layout-registry";
@@ -37,6 +36,7 @@ import { LearnMore, RollingNumber, SkeletonReveal } from "@/components/app/effec
 import { CreateMenu } from "@/components/CreateMenu";
 import { Button, Callout, Empty, LoadFailed, Segmented, Skeleton } from "@/components/app/basics";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import dashboard from "@/i18n/dashboard";
 import { expiringSoon } from "@/lib/expiry";
 import { bytes, duration, ms, number, percent } from "@/lib/format";

@@ -78,7 +78,8 @@ import { Notifier } from "./Notifier";
 
 import { Tour } from "./Tour";
 import { VisualEffects, VisualEffectsMenu } from "./VisualEffects";
-import { useCan, useMe, useOdoo } from "./Session";
+import { useCan, useMe } from "./Session";
+import { useOdoo } from "@/lib/odoo";
 import {
   CustomiseButton,
   LayoutProvider,

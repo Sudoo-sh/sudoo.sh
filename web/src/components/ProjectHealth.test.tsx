@@ -98,6 +98,37 @@ describe("ProjectHealth", () => {
     expect(at("errors")).toContain("/overview?");
   });
 
+  it("opens the instance itself where there is no branch, and a safe copy where that tests the restore", () => {
+    const at = (action: HealthSignal["key"], copies = true) =>
+      fixLink("books", { action, branch: "", instance: "books-live" }, copies);
+    expect(at("backups")).toBe("/i/books-live/backups");
+    expect(at("certificate")).toBe("/i/books-live/domains");
+    expect(at("errors")).toBe("/i/books-live");
+    expect(at("restore_test")).toBe("/new?copy=books-live");
+    expect(at("restore_test", false)).toBe("/projects/books/branches");
+  });
+
+  it("names the instance and the safe copy for another application", () => {
+    const found: ProjectHealth = {
+      ...health,
+      branches: [{ ...health.branches[0]!, branch: "", instance: "books-live", signals: [signal("restore_test", 0)] }],
+      fixes: [{ ...signal("restore_test", 0), branch: "", instance: "books-live" }],
+    };
+    const show = () =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <ProjectHealthView project="books" health={found} odoo={false} />
+        </MemoryRouter>,
+      );
+    const html = show();
+    expect(html).toContain("Production instances");
+    expect(html).toContain("<bdi>books-live</bdi>");
+    expect(html).toContain("Make a safe copy of production");
+    expect(html).not.toMatch(/odoo|staging branch/i);
+    lang.current = "ar";
+    expect(show()).toContain("نسخة آمنة");
+  });
+
   it("puts a badge on the project card only with a score", () => {
     expect(renderToStaticMarkup(<HealthBadge health={{ score: 91, colour: "green" }} />)).toContain("91");
     expect(renderToStaticMarkup(<HealthBadge health={{ score: null, colour: "grey" }} />)).toBe("");

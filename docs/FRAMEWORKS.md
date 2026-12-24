@@ -256,6 +256,7 @@ Compose file and keeps the record of what was applied for any framework:
 | `services(name, values)` | what the instance runs now, from those values and the current settings |
 | `rules` | the most each service may ever be given: its image's key, capabilities, whether it is published, the one command it may have. A constant, written apart from `services`, so a mistake in one is refused by the other |
 | `folder_allowed` | a folder of the server outside the instance's own that may be mounted (Odoo: Enterprise add-ons) |
+| `health_signals` | which signals of the project health score an instance can have; the others are left out of the score, what to fix, the history and the API |
 | `config_file`, `owner_input` | the configuration file that is protected and put back, and the input with its owner |
 | `prepare_inputs`, `complete_inputs`, `applied`, `earlier_image` | what the framework reserves, fills in, notes, and knows about instances older than the records |
 

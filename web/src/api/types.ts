@@ -388,7 +388,8 @@ export interface ProjectHealth {
   }[];
   fixes: HealthFix[];
   history: { at: string; score: number | null }[];
-  weights: Record<HealthSignalKey, number>;
+  /** of the signals the project's application can have */
+  weights: Partial<Record<HealthSignalKey, number>>;
   thresholds: { green: number; amber: number };
 }
 

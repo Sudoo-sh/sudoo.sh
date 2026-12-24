@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   playing in **My account**, **Visual effects**. An effect asks for it with two new optional fields, `settle.deep` and
   `play` ([PLUGINS](docs/PLUGINS.md#10-visual-effects)); effects without them look and behave as before. New settings:
   `VISUAL_EFFECTS_PLAY`, `VISUAL_EFFECTS_MAX_SNOW`, `VISUAL_EFFECTS_MAX_BALLS` and `VISUAL_EFFECTS_MAX_GRAINS`.
+- **Visual effects give way on slow computers sooner.** An effect now looks at how many frames a second the page really
+  gets, not only at its own drawing time. Below `VISUAL_EFFECTS_MIN_FPS` (30, new, live; 0: off) twice in a row it draws
+  one step less, and takes the step back when it did not help. Scrolling, typing, dialogs, hidden tabs and loading pages
+  do not count.
 
 ## [3.16.0] - 2026-12-24
 

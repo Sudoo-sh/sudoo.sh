@@ -683,7 +683,8 @@ marks. Only the cards that offer themselves in the code (`useEffectSurface`) car
 
 It draws at most 60 times a second and at most 2 pixels per pixel, stops while the tab is hidden or a dialog is open,
 and draws fewer particles, then none that move, when a frame takes longer than `VISUAL_EFFECTS_FRAME_MS`. With `play`,
-it first has less loose snow, then no play.
+it first has less loose snow, then no play. It does the same when the page gets fewer than `VISUAL_EFFECTS_MIN_FPS` frames
+a second, and takes a step back that did not help.
 
 The play listens to the pointer without being in its way. A press is the snow's only when there is snow or a ball under
 it and the page has nothing there to press, type in, drag or read; right clicks, presses with a key held and everything

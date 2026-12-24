@@ -20,10 +20,11 @@ export function brush(
   to: Point,
   seconds: number,
   random: Random = Math.random,
-) {
+): boolean {
+  let moved = false;
   const across = to.x - from.x;
   const way = Math.hypot(across, to.y - from.y);
-  if (!(way >= 0.6) || !(seconds > 0)) return;
+  if (!(way >= 0.6) || !(seconds > 0)) return moved;
   const speed = Math.abs(across) / seconds;
   const side = Math.sign(across) || 1;
   const push = Math.max(0.05, Math.min(0.9, speed / 900));
@@ -39,8 +40,10 @@ export function brush(
       const edge = ledge.y + drop(ledge, Math.max(0, Math.min(ledge.w, at)));
       if (y > edge + 5 || y < edge - ledge.heights[placeAt(ledge, at)]! - 4) continue;
       pushSnow(ledge, grains, placeAt(ledge, at), edge, side, push, speed, random);
+      moved = true;
     }
   }
+  return moved;
 }
 
 function pushSnow(

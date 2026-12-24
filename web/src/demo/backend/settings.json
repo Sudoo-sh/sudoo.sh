@@ -2310,6 +2310,20 @@
     "description": "How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the effect draws fewer particles, then stops moving."
   },
   {
+    "key": "visual_effects_min_fps",
+    "env": "VISUAL_EFFECTS_MIN_FPS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Fewest frames a second a page should get while a visual effect moves. A browser that keeps getting fewer draws less of the effect, step by step, and takes a step back that did not help. 0: only the time for one frame counts."
+  },
+  {
     "key": "visual_effects_max_density",
     "env": "VISUAL_EFFECTS_MAX_DENSITY",
     "value": 160,

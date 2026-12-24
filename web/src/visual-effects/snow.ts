@@ -64,6 +64,7 @@ export function createSnow(options: SnowOptions) {
   let keptAt = seconds;
   let since = 0;
   let made = 0;
+  let playedAt = -Infinity;
   const deepOnes = () => ledges().filter(isDeep);
   const depth = () => depthAfter(seconds, first, deepest, look.deep.minutes);
 
@@ -95,6 +96,10 @@ export function createSnow(options: SnowOptions) {
   return {
     get playing() {
       return hand !== null;
+    },
+    /** Seconds since snow was brushed, or a ball was in the hand, in the air or rolling. */
+    get playedAgo() {
+      return seconds - playedAt;
     },
     get depth() {
       return depth();
@@ -179,7 +184,9 @@ export function createSnow(options: SnowOptions) {
       if (seconds - keptAt > 10) keep();
       const all = deepOnes();
       const stroke = hand?.stroke();
-      if (stroke && options.play.brush) brush(all, grains, stroke.from, stroke.to, dt);
+      const brushed = stroke && options.play.brush && brush(all, grains, stroke.from, stroke.to, dt);
+      if (brushed || balls.all.some((ball) => ball === balls.held || ball.vx || !(ball.on || ball.under)))
+        playedAt = seconds;
       since += dt;
       const look = since >= QUIET_STEP;
       for (const ledge of all) {

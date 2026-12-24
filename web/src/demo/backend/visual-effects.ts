@@ -77,6 +77,7 @@ export function currentEffect(read: Read): CurrentEffect | null {
     limits: {
       particles: Number(read("visual_effects_max_particles") ?? 220),
       frame_ms: Number(read("visual_effects_frame_ms") ?? 4),
+      min_fps: Number(read("visual_effects_min_fps") ?? 30),
       snow: Number(read("visual_effects_max_snow") ?? 34),
       balls: Number(read("visual_effects_max_balls") ?? 14),
       grains: Number(read("visual_effects_max_grains") ?? 700),

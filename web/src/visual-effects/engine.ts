@@ -10,7 +10,8 @@
 //
 // Snow that gets deeper and can be played with (settle.deep and play in a description) is snow.ts and what it uses;
 // without those fields nothing of it is made. When frames are slow it has less loose snow, then no play, before the
-// falling things get fewer.
+// falling things get fewer. Slow is a frame that takes too long to draw (limits.frame_ms), and a page that gets too few
+// frames (limits.min_fps, pace.ts).
 
 import { drawFrost, CLEAR, type Box } from "./frost";
 import {
@@ -28,6 +29,7 @@ import {
   type Ledge,
 } from "./ledge";
 import { followDialogs } from "./dialogs";
+import { createPace, type Step } from "./pace";
 import { mapQuietPlaces, type QuietMap } from "./quiet";
 import { between } from "./random";
 import { createSnow, type Snow, type Snowed } from "./snow";
@@ -38,10 +40,13 @@ import type { Effect, Layer, Limits, Mode, Theme } from "./types";
 const MAX_DPR = 2;
 const MAX_SURFACES = 16;
 const FRAME_MS = 1000 / 60;
+const TYPING = ["keydown", "input"];
 /** Work on the map of quiet places in one frame, in milliseconds. */
 const MAP_SLICE_MS = 0.5;
 /** The map is made again at most this often after the page changed. */
 const MAP_EVERY_MS = 700;
+/** Somebody played this many seconds ago or less: that may be what is slow. */
+const JUST_PLAYED = 10;
 const SLOW_FRAMES = 45; // so many slow frames in a row before anything is changed
 
 interface Particle {
@@ -146,9 +151,11 @@ export function createEngine(options: EngineOptions): Engine {
   let cost = 0;
   let frames = 0;
   let destroyed = false;
+  const pace = limits.min_fps ? createPace(limits.min_fps, tryLess) : null;
   const dialogs = followDialogs(() => start());
   let play = options.play === true;
   let tooSlowToPlay = false;
+  let trying = false; // without play, to see whether that helps: the balls stay until it is known
   let brand = "";
   let wind = 0;
   const snow: Snow | null =
@@ -187,6 +194,7 @@ export function createEngine(options: EngineOptions): Engine {
   function findSurfaces() {
     surfacesChanged = false;
     const known = new Map(ledges.map((ledge) => [ledge.el, ledge]));
+    const before = ledges;
     // a small picture of an effect, on a page that has the effect itself, draws its own
     const found = [...root.querySelectorAll<HTMLElement>(`[${SURFACE}]`)].filter((el) => {
       const apart = el.closest("[data-effect-quiet]");
@@ -205,6 +213,8 @@ export function createEngine(options: EngineOptions): Engine {
       snow?.begin(made, old);
       return made;
     });
+    // cards came or went: another page, or one that is still loading
+    if (before.length !== ledges.length || before.some((ledge, i) => ledge.el !== ledges[i]!.el)) pace?.disturb();
     if (snow) for (const [el, old] of known) if (!ledges.some((ledge) => ledge.el === el)) snow.gone(old);
     for (const [el, frost] of frosts)
       if (!ledges.some((ledge) => ledge.el === el)) {
@@ -505,6 +515,7 @@ export function createEngine(options: EngineOptions): Engine {
     const took = performance.now() - start;
     cost += (took - cost) * (frames < 20 ? 0.2 : 0.03);
     watchSpeed(since, took);
+    if (document.readyState === "complete") pace?.frame(now);
   }
 
   const mostGrains = snow?.grains.limit ?? 0;
@@ -515,7 +526,7 @@ export function createEngine(options: EngineOptions): Engine {
   function followPlay() {
     if (!snow) return;
     snow.setPlaying(play && !tooSlowToPlay && moving());
-    if (!play || tooSlowToPlay) snow.tidy();
+    if (!play || (tooSlowToPlay && !trying)) snow.tidy();
   }
 
   function setPlay(on: boolean) {
@@ -528,9 +539,11 @@ export function createEngine(options: EngineOptions): Engine {
   /** Slow frames in a row: fewer things, then none that move. */
   function watchSpeed(since: number, took: number) {
     if (frames < 30) return; // the page itself is still arriving
-    slow = took > limits.frame_ms || (since > 45 && since < 1000) ? slow + 1 : Math.max(0, slow - 2);
+    // without a count of the frames, a long time between two is all there is to go by
+    slow = took > limits.frame_ms || (!pace && since > 45 && since < 1000) ? slow + 1 : Math.max(0, slow - 2);
     if (slow < SLOW_FRAMES) return;
     slow = 0;
+    pace?.forget();
     if (snow?.playing) {
       if (snow.grains.limit > fewGrains) snow.grains.limit = fewGrains;
       else {
@@ -544,6 +557,31 @@ export function createEngine(options: EngineOptions): Engine {
       setMode("still");
       options.onSlow?.();
     }
+  }
+
+  /** The page gets too few frames: one step down, which can be taken back. Snow that lies costs next to nothing, so
+   *  playing is only looked at when somebody just played. */
+  function tryLess(): Step | null {
+    slow = 0;
+    if (snow?.playing && snow.playedAgo < JUST_PLAYED) {
+      if (snow.grains.limit > fewGrains) {
+        snow.grains.limit = fewGrains;
+        return { keep() {}, undo: () => void (snow.grains.limit = mostGrains) };
+      }
+      const play = (without: boolean, sure: boolean) => {
+        tooSlowToPlay = without;
+        trying = !sure;
+        followPlay();
+      };
+      play(true, false);
+      return { keep: () => play(true, true), undo: () => play(false, true) };
+    }
+    const before = quality;
+    quality *= 0.6;
+    if (quality >= 0.3) return { keep() {}, undo: () => void (quality = before) };
+    setMode("still");
+    options.onSlow?.();
+    return null;
   }
 
   /** The still picture: drawn when something changed, by a short timer, never by a running loop. */
@@ -561,6 +599,7 @@ export function createEngine(options: EngineOptions): Engine {
   }
 
   function start() {
+    pace?.disturb();
     followPlay();
     if (moving()) {
       if (!frame) {
@@ -584,6 +623,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (next === mode || destroyed) return;
     mode = next;
     slow = 0;
+    pace?.forget();
     if (next === "on") {
       quality = Math.max(quality, 0.6);
       tooSlowToPlay = false;
@@ -612,7 +652,9 @@ export function createEngine(options: EngineOptions): Engine {
   }
 
   const onVisible = () => start();
+  const onBusy = () => pace?.disturb();
   const onScroll = () => {
+    onBusy();
     if (mode === "still") {
       // the settled layer moves with its card at once
       view = options.view();
@@ -630,6 +672,7 @@ export function createEngine(options: EngineOptions): Engine {
   pages.observe(root, { childList: true, subtree: true, characterData: true, attributeFilter: [SURFACE, "dir"] });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+  if (pace) for (const name of TYPING) window.addEventListener(name, onBusy, { passive: true, capture: true });
   start();
 
   return {
@@ -662,6 +705,7 @@ export function createEngine(options: EngineOptions): Engine {
       dialogs.stop();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("scroll", onScroll, { capture: true });
+      for (const name of TYPING) window.removeEventListener(name, onBusy, { capture: true });
       for (const frost of frosts.values()) frost.canvas.remove();
       frosts.clear();
       particles = [];

@@ -1209,7 +1209,7 @@
   display: grid;
   gap: var(--s4);
   grid-auto-flow: column;
-  grid-auto-columns: min(320px, 84%);
+  grid-auto-columns: minmax(240px, 320px); // they get narrower before the row has to scroll
   justify-content: start;
   overflow: auto hidden;
   scroll-snap-type: x proximity;

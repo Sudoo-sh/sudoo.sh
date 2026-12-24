@@ -20,7 +20,9 @@ from sudoo import accounts, api_tokens, plugin_settings, plugin_transport, proje
 from sudoo.ask_ai import evidence, files, run, service, usage
 from sudoo.config import live
 from sudoo.core import audit
+from sudoo.instances import store
 from sudoo.notifications import guard
+from sudoo.projects import access
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -289,6 +291,58 @@ def test_the_lowest_level_is_a_setting(shop: dict[str, str], monkeypatch: pytest
     assert service.may_ask(maker, project, "dev")
     live.change({"ask_ai_who": "admins"})
     assert not service.may_ask(maker, project, "dev")
+
+
+@pytest.fixture
+def developer(app: Flask, shop: dict[str, str]) -> Iterator[Client]:
+    """A Developer of the project, whose instance shop-dev failed. Its branch is recorded as development."""
+    from sudoo.core.state import STATE
+
+    if accounts.get("developer9") is None:
+        accounts.create("developer9", "member", "willow-harbor-compass-32")
+    grants = [{"type": "user", "id": "developer9", "level": "developer"}]
+    projects.change(shop["one"], lambda p: {**p, "access": {**p["access"], "model": "project_roles", "grants": grants}})
+    projects.record_branch(shop["one"], "dev", stage="development")
+    access.forget_restrictions()
+    STATE.update("shop-dev", update_failed={"message": "The update failed", "job": "none", "at": 1})
+    yield from _signed_in(app, "developer9", "willow-harbor-compass-32")
+    STATE.update("shop-dev", update_failed=None)
+    access.forget_restrictions()
+
+
+def test_an_instance_is_asked_about_by_who_reads_its_logs(developer: Client, shop: dict[str, str]) -> None:
+    client, path = developer[0], _path(shop, "instance", "shop-dev")
+    question = f"/api/v1/ask-ai/questions/{_end(developer, _ask(developer, path))['id']}"
+    store.update_env("shop-dev", STAGE="production")  # its own stage, not its branch's
+    assert client.get("/api/v1/instances/shop-dev").status_code == 200
+    assert client.get("/api/v1/instances/shop-dev/logs").status_code == 403
+    refused = _ask(developer, path)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "role"
+    state = client.get(path).get_json()["data"]
+    assert state["reason"] == "role" and state["latest"] is None
+    assert client.get(question).status_code == 404
+    assert client.post(f"{question}/cancel", headers=developer[1]).status_code == 404
+    store.update_env("shop-dev", STAGE="development")
+    assert client.get(question).status_code == 200
+
+
+def test_a_question_ends_when_the_instances_logs_are_no_longer_theirs(
+    admin: Client, developer: Client, shop: dict[str, str]
+) -> None:
+    asked = _ask(developer, _path(shop, "instance", "shop-dev"), "wait").get_json()["data"]["id"]
+    store.update_env("shop-dev", STAGE="production")
+    _settle()
+    found = admin[0].get(f"/api/v1/ask-ai/questions/{asked}").get_json()["data"]
+    assert (found["status"], found["reason"]) == ("stopped", "off")
+
+
+def test_an_answer_about_an_instance_goes_with_it(admin: Client, shop: dict[str, str]) -> None:
+    project = projects.get(shop["one"])
+    assert project is not None
+    user = {"name": "admin1", "role": "admin"}
+    assert service.may_ask(user, project, "dev", "shop-dev")
+    for other in ("gone", "bank-dev"):  # deleted, or another project's by now
+        assert not service.may_ask(user, project, "dev", other)
 
 
 def test_an_api_token_cannot_ask(shop: dict[str, str]) -> None:

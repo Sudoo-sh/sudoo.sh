@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
   `capabilities` of a project's framework.
 - **The health score's card has its margin back**, and its chart stays inside.
+- **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
+- **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
 
 ## [3.17.1] - 2026-12-24
 

@@ -209,6 +209,7 @@ reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-
 | `profiler` | recording a performance profile |
 | `mail_catcher` | sending the e-mail of non-production instances to the mail catcher |
 | `odoosh_tools` | the Odoo.sh comparison and move |
+| `push_updates` | which apps of an instance a push updates, when its code is several apps in one image (not started by a push yet) |
 
 Creating, starting, stopping, backing up, restoring, updating and deleting are not capabilities: every framework has
 them.

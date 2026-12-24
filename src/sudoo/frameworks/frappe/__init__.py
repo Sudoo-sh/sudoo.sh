@@ -26,7 +26,13 @@ from .needs import needs
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
 
+    from .apps import App
+
 VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
+
+
+def _app(app: App) -> dict[str, str]:
+    return {"name": app.name, "url": app.url, "ref": app.ref, "commit": app.commit}
 
 
 def _sentences(error: JobError) -> str:
@@ -148,6 +154,16 @@ class FrappeFramework(Framework):
 
         return code.new_code(job, env, self.version_of(env), self.settings)
 
+    def followed(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        from . import code, follow
+
+        return [_app(app) for app in follow.followed(code.from_env(env), env, self.settings)]
+
+    def pushed_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+        from . import code
+
+        return code.pushed_code(job, env, self.version_of(env), self.settings)
+
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
         from . import code
 
@@ -168,15 +184,16 @@ class FrappeFramework(Framework):
         return code.at_releases(job, env, releases, self.version_of(env), self.settings)
 
     def same_code(self, env: Mapping[str, str]) -> NewCode:
-        from . import code
+        from . import code, follow
 
         apps = code.from_env(env)
+        marks = {follow.FOLLOW: env[follow.FOLLOW]} if env.get(follow.FOLLOW) else {}
         return NewCode(
             image=env[IMAGE],
             needs=Needs(),
             target="",
             summary=", ".join(f"{app.name} {app.ref} ({app.commit[:7]})" for app in apps),
-            values={VERSION_KEY: env[VERSION_KEY], code.APPS: env[code.APPS]},
+            values={VERSION_KEY: env[VERSION_KEY], code.APPS: env[code.APPS], **marks},
         )
 
     def safe_copy(self, env: Mapping[str, str], stage: str, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
@@ -211,7 +228,7 @@ class FrappeFramework(Framework):
         from . import code
 
         try:
-            return [{"name": a.name, "url": a.url, "ref": a.ref, "commit": a.commit} for a in code.from_env(env)]
+            return [_app(app) for app in code.from_env(env)]
         except JobError:  # shown only: updating says that the list cannot be read
             return []
 

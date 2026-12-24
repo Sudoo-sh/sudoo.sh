@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from sudoo.config import STAGES, Settings, memory_bytes
 from sudoo.engines import compose
 from sudoo.frameworks.base import Service, ServiceSet
+from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.frappe.layout import (
     CACHE_IMAGE,
     DB_IMAGE,
@@ -151,6 +152,18 @@ def test_only_a_staging_copy_has_no_way_out() -> None:
     for result in (document("staging", frappe_staging_outgoing=True), document("production")):
         assert result["networks"] == {"instance": {}}
     assert made("staging", outgoing=False, frappe_staging_outgoing=True).networks[0].internal
+
+
+def networks(stage: str, values: dict[str, str], **settings: Any) -> list[tuple[str, bool]]:
+    return [(one.name, one.internal) for one in layout(Settings(**settings), stage, VALUES | values, CONFIG).networks]
+
+
+def test_a_copy_of_production_has_no_way_out_whatever_its_stage() -> None:
+    copy, closed, opened = {COPY_OF: "shop"}, [("instance", True), ("visitors", False)], [("instance", False)]
+    assert networks("development", copy) == networks("staging", copy) == closed
+    assert networks("development", copy, frappe_staging_outgoing=True) == opened
+    assert networks("production", copy) == opened
+    assert networks("development", {}) == networks("development", {COPY_OF: ""}) == networks("production", {}) == opened
 
 
 def test_services_wait_for_health_or_for_the_end_of_the_setup() -> None:

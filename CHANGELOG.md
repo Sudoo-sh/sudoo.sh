@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
   field any more.
 
+### Fixed
+
+- **ERPNext: a development copy of production cannot reach other services any more**, as a staging copy could not
+  before. What reaches out was already switched off in its data, but its network was open. It stays closed when the copy
+  gets another stage, except production. `FRAPPE_STAGING_OUTGOING` opens it, as for staging. When the panel starts after
+  the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
+  when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
+  next start. Other instances are not touched.
+
 ## [3.17.0] - 2026-12-24
 
 ### Added

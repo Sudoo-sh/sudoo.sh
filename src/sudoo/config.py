@@ -5662,7 +5662,9 @@ class Settings(BaseSettings):
         "out keeps its default.",
     )
     frappe_staging_outgoing: bool = Field(
-        False, description="Let Frappe staging instances reach other networks. Off: nothing leaves them."
+        False,
+        description="Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves "
+        "them.",
     )
     frappe_staging_keep: str = Field(
         "",

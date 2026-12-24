@@ -35,6 +35,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Visual effects after a dialog:** an effect that was turned on, or a page that was loaded, while a dialog inside the
+  page was open (such as a page tour) showed nothing, also after the dialog was closed. Dialogs that are hidden instead
+  of removed are noticed too.
 - Plugins show their icon again instead of a letter, also in the **Installed** tab.
 - An installed plugin no longer says **Unknown publisher** when the store did not answer during its installation.
 - No scrollbar under **Recommended** while pointing at a card, and a single recommendation has a normal card's width.

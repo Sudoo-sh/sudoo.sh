@@ -10,7 +10,7 @@ beyond two days they are hourly averages, and they count Odoo and its database t
                      the limit
     nearly reached   memory: the highest measurement is at RIGHT_SIZE_NEARLY_FULL_PERCENT of the limit; processor: the
                      busiest whole five minutes are (a moment at the limit is ordinary). What it would have used without
-                     the limit cannot be measured, so the value is the limit and the margin, and is looked at again after
+                     the limit cannot be measured, so the value is the limit and the margin, looked at again later
 
 A database server keeps the files it read in the memory it is given, so a full one says nothing: its memory is only
 ever advised lower. A value is never below what the framework needs (`least`) nor above what the server has.
@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -127,19 +128,21 @@ def _as_set(knob: str, value: float) -> str | float:
 def advice(name: str) -> dict[str, Any] | None:
     """What instance `name`'s limits could be: {"advice": [{"knob", "direction" (lower, raise), "limit", "peak",
     "value"}], "reason" (why there is none, else None), "days" measured with these limits, "needed_days",
-    "margin_percent", "refusal" (why the server cannot hold the values, or None)}. None while RIGHT_SIZE_ADVICE is
-    off."""
+    "advice_from" (while collecting: the Unix time the days will be complete), "margin_percent",
+    "refusal" (why the server cannot hold the values, or None)}. None while RIGHT_SIZE_ADVICE is off."""
     if not settings.right_size_advice:
         return None
     stage = resources.stage_of(name)
     production = stage == stages.PRODUCTION
-    needed = settings.right_size_min_days_production if production else settings.right_size_min_days
+    asked = settings.right_size_min_days_production if production else settings.right_size_min_days
+    needed = min(asked, settings.right_size_period_days)  # older peaks are gone
     margin = settings.right_size_margin_percent_production if production else settings.right_size_margin_percent
     found: dict[str, Any] = {
         "advice": [],
         "reason": None,
         "days": 0.0,
         "needed_days": needed,
+        "advice_from": None,
         "margin_percent": margin,
         "refusal": None,
     }
@@ -148,7 +151,11 @@ def advice(name: str) -> dict[str, Any] | None:
     if found["reason"]:
         return found
     now = time.time()
-    rows = metrics_history.history_file().peaks(name, now - metrics_history.peaks_kept_seconds())
+    try:
+        rows = metrics_history.history_file().peaks(name, now - metrics_history.peaks_kept_seconds())
+    except sqlite3.Error as exc:  # the rest of the resources is answered without it
+        print("right-size peaks error:", repr(exc), flush=True)
+        return None
     key = _short(limits)
     changed = max((row["t"] for row in rows if row["limits"] != key), default=-1)
     rows = [row for row in rows if row["t"] > changed]  # only since the last change of any limit
@@ -169,6 +176,7 @@ def advice(name: str) -> dict[str, Any] | None:
                 found["refusal"] = resources.plan({name: (stage, after)})["refusal"]
             return found
     found["reason"] = "collecting"
+    found["advice_from"] = int((rows[0]["t"] if rows else now) + needed * 86400)
     return found
 
 

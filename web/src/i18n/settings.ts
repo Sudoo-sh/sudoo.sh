@@ -113,7 +113,7 @@ const en = {
     },
     rightSize: {
       title: "Do the limits fit?",
-      text: "When an instance's Resources card says that a limit is far above its highest measured use or nearly reached. Advice only",
+      text: "When an instance's Resources card says that a limit is far above its highest measured use or nearly reached. Advice only, and only for Odoo: ERPNext instances and instances on Kubernetes have none yet",
     },
     storageQuotas: {
       title: "Storage",
@@ -1959,7 +1959,7 @@ const en = {
     capacity_overcommit:
       "Staging and development pause when unused, so only this share (0 to 1) of their memory counts as reserved; production counts fully.",
     right_size_advice: "An instance's Resources card says when a memory or processor limit is far above its measured peak or nearly reached, and which value would fit. Nothing is changed until a person applies it. Off: nothing is said and no peaks are kept.",
-    right_size_period_days: "How many days of peaks are kept and looked at (1 to 90; at least the days the advice needs).",
+    right_size_period_days: "How many days of hourly peaks are kept and looked at (1 to 90); older ones are removed. The advice never needs more days than these.",
     right_size_min_days: "Days a staging or development instance is measured with the same limits first. A change of its limits starts them again.",
     right_size_min_days_production: "The same for a production instance, which is advised more carefully.",
     right_size_measured_percent: "An instance that slept or was off for more than the rest of the time gets no advice.",
@@ -2784,7 +2784,7 @@ const ar: typeof en = {
     },
     rightSize: {
       title: "هل الحدود مناسبة؟",
-      text: "متى تقول بطاقة موارد البيئة إن حدًا أعلى بكثير من أعلى استخدام مقيس أو يكاد يُبلغ. نصيحة فقط",
+      text: "متى تقول بطاقة موارد البيئة إن حدًا أعلى بكثير من أعلى استخدام مقيس أو يكاد يُبلغ. نصيحة فقط، ولـ Odoo وحده: لا نصيحة بعد لبيئات ERPNext ولا للبيئات على Kubernetes",
     },
     storageQuotas: {
       title: "التخزين",
@@ -4531,7 +4531,7 @@ const ar: typeof en = {
     capacity_overcommit:
       "تتوقف بيئات الاختبار والتطوير مؤقتًا حين لا تُستخدم، فلا تُحتسب من ذاكرتها محجوزةً إلا هذه النسبة (من 0 إلى 1)؛ ويُحتسب الإنتاج كاملًا.",
     right_size_advice: "تقول بطاقة موارد البيئة متى يكون حد الذاكرة أو المعالج أعلى بكثير من الذروة المقيسة أو يكاد يُبلغ، وأي قيمة تناسب. لا يتغير شيء حتى يطبّقه شخص. عند الإيقاف: لا يُقال شيء ولا تُحفظ الذروات.",
-    right_size_period_days: "عدد أيام الذروات المحفوظة والمنظور إليها (من 1 إلى 90؛ وعلى الأقل الأيام التي تلزم للنصيحة).",
+    right_size_period_days: "عدد أيام الذروات المحفوظة لكل ساعة والمنظور إليها (من 1 إلى 90)؛ يُحذف الأقدم. ولا تحتاج النصيحة أبدًا إلى أيام أكثر منها.",
     right_size_min_days: "الأيام التي تُقاس فيها بيئة الاختبار أو التطوير بالحدود نفسها أولًا. تغيير حدودها يبدؤها من جديد.",
     right_size_min_days_production: "الأمر نفسه لبيئة الإنتاج، والنصح فيها أكثر حذرًا.",
     right_size_measured_percent: "البيئة التي نامت أو توقفت أكثر من باقي المدة لا تُعطى نصيحة.",

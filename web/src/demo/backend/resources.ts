@@ -182,6 +182,7 @@ export function rightSizeOf(instance: Instance): RightSize | null {
     reason,
     days,
     needed_days: needed,
+    advice_from: reason === "collecting" ? Math.floor(Date.now() / 1000) + (needed - days) * 86400 : null,
     margin_percent: margin,
     refusal: null,
   });

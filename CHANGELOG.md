@@ -11,7 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
   highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
   opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
-  measurements with the same limits, two for production. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
+  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
+  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
   setting (`RIGHT_SIZE_*`).
 - **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
   its menu (`refresh-copy` in the API): it gets production's

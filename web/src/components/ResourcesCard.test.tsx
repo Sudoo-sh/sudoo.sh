@@ -14,9 +14,14 @@ vi.mock("@/components/charts/Sparkline", () => ({ Sparkline: chart }));
 vi.mock("@/components/charts/Bars", () => ({ Bars: chart }));
 vi.mock("@/components/charts/Ring", () => ({ Ring: chart }));
 
-import type { Instance, InstanceResources, Role } from "@/api/types";
+import { keys } from "@/api/queries";
+import type { Instance, InstanceResources, RightSize, Role } from "@/api/types";
+import { RightSizeNote } from "@/components/ResourcesCard";
 import { answer } from "@/demo/backend/api";
-import { seedAll, session } from "@/demo/backend/state";
+import { setOwn } from "@/demo/backend/resources";
+import { instances, seedAll, session } from "@/demo/backend/state";
+import { day } from "@/lib/format";
+import type { OdooInstance } from "@/lib/runs";
 import { seedProjects } from "@/demo/backend/projects";
 import { RequireSession } from "@/components/Session";
 import { startDemo } from "@/test/demo-page";
@@ -190,6 +195,38 @@ describe("whether the limits fit, in an instance's Resources section", () => {
     await act(async () => button(dialog()!, "Apply").click());
     await until(() => (dialog() ? null : true));
     expect(await own(name)).toBe("1792m");
+  });
+
+  it("says from which date there can be advice, until there are enough days", async () => {
+    const name = await idle("staging");
+    setOwn(instances.get(name) as OdooInstance, { odoo_memory_limit: "2g" }); // changed just now
+    await show(name);
+    const card = await until(advice);
+    expect(card.textContent).toContain(`Advice from ${day(Date.now() / 1000 + 7 * 86400)} at the earliest`);
+    expect(card.textContent).toContain("it needs 7 days of measurements");
+    expect(button(card, "Review the change")).toBeUndefined();
+  });
+
+  it("says plainly that there is no advice for ERPNext yet, and nothing to those who would not get it", async () => {
+    const note = async (right_size: Partial<RightSize> | null) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+      client.setQueryData(keys.resources("books"), { right_size });
+      host = document.createElement("div");
+      document.body.appendChild(host);
+      root = createRoot(host);
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <RightSizeNote name="books" />
+          </QueryClientProvider>,
+        ),
+      );
+      return host.textContent;
+    };
+    expect(await note({ reason: "not_adjustable" })).toContain("There is no advice for ERPNext instances yet.");
+    act(() => root.unmount());
+    host.remove();
+    expect(await note(null)).toBe("");
   });
 
   it("waits while the form has changes of its own", async () => {

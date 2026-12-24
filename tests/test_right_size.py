@@ -167,6 +167,22 @@ def test_peaks_go_with_the_instance_and_after_the_period(
     assert history.peaks("shop", T0) == []
 
 
+def test_a_failure_of_the_peaks_never_costs_a_point(
+    history: HistoryFile, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.test_metrics_history import _point
+
+    history._db().execute("DROP TABLE peaks")
+    for name in ("shop", "gone"):
+        history.add(name, T0, _point(1.0))
+        history.add_peak(name, "odoo", "k", T0, 1, 0.1)
+    history.flush(T0 + 60)
+    assert history.count("shop", step=0) == 1 and history.count("shop", step=HOUR) == 1
+    history.forget_all_but(["shop"])
+    assert history.count("gone", step=0) == 0 and history.count("shop", step=0) == 1
+    assert "right-size peaks error" in capsys.readouterr().out
+
+
 def _seen(memory: int = GB, memory_limit: int = 4 * GB, cpu: float = 150.0) -> dict[str, tuple[float, int, int]]:
     return {
         store.container(NAME, "odoo"): (cpu, memory, memory_limit),
@@ -340,12 +356,32 @@ def test_nothing_from_a_short_period() -> None:
     measured(limit(odoo_memory_limit="8g"), 6)
     found = advice()
     assert found["reason"] == "collecting" and found["advice"] == [] and found["needed_days"] == 7
+    assert found["advice_from"] == pytest.approx(time.time() + DAY, abs=2 * HOUR)  # a day is missing
 
 
 def test_nothing_before_the_first_figures() -> None:
     limit(odoo_memory_limit="8g")
     found = advice()
     assert found["reason"] == "collecting" and found["days"] == 0
+    assert found["advice_from"] == pytest.approx(time.time() + 7 * DAY, abs=60)
+
+
+def test_never_more_days_are_needed_than_are_kept() -> None:
+    measured(limit("production", odoo_memory_limit="8g"), 11)
+    live.change({"right_size_period_days": 10})
+    assert advice()["needed_days"] == 10 and advice()["advice"]
+
+
+def test_peaks_that_cannot_be_read_leave_the_rest_of_the_resources(admin: Client) -> None:
+    client, headers = admin
+    limit(odoo_memory_limit="8g")
+    db = metrics_history.history_file()._db()
+    db.execute("ALTER TABLE peaks RENAME TO away")
+    try:
+        answer = client.get(f"/api/v1/instances/{NAME}/resources", headers=headers)
+        assert answer.status_code == 200 and answer.get_json()["data"]["right_size"] is None
+    finally:
+        db.execute("ALTER TABLE away RENAME TO peaks")
 
 
 def test_a_change_of_limits_starts_the_period_again() -> None:

@@ -20,7 +20,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
-import { bytes, count, duration, number, percent } from "@/lib/format";
+import { bytes, count, day, duration, number, percent } from "@/lib/format";
 import { memoryBytes, memoryText } from "@/lib/memory";
 import { StorageBar } from "@/components/ProjectResources";
 
@@ -480,6 +480,45 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   );
 }
 
+/** Why there is no advice; null where the card says it already (no limit, a restart needed) or there is some. */
+function useWhyNone(fit: RightSize | null | undefined): string | null {
+  const t = useT(words).resources.rightSize.reasons;
+  switch (fit?.reason) {
+    case "collecting":
+      return t.collecting(day(fit.advice_from), count(fit.needed_days, "day"));
+    case "no_change":
+    case "no_more":
+      return t[fit.reason](count(Math.floor(fit.days), "day"));
+    case "sleeps":
+    case "not_running":
+    case "unfinished_copy":
+    case "not_adjustable":
+    case "not_measured":
+      return t[fit.reason];
+    default:
+      return null;
+  }
+}
+
+/** For an instance whose limits are not changed here (ERPNext): says plainly that there is no advice yet, to the
+ *  people who would get it. */
+export function RightSizeNote({ name }: { name: string }) {
+  const t = useT(words).resources.rightSize;
+  const none = useWhyNone(useInstanceResources(name).data?.right_size);
+  if (!none) return null;
+  return (
+    <section className="card">
+      <div className="card-head">
+        <Gauge />
+        <div className="spacer">
+          <h2>{t.title}</h2>
+          <div className="sub">{none}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Whether the limits fit what was measured (the server decides: instances/right_size.py), the peak and the period it
  *  comes from, and the way to the change. Says nothing where there is nothing to advise on. */
 function RightSizeAdvice({
@@ -497,16 +536,7 @@ function RightSizeAdvice({
 }) {
   const t = useT(words).resources.rightSize;
   const days = (value: number) => count(Math.floor(value), "day");
-  const none =
-    fit.reason === "collecting"
-      ? t.reasons.collecting(days(fit.days), days(fit.needed_days))
-      : fit.reason === "sleeps"
-        ? t.reasons.sleeps
-        : fit.reason === "no_more"
-          ? t.reasons.no_more(days(fit.days))
-          : fit.reason === "no_change"
-            ? t.reasons.no_change(days(fit.days))
-            : null;
+  const none = useWhyNone(fit);
   if (!none && !fit.advice.length) return null;
   const directions = new Set(fit.advice.map((a) => a.direction));
   return (

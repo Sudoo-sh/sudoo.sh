@@ -649,6 +649,8 @@ export interface RightSize {
   /** measured with the limits of now, and needed before anything is advised */
   days: number;
   needed_days: number;
+  /** while collecting: the Unix time from which there can be advice */
+  advice_from: number | null;
   margin_percent: number;
   /** why the server cannot hold the advised values */
   refusal: string | null;

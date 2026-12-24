@@ -23,7 +23,8 @@ deletes its points.
 Averages say nothing about the highest use, and the points count an instance's parts together. The right-size advice
 (right_size.py) needs both, so its peaks are kept in a table of their own, one row for each hour, part and set of limits
 in force: the most memory and processor measured, the busiest whole five minutes, and how much of the hour was
-measured. They are kept as long as the advice looks back (RIGHT_SIZE_PERIOD_DAYS).
+measured. They come from the monitor's own measurements, are kept RIGHT_SIZE_PERIOD_DAYS, and are written
+apart from the points: a failure there never costs a point.
 """
 
 from __future__ import annotations
@@ -106,9 +107,8 @@ class _FiveMinutes:
 
 
 def peaks_kept_seconds() -> int:
-    """How long peaks are kept: as long as the right-size advice looks back."""
-    days = (settings.right_size_period_days, settings.right_size_min_days, settings.right_size_min_days_production)
-    return max(int(d) for d in days) * 86400
+    """How long peaks are kept: as long as the right-size advice looks back, never longer."""
+    return int(settings.right_size_period_days) * 86400
 
 
 def _kept_seconds(step: int) -> int:
@@ -157,7 +157,10 @@ class HistoryFile:
         self._peaks: dict[tuple[str, str, int, str], _Peak] = {}  # waiting, by row
         self._five: dict[tuple[str, str], _FiveMinutes] = {}  # by instance and part
         self._db().execute(_SCHEMA)
-        self._db().execute(_PEAKS_SCHEMA)
+        try:
+            self._db().execute(_PEAKS_SCHEMA)
+        except sqlite3.Error as exc:  # the points work without it
+            print("right-size peaks error:", repr(exc), flush=True)
 
     def _db(self) -> sqlite3.Connection:
         db: sqlite3.Connection | None = getattr(self._local, "db", None)
@@ -243,16 +246,33 @@ class HistoryFile:
                 self._roll_up(db, name, FIVE_MINUTES, HOUR, start)
             for step in (RAW, FIVE_MINUTES, HOUR):
                 db.execute("DELETE FROM points WHERE step = ? AND t + step <= ?", (step, now - _kept_seconds(step)))
-            db.executemany(
-                "INSERT INTO peaks (instance, service, t, limits, minutes, memory_bytes, cpu_cores, cpu_busy_cores) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET minutes = minutes + excluded.minutes, "
-                "memory_bytes = MAX(memory_bytes, excluded.memory_bytes), "
-                "cpu_cores = MAX(cpu_cores, excluded.cpu_cores), "
-                "cpu_busy_cores = COALESCE(MAX(cpu_busy_cores, excluded.cpu_busy_cores), cpu_busy_cores, "
-                "excluded.cpu_busy_cores)",
-                [(*key, peak.minutes, peak.memory, peak.cpu, peak.busy) for key, peak in peaks.items()],
-            )
-            db.execute("DELETE FROM peaks WHERE t + ? <= ?", (HOUR, now - peaks_kept_seconds()))
+        self._write_peaks(peaks, now)
+
+    def _write_peaks(self, peaks: dict[tuple[str, str, int, str], _Peak], now: float) -> None:
+        """Write the waiting peaks and remove those older than RIGHT_SIZE_PERIOD_DAYS. After the points and in a
+        transaction of its own: an error is logged, and costs these peaks but never a point."""
+        try:
+            with self._transaction() as db:
+                db.executemany(
+                    "INSERT INTO peaks (instance, service, t, limits, minutes, memory_bytes, cpu_cores, "
+                    "cpu_busy_cores) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
+                    "minutes = minutes + excluded.minutes, "
+                    "memory_bytes = MAX(memory_bytes, excluded.memory_bytes), "
+                    "cpu_cores = MAX(cpu_cores, excluded.cpu_cores), "
+                    "cpu_busy_cores = COALESCE(MAX(cpu_busy_cores, excluded.cpu_busy_cores), cpu_busy_cores, "
+                    "excluded.cpu_busy_cores)",
+                    [(*key, peak.minutes, peak.memory, peak.cpu, peak.busy) for key, peak in peaks.items()],
+                )
+                db.execute("DELETE FROM peaks WHERE t + ? <= ?", (HOUR, now - peaks_kept_seconds()))
+        except sqlite3.Error as exc:
+            print("right-size peaks error:", repr(exc), flush=True)
+
+    def _forget_peaks(self, names: Iterable[str]) -> None:
+        try:
+            with self._transaction() as db:
+                db.executemany("DELETE FROM peaks WHERE instance = ?", [(name,) for name in names])
+        except sqlite3.Error as exc:
+            print("right-size peaks error:", repr(exc), flush=True)
 
     @staticmethod
     def _roll_up(db: sqlite3.Connection, name: str, source: int, step: int, start: int) -> None:
@@ -278,14 +298,20 @@ class HistoryFile:
             self._five = {key: five for key, five in self._five.items() if key[0] != name}
         with self._transaction() as db:
             db.execute("DELETE FROM points WHERE instance = ?", (name,))
-            db.execute("DELETE FROM peaks WHERE instance = ?", (name,))
+        self._forget_peaks([name])
 
     def forget_all_but(self, names: Iterable[str]) -> None:
         """Delete the points of every instance not named (deleted while the panel was stopped)."""
         kept = set(names)
-        for (name,) in self._db().execute("SELECT instance FROM points UNION SELECT instance FROM peaks").fetchall():
+        for (name,) in self._db().execute("SELECT DISTINCT instance FROM points").fetchall():
             if name not in kept:
                 self.forget(name)
+        try:
+            measured = {name for (name,) in self._db().execute("SELECT DISTINCT instance FROM peaks").fetchall()}
+        except sqlite3.Error as exc:
+            print("right-size peaks error:", repr(exc), flush=True)
+        else:
+            self._forget_peaks(measured - kept)
 
     # ------------------------------------------------------------ reading
 

@@ -1395,8 +1395,8 @@ class Settings(BaseSettings):
         30,
         ge=1,
         le=90,
-        description="How many days of peaks are kept and looked at for the right-size advice (at least the days it "
-        "needs).",
+        description="How many days of hourly peaks are kept and looked at for the right-size advice; older ones are "
+        "removed. The days it needs before advising are never more than these.",
     )
     right_size_min_days: int = Field(
         7,

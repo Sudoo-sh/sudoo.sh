@@ -383,8 +383,12 @@ const en = {
       dirty: "Apply or discard the changes in the form first.",
       change: (name: string, from: string, to: string) => `${name}: from ${from} to ${to}`,
       reasons: {
-        collecting: (days: string, needed: string) =>
-          `No advice yet: it needs ${needed} of measurements with the same limits, and has ${days}.`,
+        collecting: (from: string, needed: string) =>
+          `Advice from ${from} at the earliest: it needs ${needed} of measurements with the same limits.`,
+        not_running: "No advice while the instance is not running.",
+        unfinished_copy: "No advice for a copy that is not finished.",
+        not_adjustable: "There is no advice for ERPNext instances yet.",
+        not_measured: "There is no advice for instances on Kubernetes yet.",
         sleeps: "No advice: the instance slept or was off for too much of the time to know its highest use.",
         no_change: (period: string) => `No change advised from what was measured in the last ${period}.`,
         no_more: (period: string) =>
@@ -888,8 +892,12 @@ const ar: typeof en = {
       dirty: "طبّق التغييرات في النموذج أو تجاهلها أولًا.",
       change: (name: string, from: string, to: string) => `${name}: من ${from} إلى ${to}`,
       reasons: {
-        collecting: (days: string, needed: string) =>
-          `لا نصيحة بعد: يلزم قياس لمدة ${needed} بالحدود نفسها، والمتوفر ${days}.`,
+        collecting: (from: string, needed: string) =>
+          `النصيحة ابتداءً من ${from} على أقرب تقدير: يلزم قياس لمدة ${needed} بالحدود نفسها.`,
+        not_running: "لا نصيحة ما دامت البيئة لا تعمل.",
+        unfinished_copy: "لا نصيحة لنسخة لم تكتمل.",
+        not_adjustable: "لا نصيحة بعد لبيئات ERPNext.",
+        not_measured: "لا نصيحة بعد للبيئات على Kubernetes.",
         sleeps: "لا نصيحة: كانت البيئة نائمة أو متوقفة مدة أطول من أن يُعرف أعلى استخدام لها.",
         no_change: (period: string) => `لا تغيير يُنصح به مما قيس خلال آخر ${period}.`,
         no_more: (period: string) =>

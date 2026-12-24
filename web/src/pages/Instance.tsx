@@ -98,6 +98,7 @@ export { DeleteDialog, SubmoduleDialog };
 import { ReleasesDialog } from "./instance/ReleasesDialog";
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
+import { RefreshCopyDialog } from "./instance/RefreshCopyDialog";
 import { isCopied } from "@/lib/copies";
 import { appNames, applicationOf, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
@@ -264,6 +265,7 @@ export function InstanceView({
   const locale = useLocale();
   const j = all.jobs;
   const b = all.banners;
+  const r = all.refresh;
   const [dialog, setDialog] = useState<
     | null
     | "upgrade"
@@ -277,6 +279,7 @@ export function InstanceView({
     | "restart"
     | "engine"
     | "releases"
+    | "refresh-copy"
   >(null);
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
@@ -372,6 +375,11 @@ export function InstanceView({
                   )}
                 >
                   <Copy /> {t.safeCopy}
+                </MenuItem>
+              )}
+              {instance.safe_copy && can("instances.restore") && (
+                <MenuItem disabled={busy} onSelect={item(() => setDialog("refresh-copy"))}>
+                  <RefreshCw /> {t.refreshCopy}
                 </MenuItem>
               )}
               {!plain && (
@@ -603,7 +611,19 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
-      {instance.rollback && can("instances.restore") && (
+      {instance.safe_copy?.unfinished && !busy && (
+        <Callout tone="danger">
+          <b>{r.unfinishedTitle}</b> {r.unfinishedText}
+          {can("instances.restore") && (
+            <div>
+              <Button size="sm" icon={<RefreshCw />} onClick={() => setDialog("refresh-copy")}>
+                {r.run}
+              </Button>
+            </div>
+          )}
+        </Callout>
+      )}
+      {instance.rollback && !instance.safe_copy?.unfinished && can("instances.restore") && (
         <div className="rollback-banner" role="status">
           <Undo2 />
           <div className="text small">
@@ -829,6 +849,13 @@ export function InstanceView({
               ...(production ? { confirm_production: true } : {}),
             })
           }
+        />
+      )}
+      {dialog === "refresh-copy" && instance.safe_copy && (
+        <RefreshCopyDialog
+          copy={instance.safe_copy}
+          onClose={() => setDialog(null)}
+          onRun={() => act("refresh-copy", j.refreshCopy)}
         />
       )}
       {dialog === "rollback" && instance.rollback && (

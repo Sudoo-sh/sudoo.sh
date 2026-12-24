@@ -7,6 +7,7 @@ roles with "instances.credentials" can read (GET /api/v1/instances/<name>/creden
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from sudoo import engines, exposure, frameworks, projects
@@ -390,6 +391,22 @@ def _from_backup(env: dict[str, str]) -> dict[str, Any] | None:
     return found and {**found, "taken_at": iso(found["taken_at"])}
 
 
+def _safe_copy(env: Mapping[str, str], state: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What a safe copy of a production instance is at: when its data was taken, whether it is `unfinished` (it stays
+    off then) and whether a refresh keeps what it holds. None for any other instance. Which instance it is a copy of is
+    not for everybody who sees the copy, so it is not said."""
+    from sudoo.instances import built_code
+
+    if not env.get(built_code.COPY_OF) or stages.is_production(env):
+        return None
+    key = frameworks.copying_key(env)
+    return {
+        "refreshed_at": iso(state.get("rebuilt_at")),
+        "unfinished": bool(key and env.get(key)),
+        "keeps_state": bool(settings.copy_refresh_backup),
+    }
+
+
 def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
     """An instance as the API shows it: grouped, ISO times, no passwords or ports. While it is being created, its
     status is "creating"; before its files exist, what its creation's plan says (creating_resource)."""
@@ -446,6 +463,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "owner": env.get("OWNER") or env.get("CREATED_BY") or None,  # instances/ownership.py
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
+        "safe_copy": _safe_copy(env, state),
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),

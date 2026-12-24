@@ -212,3 +212,48 @@ describe("a right click on an instance's name", () => {
     expect(moreButton()).toBeNull();
   });
 });
+
+describe("a safe copy of production", () => {
+  const copy = (unfinished: boolean, permissions = EVERYTHING) => {
+    const name = choose("staging", true, permissions);
+    shown.more = { ...shown.more, safe_copy: { refreshed_at: null, unfinished, keeps_state: true } };
+    return name;
+  };
+  const menu = async () => {
+    rightClick(await name());
+    await until("the menu", () => document.querySelector('[role="menu"]'));
+    return items().map((item) => item.text);
+  };
+
+  it("can be refreshed from production, after a question that says what stays and what goes", async () => {
+    await show(copy(false));
+    await settle();
+    expect(await menu()).toContain(t.refreshCopy);
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (one) => one.textContent?.trim() === t.refreshCopy,
+    )!;
+    await act(async () => fireEvent.click(item));
+    const dialog = await until("the question", () => document.querySelector('[role="dialog"]'));
+    expect(dialog.textContent).toContain(words.en.refresh.text);
+    expect(dialog.textContent).toContain(words.en.refresh.kept);
+    expect(host.textContent).not.toContain(words.en.refresh.unfinishedTitle);
+  });
+
+  it("is not offered without the right, nor on another instance", async () => {
+    await show(copy(false, ["instances.view", "instances.update", "instances.operate"]));
+    await settle();
+    expect(await menu()).not.toContain(t.refreshCopy);
+    act(() => root.unmount());
+    host.remove();
+    document.body.innerHTML = "";
+    await show(choose("staging", true));
+    await settle();
+    expect(await menu()).not.toContain(t.refreshCopy);
+  });
+
+  it("says that it stays off while it is unfinished", async () => {
+    await show(copy(true));
+    await settle();
+    expect(host.textContent).toContain(words.en.refresh.unfinishedTitle);
+  });
+});

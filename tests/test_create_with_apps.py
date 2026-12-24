@@ -15,9 +15,10 @@ from sudoo import frameworks, projects
 from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
+from sudoo.core.state import STATE
 from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
-from sudoo.instances import capacity, planning, resources, store
+from sudoo.instances import built_code, capacity, planning, resources, store
 from sudoo.limits import queue, quotas
 from sudoo.storage import storage
 
@@ -299,6 +300,106 @@ def test_a_copy_of_a_production_without_a_project_makes_one(
         lambda user, permission, name: (403, "Your role cannot do this.") if permission == "backups.manage" else None,
     )  # fmt: skip
     assert copy_of(admin, production).status_code == 403 and not started
+
+
+# ------------------------------------------------------------------ refreshing a safe copy
+
+
+@pytest.fixture
+def copied(started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, ...]]]:
+    """`try`, a safe copy of `live` in its project; the jobs started on it."""
+    folder = store.folder("try")
+    folder.mkdir(parents=True)
+    (folder / "docker-compose.yml").write_text("services: {}\n")
+    # as built_code.create_instance writes them for every instance
+    every = {"GATEWAY_PORT": "20990", "FRAPPE_PORT": "20991", "AUTO_UPDATE": "false", "AUTO_UPGRADE": "false",
+             "AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": "0", "CREATED_AT": "1800000000"}  # fmt: skip
+    store.update_env("live", **every)
+    env = store.read_env("live")
+    store.write_env("try", {**env, "STAGE": "staging", "COPY_OF": "live"})
+    found: list[tuple[Any, ...]] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, *args: Any, **more: Any) -> Job:
+        found.append((name, action, fn, args))
+        return Job(name, action, kind, more["user"])
+
+    monkeypatch.setattr(jobs, "start", start)
+    yield found
+    shutil.rmtree(folder)
+
+
+def refresh(client: Client) -> Any:
+    return client[0].post("/api/v1/instances/try/actions/refresh-copy", json={}, headers=client[1])
+
+
+def test_a_safe_copy_is_refreshed(admin: Client, copied: list[Any]) -> None:
+    answer = refresh(admin)
+    assert answer.status_code == 202, answer.json
+    assert copied == [("try", "Refresh from production", built_code.refresh, ("try",))]
+
+
+@pytest.mark.parametrize(
+    ("name", "change"), [("try", {"COPY_OF": ""}), ("try", {"COPY_OF": "gone"}), ("live", {"STAGE": "staging"})]
+)
+def test_only_a_copy_of_a_production_instance_is_refreshed(
+    admin: Client, copied: list[Any], name: str, change: dict[str, str]
+) -> None:
+    store.update_env(name, **change)
+    assert refresh(admin).status_code == 409 and not copied
+
+
+@pytest.mark.parametrize(
+    ("lacks", "elsewhere", "status"),
+    [("instances.restore", False, 403), ("backups.manage", False, 202), ("backups.manage", True, 403)],
+)
+def test_a_refresh_needs_the_rights_a_new_copy_needs(
+    admin: Client, copied: list[Any], monkeypatch: pytest.MonkeyPatch, lacks: str, elsewhere: bool, status: int
+) -> None:
+    from sudoo.web import security
+
+    def refusal(user: Any, permission: str, name: str) -> Any:
+        return (403, "Your role cannot do this.") if (permission, name) == (lacks, "live") else None
+
+    monkeypatch.setattr(security.access, "instance_refusal", refusal)
+    if elsewhere:
+        store.update_env("try", PROJECT="another")
+    answer = refresh(admin)
+    assert answer.status_code == status, answer.json
+    assert len(copied) == (1 if status == 202 else 0)
+
+
+def test_what_became_of_production_is_not_for_everybody(
+    admin: Client, copied: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.web import security
+
+    store.update_env("live", STAGE="staging")
+    monkeypatch.setattr(
+        security.access,
+        "instance_refusal",
+        lambda user, permission, name: (404, "Not found.") if name == "live" else None,
+    )
+    answer = refresh(admin)
+    assert answer.status_code == 404 and "live" not in json.dumps(answer.json)
+
+
+def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(admin: Client, copied: list[Any]) -> None:
+    STATE.update("try", rebuilt_at=1_700_000_000.0, rebuilt_from="live")
+
+    def shown(name: str) -> Any:
+        return admin[0].get(f"/api/v1/instances/{name}").json["data"]
+
+    try:
+        assert shown("try")["safe_copy"] == {
+            "refreshed_at": "2023-11-14T22:13:20Z", "unfinished": False, "keeps_state": True,
+        }  # fmt: skip
+        store.update_env("try", FRAPPE_COPYING="live")
+        assert shown("try")["safe_copy"]["unfinished"] is True
+        assert shown("live")["safe_copy"] is None
+        store.update_env("try", STAGE="production")
+        assert shown("try")["safe_copy"] is None
+    finally:
+        STATE.remove("try")
 
 
 def test_a_server_that_cannot_make_one_says_so_before_anything_starts(

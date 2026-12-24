@@ -11,10 +11,10 @@ import pytest
 from tests.test_built_code import built as built
 from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
-from tests.test_safe_copy import MARK, CopiedSample, make
+from tests.test_safe_copy import MARK, CopiedSample, make, refreshed
 from tests.test_safe_copy import copies as copies
 
-from sudoo.config import settings
+from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import JobError
 from sudoo.engines import compose
@@ -140,6 +140,18 @@ def test_a_network_that_cannot_be_closed_keeps_the_copy_stopped(world: World, ne
     with pytest.raises(JobError, match="could not be made anew"):
         operations.restart(world.job(OTHER), OTHER)
     assert networks.done == [("down", OTHER)] and not world.running(OTHER)
+
+
+@pytest.mark.parametrize("backup", [True, False])
+def test_a_refresh_does_not_bring_productions_data_onto_an_open_network(
+    world: World, networks: Networks, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch, backup: bool
+) -> None:
+    networks.wrong, networks.stuck = {OTHER}, True
+    monkeypatch.setattr(live, "_current", live._current.model_copy(update={"copy_refresh_backup": backup}))
+    with pytest.raises(JobError, match="could not be made anew"):
+        refreshed(world, copies)
+    assert "clean" not in [what for what, _ in copies.events] and not world.running(OTHER)
+    assert store.read_env(OTHER)[MARK] == ("" if backup else NAME)  # with a backup it ends before anything changed
 
 
 def test_a_migration_does_not_run_on_the_open_network(world: World, networks: Networks) -> None:

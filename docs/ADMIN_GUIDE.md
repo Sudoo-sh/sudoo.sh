@@ -4979,7 +4979,8 @@ are the most each of them may take.
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
 one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
-Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on.
+Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on. It can be refreshed from production
+in its place; when that fails it stays off until it is refreshed again or deleted.
 
 **What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
 another server. There are no automatic updates after a push, a database cannot be imported, a backup is not restored into

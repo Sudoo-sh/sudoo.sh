@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
+  its menu (`refresh-copy` in the API): it gets production's
+  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
+  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
+  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+
 ### Changed
 
 - **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
@@ -15,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
+  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
+  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
 - **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
   `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
 

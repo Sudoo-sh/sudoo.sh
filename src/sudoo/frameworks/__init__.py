@@ -103,6 +103,14 @@ def services_of(name: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys((*framework.manifest.services, *(rule.name for rule in framework.rules))))
 
 
+def copying_key(env: Mapping[str, str]) -> str:
+    """The .env key that marks an unfinished copy (Framework.copying_key); "" when the framework has none or is not here."""
+    try:
+        return named(id_of(env)).copying_key
+    except UnknownFramework:
+        return ""
+
+
 def port_key(env: Mapping[str, str]) -> str:
     """The .env key of the port the gateway sends the instance's visitors to; KeyError when nobody can say."""
     try:

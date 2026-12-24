@@ -446,6 +446,12 @@ def inputs(name: str) -> dict[str, str]:
     return found
 
 
+def unfinished(name: str) -> bool:
+    """Whether the instance is a copy that was not made safe (Framework.copying_key): nothing may start it."""
+    key = frameworks.of(name).copying_key
+    return bool(key and (store.read_env(name).get(key) or inputs(name).get(key)))
+
+
 def render(name: str, values: dict[str, str], kept: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The compose document for `values`, checked against the most its framework's rules allow; `kept`: the inputs of
     the panel's record, which say what folders the panel chose for the instance."""
@@ -818,7 +824,8 @@ def check_all(force: bool = False) -> None:
         if jobs.busy(name):
             _SEEN.pop(name, None)
             continue
-        handle(name, findings(name, containers))  # [] for an instance not hardened yet
+        # what an unfinished copy lacks was never started or was taken away: putting it back would start it
+        handle(name, [] if unfinished(name) else findings(name, containers))  # [] for one not hardened yet
 
 
 def handle(name: str, found: list[Finding]) -> None:

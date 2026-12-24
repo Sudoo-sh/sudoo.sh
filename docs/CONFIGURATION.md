@@ -1242,6 +1242,7 @@ network until it was checked and not afterwards either, unless `FRAPPE_STAGING_O
 copied, and e-mail, notifications, webhooks, automations, payments, integrations, server scripts, sign-ins and API keys are
 switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
 The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STAGING_OUTGOING` also opens staging instances that are not copies. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
+They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it held before is kept.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1297,6 +1298,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STA
 | `FRAPPE_MEMORY_STAGING` | text | `proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m` | `.env` only | Most memory each service of a Frappe staging instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves them. |
+| `COPY_REFRESH_BACKUP` | bool | `true` | `.env` only | Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts back for ROLLBACK_HOURS. Off: what was written in the copy is lost. |
 | `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
 | `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
 

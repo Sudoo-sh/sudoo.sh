@@ -27,7 +27,8 @@ ALLOWED = frozenset({
 })  # fmt: skip
 
 ACTIONS = frozenset({
-    "start", "restart", "pause", "switch-off", "update", "change-release", "backup", "restore", "rollback", "repair", "delete",
+    "start", "restart", "pause", "switch-off", "update", "change-release", "backup", "restore", "rollback", "refresh-copy",
+    "repair", "delete",
 })  # fmt: skip
 
 

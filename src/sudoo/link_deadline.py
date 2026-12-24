@@ -43,6 +43,7 @@ DEPLOY_ACTIONS = frozenset(
         "update",
         "update-submodules",
         "change-release",
+        "refresh-copy",
         "add-submodule",
         "remove-submodule",
         "switch-branch",

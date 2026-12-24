@@ -2,8 +2,8 @@
   "format": 1,
   "name": { "en": "Winter", "ar": "الشتاء" },
   "description": {
-    "en": "Soft snow falls, settles on the cards and leaves frost in their corners.",
-    "ar": "ثلج ناعم يتساقط ويستقر على البطاقات، وصقيع في زواياها."
+    "en": "Soft snow falls and slowly gets deeper on the cards. Brush it, roll snowballs and build a snowman.",
+    "ar": "ثلج ناعم يتساقط ويتراكم على البطاقات ببطء. ادفعه، ودحرج كرات الثلج، وابنِ رجل ثلج."
   },
   "dates": { "from": "12-01", "to": "02-28" },
   "particles": [
@@ -22,12 +22,14 @@
     "on": true,
     "look": "layer",
     "height": 5,
-    "colours": { "light": ["#ffffff", "#eef4fb"], "dark": ["#fafdff", "#a9bdd6"] },
+    "deep": { "height": 24, "minutes": 25 },
+    "colours": { "light": ["#ffffff", "#f6f9fd", "#cfdcec"], "dark": ["#fbfdff", "#dce7f5", "#93a9c8"] },
     "shadow": {
-      "light": { "colour": "#7894b8", "strength": 0.32 },
-      "dark": { "colour": "#000000", "strength": 0 }
+      "light": { "colour": "#607ca4", "strength": 0.42 },
+      "dark": { "colour": "#000000", "strength": 0.45 }
     }
   },
+  "play": { "brush": true, "balls": true, "snowman": true },
   "growth": {
     "on": true,
     "corners": ["top-end", "bottom-start"],

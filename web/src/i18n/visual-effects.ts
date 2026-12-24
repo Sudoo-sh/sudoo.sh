@@ -14,6 +14,10 @@ const en = {
     text: "Your administrator has turned on a visual effect for this panel. This choice is only for you, on every browser you use.",
     choices: { on: "Moving", paused: "Still", off: "Off" } as Record<"on" | "paused" | "off", string>,
     reduced: "Your device asks for less motion, so the effect stays still.",
+    play: "Play with the snow",
+    playHint:
+      "Brush the snow with the pointer, roll snowballs and build a snowman. Links, buttons and text always come first.",
+    playStill: "Only while the effect moves.",
   },
   page: {
     text: "Seasonal decoration for the whole panel. An effect only draws over empty space, never over text or buttons, and everyone can pause it or turn it off for themselves.",
@@ -77,6 +81,9 @@ const ar: typeof en = {
     text: "شغّل المسؤول مؤثرًا مرئيًا لهذه اللوحة. هذا الخيار لك وحدك، على كل متصفح تستخدمه.",
     choices: { on: "متحرك", paused: "ثابت", off: "متوقف" },
     reduced: "يطلب جهازك حركة أقل، لذلك يبقى المؤثر ثابتًا.",
+    play: "اللعب بالثلج",
+    playHint: "ادفع الثلج بالمؤشر، ودحرج كرات الثلج، وابنِ رجل ثلج. الأولوية دائمًا للروابط والأزرار والنصوص.",
+    playStill: "يعمل فقط عندما يكون المؤثر متحركًا.",
   },
   page: {
     text: "زينة موسمية للوحة كلها. يُرسم المؤثر فوق المساحات الفارغة فقط، لا فوق النصوص أو الأزرار، ويستطيع كل شخص إيقافه مؤقتًا أو نهائيًا لنفسه.",

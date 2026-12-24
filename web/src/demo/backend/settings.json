@@ -2310,6 +2310,20 @@
     "description": "How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the effect draws fewer particles, then stops moving."
   },
   {
+    "key": "visual_effects_min_fps",
+    "env": "VISUAL_EFFECTS_MIN_FPS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Fewest frames a second a page should get while a visual effect moves. A browser that keeps getting fewer draws less of the effect, step by step, and takes a step back that did not help. 0: only the time for one frame counts."
+  },
+  {
     "key": "visual_effects_max_density",
     "env": "VISUAL_EFFECTS_MAX_DENSITY",
     "value": 160,
@@ -2364,6 +2378,62 @@
     "type": "integer",
     "minimum": 16,
     "description": "Widest and tallest a picture of an effect may be, in pixels."
+  },
+  {
+    "key": "visual_effects_play",
+    "env": "VISUAL_EFFECTS_PLAY",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let people play with an effect's snow, where the effect allows it: brush it with the pointer, roll and throw snowballs, build a snowman. Links, buttons, fields and text always come first, and each person can switch it off in My account. Off: the snow only lies there."
+  },
+  {
+    "key": "visual_effects_max_snow",
+    "env": "VISUAL_EFFECTS_MAX_SNOW",
+    "value": 34,
+    "env_value": 34,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 4,
+    "description": "Deepest the snow on a card may lie, in pixels, whatever the effect asks for. It never reaches words or controls above the card."
+  },
+  {
+    "key": "visual_effects_max_balls",
+    "env": "VISUAL_EFFECTS_MAX_BALLS",
+    "value": 14,
+    "env_value": 14,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Most snowballs in one browser window; a new one then takes the place of the oldest. 0: no snowballs."
+  },
+  {
+    "key": "visual_effects_max_grains",
+    "env": "VISUAL_EFFECTS_MAX_GRAINS",
+    "value": 700,
+    "env_value": 700,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Most grains of loose snow in the air at once in one browser window, from brushing and bursting snowballs. A slow browser gets fewer."
   },
   {
     "key": "panel_effects",

@@ -123,6 +123,10 @@ def current() -> Response:
             "limits": {
                 "particles": settings.visual_effects_max_particles,
                 "frame_ms": settings.visual_effects_frame_ms,
+                "min_fps": settings.visual_effects_min_fps,
+                "snow": settings.visual_effects_max_snow,
+                "balls": settings.visual_effects_max_balls,
+                "grains": settings.visual_effects_max_grains,
             },
         }
     )

@@ -672,8 +672,18 @@ Each person decides for themselves, too: the account menu has **Pause the visual
 effects**, and **My account**, **Visual effects** has the same choice (moving, still or off). A person whose device asks
 for reduced motion gets the still version: settled snow and frost, nothing falling.
 
-An effect never covers text, fields, buttons, charts, logs, menus or dialogs. It stops while the browser tab is hidden
-or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it. To allow no effects at
+Some effects can be played with, such as Winter from version 1.1.0: the snow gets deeper while it snows (about 25
+minutes from thin to deep), and people can brush it, roll and throw snowballs and build a snowman
+([User manual](USER_MANUAL.md#visual-effects)). Links, buttons, fields, text, right clicks and scrolling keep working:
+the snow takes a press only where there is snow and nothing else. To allow the effect but not the playing, turn off
+**Playing with the snow** (`VISUAL_EFFECTS_PLAY`) in **Settings**, **General**; each person can also switch it off in
+**My account**. `VISUAL_EFFECTS_MAX_SNOW`, `VISUAL_EFFECTS_MAX_BALLS` and `VISUAL_EFFECTS_MAX_GRAINS` limit how much
+there is of it.
+
+An effect never covers text, fields, buttons, charts, logs, menus or dialogs. Only a snowball in the air or in the hand
+passes over the page for a moment. It stops while the browser tab is hidden
+or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it: when one frame takes longer
+than `VISUAL_EFFECTS_FRAME_MS`, or the page gets fewer than `VISUAL_EFFECTS_MIN_FPS` frames a second. To allow no effects at
 all, turn off **Visual effects** in **Settings**, **General**. All the limits are in
 [CONFIGURATION](CONFIGURATION.md) (`VISUAL_EFFECTS_*`).
 

@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Visual effects after a dialog:** an effect that was turned on, or a page that was loaded, while a dialog inside the
+  page was open (such as a page tour) showed nothing, also after the dialog was closed. Dialogs that are hidden instead
+  of removed are noticed too.
+
+### Fixed
+
 - **Health score of a project with hidden parts:** people who may see only some of its production instances saw the score
   of the whole project in the chart of its history. They now get the worst score of the instances they see. With several
   production instances on one branch, or without a branch (plain Odoo), the project list showed them the best score

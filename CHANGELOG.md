@@ -13,6 +13,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
 
+### Fixed
+
+- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
+  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
+  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
+
+## [3.17.1] - 2026-12-24
+
 ### Changed
 
 - **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
@@ -28,9 +36,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
   when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
   next start. Other instances are not touched.
-- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
-  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
-  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
 
 ## [3.17.0] - 2026-12-24
 
@@ -3233,7 +3238,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...HEAD
+[3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1

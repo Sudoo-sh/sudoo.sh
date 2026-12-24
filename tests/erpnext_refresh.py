@@ -536,9 +536,16 @@ def damage(file: str) -> None:
 
 
 def services_of(name: str) -> set[str]:
-    form = '{{.Label "com.docker.compose.service"}}'
+    """The services of `name` that run, without the commands that run once in a container of their own."""
+    return {service for service, once, _ in running_of(name) if once != "True"}
+
+
+def running_of(name: str) -> list[list[str]]:
+    """What runs of `name`: the service, whether it is a command that runs once, and the command."""
+    form = '{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.oneoff"}}\t{{.Command}}'
     label = f"label=com.docker.compose.project={PROJECTS[name]}"
-    return set(docker("ps", "--filter", label, "--format", form).stdout.split())
+    found = docker("ps", "--no-trunc", "--filter", label, "--format", form).stdout
+    return [line.split("\t", 2) for line in found.splitlines()]
 
 
 DATA = {"db", "cache", "queue"}
@@ -547,9 +554,17 @@ DATA = {"db", "cache", "queue"}
 def left_alone(when: str) -> None:
     """The panel looks at every instance each 20 seconds and repairs what it finds changed twice: three such rounds."""
     seen: set[str] = set()
-    for _ in range(26):
-        seen |= services_of(DEV)
-        time.sleep(5)
+    began, once = time.time(), dict[str, float]()
+    while time.time() - began < 130:
+        now = running_of(DEV)
+        seen |= {service for service, single, _ in now if single != "True"}
+        once |= {command: time.time() - began for _, single, command in now if single == "True"}
+        time.sleep(2)
+    for command, last in once.items():
+        say(f"    a command that was cut off ran on for {last:.0f} s: {command[:150]}")
+    others = [command for command in once if " restore " not in command]
+    expect(f"{when}: no command ran but the restore that was cut off", not others, others)
+    expect(f"{when}: it has ended", not once or max(once.values()) < 120, once)
     expect(f"{when}: in 130 seconds nothing of the application was started", not seen - DATA, seen)
     begun = [(job.action, job.status) for job in JOBS.values() if job.instance == DEV and job.kind == "repair"]
     expect(f"{when}: no repair was begun", not begun, begun)

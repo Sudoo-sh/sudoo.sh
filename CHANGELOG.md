@@ -28,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
   when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
   next start. Other instances are not touched.
+- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
+  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
+  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
 
 ## [3.17.0] - 2026-12-24
 

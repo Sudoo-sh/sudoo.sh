@@ -259,6 +259,7 @@ def refresh(job: Job, name: str) -> None:
         store.update_env(name, **copied.code.values)
         mail_catcher.detach(name)
         engine.remove(job, name)  # its data too: nothing of the earlier copy is left among the new one's
+        _right_networks(job, name)  # production's data never gets onto a network that could not be removed
         engine.apply(job, name)
         STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
         _install(job, name, framework, framework.installation(store.read_env(name), password), copied, password)
@@ -460,6 +461,7 @@ def _as_it_was(job: Job, name: str) -> None:
             monitor.mark_stopped(name)
             return
         job.step(f"Starting {frameworks.title_of(name)}")
+        _right_networks(job, name)
         _up(job, name, timeout=900, orphans=True)
         wait(job, name)
     except Exception as error:  # noqa: BLE001 - said in the log

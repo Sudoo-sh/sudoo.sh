@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings, memory_bytes
-from sudoo.core.build_reasons import info, reason
+from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
@@ -30,7 +30,7 @@ from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
-from .build_errors import called, explain
+from .build_errors import about, called, code_of, explain
 from .manifest import ID, app_info, findings
 
 if TYPE_CHECKING:
@@ -83,6 +83,7 @@ def check_refs(apps: Iterable[App], settings: Settings) -> None:
             raise JobError(
                 f"{app.name}: {app.ref} is not a release",
                 hint=f"Choose a release of {app.name}, for example v16.68.0, and not a branch.",
+                info=info(about(app, "not_a_release", release=app.ref)),
             )
 
 
@@ -164,9 +165,9 @@ def required_apps(hooks: str) -> tuple[str, ...]:
 
 def check_sources(apps: Iterable[App], sources: Path) -> None:
     """Refuse a set of apps that cannot work together, before a long build. Raises JobError with every reason."""
-    chosen = {app.name: called(app) for app in app_list(apps)}
+    chosen = {app.name: app for app in app_list(apps)}
     names, found = list(chosen), {}
-    wrong: list[tuple[str, dict[str, str] | None]] = []
+    wrong: list[tuple[str, dict[str, str]]] = []
     for name in names:
         folder = sources / name
         hooks = read_file(folder, f"{name}/hooks.py")
@@ -184,13 +185,13 @@ def check_sources(apps: Iterable[App], sources: Path) -> None:
         wrong += findings(found)
     if wrong:
         raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(text for text, _ in wrong)),
-                       info=_as_data(wrong, chosen))  # fmt: skip
+                       info=info(*(_with_urls(one, chosen) for _, one in wrong)))  # fmt: skip
 
 
-def _as_data(wrong: list[tuple[str, dict[str, str] | None]], chosen: Mapping[str, str]) -> dict[str, Any] | None:
-    """The refusals for the web app, or None when one of them has only its sentence: a part would hide the rest."""
-    reasons = [one | {"app": chosen[one["app"]]} for _, one in wrong if one]
-    return info(*reasons) if len(reasons) == len(wrong) else None
+def _with_urls(one: dict[str, str], chosen: Mapping[str, App]) -> dict[str, str]:
+    """A refusal with the branch or release of its app, and the repositories of the apps it names."""
+    named = [chosen[name] for name in (one.get("app"), one.get("other")) if name in chosen]
+    return one | {"app": called(named[0]) if named else "frappe", URLS: " ".join(app.url for app in named)}
 
 
 # ------------------------------------------------------------------ building
@@ -272,7 +273,8 @@ def ensure(
         sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
         sources.mkdir()
         for app in apps:
-            fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
+            with code_of(app):
+                fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
         check_sources(apps, sources)
         if inspect is not None:
             inspect(sources)

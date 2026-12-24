@@ -289,7 +289,9 @@ _END = "\n         And because only my-shop==1.0 is available and you require my
 def test_what_was_missing_is_read_from_the_build(log: str, found: dict[str, str]) -> None:
     apps = [FRAPPE, replace(SHOP, name="my_shop"), replace(SHOP, name="payments", ref="develop")]
     error = build_errors.explain(log, apps)
-    assert error is not None and error.info == {"key": "build", "reasons": [found]}
+    assert error is not None and error.info is not None
+    (one,) = error.info["reasons"]
+    assert one.pop("urls") == SHOP.url and one == found
 
 
 @pytest.mark.parametrize(
@@ -309,7 +311,9 @@ def test_the_reasons_before_a_build_are_there_as_data(server: Server, monkeypatc
     def reasons() -> list[dict[str, str]]:
         with pytest.raises(JobError) as raised:
             ensure(FRAPPE, SHOP)
-        return list((raised.value.info or {})["reasons"])
+        given = (raised.value.info or {})["reasons"]
+        assert all(one["urls"] for one in given)  # whose apps they are, for instances/built_code.py
+        return [{key: value for key, value in one.items() if key != "urls"} for one in given]
 
     monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": 'required_apps = ["frappe/erpnext"]'})
     assert reasons() == [{"code": "app_needed", "app": "shop (main)", "other": "erpnext"}]
@@ -320,7 +324,7 @@ def test_the_reasons_before_a_build_are_there_as_data(server: Server, monkeypatc
     (one,) = reasons()
     assert (one["code"], one["app"], one["other"], one["needed"]) == ("app_version", "shop (main)", "frappe", ">=99")
     server.fetches_that_fail = 99
-    assert reasons() == [{"code": "app_download", "app": "frappe"}]
+    assert reasons() == [{"code": "app_download", "app": "frappe (v16.68.0)"}]
 
 
 def test_an_image_with_other_apps_is_not_kept(server: Server) -> None:

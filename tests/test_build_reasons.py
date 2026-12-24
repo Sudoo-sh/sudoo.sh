@@ -42,6 +42,17 @@ def test_a_failure_nobody_recognised_shows_no_command(error: JobError) -> None:
     assert "still has the version from before" in str(found.hint) and "\n" not in str(found.hint)
 
 
+def test_nothing_is_said_about_an_app_of_another_project() -> None:
+    url = "https://git.example.com/secret/shop"
+    raw = build_reasons.info(MISSING | {build_reasons.URLS: url}, build_reasons.reason("disk"))
+    own = build_reasons.explained(JobError("x", info=raw), "version", lambda one: False)
+    assert "shop (develop)" in str(own.hint) and url not in f"{own.hint}{own.info}" and "apart" not in (own.info or {})
+    other = build_reasons.explained(JobError("x", info=raw), "version", lambda one: one == url)
+    said = f"{other.hint}{other.info}"
+    assert not any(word in said for word in ("shop", "fancy", "secret", "git.example.com"))
+    assert "belongs to another project" in said and "disk has no room" in said and (other.info or {})["apart"]
+
+
 def test_a_refusal_without_a_code_keeps_its_own_words() -> None:
     found = build_reasons.explained(JobError("an instance can have 9 apps", hint="Choose fewer."), "nothing")
     assert found.hint == "An instance can have 9 apps. No instance was created. Choose fewer."

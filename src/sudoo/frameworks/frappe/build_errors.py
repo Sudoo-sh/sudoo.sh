@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 
-from sudoo.core.build_reasons import info, reason
-from sudoo.core.jobs import JobError
+from sudoo.core.build_reasons import URLS, info, reason
+from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 
 from .apps import App
 
@@ -23,6 +24,23 @@ _INSTALLING = re.compile(r"Error occured during app install: .*/apps/([a-z][a-z0
 def called(app: App) -> str:
     """An app with the branch or release it is at, as people chose it."""
     return f"{app.name} ({app.ref})"
+
+
+def about(app: App, code: str, **values: object) -> dict[str, str]:
+    return reason(code, app=called(app), **values) | {URLS: app.url}
+
+
+@contextmanager
+def code_of(app: App) -> Iterator[None]:
+    """Reading the code of `app`: a refusal says which app it is about, and never the address."""
+    try:
+        yield
+    except JobError as error:
+        if isinstance(error, CommandFailed | TimedOut):
+            raise
+        given = (error.info or {}).get("reasons") or [reason("address", app=app.name)]
+        reasons = [one | {"app": called(app), URLS: app.url} if "app" in one else one for one in given]
+        raise JobError(str(error), hint=error.hint, info=info(*reasons)) from error
 
 
 def _plain(name: str) -> str:
@@ -43,16 +61,16 @@ def explain(log: str, apps: Iterable[App]) -> JobError | None:
         app = chosen.get(_plain(failed[-1])) if failed else None
         if app is None:
             return None
-        found = reason("app_failed", app=called(app))
+        found = about(app, "app_failed")
     elif match := _MISSING.search(log):
         wanted = re.search(rf"depends on {re.escape(match[1])}({_RANGE})", log)
-        found = reason("package_missing", app=called(app), package=_package(match[1], wanted[1] if wanted else ""))
+        found = about(app, "package_missing", package=_package(match[1], wanted[1] if wanted else ""))
     elif match := _NO_VERSION.search(log) or _ONLY.search(log):
-        found = reason("package_version", app=called(app), package=_package(match[1], match[2]))
+        found = about(app, "package_version", package=_package(match[1], match[2]))
     elif match := _PYTHON.search(log):
-        found = reason("python_version", app=called(app), needed=match[2], found=match[1])
+        found = about(app, "python_version", needed=match[2], found=match[1])
     elif own := re.findall(rf"\b{re.escape(asked[-1])}==\S+ depends on ({_NAME})({_RANGE})", log):
-        found = reason("package_conflict", app=called(app), package=_package(*own[-1]))
+        found = about(app, "package_conflict", package=_package(*own[-1]))
     else:
-        found = reason("app_failed", app=called(app))
+        found = about(app, "app_failed")
     return JobError(f"the app {app.name} could not be installed", info=info(found))

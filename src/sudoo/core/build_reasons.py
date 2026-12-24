@@ -3,12 +3,16 @@
 Whoever finds the cause raises a JobError with info(reason(...)); whoever asked for the build knows what is in use now
 and passes the error through explained(). The job's failure then has "build": {"kept", "reasons": [{"code", ...}]}, so
 the web app can say the same in the reader's language: web/src/i18n/build-reasons.ts has these sentences, word for word
-(tests/test_build_reasons.py). No sentence names a tool the panel builds with; what the build itself wrote stays in the
-job's log."""
+(tests/test_build_reasons.py). No sentence names a tool the panel builds with, or the address of a repository; what the
+build itself wrote stays in the job's log.
+
+An app's repository can be another project's, which not everyone who sees the instance may see. Then nothing is said about
+the app, to nobody: the sentence also goes to e-mails and channels, where the reader is not known."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from sudoo.core.jobs import CommandFailed, JobError, TimedOut
@@ -89,8 +93,24 @@ TEXT: dict[str, tuple[str, str]] = {
         "An administrator can allow more with the setting {setting}, if the server has it to spare.",
     ),
     "blocked": (
-        "An app asked for an address it may not reach while it is prepared: {addresses}.",
-        "An administrator can allow an address that is needed.",
+        "An app asked for an address it may not reach while it is prepared.",
+        "An administrator finds the address in the server's log, and can allow it when it is needed.",
+    ),
+    "address": (
+        "The address of the app {app}'s repository cannot be used.",
+        "Use a repository on a public host, and check its address for typing mistakes.",
+    ),
+    "not_a_release": (
+        "The app {app} is at {release}, which is not a release.",
+        "Choose one of its releases.",
+    ),
+    "app_unreadable": (
+        "The app {app} does not say clearly which versions it is for.",
+        "Correct that in the app, or ask its developer to.",
+    ),
+    "other_app": (
+        "An app that belongs to another project of this panel could not be prepared.",
+        "Ask someone who looks after that project, or an administrator.",
     ),
     "unknown": (
         "The new code could not be prepared, and the panel did not recognise the reason.",
@@ -108,6 +128,9 @@ AGAIN = "Then try again."
 _FIELD = re.compile(r"\{(\w+)\}")
 _UNSAFE = re.compile(r"[^\w .,()<>=!~*+/:@-]")  # the code of an app chooses some of these values
 _LONGEST = 200
+
+
+URLS = "urls"  # in a reason: the repositories of the apps it is about, for explained() only
 
 
 def reason(code: str, **values: object) -> dict[str, str]:
@@ -131,16 +154,21 @@ def known(found: object) -> list[dict[str, str]]:
     return shown
 
 
-def explained(error: JobError, kept: str) -> JobError:
-    """`error` for the people who asked for the build. `kept`: what they have now, a key of KEPT."""
-    reasons = known(error.info)
+def explained(error: JobError, kept: str, elsewhere: Callable[[str], bool] = lambda url: False) -> JobError:
+    """`error` for the people who asked for the build. `kept`: what they have now, a key of KEPT. `elsewhere`: whether a
+    repository is another project's; then the lines of the log are kept from the failure too ("apart")."""
+    raw = (error.info or {}).get("reasons") or []
+    hidden = [any(map(elsewhere, one.get(URLS, "").split())) for one in raw]
+    said = [reason("other_app") if hide else one for one, hide in zip(raw, hidden, strict=True)]
+    reasons = known({"reasons": said})
     if not reasons and isinstance(error, CommandFailed | TimedOut):
         reasons = [reason("unknown")]
     if reasons:
         what = [TEXT[one["code"]][0].format_map(one) for one in reasons]
         advice = [TEXT[one["code"]][1].format_map(one) for one in reasons]
         words = [*dict.fromkeys(what), KEPT[kept], *dict.fromkeys(advice), AGAIN]
-        return JobError(str(error), hint=" ".join(words), info={"key": KEY, "kept": kept, "reasons": reasons})
+        found = {"key": KEY, "kept": kept, "reasons": reasons} | ({"apart": True} if any(hidden) else {})
+        return JobError(str(error), hint=" ".join(words), info=found)
     message = str(error).rstrip(".")
     words = [f"{message[:1].upper()}{message[1:]}.", KEPT[kept], error.hint or ""]
     return JobError(str(error), hint=" ".join(" ".join(words).split()), info=error.info)

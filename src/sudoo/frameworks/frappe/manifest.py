@@ -110,23 +110,24 @@ def problems(apps: Mapping[str, AppInfo]) -> list[str]:
     return [text for text, _ in findings(apps)]
 
 
-def findings(apps: Mapping[str, AppInfo]) -> list[tuple[str, dict[str, str] | None]]:
-    """What problems() says, each with the same as data (core/build_reasons.py) where people can do something about it."""
-    found: list[tuple[str, dict[str, str] | None]] = []
+def findings(apps: Mapping[str, AppInfo]) -> list[tuple[str, dict[str, str]]]:
+    """What problems() says, each with the same as data (core/build_reasons.py)."""
+    found: list[tuple[str, dict[str, str]]] = []
 
-    def add(text: str, code: str = "", **values: object) -> None:
-        found.append((text, reason(code, **values) if code else None))
+    def add(text: str, code: str, **values: object) -> None:
+        found.append((text, reason(code, **values)))
 
     frappe = apps.get("frappe")
     if frappe is None:
-        add("The list of apps has no Frappe.")
+        add("The list of apps has no Frappe.", "app_unreadable", app="frappe")
     elif frappe.version is None:
-        add("The version of Frappe cannot be read from its code.")
+        add("The version of Frappe cannot be read from its code.", "app_unreadable", app="frappe")
     elif str(_major(frappe.version)) not in VERSIONS:
-        add(f"Frappe {frappe.version} is not supported; the supported versions are {', '.join(VERSIONS)}.")
+        add(f"Frappe {frappe.version} is not supported; the supported versions are {', '.join(VERSIONS)}.",
+            "app_unreadable", app="frappe")  # fmt: skip
     for name, app in apps.items():
         if app.requires is None:
-            add(f"The pyproject.toml of {name} cannot be read.")
+            add(f"The pyproject.toml of {name} cannot be read.", "app_unreadable", app=name)
             continue
         for other, condition in app.requires.items():
             needed = apps.get(other)
@@ -138,12 +139,13 @@ def findings(apps: Mapping[str, AppInfo]) -> list[tuple[str, dict[str, str] | No
                 continue
             if needed.version is None:
                 if other != "frappe":
-                    add(f"{name} needs {other} {condition}, and the version of {other} cannot be read.")
+                    add(f"{name} needs {other} {condition}, and the version of {other} cannot be read.",
+                        "app_unreadable", app=other)  # fmt: skip
                 continue
             try:
                 fits = satisfies(needed.version, condition)
             except ValueError:
-                add(f"{name} names versions of {other} that cannot be read: {condition}.")
+                add(f"{name} names versions of {other} that cannot be read: {condition}.", "app_unreadable", app=name)
                 continue
             if not fits:
                 add(

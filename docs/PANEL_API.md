@@ -1233,7 +1233,7 @@ does not allow; `private_address`, `host_not_found`, `bad_address` or `too_deep`
 says the same in plain words with what to do. When the code of an instance could not be built (ERPNext),
 `failure.build` says why as data, to everyone who sees the failure: `reasons`, a list of `code` (such as
 `package_missing`, `package_version`, `app_failed`, `branch_missing`, `memory` or `unknown`) with the values it names
-(`app`, `package`, `branch`, ...), and `kept`: `version` (the instance was not changed and has the version from before),
+(`app`, `package`, `branch`, ...; nothing about an app that belongs to another project: `other_app`), and `kept`: `version` (the instance was not changed and has the version from before),
 `nothing` (no instance was created) or `null`; `reason` then says the same in English. When the panel recognised the
 cause,
 `failure.rule` gives it: `id` (for example `python_module_missing`), `title`, `explanation`, `fix`, `captured` (what

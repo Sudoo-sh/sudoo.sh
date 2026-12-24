@@ -219,7 +219,7 @@ def _plain(
             f"the build failed after it asked for addresses it may not reach: {asked}",
             hint="An app may not use this server's own network while it is built. An administrator can allow a host "
             "that is needed.",
-            info=build_reasons.info(build_reasons.reason("blocked", addresses=asked)),
+            info=build_reasons.info(build_reasons.reason("blocked")),
         )
     # before the downloads: one that was tried again and worked is in the log too
     if isinstance(error, CommandFailed) and explain and (known := explain(log)):

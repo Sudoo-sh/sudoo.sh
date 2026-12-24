@@ -56,12 +56,20 @@ def _secrets_folder() -> Path:
 
 
 @contextmanager
-def _said(kept: str) -> Iterator[None]:
-    """Building, before anything of the instance changes: a failure says what was missing, and what is in use now."""
+def _said(kept: str, project_id: str | None) -> Iterator[None]:
+    """Building, before anything of the instance changes: a failure says what was missing, and what is in use now.
+    Nothing about an app of another project than `project_id`, the instance's."""
     try:
         yield
     except JobError as error:
-        raise build_reasons.explained(error, kept) from error
+        from sudoo import projects  # late: projects/ uses this package
+        from sudoo.repos import github
+
+        def elsewhere(url: str) -> bool:
+            owner = projects.by_repository(github.repo_name(url) or "")
+            return owner is not None and str(owner["id"]) != (project_id or "")
+
+        raise build_reasons.explained(error, kept, elsewhere) from error
 
 
 # ------------------------------------------------------------------ creating
@@ -85,7 +93,7 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
         if problem := framework.server_problem():  # it may have waited in the queue since it was accepted
             raise JobError("this server cannot make the instance now", hint=problem.text)
         job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
-        with _said("nothing"):
+        with _said("nothing", plan.get("project")):
             code = framework.first_code(job, plan["apps"], str(plan["version"]))
     engine.prepare_images(job, framework.images(str(plan["version"])))
 
@@ -531,11 +539,11 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
     safe = stages.safe_updates(env) or releases is not None
     if releases is None:
         job.step("Building the newest code")
-        with _said("version"):
+        with _said("version", env.get("PROJECT")):
             new = framework.new_code(job, name, env)
     else:
         job.step("Building the code")
-        with _said("version"):
+        with _said("version", env.get("PROJECT")):
             new = framework.code_at(job, env, releases)
     if new is None:
         job.note("Already up to date: there is nothing new.")

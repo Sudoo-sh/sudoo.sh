@@ -84,8 +84,24 @@ const en: Words = {
       todo: "An administrator can allow more with the setting {setting}, if the server has it to spare.",
     },
     blocked: {
-      what: "An app asked for an address it may not reach while it is prepared: {addresses}.",
-      todo: "An administrator can allow an address that is needed.",
+      what: "An app asked for an address it may not reach while it is prepared.",
+      todo: "An administrator finds the address in the server's log, and can allow it when it is needed.",
+    },
+    address: {
+      what: "The address of the app {app}'s repository cannot be used.",
+      todo: "Use a repository on a public host, and check its address for typing mistakes.",
+    },
+    not_a_release: {
+      what: "The app {app} is at {release}, which is not a release.",
+      todo: "Choose one of its releases.",
+    },
+    app_unreadable: {
+      what: "The app {app} does not say clearly which versions it is for.",
+      todo: "Correct that in the app, or ask its developer to.",
+    },
+    other_app: {
+      what: "An app that belongs to another project of this panel could not be prepared.",
+      todo: "Ask someone who looks after that project, or an administrator.",
     },
     unknown: {
       what: "The new code could not be prepared, and the panel did not recognise the reason.",
@@ -174,8 +190,24 @@ const ar: typeof en = {
       todo: "يستطيع المدير السماح بأكثر من الإعداد {setting}، إن كان لدى الخادم ما يكفي.",
     },
     blocked: {
-      what: "طلب أحد التطبيقات أثناء تجهيزه عنوانًا لا يُسمح له بالوصول إليه: {addresses}.",
-      todo: "يستطيع المدير السماح بعنوان مطلوب.",
+      what: "طلب أحد التطبيقات أثناء تجهيزه عنوانًا لا يُسمح له بالوصول إليه.",
+      todo: "يجد المدير العنوان في سجل الخادم، ويستطيع السماح به إن كان مطلوبًا.",
+    },
+    address: {
+      what: "لا يمكن استخدام عنوان مستودع التطبيق {app}.",
+      todo: "استخدم مستودعًا على خادم عام، وتحقق من عدم وجود خطأ في كتابة عنوانه.",
+    },
+    not_a_release: {
+      what: "التطبيق {app} على {release}، وهو ليس إصدارًا.",
+      todo: "اختر أحد إصداراته.",
+    },
+    app_unreadable: {
+      what: "لا يوضح التطبيق {app} الإصدارات التي أُعدّ لها.",
+      todo: "صحّح ذلك في التطبيق، أو اطلب ذلك من مطوّره.",
+    },
+    other_app: {
+      what: "تعذّر تجهيز تطبيق يتبع مشروعًا آخر في هذه اللوحة.",
+      todo: "اسأل من يتولى ذلك المشروع، أو أحد المديرين.",
     },
     unknown: {
       what: "تعذّر تجهيز الشيفرة الجديدة، ولم تتعرف اللوحة على السبب.",

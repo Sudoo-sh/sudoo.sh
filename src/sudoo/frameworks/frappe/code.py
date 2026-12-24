@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings
-from sudoo.core.build_reasons import info, reason
+from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
 from sudoo.repos import github, guarded_git
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
+from .build_errors import code_of
 from .manifest import version_of_branch
 from .needs import migration_hooks, needs
 
@@ -162,6 +163,11 @@ def _head_of(app: App, settings: Settings) -> str:
 
 def _commit_of(app: App, settings: Settings) -> str:
     """The commit an app's branch or release is at now, asked for as often as a download is tried."""
+    with code_of(app):
+        return _asked(app, settings)
+
+
+def _asked(app: App, settings: Settings) -> str:
     try:
         return _release_of(app, settings) if RELEASE.fullmatch(app.ref) else _head_of(app, settings)
     except guarded_git.NotReached as error:
@@ -299,7 +305,7 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
         if found[0].unresolved:
             files = ", ".join(found[0].unresolved[:5])
             raise JobError("the new code has unresolved merge conflicts", hint=f"Resolve them and push again: {files}",
-                           info=info(reason("conflicts", files=files)))  # fmt: skip
+                           info=info(reason("conflicts", files=files) | {URLS: " ".join(app.url for _, app in changed)}))  # fmt: skip
 
     made = recipe(version, settings)
     reference = images.ensure(job, made, new, settings, inspect)

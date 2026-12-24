@@ -17,9 +17,9 @@ from tests.sample_framework import SampleFramework, sample
 from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
-from sudoo import engines, frameworks
+from sudoo import engines, frameworks, projects
 from sudoo.config import live, settings
-from sudoo.core import vault
+from sudoo.core import build_reasons, jobs, vault
 from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
@@ -220,6 +220,33 @@ def test_code_that_cannot_be_built_changes_nothing_and_says_so(
         assert (raised.value.info or {})["kept"] == "version"
     assert store.read_env(NAME) == before and kinds() == []
     assert set(world.engine.running.get(NAME, ())) == running
+
+
+def test_an_app_of_another_project_is_named_nowhere_in_the_failure(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "https://github.com/acme/hidden-app"
+    owner = {"id": "other"}
+    monkeypatch.setattr(projects, "by_repository", lambda name: owner if name.lower() == "acme/hidden-app" else None)
+
+    def fails(self: BuiltSample, job: Job, name: str, env: Mapping[str, str]) -> NewCode:
+        job.write("fatal: hidden-app cannot be read\n")
+        reason = build_reasons.reason("no_access", app="hidden-app (main)") | {build_reasons.URLS: url}
+        raise JobError("the code of hidden-app could not be read", info=build_reasons.info(reason))
+
+    monkeypatch.setattr(BuiltSample, "new_code", fails)
+
+    def failed() -> tuple[str, dict[str, Any]]:
+        job = world.job()
+        jobs._run_locked(job, lambda one: built_code.update(one, NAME, paused=False), ())
+        assert job.status == "failed" and "hidden-app" in "".join(job.log)  # the server's log has it
+        return str(job.hint), dict(job.failure or {})
+
+    hint, failure = failed()
+    assert "hidden-app" not in hint + json.dumps(failure) and "another project" in hint
+    store.update_env(NAME, PROJECT="other")  # the instance's own project
+    hint, failure = failed()
+    assert "hidden-app (main)" in hint and failure["lines"] and url not in hint + json.dumps(failure)
 
 
 def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, built: BuiltSample) -> None:

@@ -351,3 +351,39 @@ def test_docker_removes_the_networks_and_keeps_the_data(monkeypatch: pytest.Monk
     monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: ran.append(cmd))
     DockerEngine().take_down(Job(NAME, "Test", "test", "tests"), NAME)
     assert ran[0][-2:] == ["down", "--remove-orphans"] and "-v" not in ran[0]
+
+
+def test_the_automatic_repair_does_not_start_an_unfinished_copy(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the panel leaves when it is stopped in the middle: the database runs, the application is not there yet."""
+    make(world)
+    world.engine.stop(world.job(OTHER), OTHER, "web")
+    gone = integrity.Finding("web", "web was removed")
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(integrity, "findings", lambda name, containers=None: [gone] if name == OTHER else [])
+    begun: list[str] = []
+    monkeypatch.setattr(integrity, "_maybe_repair", lambda name, found, signature: begun.append(name))
+    store.update_env(OTHER, **{MARK: NAME})
+    for _ in range(3):
+        integrity.check_all(force=True)
+    assert begun == [] and not STATE.get(OTHER).get("drift")
+    with pytest.raises(JobError, match="was not finished"):
+        operations.repair(world.job(OTHER), OTHER)
+    store.update_env(OTHER, **{MARK: ""})
+    for _ in range(3):
+        integrity.check_all(force=True)
+    assert begun  # a finished one is repaired as any other instance
+
+
+@pytest.mark.parametrize("action", [operations.update_code, operations.wake, operations.restart, operations.backup])
+def test_work_on_an_unfinished_copy_never_ends_with_it_running(world: World, copies: CopiedSample, action: Any) -> None:
+    """An update that is refused starts an instance again "as it was": not this one."""
+    make(world)
+    world.engine.stop(world.job(OTHER), OTHER)
+    copies.new = NewCode("built:9", Needs(), "", "newer code", {})
+    store.update_env(OTHER, **{MARK: NAME})
+    with pytest.raises(JobError, match="was not finished"):
+        action(world.job(OTHER), OTHER)
+    built_code._as_it_was(world.job(OTHER), OTHER)
+    assert not world.engine.running.get(OTHER)

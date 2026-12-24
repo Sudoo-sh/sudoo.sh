@@ -821,6 +821,8 @@ def check_all(force: bool = False) -> None:
     if not force and time.time() - _last_check < settings.integrity_check_interval_seconds:
         return
     _last_check = time.time()
+    from sudoo.instances import built_code  # late: it imports this module
+
     containers = _inspect_all(full=False)  # an unknown one is there too: told by the stream, or listed
     for name in store.names():
         if jobs.busy(name):
@@ -828,7 +830,11 @@ def check_all(force: bool = False) -> None:
             continue
         try:
             # what an unfinished copy lacks was never started or was taken away: putting it back would start it
-            handle(name, [] if unfinished(name) else findings(name, containers))  # [] for one not hardened yet
+            if unfinished(name):
+                handle(name, [])
+                built_code.stop_unfinished(name)
+            else:
+                handle(name, findings(name, containers))  # [] for one not hardened yet
         except Exception:  # noqa: BLE001 - one instance's trouble never stops the check of the others
             logging.getLogger(__name__).exception("the configuration of %s could not be checked", name)
 

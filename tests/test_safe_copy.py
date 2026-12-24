@@ -626,6 +626,46 @@ def test_the_automatic_repair_does_not_start_an_unfinished_copy(
     assert begun  # a finished one is repaired as any other instance
 
 
+def test_an_unfinished_copy_that_runs_is_stopped_by_the_check(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The automatic repair of versions before 3.18.0 could start one; the update alone does not stop it."""
+    make(world)
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(integrity, "findings", lambda name, containers=None: [])
+    monkeypatch.setattr(built_code, "_stopped_at", {})
+    begun: list[Job] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, *args: Any, user: str = "") -> Job:
+        begun.append(Job(name, action, kind, user))
+        fn(begun[-1], *args)
+        return begun[-1]
+
+    monkeypatch.setattr(jobs, "start", start)
+    running, others = set(world.engine.running[OTHER]), set(world.engine.running[NAME])
+    integrity.check_all(force=True)
+    assert not begun and world.engine.running[OTHER] == running  # a finished copy is never touched
+
+    store.update_env(OTHER, **{MARK: NAME})
+    integrity.check_all(force=True)
+    [job] = begun
+    assert (job.instance, job.action) == (OTHER, built_code.STOP_UNFINISHED)
+    assert "Refresh it from production, or delete it" in notes_of(job) and NAME not in notes_of(job)
+    data_services = set(frameworks.of(OTHER).data_services)
+    assert running - data_services and world.engine.running[OTHER] == running & data_services
+    assert store.read_env(OTHER)[MARK] == NAME and world.engine.running[NAME] == others
+    integrity.check_all(force=True)
+    assert len(begun) == 1
+
+
+def test_a_copy_that_was_finished_meanwhile_is_not_stopped(world: World, copies: CopiedSample) -> None:
+    """The job waits for a refresh that is under way."""
+    make(world)
+    running = set(world.engine.running[OTHER])
+    built_code._stop_unfinished(job := world.job(OTHER), OTHER)
+    assert world.engine.running[OTHER] == running and not job.notes
+
+
 @pytest.mark.parametrize("action", [operations.update_code, operations.wake, operations.restart, operations.backup])
 def test_work_on_an_unfinished_copy_never_ends_with_it_running(world: World, copies: CopiedSample, action: Any) -> None:
     """An update that is refused starts an instance again "as it was": not this one."""

@@ -310,6 +310,42 @@ def must_be_finished(name: str) -> None:
         )
 
 
+STOP_UNFINISHED = "Stop the unfinished copy"
+_STOP_AGAIN = 300.0  # seconds after a stop that did not work
+_stopped_at: dict[str, float] = {}
+
+
+def _not_to_run(name: str) -> list[str]:
+    """What runs of an unfinished copy beside the services that hold its data; [] for every other instance."""
+    if not integrity.unfinished(name):
+        return []
+    return sorted(engines.of(name).running(name) - set(frameworks.of(name).data_services))
+
+
+def stop_unfinished(name: str) -> None:
+    """Called by the regular check, the first time when the panel starts (integrity.check_all): stop an unfinished copy
+    whose application runs, as the automatic repair of versions before 3.18.0 could start it."""
+    if time.monotonic() - _stopped_at.get(name, -_STOP_AGAIN) < _STOP_AGAIN or not _not_to_run(name):
+        return
+    _stopped_at[name] = time.monotonic()
+    jobs.start(name, STOP_UNFINISHED, "pause", _stop_unfinished, name, user="system")
+
+
+def _stop_unfinished(job: Job, name: str) -> None:
+    services = _not_to_run(name)  # asked again: a refresh may have finished it while this waited
+    if not services:
+        return
+    job.step("Stopping the instance")
+    engines.of(name).stop(job, name, *services)
+    monitor.mark_stopped(name)
+    audit.record("system", None, "unfinished copy stopped", name, detail=", ".join(services))
+    job.note(
+        "This copy of production was not finished, but it was running, so it was stopped. It may still hold what lets "
+        "it write e-mails and call other services for production. Refresh it from production, or delete it.",
+        "warning",
+    )
+
+
 # ------------------------------------------------------------------ running
 
 

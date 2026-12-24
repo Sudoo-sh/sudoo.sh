@@ -58,6 +58,8 @@ AR_EXACT: dict[str, str] = {
     "Back up": "النسخ الاحتياطي",
     "Update Odoo": "تحديث Odoo",
     "Update Odoo (automatic)": "تحديث Odoo (تلقائي)",
+    "Stopping the instance": "إيقاف البيئة",
+    "Stop the unfinished copy": "إيقاف النسخة غير المكتملة",
     "Close the copy's network": "إغلاق شبكة النسخة",
     "Restore the panel's configuration": "استعادة إعدادات اللوحة",
     "Restore a backup": "استعادة نسخة احتياطية",

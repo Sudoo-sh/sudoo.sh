@@ -311,6 +311,8 @@ export function InstanceView({
   const noCode = odoo && !instance.git.repository;
   const plain = instance.source === "plain"; // no repository: nothing to update, no branch, no submodules
   const asleep = ["paused", "switched_off", "stopped"].includes(instance.status);
+  // a copy of production that is not safe yet: the server neither starts nor updates it (built_code.must_be_finished)
+  const unfinished = !!instance.safe_copy?.unfinished;
   const production = instance.stage === "production";
   const allowedTabs = TABS.filter(
     (t) =>
@@ -362,14 +364,14 @@ export function InstanceView({
               {can("instances.update") && updates && (
                 <MenuItem
                   className="header-secondary-item"
-                  disabled={busy || noCode}
+                  disabled={busy || noCode || unfinished}
                   onSelect={item(() => act("update", j.update))}
                 >
                   <DownloadCloud /> {t.getLatest}
                 </MenuItem>
               )}
               {!odoo && can("instances.update") && (
-                <MenuItem disabled={busy} onSelect={item(() => setDialog("releases"))}>
+                <MenuItem disabled={busy || unfinished} onSelect={item(() => setDialog("releases"))}>
                   <ArrowUpCircle /> {t.changeRelease}
                 </MenuItem>
               )}
@@ -563,7 +565,7 @@ export function InstanceView({
               <Button
                 variant="primary"
                 icon={<Play />}
-                disabled={busy || !!capacity?.blocked}
+                disabled={busy || unfinished || !!capacity?.blocked}
                 onClick={() => act("start", j.start)}
               >
                 {t.start}
@@ -586,7 +588,7 @@ export function InstanceView({
               labels={{ idle: t.getLatest, busy: t.gettingLatest, done: t.gotLatest }}
               running={runs("update", "Get latest code")}
               done={updated}
-              disabled={busy || noCode}
+              disabled={busy || noCode || unfinished}
               onClick={() => act("update", j.update)}
             />
           )}
@@ -621,11 +623,11 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
-      {instance.safe_copy?.unfinished && !busy && (
+      {unfinished && !busy && (
         <Callout tone="danger">
           <b>{r.unfinishedTitle}</b> {r.unfinishedText}
           {can("instances.restore") && (
-            <div>
+            <div style={{ marginTop: 8 }}>
               <Button size="sm" icon={<RefreshCw />} onClick={() => setDialog("refresh-copy")}>
                 {r.run}
               </Button>
@@ -633,7 +635,7 @@ export function InstanceView({
           )}
         </Callout>
       )}
-      {instance.rollback && !instance.safe_copy?.unfinished && can("instances.restore") && (
+      {instance.rollback && !unfinished && can("instances.restore") && (
         <div className="rollback-banner" role="status">
           <Undo2 />
           <div className="text small">

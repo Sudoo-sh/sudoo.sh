@@ -230,6 +230,7 @@ describe("a safe copy of production", () => {
   const copy = (unfinished: boolean, permissions = EVERYTHING) => {
     const name = choose("staging", true, permissions);
     shown.more = { ...shown.more, safe_copy: { refreshed_at: null, unfinished, keeps_state: true } };
+    if (unfinished) shown.more = { ...shown.more, status: "stopped" };
     return name;
   };
   const menu = async () => {
@@ -268,5 +269,9 @@ describe("a safe copy of production", () => {
     await show(copy(true));
     await settle();
     expect(host.textContent).toContain(words.en.refresh.unfinishedTitle);
+    // the server refuses both, so they are not offered
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
+    for (const label of [t.start, t.getLatest])
+      expect(buttons.find((one) => one.textContent?.includes(label))?.disabled, label).toBe(true);
   });
 });

@@ -47,6 +47,10 @@ When the server stays full (SEAMLESS_WHEN_FULL_<STAGE>, or the build option when
 "Update now with a restart" (restart_now, instances.update; production confirms) starts the waiting deploy as the
 usual restart update now, audited. Cancel takes it out of the queue.
 
+An application whose code is built into an image on this server (Framework.built_image) runs no second copy. Its
+update waits here while the server has too little memory or disk for the build ("memory", "disk"), at most the time its
+framework says.
+
 Several servers: an agent of another server runs this same code for its own instances, so each server gates its
 deploys by its own memory. A premium provider may also answer `memory_of(name)` ((total, available) bytes of the
 server of `name`), the hook server_memory() asks first.
@@ -63,12 +67,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.coalesce import Coalesced
 from sudoo.core.shared import SharedLock
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import ServerProblem
 from sudoo.instances import metrics, monitor, stages, store
 from sudoo.storage import Document, storage
 
@@ -76,7 +81,8 @@ COLLECTION = "deploy_queue"
 KIND = "deploy"
 WHEN_FULL = ("wait", "wait_then_restart", "restart")
 APPLY_TO = ("all", "production")
-REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit")
+REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit", "memory", "disk")
+BUILD_REASONS = ("memory", "disk")  # what building new code on this server lacks (Framework.update_problem)
 CHECK_SECONDS = 10
 PUSHES_KEPT = 50
 FOUND = "new code on GitHub"  # why the regular check (triggers/polling.py) asks: it looked, nobody pushed
@@ -100,6 +106,8 @@ STATUS = {
     "locked": "Waiting: the branch is locked or the panel is not linked",
     "settling": "Waiting for more pushes",
     "limit": "Waiting: no more instances may run on the server now",
+    "memory": "Waiting for free memory to build the new code",
+    "disk": "Waiting for free disk to build the new code",
 }
 _WAKE = threading.Event()  # something new waits: the dispatcher looks again at when it is due
 _seq_lock = threading.Lock()
@@ -280,9 +288,22 @@ class Decision:
     reason: str | None = None
 
 
+def _decide_build(problem: ServerProblem | None, details: Mapping[str, Any]) -> Decision:
+    """The gate for an update whose code is built into an image on this server: no second copy runs, but the build
+    needs memory and disk. After the longest wait it starts all the same: its job checks again and fails with the
+    reason, which people then see as a failed update."""
+    since = (details.get("queued") or {}).get("since")
+    if problem is None or now() - float(since if since is not None else now()) >= problem.wait:
+        return Decision("go")
+    return Decision("wait", {}, Room(False, problem.code, problem.needed, problem.free), problem.code)
+
+
 def decide(name: str, details: Mapping[str, Any]) -> Decision:
     """The gate for an update of `name` with job details `details` (the caller holds quotas.LOCK until the job is
     registered, so two updates cannot both take the last room)."""
+    framework = frameworks.of(name)
+    if framework.built_image:
+        return _decide_build(framework.update_problem(), details)
     if details.get("update_mode") == "restart" or not seamless_wanted(name):
         return Decision("go")
     queued = details.get("queued") or {}
@@ -546,6 +567,8 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
     since = float(item.get("since") or now())
     restart_at = since + float(settings.seamless_queue_max_wait_minutes) * 60 if choice == "wait_then_restart" else None
     why = str(item.get("reason") or "room")
+    if why in BUILD_REASONS:  # a restart would not make room
+        choice, restart_at = "wait", None
     return {
         "id": item.get("id"),
         "kind": KIND,

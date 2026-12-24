@@ -1708,7 +1708,8 @@ public addresses on ports 443 and 80, and never this server, its instances or th
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
 tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
-`FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
+Memory and disk are checked again before new code of an instance is built (`FRAPPE_UPDATE_DISK_GB`); an instance whose
+image is on the server already needs neither. `FRAPPE_CHECK_SERVER=false` lets a build start all the same.
 
 | Message | Reason | What to do |
 | :--- | :--- | :--- |

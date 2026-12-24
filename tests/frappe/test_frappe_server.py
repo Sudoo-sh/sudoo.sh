@@ -68,6 +68,26 @@ def test_what_is_missing_is_said_with_what_helps(
     assert code(frappe_check_server=False) is None  # an administrator may let it start all the same
 
 
+def update_code(**settings: Any) -> str | None:
+    found = server.update_problem(Settings(**settings))
+    return found and found.code
+
+
+def test_an_update_needs_room_too(able: dict[str, Any]) -> None:
+    assert update_code() is None
+    able["memory"] = 3 * GB - 1
+    found = server.update_problem(Settings(frappe_build_wait_hours=2))
+    assert found is not None and found.code == "memory" and found.needed == 3 * GB and found.wait == 7200
+    assert "to build the new code" in found.text and "instance:" not in found.text
+    assert update_code(frappe_check_server=False) is None
+    able.update(memory=None, disk=15 * GB - 1)
+    assert update_code() == "disk"
+    assert update_code(frappe_update_disk_gb=5) is None
+    able["disk"] = 5 * GB - 1
+    assert update_code(frappe_update_disk_gb=5) == "disk"
+    assert able["asked"] == []  # asked every few seconds while an update waits: no command is run
+
+
 def test_the_settings_decide_how_much(able: dict[str, Any]) -> None:
     able.update(memory=2 * GB, disk=5 * GB, docker=False)
     assert code(frappe_build_network="open") == "memory"

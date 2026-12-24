@@ -279,9 +279,17 @@ def ensure(
             timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
             stall=settings.frappe_build_stall_minutes * 60,
             network=reach,
+            ready=lambda: _check_room(settings),
         )
     _check_image(reference, [app.name for app in apps])
     return reference
+
+
+def _check_room(settings: Settings) -> None:
+    from . import server
+
+    if problem := server.update_problem(settings):
+        raise JobError("the new code cannot be built now", hint=problem.text)
 
 
 def _check_image(reference: str, wanted: list[str]) -> None:

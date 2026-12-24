@@ -17,8 +17,8 @@ import re
 import subprocess
 import threading
 import time
-from collections.abc import Iterable, Mapping
-from contextlib import nullcontext
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -123,6 +123,17 @@ def _still(before: Work, after: Work) -> bool:
     return after.moved - before.moved < STILL_BYTES and after.computed - before.computed < STILL_CPU * CHECK_SECONDS
 
 
+@contextmanager
+def _turn(job: Job) -> Iterator[None]:
+    if not _ONE_AT_A_TIME.acquire(blocking=False):
+        job.write("This server builds for another instance now; this build starts when that one has ended.\n")
+        _ONE_AT_A_TIME.acquire()
+    try:
+        yield
+    finally:
+        _ONE_AT_A_TIME.release()
+
+
 def build(
     job: Job,
     definition: Mapping[str, Any],
@@ -135,14 +146,18 @@ def build(
     timeout_setting: str,
     stall: float = 0,
     network: build_network.Filter | None = None,
+    ready: Callable[[], None] | None = None,
 ) -> None:
     """Build what `definition` describes and load it into this server's Docker. `folders`: those the build may read,
     and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `timeout`:
     the seconds it may take, `timeout_setting`: likewise. `stall`:
     seconds without any work after which it is ended. `network`: what it may reach (engines/build_network.py); None:
-    whatever this server can. One build at a time: two would need twice the memory.
+    whatever this server can. `ready`: called when it is this build's turn; what it raises stops it. One build at a
+    time: two would need twice the memory.
     """
-    with _ONE_AT_A_TIME:
+    with _turn(job):
+        if ready is not None:
+            ready()
         # an earlier builder may be left from a panel that was stopped, or have another limit; its cache is kept
         job.run_unchecked(["docker", "buildx", "rm", "--keep-state", "--force", BUILDER], timeout=120)
         with build_network.shut_in(job, network, timeout + 1800, docker) if network else nullcontext() as way:

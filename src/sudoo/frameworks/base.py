@@ -48,12 +48,13 @@ class Image:
 
 @dataclass(frozen=True, slots=True)
 class ServerProblem:
-    """Why this server cannot make an instance now."""
+    """Why this server cannot make an instance now, or not build new code for one."""
 
     code: str  # the web app has its own words for it: "server_version", "build_tool", "memory", "disk"
     text: str  # as people read it, with what helps
     needed: int = 0  # in bytes, for "memory" and "disk"
     free: int = 0
+    wait: float = 0  # the seconds an update that nobody asked for waits until this is over, before it fails with it
 
 
 @dataclass(frozen=True, slots=True)
@@ -316,6 +317,11 @@ class Framework(ABC):
     def server_problem(self) -> ServerProblem | None:
         """Why this server cannot make a new instance now; None when nothing speaks against it. Asked before
         a creation, not for a copy: that one runs the code of the other."""
+        return None
+
+    def update_problem(self) -> ServerProblem | None:
+        """Why this server has no room now to build new code for an instance: "memory" or "disk". A cheap look, asked
+        every few seconds while an update waits (instances/deploy_queue.py)."""
         return None
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:

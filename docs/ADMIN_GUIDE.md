@@ -4953,9 +4953,9 @@ plugin.
 * **Memory**: about 1 to 1.5 GB per running instance. On a 3 GB server, keep one or two instances running; the
   others pause by themselves.
 * **Python libraries** a module needs are installed for its instance from the code's `requirements.txt` files
-  ([Python requirements](#python-requirements)), not added to the Odoo image. On the Kubernetes engine they are not
-  installed yet: the build says so.
-* **An instance's major version cannot be changed**; create a new instance for another version.
+  ([Python requirements](#python-requirements)), not added to the Odoo image.
+* **An instance's Odoo version changes only by upgrading its database** to a newer one, tested on a copy first
+  ([Database upgrades](#25-database-upgrades)). It cannot go back to an older version.
 * **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
 * **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,
   not a person who already has full control of the server. See [Security](SECURITY.md#7-what-is-not-protected).

@@ -635,18 +635,7 @@ function ServerStep({
       <RunsStep runs={runs} check={check} onChange={onRuns} />
       {runs !== "erpnext" && (
         <>
-          {advice && !advice.fits ? (
-            <div className="setup-why">
-              <span className="faint small">{t.cannotRun}</span>
-              <ul>
-                {advice.reasons.map((reason) => (
-                  <li key={reason} dir="auto">
-                    {reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
+          {(!advice || advice.fits) && (
             <div className="setup-section">
               <h2>{t.questions}</h2>
               <div className="setup-question">
@@ -679,6 +668,18 @@ function ServerStep({
                 {t.minimum(figures.min_cpus, Math.round(figures.min_memory_mb / 1024))}{" "}
                 {!figures.measured && <Tag tone="caution">{t.toBeMeasured}</Tag>}
               </p>
+            )}
+            {advice && !advice.fits && (
+              <div className="setup-why">
+                <span className="faint small">{t.cannotRun}</span>
+                <ul>
+                  {advice.reasons.map((reason) => (
+                    <li key={reason} dir="auto">
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <div className="setup-choices" role="radiogroup" aria-label={t.engine}>
               <SetupChoice

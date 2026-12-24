@@ -102,6 +102,7 @@ from sudoo.instances import (
     planning,
     resources,
     restore_preview,
+    right_size,
     seamless,
     stages,
     store,
@@ -118,6 +119,7 @@ from sudoo.repos.gitrepo import origin_url
 from .. import credential_gate, signin, step_up
 from .. import validation as check
 from ..security import (
+    can,
     client_ip,
     log,
     message_for_user,
@@ -1955,7 +1957,10 @@ def apply_upgrade(name: str) -> Response:
 @blueprint.get("/instances/<name>/resources")
 @require("instances.view")
 def read_resources(name: str) -> Response:
-    return ok(resources.resource(existing(name)))
+    """The instance's resources, with the right-size advice for those who may change them and see its figures."""
+    found = resources.resource(existing(name))
+    allowed = can("instances.resources") and access.figures_allowed(g.user)
+    return ok(found | {"right_size": right_size.advice(name) if allowed else None})
 
 
 @blueprint.put("/instances/<name>/resources")

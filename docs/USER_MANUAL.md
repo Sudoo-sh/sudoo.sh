@@ -971,6 +971,10 @@ when the server is busy.
 * **Usage.** The processor and memory this instance uses now, against its limits ("no limit" by default).
 * **Storage.** The database and files of the instance, measured every hour, against its stage's soft quota. Near
   the quota the bar turns amber, over it red, and the administrators are alerted; nothing is stopped.
+* **Do the limits fit?** For administrators: when a memory or processor limit is far above the highest use measured,
+  or nearly reached, the card says so, with that use, the period it comes from and a value that would fit. It needs a
+  week of measurements with the same limits first, two for production. **Review the change** opens the same question as
+  **Apply**, with the value filled in; nothing changes until you confirm it there.
 * **Limits.** By default there are none. An administrator can set, for this instance only, the Odoo workers and
   cron workers, the memory per worker, the time a request may take (the HTTP timeout), the scheduled actions
   timeout, the database connections, and the processor and memory of its Odoo and its database server. An empty

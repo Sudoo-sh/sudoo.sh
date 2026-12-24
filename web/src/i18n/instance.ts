@@ -361,6 +361,36 @@ const en = {
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
         `${workers} workers on ${cores} cores: Odoo suggests at most ${suggested} for the whole server.`,
     },
+    rightSize: {
+      title: "Do the limits fit?",
+      text: "From the highest use measured, not the average. Advice only: nothing changes until you apply it.",
+      names: {
+        odoo_memory_limit: "Odoo memory",
+        odoo_cpu_limit: "Odoo processors",
+        db_memory_limit: "Database server memory",
+        db_cpu_limit: "Database server processors",
+      },
+      lower: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: the limit is far above what was used. Limit ${limit}, highest use ${peak} in the last ${period}. A limit of ${value} would fit.`,
+      raise: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: the limit is nearly reached. Limit ${limit}, highest use ${peak} in the last ${period}. A limit of ${value} would give it room.`,
+      raiseCores: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: the limit is nearly reached. Limit ${limit}, busiest five minutes ${peak} in the last ${period}. A limit of ${value} would give it room.`,
+      basisLower: (margin: string) =>
+        `The value is the highest use and ${margin} more. A rarer peak, such as closing the year, may not be in this period.`,
+      basisRaise: "How much it would use without the limit is not known: look here again some days after a change.",
+      review: "Review the change",
+      dirty: "Apply or discard the changes in the form first.",
+      change: (name: string, from: string, to: string) => `${name}: from ${from} to ${to}`,
+      reasons: {
+        collecting: (days: string, needed: string) =>
+          `No advice yet: it needs ${needed} of measurements with the same limits, and has ${days}.`,
+        sleeps: "No advice: the instance slept or was off for too much of the time to know its highest use.",
+        no_change: (period: string) => `No change advised from what was measured in the last ${period}.`,
+        no_more: (period: string) =>
+          `A limit was nearly reached in the last ${period}, but this server has no more to give.`,
+      },
+    },
     suggestion: {
       title: "Suggested workers",
       text: "A suggestion only. It does not change the limits above and nothing is applied. Copy it into the fields, check the values, then apply them yourself.",
@@ -835,6 +865,36 @@ const ar: typeof en = {
       time_cpu_over_real: "وقت المعالج لكل طلب أكبر من الوقت الكلي لكل طلب: ينتهي الطلب عند الوقت الكلي أولًا.",
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
         `${workers} من العمّال على ${cores} من الأنوية: يقترح Odoo ‏${suggested} على الأكثر للخادم كله.`,
+    },
+    rightSize: {
+      title: "هل الحدود مناسبة؟",
+      text: "من أعلى استخدام مقيس، لا من المتوسط. نصيحة فقط: لا يتغير شيء حتى تطبّقه.",
+      names: {
+        odoo_memory_limit: "ذاكرة Odoo",
+        odoo_cpu_limit: "معالجات Odoo",
+        db_memory_limit: "ذاكرة خادم قاعدة البيانات",
+        db_cpu_limit: "معالجات خادم قاعدة البيانات",
+      },
+      lower: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: الحد أعلى بكثير مما استُخدم. الحد ${limit}، وأعلى استخدام ${peak} خلال آخر ${period}. حد قدره ${value} يكفي.`,
+      raise: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: الاستخدام يكاد يبلغ الحد. الحد ${limit}، وأعلى استخدام ${peak} خلال آخر ${period}. حد قدره ${value} يترك متسعًا.`,
+      raiseCores: (name: string, limit: string, peak: string, period: string, value: string) =>
+        `${name}: الاستخدام يكاد يبلغ الحد. الحد ${limit}، وأكثر خمس دقائق انشغالًا ${peak} خلال آخر ${period}. حد قدره ${value} يترك متسعًا.`,
+      basisLower: (margin: string) =>
+        `القيمة هي أعلى استخدام مع زيادة ${margin}. قد لا تشمل هذه المدة ذروة أندر، مثل إقفال السنة.`,
+      basisRaise: "لا يُعرف كم كانت ستستخدم دون الحد: عُد إلى هنا بعد أيام من التغيير.",
+      review: "راجع التغيير",
+      dirty: "طبّق التغييرات في النموذج أو تجاهلها أولًا.",
+      change: (name: string, from: string, to: string) => `${name}: من ${from} إلى ${to}`,
+      reasons: {
+        collecting: (days: string, needed: string) =>
+          `لا نصيحة بعد: يلزم قياس لمدة ${needed} بالحدود نفسها، والمتوفر ${days}.`,
+        sleeps: "لا نصيحة: كانت البيئة نائمة أو متوقفة مدة أطول من أن يُعرف أعلى استخدام لها.",
+        no_change: (period: string) => `لا تغيير يُنصح به مما قيس خلال آخر ${period}.`,
+        no_more: (period: string) =>
+          `كاد الاستخدام يبلغ أحد الحدود خلال آخر ${period}، لكن ليس لدى هذا الخادم المزيد ليعطيه.`,
+      },
     },
     suggestion: {
       title: "العمّال المقترحون",

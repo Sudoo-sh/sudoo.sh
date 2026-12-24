@@ -11,6 +11,7 @@ import {
   type ResourceKnob,
   type ResourceLimits,
   type ResourcePlan,
+  type RightSize,
 } from "@/api/types";
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Skeleton } from "@/components/app/basics";
@@ -19,7 +20,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
-import { bytes, duration, number, percent } from "@/lib/format";
+import { bytes, count, duration, number, percent } from "@/lib/format";
 import { memoryBytes, memoryText } from "@/lib/memory";
 import { StorageBar } from "@/components/ProjectResources";
 
@@ -74,6 +75,7 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const [asking, setAsking] = useState(false);
+  const [advised, setAdvised] = useState(false); // the question came from the right-size advice
   const dirty = RESOURCE_KNOBS.some((k) => draft[k] !== initial[k]);
   const production = data.stage === "production";
   const apply = useCall(
@@ -144,10 +146,12 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
         onSuccess: () => {
           toast("success", t.started, t.startedText);
           setAsking(false);
+          setAdvised(false);
         },
         onError: (error) => {
           // a refused change closes the question: the reason is said, and the form keeps the values to correct
           setAsking(false);
+          setAdvised(false);
           toast("error", t.notApplied, errorText(error));
         },
       },
@@ -181,6 +185,23 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
     // only the form's draft changes: nothing is sent, applied or restarted until the admin applies it
     setDraft((d) => ({ ...d, ...Object.fromEntries(Object.entries(suggested).map(([k, v]) => [k, String(v)])) }));
     toast("success", t.suggestion.copied, t.suggestion.copiedText);
+  };
+  const fit = data.right_size;
+  const amount = (knob: ResourceKnob, value: number | string) =>
+    CORES.has(knob)
+      ? count(Number(value), "core")
+      : bytes(typeof value === "number" ? value : memoryBytes(value));
+  // the existing question, with the advised values filled in: nothing is sent before the person confirms it
+  const review = () => {
+    if (!fit) return;
+    setDraft({ ...initial, ...Object.fromEntries(fit.advice.map((a) => [a.knob, String(a.value)])) });
+    setAdvised(true);
+    setAsking(true);
+  };
+  const closeQuestion = () => {
+    setAsking(false);
+    if (advised) setDraft(initial);
+    setAdvised(false);
   };
   const sizes = data.sizes ?? [];
   // the size whose cores and memory the form holds, or null: Custom
@@ -260,6 +281,7 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
           </Callout>
         )}
       </div>
+      {fit && <RightSizeAdvice fit={fit} editable={editable} dirty={dirty} amount={amount} onReview={review} />}
       {suggestion && (
         <div role="group" aria-label={t.suggestion.title} className="resources-suggestion">
           <div className="card-head resources-limits-head">
@@ -432,19 +454,97 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
         <Modal
           title={t.applyTitle(instance.name)}
           description={t.applyText}
-          onClose={() => setAsking(false)}
+          onClose={closeQuestion}
           footer={
             <>
-              <Button onClick={() => setAsking(false)}>{c.common.cancel}</Button>
+              <Button onClick={closeQuestion}>{c.common.cancel}</Button>
               <Button variant={production ? "danger" : "primary"} loading={apply.isPending} onClick={run}>
                 {t.apply}
               </Button>
             </>
           }
         >
+          {advised && fit ? (
+            <ul className="resources-warnings">
+              {fit.advice.map((a) => (
+                <li key={a.knob}>
+                  {t.rightSize.change(t.rightSize.names[a.knob], amount(a.knob, a.limit), amount(a.knob, a.value))}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {production ? <Callout tone="warning">{t.applyProduction}</Callout> : null}
         </Modal>
       )}
     </section>
+  );
+}
+
+/** Whether the limits fit what was measured (the server decides: instances/right_size.py), the peak and the period it
+ *  comes from, and the way to the change. Says nothing where there is nothing to advise on. */
+function RightSizeAdvice({
+  fit,
+  editable,
+  dirty,
+  amount,
+  onReview,
+}: {
+  fit: RightSize;
+  editable: boolean;
+  dirty: boolean;
+  amount: (knob: ResourceKnob, value: number | string) => string;
+  onReview: () => void;
+}) {
+  const t = useT(words).resources.rightSize;
+  const days = (value: number) => count(Math.floor(value), "day");
+  const none =
+    fit.reason === "collecting"
+      ? t.reasons.collecting(days(fit.days), days(fit.needed_days))
+      : fit.reason === "sleeps"
+        ? t.reasons.sleeps
+        : fit.reason === "no_more"
+          ? t.reasons.no_more(days(fit.days))
+          : fit.reason === "no_change"
+            ? t.reasons.no_change(days(fit.days))
+            : null;
+  if (!none && !fit.advice.length) return null;
+  const directions = new Set(fit.advice.map((a) => a.direction));
+  return (
+    <div role="group" aria-label={t.title} className="resources-fit">
+      <div className="card-head resources-limits-head">
+        <div className="spacer">
+          <h2>{t.title}</h2>
+          <div className="sub">{t.text}</div>
+        </div>
+      </div>
+      <div className="card-body stack">
+        {none && <p className="small muted">{none}</p>}
+        {fit.advice.map((a) => {
+          const say = a.direction === "lower" ? t.lower : CORES.has(a.knob) ? t.raiseCores : t.raise;
+          return (
+            <Callout key={a.knob} tone={a.direction === "raise" ? "warning" : "info"}>
+              {say(
+                t.names[a.knob],
+                amount(a.knob, a.limit),
+                amount(a.knob, a.peak),
+                days(fit.days),
+                amount(a.knob, a.value),
+              )}
+            </Callout>
+          );
+        })}
+        {directions.has("lower") && <p className="small muted">{t.basisLower(percent(fit.margin_percent))}</p>}
+        {directions.has("raise") && <p className="small muted">{t.basisRaise}</p>}
+        {fit.refusal && <Callout tone="warning">{fit.refusal}</Callout>}
+      </div>
+      {editable && fit.advice.length > 0 && !fit.refusal && (
+        <div className="card-foot row-wrap">
+          <span className="spacer small muted">{dirty ? t.dirty : null}</span>
+          <Button disabled={dirty} onClick={onReview}>
+            {t.review}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

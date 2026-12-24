@@ -269,6 +269,27 @@ workers too. `0`: no maximum.
 | `RESOURCES_RESERVATION_CHECK` | bool | `true` | **live** | Refuse a change of resources, or a new instance, that raises the memory reserved by all instances above what the server can spare for them (the capacity's usable memory). Lowering is always allowed. |
 | `CAPACITY_OVERCOMMIT` | float | `0.5` | **live** | Share of the memory of staging and development instances counted as reserved (0 to 1); production counts fully. An instance reserves, for each container, its memory limit, else its stage's memory reservation. |
 
+### Right-size advice
+
+An instance's **Resources** card says when one of its memory or processor limits is far above its measured peak or
+nearly reached, and which value would fit
+([how it is worked out](ADMIN_GUIDE.md#right-size-advice)). It is advice only: nothing changes until a person applies it.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `RIGHT_SIZE_ADVICE` | bool | `true` | **live** | The advice as a whole. Off: nothing is said, and no peaks are kept, so turning it on again starts measuring from then. |
+| `RIGHT_SIZE_PERIOD_DAYS` | int | `30` | **live** | Days of peaks kept and looked at (1 to 90); never fewer than the two settings below ask for. |
+| `RIGHT_SIZE_MIN_DAYS` | int | `7` | **live** | Days a staging or development instance is measured with the same limits before anything is advised (1 to 90). A change of any of its limits starts them again. |
+| `RIGHT_SIZE_MIN_DAYS_PRODUCTION` | int | `14` | **live** | The same for a production instance (1 to 90). |
+| `RIGHT_SIZE_MEASURED_PERCENT` | float | `80` | **live** | Share of that time the instance must have run and been measured (1 to 95). One that sleeps, or was off, for more than the rest gets no advice. |
+| `RIGHT_SIZE_MARGIN_PERCENT` | float | `25` | **live** | Room added above the measured peak in the value advised for staging and development (0 to 400). |
+| `RIGHT_SIZE_MARGIN_PERCENT_PRODUCTION` | float | `50` | **live** | The same for production (0 to 400). |
+| `RIGHT_SIZE_NEARLY_FULL_PERCENT` | float | `90` | **live** | Share of a limit at which its peak counts as nearly reached and a higher limit is advised (50 to 100). |
+| `RIGHT_SIZE_SAVING_PERCENT` | float | `30` | **live** | A lower limit is advised only when it is at least this much below the one set (1 to 95). |
+| `RIGHT_SIZE_MIN_DB_MEMORY_MB` | int | `256` | **live** | The least memory ever advised for the database, MB (128 to 65536). For Odoo it is `RESOURCES_BASE_MEMORY_MB`, or half of what its workers may take when that is more. |
+| `RIGHT_SIZE_MIN_ODOO_CORES` | float | `1` | **live** | The fewest cores ever advised for Odoo (0.1 to 64). |
+| `RIGHT_SIZE_MIN_DB_CORES` | float | `0.5` | **live** | The fewest cores ever advised for the database (0.1 to 64). |
+
 ### Storage
 
 The database (`pg_database_size`) and files (the filestore) of each instance, measured every hour while it runs and

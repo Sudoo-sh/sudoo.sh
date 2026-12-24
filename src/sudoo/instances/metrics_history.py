@@ -19,6 +19,11 @@ The monitor's measurements wait in memory and are written together every METRICS
 transaction: a restart loses at most that much. Time the panel did not measure (it was stopped) has no points; the
 answer has one empty point there, so the chart's line is broken instead of drawn across. Deleting an instance
 deletes its points.
+
+Averages say nothing about the highest use, and the points count an instance's parts together. The right-size advice
+(right_size.py) needs both, so its peaks are kept in a table of their own, one row for each hour, part and set of limits
+in force: the most memory and processor measured, the busiest whole five minutes, and how much of the hour was
+measured. They are kept as long as the advice looks back (RIGHT_SIZE_PERIOD_DAYS).
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ import threading
 import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +65,50 @@ CREATE TABLE IF NOT EXISTS points (
     PRIMARY KEY (instance, step, t)
 ) WITHOUT ROWID
 """
+
+_PEAKS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS peaks (
+    instance       TEXT NOT NULL,
+    service        TEXT NOT NULL,
+    t              INTEGER NOT NULL,
+    limits         TEXT NOT NULL,
+    minutes        INTEGER NOT NULL,
+    memory_bytes   REAL NOT NULL,
+    cpu_cores      REAL NOT NULL,
+    cpu_busy_cores REAL,
+    PRIMARY KEY (instance, service, t, limits)
+) WITHOUT ROWID
+"""
+_PEAK_COLUMNS = ("service", "t", "limits", "minutes", "memory_bytes", "cpu_cores", "cpu_busy_cores")
+_WHOLE_SECONDS = 200  # five minutes count as measured when their measurements span at least this much of them
+
+
+@dataclass(slots=True)
+class _Peak:
+    """An hour's highest figures not written yet."""
+
+    memory: float = 0.0
+    cpu: float = 0.0
+    minutes: int = 0
+    busy: float | None = None
+
+
+@dataclass(slots=True)
+class _FiveMinutes:
+    """The five minutes being measured: they count once they are over."""
+
+    key: tuple[str, str, int, str]  # the row of peaks they belong to
+    start: int
+    first: int
+    last: int
+    count: int = 0
+    total: float = 0.0
+
+
+def peaks_kept_seconds() -> int:
+    """How long peaks are kept: as long as the right-size advice looks back."""
+    days = (settings.right_size_period_days, settings.right_size_min_days, settings.right_size_min_days_production)
+    return max(int(d) for d in days) * 86400
 
 
 def _kept_seconds(step: int) -> int:
@@ -104,7 +154,10 @@ class HistoryFile:
         self._lock = threading.Lock()  # the measurements waiting to be written
         self._pending: list[tuple[str, int, dict[str, Any]]] = []
         self._pending_since: float | None = None
+        self._peaks: dict[tuple[str, str, int, str], _Peak] = {}  # waiting, by row
+        self._five: dict[tuple[str, str], _FiveMinutes] = {}  # by instance and part
         self._db().execute(_SCHEMA)
+        self._db().execute(_PEAKS_SCHEMA)
 
     def _db(self) -> sqlite3.Connection:
         db: sqlite3.Connection | None = getattr(self._local, "db", None)
@@ -143,6 +196,26 @@ class HistoryFile:
             if self._pending_since is None:
                 self._pending_since = t
 
+    def add_peak(self, name: str, service: str, limits: str, t: int, memory: float, cpu: float) -> None:
+        """Count one measurement of a part of an instance (memory in bytes, processor in cores) in its hour's peaks,
+        under the limits it ran with; written with the measurements."""
+        key = (name, service, t - t % HOUR, limits)
+        start = t - t % FIVE_MINUTES
+        with self._lock:
+            peak = self._peaks.setdefault(key, _Peak())
+            peak.memory, peak.cpu = max(peak.memory, memory), max(peak.cpu, cpu)
+            five = self._five.get((name, service))
+            if five is None or five.start != start or five.key != key:
+                if five is not None and five.last - five.first >= _WHOLE_SECONDS:
+                    ended = self._peaks.setdefault(five.key, _Peak())
+                    average = five.total / five.count
+                    ended.minutes += FIVE_MINUTES // 60
+                    ended.busy = average if ended.busy is None else max(ended.busy, average)
+                five = self._five[(name, service)] = _FiveMinutes(key, start, t, t)
+            five.last = t
+            five.count += 1
+            five.total += cpu
+
     def maybe_flush(self, now: float) -> bool:
         """Write the measurements waiting in memory once the oldest has waited METRICS_WRITE_SECONDS."""
         since = self._pending_since
@@ -156,6 +229,7 @@ class HistoryFile:
         the points no longer kept: one transaction."""
         with self._lock:
             pending, self._pending, self._pending_since = self._pending, [], None
+            peaks, self._peaks = self._peaks, {}
         marks = ", ".join("?" for _ in SERIES)
         with self._transaction() as db:
             db.executemany(
@@ -169,6 +243,16 @@ class HistoryFile:
                 self._roll_up(db, name, FIVE_MINUTES, HOUR, start)
             for step in (RAW, FIVE_MINUTES, HOUR):
                 db.execute("DELETE FROM points WHERE step = ? AND t + step <= ?", (step, now - _kept_seconds(step)))
+            db.executemany(
+                "INSERT INTO peaks (instance, service, t, limits, minutes, memory_bytes, cpu_cores, cpu_busy_cores) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET minutes = minutes + excluded.minutes, "
+                "memory_bytes = MAX(memory_bytes, excluded.memory_bytes), "
+                "cpu_cores = MAX(cpu_cores, excluded.cpu_cores), "
+                "cpu_busy_cores = COALESCE(MAX(cpu_busy_cores, excluded.cpu_busy_cores), cpu_busy_cores, "
+                "excluded.cpu_busy_cores)",
+                [(*key, peak.minutes, peak.memory, peak.cpu, peak.busy) for key, peak in peaks.items()],
+            )
+            db.execute("DELETE FROM peaks WHERE t + ? <= ?", (HOUR, now - peaks_kept_seconds()))
 
     @staticmethod
     def _roll_up(db: sqlite3.Connection, name: str, source: int, step: int, start: int) -> None:
@@ -190,13 +274,16 @@ class HistoryFile:
             self._pending = [entry for entry in self._pending if entry[0] != name]
             if not self._pending:
                 self._pending_since = None
+            self._peaks = {key: peak for key, peak in self._peaks.items() if key[0] != name}
+            self._five = {key: five for key, five in self._five.items() if key[0] != name}
         with self._transaction() as db:
             db.execute("DELETE FROM points WHERE instance = ?", (name,))
+            db.execute("DELETE FROM peaks WHERE instance = ?", (name,))
 
     def forget_all_but(self, names: Iterable[str]) -> None:
         """Delete the points of every instance not named (deleted while the panel was stopped)."""
         kept = set(names)
-        for (name,) in self._db().execute("SELECT DISTINCT instance FROM points").fetchall():
+        for (name,) in self._db().execute("SELECT instance FROM points UNION SELECT instance FROM peaks").fetchall():
             if name not in kept:
                 self.forget(name)
 
@@ -219,6 +306,15 @@ class HistoryFile:
             written = {point["t"] for point in found}
             found = sorted(found + [p for p in waiting if p["t"] not in written], key=lambda p: p["t"])
         return found
+
+    def peaks(self, name: str, since: float) -> list[dict[str, Any]]:
+        """The hourly peaks of an instance from the hour of `since` on, oldest first, as last written."""
+        rows = self._db().execute(
+            f"SELECT {', '.join(_PEAK_COLUMNS)} FROM peaks WHERE instance = ? AND t + ? > ? "
+            "ORDER BY t, limits, service",
+            (name, HOUR, since),
+        )
+        return [dict(zip(_PEAK_COLUMNS, row, strict=True)) for row in rows]
 
     def recent(self, name: str, since: float) -> list[dict[str, Any]]:
         """Every measurement of an instance since `since`, oldest first (to fill memory again after a restart)."""

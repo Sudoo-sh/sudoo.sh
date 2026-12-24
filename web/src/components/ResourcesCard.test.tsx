@@ -14,9 +14,9 @@ vi.mock("@/components/charts/Sparkline", () => ({ Sparkline: chart }));
 vi.mock("@/components/charts/Bars", () => ({ Bars: chart }));
 vi.mock("@/components/charts/Ring", () => ({ Ring: chart }));
 
-import type { Instance } from "@/api/types";
+import type { Instance, InstanceResources, Role } from "@/api/types";
 import { answer } from "@/demo/backend/api";
-import { seedAll } from "@/demo/backend/state";
+import { seedAll, session } from "@/demo/backend/state";
 import { seedProjects } from "@/demo/backend/projects";
 import { RequireSession } from "@/components/Session";
 import { startDemo } from "@/test/demo-page";
@@ -146,5 +146,69 @@ describe("an instance's Resources section", () => {
     await act(async () => confirm.click());
     await wait(50);
     expect(dialog()).toBeNull();
+  });
+});
+
+describe("whether the limits fit, in an instance's Resources section", () => {
+  const advice = () => document.querySelector<HTMLElement>(".resources-fit");
+  const button = (within: HTMLElement, text: string) =>
+    [...within.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === text)!;
+  const own = async (name: string) =>
+    (
+      (await answer("GET", `/instances/${name}/resources`, new URLSearchParams(), undefined)).body as {
+        data: InstanceResources;
+      }
+    ).data.own.odoo_memory_limit;
+  const sign = (role: Role) => (session.role = role);
+  afterEach(() => sign("admin"));
+
+  it("says a limit is far too high, with the peak and the period, and opens the question with the value", async () => {
+    const name = await idle("production");
+    await show(name);
+    const card = await until(advice);
+    expect(card.textContent).toContain("far above what was used");
+    expect(card.textContent).toContain("Limit 6.0 GB, highest use 1.9 GB in the last 21 days");
+    expect(card.textContent).toContain("50% more");
+    await act(async () => button(card, "Review the change").click());
+    const asked = await until(dialog);
+    expect(asked.textContent).toContain("Odoo memory: from 6.0 GB to 3.0 GB");
+    expect(asked.textContent).toContain("This is a production instance");
+    expect(field("odoo_memory_limit")!.value).toBe("3072m");
+    expect(field("odoo_limit_time_real")!.value).toBe("300"); // the other limits stay
+    expect(await own(name)).toBe("6g"); // nothing was sent
+    await act(async () => button(asked, "Cancel").click());
+    expect(field("odoo_memory_limit")!.value).toBe("6g");
+    expect(await own(name)).toBe("6g");
+  });
+
+  it("applies the value only when the person confirms, and then measures again", async () => {
+    const name = await idle("staging");
+    await show(name);
+    const card = await until(advice);
+    expect(card.textContent).toContain("nearly reached");
+    await act(async () => button(card, "Review the change").click());
+    await act(async () => button(dialog()!, "Apply").click());
+    await until(() => (dialog() ? null : true));
+    expect(await own(name)).toBe("1792m");
+  });
+
+  it("waits while the form has changes of its own", async () => {
+    await show(await idle("production"));
+    const card = await until(advice);
+    await type(field("odoo_workers")!, "2");
+    expect(button(card, "Review the change").disabled).toBe(true);
+    expect(card.textContent).toContain("Apply or discard the changes in the form first.");
+  });
+
+  it("shows nothing without a limit, nor to people who may not change resources", async () => {
+    await show(await idle("development"));
+    await until(() => field("odoo_workers"));
+    expect(advice()).toBeNull();
+    act(() => root.unmount());
+    host.remove();
+    sign("viewer");
+    await show(await idle("production"));
+    await until(() => field("odoo_workers"));
+    expect(advice()).toBeNull();
   });
 });

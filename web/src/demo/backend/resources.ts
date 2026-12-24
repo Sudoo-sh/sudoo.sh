@@ -8,11 +8,12 @@ import {
   type ResourceKnob,
   type ResourceLimits,
   type ResourcePlan,
+  type RightSize,
   type Stage,
 } from "@/api/types";
 import type { OdooInstance as Instance } from "@/lib/runs";
 import { memoryBytes, memoryText } from "@/lib/memory";
-import { instances, setting } from "./state";
+import { instances, profiles, setting } from "./state";
 import { Problem } from "./util";
 import { storageOf } from "./project-resources";
 
@@ -44,6 +45,7 @@ const INTEGER: Partial<Record<ResourceKnob, number>> = {
 
 const own = new Map<string, Partial<ResourceLimits>>();
 const pending = new Set<string>();
+const changed = new Set<string>(); // limits changed in this visit: measured with them since only now
 let seeded = false;
 
 function seed() {
@@ -51,6 +53,8 @@ function seed() {
   seeded = true;
   const first = [...instances.values()].find((i) => i.stage === "production");
   if (first) own.set(first.name, { odoo_memory_limit: "6g", odoo_limit_time_real: 300 });
+  const staging = [...instances.values()].find((i) => i.stage === "staging" && i.status === "online");
+  if (staging) own.set(staging.name, { odoo_memory_limit: "1280m" });
 }
 
 export { memoryBytes };
@@ -162,6 +166,49 @@ export function suggestionOf(instance: Instance): NonNullable<InstanceResources[
       odoo_limit_time_real: 1200,
     },
     inputs,
+  };
+}
+
+/** The right-size advice (src/sudoo/instances/right_size.py) for Odoo's memory, as the panel would give it after three
+ *  weeks with the same limits. */
+export function rightSizeOf(instance: Instance): RightSize | null {
+  seed();
+  if (setting("right_size_advice") === false) return null;
+  const production = instance.stage === "production";
+  const margin = Number(setting(`right_size_margin_percent${production ? "_production" : ""}`) ?? 25);
+  const needed = Number(setting(`right_size_min_days${production ? "_production" : ""}`) ?? 7);
+  const none = (reason: RightSize["reason"], days: number): RightSize => ({
+    advice: [],
+    reason,
+    days,
+    needed_days: needed,
+    margin_percent: margin,
+    refusal: null,
+  });
+  const limits = { ...stageDefaults(instance.stage), ...own.get(instance.name) };
+  const limit = memoryBytes(limits.odoo_memory_limit);
+  if (instance.status !== "online") return none("not_running", 0);
+  if (pending.has(instance.name)) return none("pending", 0);
+  if (!limit) return none("no_limit", 0);
+  const days = changed.has(instance.name) ? 0 : 21;
+  if (days < needed) return none("collecting", days);
+  const step = 256 * 1024 ** 2;
+  const share = (key: string, usual: number) => Number(setting(key) ?? usual) / 100;
+  const peak = Math.min(limit, Math.round((profiles.get(instance.name)?.memory ?? 0) * 1.1));
+  const full = peak >= limit * share("right_size_nearly_full_percent", 90);
+  const value = Math.ceil(((full ? limit : peak) * (1 + margin / 100)) / step) * step;
+  if (!full && value > limit * (1 - share("right_size_saving_percent", 30))) return none("no_change", days);
+  return {
+    ...none(null, days),
+    advice: [
+      {
+        knob: "odoo_memory_limit",
+        direction: full ? "raise" : "lower",
+        limit,
+        peak,
+        value: `${value / 1024 ** 2}m`,
+      },
+    ],
   };
 }
 
@@ -278,6 +325,7 @@ export function cleanLimits(data: unknown, bounded = false): Partial<ResourceLim
 export function setOwn(instance: Instance, limits: Partial<ResourceLimits>) {
   seed();
   own.set(instance.name, limits);
+  changed.add(instance.name);
 }
 
 /** After a change of stage: the containers keep the old weights until the instance restarts. */

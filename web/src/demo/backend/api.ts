@@ -962,10 +962,10 @@ route("GET", "/instances/:name/credentials", ({ params }) => {
   record(ME, "credentials viewed", { instance: instance.name });
   const n = hash(instance.name);
   return ok({
-    login: "admin",
+    login: loginOf(instance),
     admin_password_state: "own",
     secrets_read_by: "post",
-    ports: { gateway: 8069 + (n % 40), odoo: 28069 + (n % 40) },
+    ports: { gateway: 8069 + (n % 40), [runsOdoo(instance) ? "odoo" : "frappe"]: 28069 + (n % 40) },
   });
 });
 route("POST", "/credential-step-up", ({ body }) => {
@@ -973,6 +973,8 @@ route("POST", "/credential-step-up", ({ body }) => {
   if (!given.password || given.code !== "123456") throw new Problem(400, "The code is not correct, or it has expired.");
   return ok({ fresh_for_seconds: 300, expires_at: Math.floor(Date.now() / 1000) + 300 });
 });
+/** Who has the admin password: Frappe calls its first user Administrator. */
+const loginOf = (instance: Instance) => (runsOdoo(instance) ? "admin" : "Administrator");
 const passwords = new Map<string, number>(); // how often each admin password was changed in this demo
 const passwordOf = (name: string) => `demo-${hash(name + (passwords.get(name) ?? "")).toString(36)}-not-real`;
 route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
@@ -980,7 +982,7 @@ route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
   confirmed();
   const instance = instanceOf(params.name!);
   record(ME, "admin password revealed", { instance: instance.name });
-  return ok({ login: "admin", admin_password: passwordOf(instance.name) });
+  return ok({ login: loginOf(instance), admin_password: passwordOf(instance.name) });
 });
 route("POST", "/instances/:name/admin-password/rotate", ({ params }) => {
   needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/rotate`);

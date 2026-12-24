@@ -252,6 +252,11 @@ describe("its logs and its terminal", () => {
   });
 });
 
+test("its password is the Administrator's, and no port is called Odoo", async () => {
+  const found = await get<{ login: string; ports: Record<string, number> }>(`/instances/${LIVE}/credentials`);
+  expect([found.login, Object.keys(found.ports)]).toEqual(["Administrator", ["gateway", "frappe"]]);
+});
+
 test("the setting is on in the demo", () => {
   expect(setting("frappe_enabled")).toBe(true);
 });

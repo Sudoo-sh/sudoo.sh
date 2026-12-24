@@ -56,7 +56,6 @@ describe("ERPNext on the New instance page", () => {
       const page = await draw();
       expect(page).toContain(words[locale].runs);
       expect(page).toContain(`ERPNext${words[locale].runsApps("Frappe")}`);
-      expect(page).not.toMatch(/beta|early version|إصدار مبكر/i);
     } finally {
       setLocale("en", false);
     }

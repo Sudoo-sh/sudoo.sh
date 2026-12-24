@@ -12,11 +12,15 @@ vi.hoisted(() => {
   vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
 });
 
+import { settings } from "@/demo/backend/state";
 import { setLocale } from "@/i18n";
 import { renderPage, startDemo } from "@/test/demo-page";
 import { NewInstancePage } from "./NewInstance";
 
-beforeAll(startDemo);
+beforeAll(() => {
+  startDemo();
+  settings.find((one) => one.key === "frappe_enabled")!.value = false; // the demo offers ERPNext
+});
 
 /** The page's HTML; the end of the suggested name is drawn by lot. */
 const draw = async () => (await renderPage("/new", <NewInstancePage />)).replace(/-[0-9a-f]{4}(?=")/g, "-xxxx");

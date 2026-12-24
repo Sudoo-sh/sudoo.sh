@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Orchard Foods</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C2502E"/><stop offset="1" stop-color="#8A2F1D"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M256 188c-34-26-122-20-122 74 0 82 56 146 94 146 12 0 18-6 28-6s16 6 28 6c38 0 94-64 94-146 0-94-88-100-122-74z" fill="#FBEBD3"/>
+  <path d="M256 184c0-34 8-58 30-78" fill="none" stroke="#FBEBD3" stroke-width="16" stroke-linecap="round"/>
+  <path d="M284 146c14-36 48-48 86-42-6 38-40 58-86 42z" fill="#9CC46B"/>
+</svg>

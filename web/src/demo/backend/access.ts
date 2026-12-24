@@ -11,12 +11,12 @@ import type {
   BranchLock,
   ClientAccess,
   Grant,
+  Instance,
   Permission,
   Stage,
   SwitchState,
   Team,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
 import { instances, ME, roleInfo, session, users } from "./state";
 import { iso, OPENED, DAY, Problem } from "./util";
 

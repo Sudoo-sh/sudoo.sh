@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
+  on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
 - **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
   its menu (`refresh-copy` in the API): it gets production's
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator

@@ -29,6 +29,8 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("background.py", "delete", None): (1, NOT_STARTING),
     ("instances/planning.py", "create", None): (1, HOLD),
     ("instances/integrity.py", "repair", "True"): (1, HOLD),
+    ("instances/built_code.py", "restart", "True"): (1, HOLD),  # a copy of production gets a closed network
+    ("instances/built_code.py", "restart", None): (1, NOT_STARTING),  # only says that it could not get one
     ("instances/restore_test.py", "restore-test", "True"): (1, HOLD),
     ("web/v1/mail_checks.py", "inbound-mail", None): (1, NOT_STARTING),
     ("limits/queue.py", "wake", None): (1, HOLD),
@@ -183,6 +185,7 @@ OUTSIDE_THE_WITH = {
     ("limits/queue.py", "_start"): "limits/queue.dispatch holds quotas.LOCK for the whole drain",
     ("maintenance.py", "begin"): HELPER,
     ("instances/odoo_updates.py", "begin"): HELPER,
+    ("instances/built_code.py", "begin"): HELPER,
     ("sales/install.py", "begin"): HELPER,
     ("triggers/__init__.py", "begin"): HELPER,
     ("upgrades/run.py", "cancel_now"): HELPER,

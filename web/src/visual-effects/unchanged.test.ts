@@ -58,27 +58,31 @@ it.each([
   ["Winter 1.0.0", winter, "dark", "336682 640b93d0"],
   ["Winter 1.0.0", winter, "light", "338557 909af869"],
   ["Autumn leaves", autumn, "dark", "39365 48c67613"],
-] as const)("%s, %#: drawn as before, and nothing listens to the pointer", (_name, effect, theme, sum) => {
-  document.body.innerHTML = `<div class="main"><section ${SURFACE}="frost"></section><canvas></canvas></div>`;
-  const root = document.querySelector<HTMLElement>(".main")!;
-  placed(root, 0, 0, 1200, 800);
-  placed(root.querySelector("section")!, 100, 300, 800, 120);
-  const listened = [window, document, root].map((target) => vi.spyOn(target, "addEventListener"));
-  const recorded = record();
-  const engine = createEngine({
-    canvas: document.querySelector("canvas")!,
-    root,
-    view: () => ({ x: 0, y: 0, w: 1200, h: 800 }),
-    effect: effect as Effect,
-    strength: 100,
-    limits: { particles: 220, frame_ms: 1000 },
-    theme: () => theme as Theme,
-    mode: "on",
-    play: true,
-  });
-  vi.advanceTimersByTime(6_000);
-  expect(recorded()).toBe(sum);
-  engine.destroy();
-  const names = listened.flatMap((spy) => spy.mock.calls.map(([name]) => name as string));
-  expect(names.filter((name) => /pointer|touch|mouse|click/.test(name))).toEqual([]);
-}, 30_000);
+] as const)(
+  "%s, %#: drawn as before, and nothing listens to the pointer",
+  (_name, effect, theme, sum) => {
+    document.body.innerHTML = `<div class="main"><section ${SURFACE}="frost"></section><canvas></canvas></div>`;
+    const root = document.querySelector<HTMLElement>(".main")!;
+    placed(root, 0, 0, 1200, 800);
+    placed(root.querySelector("section")!, 100, 300, 800, 120);
+    const listened = [window, document, root].map((target) => vi.spyOn(target, "addEventListener"));
+    const recorded = record();
+    const engine = createEngine({
+      canvas: document.querySelector("canvas")!,
+      root,
+      view: () => ({ x: 0, y: 0, w: 1200, h: 800 }),
+      effect: effect as Effect,
+      strength: 100,
+      limits: { particles: 220, frame_ms: 1000 },
+      theme: () => theme as Theme,
+      mode: "on",
+      play: true,
+    });
+    vi.advanceTimersByTime(6_000);
+    expect(recorded()).toBe(sum);
+    engine.destroy();
+    const names = listened.flatMap((spy) => spy.mock.calls.map(([name]) => name as string));
+    expect(names.filter((name) => /pointer|touch|mouse|click/.test(name))).toEqual([]);
+  },
+  30_000,
+);

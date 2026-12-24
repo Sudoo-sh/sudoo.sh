@@ -8,6 +8,7 @@ the backup when the data may have been changed.
 
 from __future__ import annotations
 
+import logging
 import secrets
 import subprocess
 import tempfile
@@ -20,13 +21,14 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, vault
+from sudoo.core import audit, jobs, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
+from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import NewCode, Step
 from sudoo.instances import (
@@ -42,7 +44,8 @@ from sudoo.instances import (
 )
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
-COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
+log = logging.getLogger(__name__)
+
 READY_SECONDS = 300.0
 _CHECK_SECONDS = 3.0
 
@@ -236,6 +239,7 @@ def _up(job: Job, name: str, *services: str, **options: Any) -> None:
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
     must_be_finished(name)
+    _right_networks(job, name)
     engines.of(name).apply(job, name)
     exposure.ensure(name)
     _up(job, name, timeout=900, orphans=True)
@@ -243,6 +247,85 @@ def start(job: Job, name: str, strict: bool = False) -> None:
         STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
         STATE.record_visit(name)
     wait(job, name, strict)
+
+
+def _right_networks(job: Job, name: str) -> None:
+    """Remove the networks of an instance that are open where they have to be closed, or the other way: starting it
+    keeps a network that is there. Such an instance is taken down, so the caller has to start it. Raises when a
+    network cannot be removed: the instance then stays stopped."""
+    engine = engines.of(name)
+    if not engine.networks_differ(name):
+        return
+    engine.take_down(job, name)
+    if engine.networks_differ(name):
+        raise JobError("the instance's network could not be made anew, so it is not started")
+    engine.apply(job, name)
+
+
+CLOSE_COPY = "Close the copy's network"
+_CLOSE_PASSES, _CLOSE_PAUSE = 10, 60.0
+
+
+def _runs_open(name: str) -> bool:
+    """Whether `name` is a copy of production that runs on a network with a way out though the settings give it none:
+    made before 3.17.1, or while FRAPPE_STAGING_OUTGOING was on. Raises JobError when that cannot be told."""
+    env = store.read_env(name)
+    if not env.get(COPY_OF) or stages.is_production(env) or any(STATE.get(name).get(mark) for mark in sleeping.MARKS):
+        return False
+    framework = frameworks.of(name)
+    if not framework.built_image or env.get(framework.copying_key):
+        return False
+    engine = engines.of(name)  # what is stopped stays so, whoever stopped it: its next start closes the network
+    return engine.networks_differ(name) and engine.runs(name)
+
+
+def close_copies() -> None:
+    """Once when the panel starts: start each copy that runs on an open network again, one after the other, which
+    closes it. No other instance is touched. One that may not start now (a limit) is tried again a few times; after the
+    last, a failed job says that its network may still be open, and the panel's next start tries again."""
+    from sudoo.instances import capacity, operations  # late: operations imports this module
+
+    tried: set[str] = set()
+    waiting: dict[str, str] = {}
+    for turn in range(_CLOSE_PASSES):
+        if turn:
+            time.sleep(_CLOSE_PAUSE)
+        waiting = {}
+        for name in set(store.names()) - tried:
+            try:
+                if not _runs_open(name):
+                    continue
+            except JobError as error:
+                waiting[name] = str(error)
+                continue
+            except Exception as error:  # noqa: BLE001 - the others are looked at all the same
+                log.warning("The network of %s could not be checked: %s", name, error)
+                continue
+
+            def begin(name: str = name) -> Job:
+                return jobs.start(name, CLOSE_COPY, "restart", operations.restart, name, holds_slot=True)
+
+            job, why = capacity.start_admitted(name, begin)
+            if job is None:
+                waiting[name] = str(why)
+                continue
+            tried.add(name)
+            while job.finished is None:
+                time.sleep(0.2)
+        if not waiting:
+            return
+    for name, reason in waiting.items():
+        jobs.start(name, CLOSE_COPY, "restart", _still_open, reason)
+
+
+def _still_open(job: Job, reason: str) -> None:
+    job.step("Closing the network")
+    raise JobError(
+        f"this copy of production may still reach other services: its network could not be closed ({reason})",
+        hint=f"This copy of production may still reach other services, because its network could not be closed: "
+        f"{reason}. Restart it, or pause it until that is solved: its network is closed when it starts. The panel tries "
+        "again when it starts the next time.",
+    )
 
 
 def wait(job: Job, name: str, strict: bool = False) -> None:
@@ -265,6 +348,7 @@ def _only(job: Job, name: str, service: str) -> None:
     """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
     must_be_finished(name)
     engines.of(name).stop(job, name, timeout=900)
+    _right_networks(job, name)
     _up(job, name, service, timeout=900)
 
 

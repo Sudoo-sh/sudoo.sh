@@ -271,8 +271,10 @@ code. From before the data is there until everything was checked, its .env and t
 (`copying_key`). With the mark the instance has no network with a way out, and nothing but the services that hold the data
 (`data_services`) runs: the panel refuses to start, update or back it up, also after it was restarted itself. The steps
 of a restore run in containers of their own. What reaches out is switched off in the database, before any code of the
-application sees the data, and is counted again at the end. A failure removes the copy. A backup of production is never
-restored into another instance.
+application sees the data, and is counted again at the end. A failure removes the copy. `COPY_OF` in its .env stays: a framework
+gives such an instance no way out in any stage but production. When the panel starts, running copies whose network is
+still open are started again on a closed one (`built_code.close_copies`). A backup of production is never restored into
+another instance.
 
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is

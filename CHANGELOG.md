@@ -8,14 +8,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
-  on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
-  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
-  field any more.
 - **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
   too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
+
+## [3.17.1] - 2026-12-24
+
+### Changed
+
+- **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
+  on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
+  field any more.
+
+### Fixed
+
+- **ERPNext: a development copy of production cannot reach other services any more**, as a staging copy could not
+  before. What reaches out was already switched off in its data, but its network was open. It stays closed when the copy
+  gets another stage, except production. `FRAPPE_STAGING_OUTGOING` opens it, as for staging. When the panel starts after
+  the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
+  when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
+  next start. Other instances are not touched.
 
 ## [3.17.0] - 2026-12-24
 
@@ -3218,7 +3232,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...HEAD
+[3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1

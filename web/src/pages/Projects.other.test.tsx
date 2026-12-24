@@ -93,23 +93,7 @@ async function draw(path: string): Promise<HTMLElement> {
 }
 
 describe("a project of another application", () => {
-  it.each(["grid", "list"])("is not called Odoo among the projects: %s", async (view) => {
-    const text = await read(`/projects?view=${view}`);
-    expect(text).toContain("ERPNext 16");
-    expect(odoo(text)).toEqual([]);
-  });
-
-  it.each(["", "/settings", "/status", "/backups", "/access"])("is not called Odoo on its own page%s", async (tab) => {
-    const id = [...projects.keys()][0]!;
-    const text = await read(`/projects/${id}${tab}`);
-    expect(text).toContain("ERPNext");
-    expect(odoo(text)).toEqual([]);
-    if (tab === "/status") {
-      expect(text).toContain("Last restore test"); // the health score is there, with what this application can have
-      expect(text).not.toMatch(/Code checks|scheduled actions/i);
-    }
-  });
-
+  // first: the page opens on the tab used last
   it("has its instances first, and nothing of branches, builds or a repository", async () => {
     const id = [...projects.keys()][0]!;
     const page = await draw(`/projects/${id}`);
@@ -125,6 +109,23 @@ describe("a project of another application", () => {
     expect(links).toContain(`/new?project=${id}`);
     expect(links).not.toContain(`/projects/${id}/builds`);
     expect(page.textContent).not.toMatch(/git (init|push|remote)|Branches|Connect a repository/);
+  });
+
+  it.each(["grid", "list"])("is not called Odoo among the projects: %s", async (view) => {
+    const text = await read(`/projects?view=${view}`);
+    expect(text).toContain("ERPNext 16");
+    expect(odoo(text)).toEqual([]);
+  });
+
+  it.each(["", "/settings", "/status", "/backups", "/access"])("is not called Odoo on its own page%s", async (tab) => {
+    const id = [...projects.keys()][0]!;
+    const text = await read(`/projects/${id}${tab}`);
+    expect(text).toContain("ERPNext");
+    expect(odoo(text)).toEqual([]);
+    if (tab === "/status") {
+      expect(text).toContain("Last restore test"); // the health score is there, with what this application can have
+      expect(text).not.toMatch(/Code checks|scheduled actions/i);
+    }
   });
 
   it("shows its first tab where a build list was asked for", async () => {

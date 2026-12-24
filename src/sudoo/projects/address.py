@@ -204,15 +204,14 @@ def check(project: Mapping[str, Any], label: str) -> dict[str, Any]:
 
 
 def apply(job: Job, name: str, url: str) -> None:
-    """The job after a rename: the instance is told its new public address (Odoo's databases: web.base.url)."""
-    job.step(f"Telling {frameworks.title_of(name)} its new address")
+    """The job after a rename: the instance is told its new public address."""
     from sudoo.instances import built_code, operations, sleeping
 
+    if frameworks.of(name).built_image:
+        built_code.tell_address(job, name, url)
+        return
+    job.step("Telling Odoo its new address")
     with sleeping.after_work(job, name, operations._paused(name)):
-        if frameworks.of(name).built_image:
-            built_code.tell_address(job, name, url)
-            job.note(f"The public address is now {url}.")
-            return
         engines.of(name).up(job, name, "db", timeout=300)
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)

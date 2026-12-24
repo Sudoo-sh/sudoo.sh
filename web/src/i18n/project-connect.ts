@@ -20,6 +20,7 @@ const en = {
   noneText: "The instances of this project are listed here, with their stage, state and address.",
   newInstance: "New instance",
   open: "Open",
+  ended: "Its lifetime ended",
   openLabel: (name: string) => `Open ${name}`,
   noRepository: "This project has no repository.",
 };
@@ -42,6 +43,7 @@ const ar: typeof en = {
   noneText: "تُعرض هنا بيئات هذا المشروع مع مرحلة كل منها وحالتها وعنوانها.",
   newInstance: "بيئة جديدة",
   open: "فتح",
+  ended: "انتهى عمرها",
   openLabel: (name) => `فتح ${name}`,
   noRepository: "هذا المشروع بلا مستودع.",
 };

@@ -78,8 +78,8 @@ database, its own HTTPS link and its own stage.
 | Removed after a set time, or kept | Kept longer than development | Asks before risky actions |
 
 **Move from Odoo.sh in an afternoon.** Import an Odoo.sh backup: its Odoo version is checked, a backup is taken first,
-and you test it on a staging copy before going live. A guided move *(early access)* takes each branch over, development
-first and production last.
+and you test it on a staging copy before going live. A guided move takes each branch over, development first and
+production last.
 
 **Safe by default.** Five roles decide who can do what. A second step protects each sign-in. The activity log records
 every action. Instances in use are backed up every day, and again before every deletion, with one-click restore and
@@ -88,10 +88,10 @@ rollback.
 **Plugins.** Change how instances are reached (public links or your own domain), where Enterprise comes from and who
 signs in. More plugins come from the [marketplace](https://marketplace.sudoo.sh).
 
-**Failed builds, explained** *(early access)*. When an update fails, the panel says why in plain words and what to try
-next, while the last working version keeps running.
+**Failed builds, explained.** When an update fails, the panel says why in plain words and what to try next, while the
+last working version keeps running.
 
-**Sell your Solutions** *(early access, approved partners)*. Sell ready Odoo Solutions to your customers by the month,
+**Sell your Solutions** *(for approved partners)*. Sell ready Odoo Solutions to your customers by the month,
 from your own store, with orders, approvals and automatic installation.
 
 **And more:** alerts by e-mail, Slack, Discord and Teams; live figures and charts; upgrades to the next Odoo version;
@@ -144,7 +144,7 @@ Sudoo.sh is honest about its trade-offs:
 - **Enterprise needs your own copy of its add-ons**, under your own Odoo subscription or partner code.
 - **Memory sets the pace.** A running instance needs about 1 to 1.5 GB of memory. Idle instances pause, so a small
   server holds many, but only a few run at the same moment.
-- **Some features are in early access:** failed-build explanations, the partner store and the guided Odoo.sh move.
+- **Selling Solutions is for approved partners** only.
 
 The full list is in [Known limitations](docs/ADMIN_GUIDE.md#known-limitations).
 

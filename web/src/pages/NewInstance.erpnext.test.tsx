@@ -44,7 +44,7 @@ const draw = async (path = "/new") => text(await renderPage(path, <NewInstancePa
 const problem = (code: string): ServerProblem => ({
   code,
   detail: "The server's own words.",
-  needed_bytes: 3 * GIB,
+  needed_bytes: 4 * GIB,
   free_bytes: GIB,
 });
 const cannot = async (code: string) =>
@@ -111,8 +111,8 @@ describe("ERPNext on the New instance page", () => {
   it.each([
     ["server_version", "software is too old"],
     ["build_tool", "cannot build instances now"],
-    ["memory", "3.0 GB are needed, 1.0 GB are free"],
-    ["disk", "3.0 GB are needed, 1.0 GB are free"],
+    ["memory", "4.0 GB are needed, 1.0 GB are free"],
+    ["disk", "4.0 GB are needed, 1.0 GB are free"],
     ["another", "The server's own words."],
   ])("says why the server cannot make one: %s", async (code, said) => {
     const shown = await cannot(code);
@@ -130,6 +130,8 @@ describe("ERPNext on the New instance page", () => {
         const shown = await cannot(code);
         expect(shown).not.toContain("The server's own words.");
         expect(shown).not.toMatch(/docker|buildx|container|github|حاوي|دوكر/i);
+        const setting = { memory: "FRAPPE_BUILD_MEMORY", disk: "FRAPPE_BUILD_DISK_GB" }[code];
+        if (setting) expect(shown).toContain(setting); // what lowers the amount
       }
     } finally {
       setLocale("en", false);

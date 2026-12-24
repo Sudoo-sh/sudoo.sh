@@ -4,7 +4,7 @@
 
 import { ArrowUpRight, Boxes, Plus } from "lucide-react";
 import { Link } from "react-router";
-import { useFrameworks, useLiveInstances } from "@/api/queries";
+import { isTrashed, useFrameworks, useInstances } from "@/api/queries";
 import type { Instance, ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/project-connect";
@@ -23,7 +23,7 @@ export function ProjectInstances({
   mayConnect: boolean;
 }) {
   const t = useT(words);
-  const { data, isPending } = useLiveInstances();
+  const { data, isPending } = useInstances();
   const { data: frameworks } = useFrameworks();
   const names = new Set(project.instances.names);
   const members = (data ?? [])
@@ -76,14 +76,15 @@ export function ProjectInstances({
 
 function InstanceRow({ instance }: { instance: Instance }) {
   const t = useT(words);
-  const open = instance.url && instance.status !== "switched_off";
+  const ended = isTrashed(instance); // in the trash: extending it brings it back
+  const open = instance.url && !ended && instance.status !== "switched_off";
   return (
     <li>
       <div className="pi-name">
         <Link to={`/i/${encodeURIComponent(instance.name)}`} viewTransition>
           <bdi dir="ltr">{instance.name}</bdi>
         </Link>
-        {instance.url && (
+        {instance.url && !ended && (
           <bdi dir="ltr" className="xsmall faint truncate">
             {instance.url.replace(/^https?:\/\//, "")}
           </bdi>
@@ -93,7 +94,7 @@ function InstanceRow({ instance }: { instance: Instance }) {
         <StageTag stage={instance.stage} />
         <Tag mono>{versionOf(instance)}</Tag>
         <Tag>{kindOf(instance)}</Tag>
-        <Status status={instance.status} />
+        {ended ? <Tag tone="caution">{t.ended}</Tag> : <Status status={instance.status} />}
       </div>
       {open && (
         <Button asChild size="sm" className="pi-open">

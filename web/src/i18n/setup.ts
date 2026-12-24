@@ -39,9 +39,10 @@ const en = {
     odoo: "Your modules from GitHub, or the official Odoo.",
     erpnext: "Releases of ERPNext, with the apps you choose.",
     both: "Each new instance asks which one.",
-    needs: "ERPNext needs at least 4 GB of memory (8 GB recommended) and 15 GB of free disk to prepare an instance.",
+    needs:
+      "ERPNext needs a server with 8 GB of memory and 50 GB of free disk. Preparing an instance takes 4 GB of free memory and 30 GB of free disk; the system, the panel and running instances need the rest.",
     tooSmall:
-      "ERPNext needs at least 4 GB of memory (8 GB recommended) and 15 GB of free disk to prepare an instance. This server has less, so new ERPNext instances may not be possible here.",
+      "ERPNext needs a server with 8 GB of memory and 50 GB of free disk. Preparing an instance takes 4 GB of free memory and 30 GB of free disk; the system, the panel and running instances need the rest. This server has too little, so new ERPNext instances may not be possible here.",
     trademark: "ERPNext is a trademark of its owner; Sudoo.sh is not affiliated with it.",
     done: "Runs",
   },
@@ -234,9 +235,10 @@ const ar: typeof en = {
     odoo: "وحداتك من GitHub، أو Odoo الرسمي.",
     erpnext: "إصدارات ERPNext، مع التطبيقات التي تختارها.",
     both: "تسأل كل بيئة جديدة أيّهما تشغّل.",
-    needs: "يحتاج ERPNext إلى ذاكرة 4 غيغابايت على الأقل (ويُنصح بـ 8) وإلى 15 غيغابايت فارغة على القرص لتجهيز بيئة.",
+    needs:
+      "يحتاج ERPNext إلى خادم ذاكرته 8 غيغابايت وفيه 50 غيغابايت فارغة على القرص. ويستهلك تجهيز البيئة 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت من المساحة الفارغة، والباقي للنظام واللوحة والبيئات العاملة.",
     tooSmall:
-      "يحتاج ERPNext إلى ذاكرة 4 غيغابايت على الأقل (ويُنصح بـ 8) وإلى 15 غيغابايت فارغة على القرص لتجهيز بيئة. لدى هذا الخادم أقل من ذلك، فقد لا يمكن إنشاء بيئات ERPNext جديدة عليه.",
+      "يحتاج ERPNext إلى خادم ذاكرته 8 غيغابايت وفيه 50 غيغابايت فارغة على القرص. ويستهلك تجهيز البيئة 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت من المساحة الفارغة، والباقي للنظام واللوحة والبيئات العاملة. لدى هذا الخادم أقل مما يكفي، فقد لا يمكن إنشاء بيئات ERPNext جديدة عليه.",
     trademark: "ERPNext علامة تجارية لمالكها، ولا ترتبط بها Sudoo.sh.",
     done: "يشغّل",
   },

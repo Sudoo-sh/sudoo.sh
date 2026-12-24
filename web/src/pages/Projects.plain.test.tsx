@@ -38,7 +38,7 @@ it("lists the instances of a project without a repository, and offers a new one 
   const row = page.querySelector("[data-testid=project-instances] li")!;
   expect(row.querySelector(`a[href="/i/${one!.name}"]`)).toBeTruthy();
   expect(row.textContent).toContain(one!.odoo.version);
-  if (one!.url) expect(row.textContent).toContain(new URL(one!.url).host);
+  if (one!.url && !one!.expired_at) expect(row.textContent).toContain(new URL(one!.url).host);
   expect(page.querySelector(`a[href="/new?project=${id}"]`)).toBeTruthy();
   expect(page.textContent).toContain("Connect a repository");
   expect(page.textContent).not.toMatch(/git (init|push|remote)/);

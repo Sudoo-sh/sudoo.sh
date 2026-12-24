@@ -5,6 +5,12 @@ import { ltr } from "./plural.ts";
 /** Text in either language, kept apart from the sentence around it. */
 const isolate = (text: string) => `\u2068${text}\u2069`;
 
+/** After "too little": what lowers the amount. The setting is in the server's own file, so an administrator changes it. */
+const lower = (setting: string) =>
+  `An administrator can lower what is needed with the setting ${ltr(setting)}; with too little, preparing it can fail.`;
+const lowerAr = (setting: string) =>
+  `يستطيع مدير النظام خفض المقدار المطلوب بالإعداد ${ltr(setting)}، وقد يفشل التجهيز إذا كان قليلًا جدًا.`;
+
 const en = {
   title: "New instance",
   text: "Pick a branch, or plain Odoo, and the Odoo apps to install. Sudoo.sh downloads the code, starts Odoo with its own database, installs your modules and gives it a link.",
@@ -90,9 +96,9 @@ const en = {
       "This server's software is too old to keep the building of an instance away from the server's own network. An administrator can update it (the admin guide says to which version).",
     build_tool: () => "This server cannot build instances now. An administrator finds the reason in the panel's log.",
     memory: (needed: string, free: string) =>
-      `Too little free memory: ${needed} are needed, ${free} are free. Pause instances nobody uses, or try again later.`,
+      `Too little free memory: ${needed} are needed, ${free} are free. Pause instances nobody uses, or try again later. ${lower("FRAPPE_BUILD_MEMORY")}`,
     disk: (needed: string, free: string) =>
-      `Too little free disk: ${needed} are needed, ${free} are free. Delete instances or backups that are no longer needed.`,
+      `Too little free disk: ${needed} are needed, ${free} are free. Delete instances or backups that are no longer needed. ${lower("FRAPPE_BUILD_DISK_GB")}`,
   } as Record<string, (needed: string, free: string) => string>,
   appsText:
     "Pick a version and the apps to install. Sudoo.sh downloads their code, prepares it, starts the instance with its own database and gives it a link.",
@@ -128,7 +134,7 @@ const en = {
       : "It goes on running while it is copied.",
   copySafe: "What reaches out is switched off before the copy starts",
   copySafeText:
-    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
+    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy cannot reach other services, unless an administrator allowed it. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
   copyTime: "How long it takes depends on how much data production has.",
   capacity: {
     blocked: (limit: number, running: number) =>
@@ -219,9 +225,9 @@ const ar: typeof en = {
       "برمجيات هذا الخادم أقدم من أن تعزل بناء البيئة عن شبكة الخادم نفسه. يستطيع مدير النظام تحديثها (يذكر دليل المدير الإصدار المطلوب).",
     build_tool: () => "لا يستطيع هذا الخادم بناء البيئات الآن. يجد مدير النظام السبب في سجل اللوحة.",
     memory: (needed, free) =>
-      `الذاكرة المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. أوقف مؤقتًا بيئات لا يستخدمها أحد، أو حاول لاحقًا.`,
+      `الذاكرة المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. أوقف مؤقتًا بيئات لا يستخدمها أحد، أو حاول لاحقًا. ${lowerAr("FRAPPE_BUILD_MEMORY")}`,
     disk: (needed, free) =>
-      `مساحة القرص المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. احذف بيئات أو نسخًا احتياطية لم تعد لازمة.`,
+      `مساحة القرص المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. احذف بيئات أو نسخًا احتياطية لم تعد لازمة. ${lowerAr("FRAPPE_BUILD_DISK_GB")}`,
   },
   appsText:
     "اختر الإصدار والتطبيقات المطلوب تثبيتها. ينزّل Sudoo.sh شيفرتها ويجهّزها، ويشغّل البيئة بقاعدة بيانات خاصة بها، ويمنحها رابطًا.",
@@ -256,7 +262,7 @@ const ar: typeof en = {
       : "تستمر في العمل أثناء نسخها.",
   copySafe: "يُوقَف ما يتصل بالخارج قبل أن تبدأ النسخة",
   copySafeText:
-    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
+    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. ولا تستطيع النسخة الاتصال بخدمات أخرى، ما لم يسمح مسؤول بذلك. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
   copyTime: "تعتمد المدة على حجم بيانات بيئة الإنتاج.",
   capacity: {
     blocked: (limit, running) =>

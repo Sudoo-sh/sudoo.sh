@@ -32,6 +32,7 @@ const AR_EXACT: Record<string, string> = {
   "Back up": "النسخ الاحتياطي",
   "Update Odoo": "تحديث Odoo",
   "Update Odoo (automatic)": "تحديث Odoo (تلقائي)",
+  "Close the copy's network": "إغلاق شبكة النسخة",
   "Restore the panel's configuration": "استعادة إعدادات اللوحة",
   "Restore a backup": "استعادة نسخة احتياطية",
   "Roll back the restore": "التراجع عن الاستعادة",
@@ -94,6 +95,7 @@ const AR_EXACT: Record<string, string> = {
   "Pausing to free server resources": "الإيقاف المؤقت لتحرير موارد الخادم",
   "Preparing the instance": "تجهيز البيئة",
   "Preparing the copy": "تجهيز النسخة",
+  "Closing the network": "إغلاق الشبكة",
   "Restoring the data": "استعادة البيانات",
   "Switching off what reaches out": "إيقاف ما يتصل بالخارج",
   "Putting the code into the instance": "وضع الشيفرة في البيئة",
@@ -353,6 +355,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Removing (.+), its database and its files$/, (name) => `إزالة ${ltr(name!)} وقاعدة بياناته وملفاته`],
   [/^Starting (.+)$/, (name) => `تشغيل ${ltr(name!)}`],
   [/^Stopping (.+)$/, (name) => `إيقاف ${ltr(name!)}`],
+  [/^Telling (.+) its new address$/, (name) => `إبلاغ ${ltr(name!)} بعنوانه الجديد`],
   [/^Waiting for (.+) to be ready$/, (name) => `انتظار جاهزية ${ltr(name!)}`],
   [/^Recreating (.+) from the panel's configuration$/, (services) => `إعادة إنشاء ${ltr(services!)} من إعدادات اللوحة`],
 ];

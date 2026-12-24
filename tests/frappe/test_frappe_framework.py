@@ -16,10 +16,10 @@ def test_an_administrator_decides_whether_it_is_offered(monkeypatch: pytest.Monk
     assert Settings().frappe_enabled is False
     with pytest.raises(frameworks.UnknownFramework, match="ERPNext is not offered"):
         frameworks.for_new("frappe")
-    assert frameworks.for_new("odoo").manifest.id == "odoo" and not frameworks.named("odoo").manifest.beta
+    assert frameworks.for_new("odoo").manifest.id == "odoo"
     on = FrappeFramework(Settings(frappe_enabled=True))
     monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", on)
-    assert on.offered() and frameworks.for_new("frappe") is on and on.manifest.beta
+    assert on.offered() and frameworks.for_new("frappe") is on
 
 
 def test_its_versions_are_a_setting() -> None:

@@ -1321,7 +1321,7 @@ tab links to.
 ## 5. Creating an instance
 
 Click **New instance** in the sidebar (roles that may create instances). When an administrator turned ERPNext on, the page
-asks first what the instance runs: these steps are for Odoo, and for ERPNext (**Beta**) you choose the version and the
+asks first what the instance runs: these steps are for Odoo, and for ERPNext you choose the version and the
 release of each app instead, or start with a safe copy of production. Under **Code**, choose first:
 
 * **From a repository**: a branch of your GitHub repository, with its modules (the steps below).

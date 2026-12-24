@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
+  on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
+  field any more.
+
 ## [3.16.0] - 2026-12-24
 
 ### Added
@@ -16,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   on: **Settings > Instances > ERPNext (beta)**, without a restart. The server needs Docker 28 or later, 3 GB of free memory
   while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
   is made and the instances that exist go on. What works and what does not yet:
-  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances).
 - **Plugins, a button on every card:** Install, Buy, Update or Turn on, without opening the plugin first. The work stays
   where it was pressed: the button turns into a ring that fills, then a tick; press the ring for the steps. After the
   page is loaded again, or in someone else's browser, the card still shows it.

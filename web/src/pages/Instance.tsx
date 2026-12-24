@@ -73,7 +73,6 @@ import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
-import newWords from "@/i18n/new-instance";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
 import { isHidden, renamed, shown as shownParts } from "@/lib/ui-layout";
 import { AREAS } from "@/lib/ui-layout-registry";
@@ -282,7 +281,6 @@ export function InstanceView({
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
   const e = useT(engineWords);
-  const n = useT(newWords);
   const navigate = useNavigate();
   // a copy is a new instance: only while the panel offers new ones of what this one runs
   const { data: frameworks } = useFrameworks(!!instance && !instance.odoo);
@@ -490,11 +488,6 @@ export function InstanceView({
                 )}
                 <Tag mono>{versionOf(instance)}</Tag>
                 <Tag>{kindOf(instance)}</Tag>
-                {instance.runtime?.beta && (
-                  <span title={n.betaTitle}>
-                    <Tag tone="accent">{n.beta}</Tag>
-                  </span>
-                )}
                 {instance.engine === "kubernetes" && (
                   <span title={e.onKubernetes}>
                     <Tag tone="accent" icon={<Boxes />}>

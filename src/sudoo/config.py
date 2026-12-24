@@ -5414,11 +5414,11 @@ class Settings(BaseSettings):
         description="k3s version new nodes install (for example v1.36.6+k3s1); empty: the server's own.",
     )
 
-    # -- Frappe and ERPNext (frameworks/frappe/, an early version)
+    # -- Frappe and ERPNext (frameworks/frappe/)
     frappe_enabled: bool = Field(
         False,
-        description="New instance then asks first what the instance runs. An early version: try it in development first. "
-        "Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+        description="New instance then asks first what the instance runs. ERPNext instances run on "
+        "Docker only, on this server, and need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     )
     odoo_enabled: bool = Field(
         True,

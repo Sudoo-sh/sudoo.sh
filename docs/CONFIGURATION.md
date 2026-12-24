@@ -69,7 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
-34. [ERPNext and Frappe (beta)](#erpnext-and-frappe-beta)
+34. [ERPNext and Frappe](#erpnext-and-frappe)
 
 ---
 
@@ -1225,11 +1225,11 @@ then restart the panel.
 
 ---
 
-## ERPNext and Frappe (beta)
+## ERPNext and Frappe
 
 ERPNext instances, and other applications that run on Frappe, next to Odoo ones ([Admin guide, ERPNext
-instances](ADMIN_GUIDE.md#43-erpnext-instances-beta)). This is an early version, so it is off: turn it on in
-**Settings > Instances > ERPNext (beta)**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
+instances](ADMIN_GUIDE.md#43-erpnext-instances)). It is off by default: turn it on in
+**Settings > Instances > ERPNext**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
 backed up and restored as before. A setting that ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every other setting is `.env` only.
 
 A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
@@ -1240,7 +1240,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRA
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. Off by default. Instances that exist go on when it is turned off. |
 | `ODOO_ENABLED` | bool | `true` | **live** | Offer Odoo for new instances. Off, for a server of ERPNext only: no new Odoo instance, project or demo is made, nothing new is sold (the store shows the Products on sale as paused), and the Odoo instances and projects that exist go on in full (updates, new branches, previews, backups, restores, upgrades). While nothing of Odoo exists either, the settings, menu items and downloads that are for Odoo only step back. Odoo or ERPNext always stays on: the panel refuses to turn the last one off, and with both off in `.env` Odoo counts as on and Settings says so. |
 | `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
 | `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |

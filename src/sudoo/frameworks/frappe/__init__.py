@@ -1,5 +1,5 @@
-"""Frappe, which ERPNext runs on (docs/FRAMEWORKS.md). An early version: new instances are offered only while
-FRAPPE_ENABLED is on. Those that exist go on being managed when it is turned off."""
+"""Frappe, which ERPNext runs on (docs/FRAMEWORKS.md). New instances are offered only while FRAPPE_ENABLED is
+on. Those that exist go on being managed when it is turned off."""
 
 from __future__ import annotations
 
@@ -42,7 +42,6 @@ class FrappeFramework(Framework):
         services=("proxy", "web", "live", "cache", "queue", "db"),
         logs=("web", "worker", "worker-short", "worker-long", "scheduler", "live", "proxy", "db"),
         capabilities=CAPABILITIES,
-        beta=True,
     )
 
     shells = (

@@ -125,8 +125,8 @@ const en = {
     },
     odooOffer: { title: "Odoo", text: "Whether new instances can be made with Odoo" },
     erpnext: {
-      title: "ERPNext (beta)",
-      text: "Business software other than Odoo that this panel can run too, in an early version",
+      title: "ERPNext",
+      text: "Business software other than Odoo that this panel can run too",
     },
     accessRules: {
       title: "Production access rules (beta)",
@@ -1380,7 +1380,7 @@ const en = {
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     frappe_enabled:
-      "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+      "New instance then asks first what the instance runs. ERPNext instances run on Docker only, on this server, and need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     odoo_enabled:
       "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
@@ -2752,7 +2752,7 @@ const ar: typeof en = {
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
     odooOffer: { title: "Odoo", text: "إمكان إنشاء بيئات جديدة بـ Odoo" },
-    erpnext: { title: "ERPNext (تجريبي)", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا، في إصدار مبكر" },
+    erpnext: { title: "ERPNext", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
       text: "تتيح لبيئات الإنتاج تحديد من يمكنه فتحها حسب الدولة والعنوان؛ والقواعد نفسها في تبويب الإعدادات لكل بيئة",
@@ -3951,7 +3951,7 @@ const ar: typeof en = {
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     frappe_enabled:
-      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. تعمل بيئات ERPNext على Docker فقط، على هذا الخادم، وتحتاج إلى ذاكرة أكثر من بيئات Odoo. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
     odoo_enabled:
       "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:

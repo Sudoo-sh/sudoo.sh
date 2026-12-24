@@ -843,8 +843,6 @@ export interface Instance {
     version: string;
     edition: string | null;
     database: string | null;
-    /** an early version, marked as such */
-    beta?: boolean;
   };
   /** the apps it is built from, for a framework whose code is a set of apps */
   apps?: { name: string; url: string; ref: string; commit: string }[];
@@ -2053,8 +2051,6 @@ export interface FrameworkInfo {
   name: string;
   runs_on: string | null;
   offered: boolean;
-  /** an early version, marked as such */
-  beta?: boolean;
   /** why this server cannot make one now (for those who may create); `code`: "server_version", "build_tool", "memory", "disk" */
   problem?: ServerProblem | null;
   versions: string[];

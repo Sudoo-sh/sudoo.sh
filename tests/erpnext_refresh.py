@@ -261,8 +261,9 @@ READ_SECRET = (
 )
 
 
-def encryption_key(name: str) -> str:
-    return json.loads(docker("exec", web(name), "cat", f"sites/{SITE}/site_config.json").stdout)["encryption_key"]
+def encryption_key(name: str) -> str | None:
+    """The site's key; it has none until it first keeps a secret."""
+    return json.loads(docker("exec", web(name), "cat", f"sites/{SITE}/site_config.json").stdout).get("encryption_key")
 
 
 def must_be_safe(before: dict[str, list[int]], hidden: dict[str, str]) -> None:
@@ -694,7 +695,8 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     reaches(DEV, False, "after going back")
 
     say("---- the panel is killed in the middle of a refresh")
-    with Busy() as busy:
+    # one panel at a time: this one no longer looks at the instances, the one that is killed and the next one do
+    with mock.patch.object(integrity, "check_all", lambda *args, **more: None), Busy() as busy:
         killed = subprocess.Popen([sys.executable, __file__, image, "refresh-until-killed"], start_new_session=True)
         killed.wait(900)
         expect("the panel was killed while it restored", killed.returncode == -signal.SIGKILL, killed.returncode)
@@ -715,9 +717,13 @@ def refresh_until_killed() -> None:
     def end() -> None:
         while True:
             time.sleep(0.5)
-            if not store.read_env(DEV).get("FRAPPE_COPYING") or job.steps[-1]["title"] != "Restoring the data":
+            if (
+                not store.read_env(DEV).get("FRAPPE_COPYING")
+                or job.steps[-1:] == []
+                or job.steps[-1]["title"] != "Restoring the data"
+            ):
                 continue
-            busy = docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
+            busy = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
                           "label=com.docker.compose.oneoff=True", "--no-trunc", "--format", "{{.Command}}").stdout  # fmt: skip
             if "restore" in busy:
                 time.sleep(4)
@@ -774,6 +780,7 @@ def check(image: str) -> None:
     )
     expect("a payment gateway with a secret", saved == "ok", saved)
     key = encryption_key(LIVE)
+    assert key
     note(LIVE, "production 1")
     what_customers_meet_first(image, key, card)
 

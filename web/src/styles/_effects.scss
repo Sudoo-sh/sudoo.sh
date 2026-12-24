@@ -883,3 +883,73 @@ body:has(.customise-bar) .create-menu {
 .morph-icon-item:not([data-active]) .spinner * {
   animation-play-state: paused;
 }
+
+// ---------------------------------------------------------------- work on a plugin (components/PluginWork.tsx)
+// the button's ring fills as the job goes on; when it is done the ring closes and a tick draws itself
+.work-button {
+  min-width: 88px;
+  // the main action of a card, recognisable as a button without the weight of the page's one primary button
+  &.accent {
+    background: var(--brand-soft);
+    border-color: color-mix(in oklab, var(--brand) 28%, transparent);
+    color: var(--brand-ink);
+    &:hover {
+      background: color-mix(in oklab, var(--brand) 18%, var(--surface));
+    }
+  }
+}
+.work-ring {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  .track {
+    stroke: var(--hairline-strong);
+  }
+  .fill {
+    stroke: var(--brand);
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+  }
+  .tick {
+    stroke: var(--positive-ink);
+    stroke-dasharray: 100;
+  }
+  &[data-done] .fill {
+    stroke: var(--positive);
+  }
+  .fill {
+    @include on {
+      transition:
+        stroke-dashoffset 420ms var(--ease),
+        stroke 240ms var(--ease);
+    }
+  }
+  .tick {
+    @include on {
+      animation: work-tick 320ms var(--ease) 260ms both;
+    }
+  }
+}
+.work-button[data-stage="done"] {
+  color: var(--positive-ink);
+  opacity: 1;
+  cursor: default;
+  .work-ring {
+    @include on {
+      animation: work-done 460ms var(--spring) 220ms;
+    }
+  }
+}
+@keyframes work-tick {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes work-done {
+  40% {
+    transform: scale(1.18);
+  }
+}

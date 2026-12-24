@@ -15,6 +15,7 @@ import {
   Hammer,
   Layers,
   LayoutGrid,
+  Plus,
   RefreshCw,
   RotateCcw,
   Rows3,
@@ -102,6 +103,7 @@ import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/l
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import words from "@/i18n/projects";
@@ -232,7 +234,8 @@ export function ProjectsPage() {
     setQuery("");
     setFilters(bucket === "all" ? NO_FILTERS : { bucket });
   };
-  const newProject = can("projects.manage") && (
+  const { offered } = useOdoo(); // a project is made on its own for Odoo only; another one comes with its instance
+  const newProject = offered && can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
         <FolderPlus /> {t.list.newProject}
@@ -425,10 +428,17 @@ export function ProjectsPage() {
               title={c.empty.noneTitle}
               action={
                 <div className="row-wrap pl-empty-actions">
-                  {can("projects.manage") && (
+                  {offered && can("projects.manage") && (
                     <Button asChild variant="primary">
                       <Link to="/projects/new" viewTransition>
                         <FolderPlus /> {c.empty.create}
+                      </Link>
+                    </Button>
+                  )}
+                  {!offered && can("instances.create") && (
+                    <Button asChild variant="primary">
+                      <Link to="/new" viewTransition>
+                        <Plus /> {c.empty.createInstance}
                       </Link>
                     </Button>
                   )}
@@ -440,7 +450,7 @@ export function ProjectsPage() {
                 </div>
               }
             >
-              {can("projects.manage") ? c.empty.noneText : c.empty.noneReader}
+              {!can("projects.manage") ? c.empty.noneReader : offered ? c.empty.noneText : c.empty.withInstance}
             </Empty>
           )}
         </div>
@@ -798,6 +808,7 @@ export function ProjectPage() {
       ? pageTab
       : "";
   const can = useCan();
+  const { offered } = useOdoo();
   const { data, isPending, error, refetch } = useProject(id);
   const t = useT(words).page;
   const b = useT(buildWords).builds;
@@ -881,8 +892,18 @@ export function ProjectPage() {
                 <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
-          ) : project.kind === "plain" && project.odoo && mayManage ? (
-            <ProjectConnect project={project} />
+          ) : project.kind === "plain" && project.odoo ? (
+            <>
+              {/* with Odoo switched off, New instance offers it only for a project that exists */}
+              {!offered && can("instances.create") && (
+                <Button asChild>
+                  <Link to={`/new?project=${encodeURIComponent(project.id)}`} viewTransition>
+                    <Plus /> {t.newInstance}
+                  </Link>
+                </Button>
+              )}
+              {mayManage && <ProjectConnect project={project} />}
+            </>
           ) : undefined
         }
       >
@@ -967,6 +988,17 @@ export function ProjectPage() {
 // ---------------------------------------------------------------- the wizard
 
 export function NewProjectPage() {
+  const t = useT(words).wizard;
+  if (useOdoo().offered) return <NewProjectForm />;
+  return (
+    <Page>
+      <PageHead title={t.title} />
+      <Callout>{t.notOffered}</Callout>
+    </Page>
+  );
+}
+
+function NewProjectForm() {
   const t = useT(words).wizard;
   const githubWord = useT(common).nav.github;
   useSubCrumb(t.title);

@@ -2,23 +2,24 @@
 // small live picture and one button to turn it on. An effect is only a description the panel draws, so turning one on
 // or off never restarts the panel.
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { SlidersHorizontal, Snowflake } from "lucide-react";
 import { api, errorText } from "@/api/client";
-import { keys, useJob, useVisualEffects } from "@/api/queries";
+import { useVisualEffects } from "@/api/queries";
 import type { Job, VisualEffectItem } from "@/api/types";
 import { Button, Callout, Empty, Field, Segmented, Skeleton, Status } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Quiet } from "@/components/app/Quiet";
 import { PublisherBadge } from "@/components/Marketplace";
+import { usePluginWork, WorkButton } from "@/components/PluginWork";
 import { useCan } from "@/components/Session";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/i18n";
 import common from "@/i18n/common";
 import dict from "@/i18n/visual-effects";
-import { shortDay } from "@/lib/format";
+import { dayOfYear } from "@/lib/format";
 
 const EffectPreview = lazy(() => import("@/visual-effects/EffectPreview"));
 
@@ -29,12 +30,6 @@ const DOT: Record<string, string> = {
   refused: "failed",
   out_of_season: "paused",
   behind: "paused",
-};
-
-/** "12-01" as "1 Dec". */
-const dayOfYear = (date: string) => {
-  const [month = 1, day = 1] = date.split("-").map(Number);
-  return shortDay(new Date(2024, month - 1, day));
 };
 
 export function EffectsTab() {
@@ -75,52 +70,22 @@ export function EffectsTab() {
 
 function EffectCard({ item, manage }: { item: VisualEffectItem; manage: boolean }) {
   const client = useQueryClient();
-  const toast = useToast();
   const locale = useLocale();
   const all = useT(dict);
   const t = all.page;
-  const [busy, setBusy] = useState(false);
-  const [job, setJob] = useState<string | null>(null);
   const [options, setOptions] = useState(false);
   const name = item.name[locale];
 
-  const refresh = () =>
-    Promise.all(
-      [["visual-effects"], keys.session, keys.plugins, ["marketplace"]].map((queryKey) =>
-        client.invalidateQueries({ queryKey }),
-      ),
-    );
-  const failed = (problem: string) => {
-    toast("error", t.notChanged, problem);
-    setBusy(false);
-    setJob(null);
-  };
-  const turn = async (on: boolean) => {
-    setBusy(true);
-    try {
-      if (!item.installed) {
-        const started = await api.post<Job>("/plugins", { id: item.id, turn_on: true });
-        setJob(started.id);
-        return;
-      }
-      await api.post(`/plugins/${item.id}/${on ? "enable" : "disable"}`);
-      await refresh();
-      toast("success", on ? t.isOn(name) : t.isOff(name));
-      setBusy(false);
-    } catch (problem) {
-      failed(errorText(problem));
-    }
-  };
-  const installed = async () => {
-    await refresh();
-    toast("success", t.isOn(name));
-    setBusy(false);
-    setJob(null);
+  const { start, turn } = usePluginWork();
+  const subject = { id: item.id, name, type: "effect" };
+  const press = () => {
+    if (item.installed) void turn(subject, !item.on);
+    else void start(subject, "turned_on", () => api.post<Job>("/plugins", { id: item.id, turn_on: true }));
   };
 
   const dates = item.effect?.dates;
   return (
-    <article className="card effect-card">
+    <article className="card effect-card" data-plugin-card={item.id}>
       {item.effect?.particles.length ? (
         <Quiet>
           <Suspense fallback={<div className="effect-stage" />}>
@@ -141,8 +106,11 @@ function EffectCard({ item, manage }: { item: VisualEffectItem; manage: boolean 
         <p className="xsmall muted">
           {dates && item.show === "dates" ? t.dates(dayOfYear(dates.from), dayOfYear(dates.to)) : t.allYear}
         </p>
-        <div className="row-wrap">
+        {/* a line of its own, also while it is empty: the buttons stand in the same place on every card */}
+        <div className="effect-status">
           {item.installed && <Status status={DOT[item.status] ?? "unknown"} label={t.status[item.status]} />}
+        </div>
+        <div className="row">
           <span className="spacer" />
           {manage && item.installed && (
             <Button size="sm" variant="ghost" icon={<SlidersHorizontal />} onClick={() => setOptions(true)}>
@@ -155,43 +123,29 @@ function EffectCard({ item, manage }: { item: VisualEffectItem; manage: boolean 
                 {t.open}
               </Link>
             </Button>
-          ) : manage && item.on ? (
-            <Button size="sm" loading={busy} onClick={() => turn(false)}>
-              {t.turnOff}
-            </Button>
           ) : (
             manage && (
-              <Button
-                size="sm"
-                variant="primary"
-                loading={busy}
-                disabled={item.status === "refused"}
-                aria-label={`${t.turnOn}: ${name}`}
-                onClick={() => turn(true)}
-              >
-                {t.turnOn}
-              </Button>
+              <WorkButton
+                plugin={subject}
+                label={item.on ? t.turnOff : t.turnOn}
+                accent={!item.on}
+                disabled={!item.on && item.status === "refused"}
+                onPress={press}
+              />
             )
           )}
         </div>
       </div>
-      {job && <Following id={job} onDone={installed} onFailed={failed} />}
-      {options && <EffectOptions item={item} name={name} onClose={() => setOptions(false)} onSaved={refresh} />}
+      {options && (
+        <EffectOptions
+          item={item}
+          name={name}
+          onClose={() => setOptions(false)}
+          onSaved={() => client.invalidateQueries()}
+        />
+      )}
     </article>
   );
-}
-
-/** Follows the job that installs an effect, without showing it: it takes a second or two. */
-function Following({ id, onDone, onFailed }: { id: string; onDone: () => void; onFailed: (text: string) => void }) {
-  const { data: job } = useJob(id);
-  const told = useRef(false);
-  useEffect(() => {
-    if (told.current || (job?.status !== "success" && job?.status !== "failed")) return;
-    told.current = true;
-    if (job.status === "success") onDone();
-    else onFailed(job.error ?? "");
-  }, [job, onDone, onFailed]);
-  return null;
 }
 
 function EffectOptions({

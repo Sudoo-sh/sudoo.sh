@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FrameworkInfo, ServerProblem } from "@/api/types";
 import words from "@/i18n/new-instance";
+import { settings } from "@/demo/backend/state";
 import { setLocale } from "@/i18n";
 import { renderPage, startDemo } from "@/test/demo-page";
 import { CannotNow } from "@/components/NewInstanceParts";
@@ -70,6 +71,22 @@ describe("ERPNext on the New instance page", () => {
       expect(page).not.toContain(words.en.runs);
     } finally {
       offered = true;
+    }
+  });
+
+  it.each(["en", "ar"] as const)("is where the page starts when Odoo is switched off: %s", async (locale) => {
+    const odoo = settings.find((one) => one.key === "odoo_enabled")!;
+    odoo.value = false;
+    setLocale(locale, false);
+    try {
+      const page = await draw();
+      expect(page).toContain(words[locale].appsText);
+      expect(page).toContain(words[locale].betaTitle);
+      expect(page).not.toContain(words[locale].runs); // nothing to choose
+      expect(page).not.toContain(words[locale].fromRepositoryText); // the form for Odoo
+    } finally {
+      odoo.value = true;
+      setLocale("en", false);
     }
   });
 

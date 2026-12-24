@@ -3,6 +3,7 @@
 
 import type { CatalogPlugin, MarketplaceStatus, PricePlan, Recommendation } from "@/api/types";
 import { plugins } from "./state";
+import { PLUGIN_ICONS } from "./plugin-icons";
 import { EFFECTS, VERSIONS } from "./visual-effects";
 import { DAY, iso, OPENED } from "./util";
 
@@ -163,6 +164,7 @@ export function catalog(): (CatalogPlugin & Entry)[] {
         : "install";
     return {
       ...entry,
+      icon_url: PLUGIN_ICONS[entry.id] ?? null,
       compatible_version: entry.latest_version,
       installed_version: installed?.version ?? null,
       license: installed?.licence

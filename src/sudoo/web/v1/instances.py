@@ -691,6 +691,8 @@ def create() -> Response:
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
     found = projects.by_repository(github.repo_name(repo) or "") if repo else None
+    if found is None and (repo or not check.text(data, "project", max_length=40)):
+        refuse_not_offered("create an instance")
     plain_id: str | None = None
     new_project = ""
     if not repo:
@@ -775,6 +777,14 @@ def _project_for(new_project: str, framework_id: str, *, odoo_version: str, edit
 
 NOT_FOR_APPS = ("repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup")
 """What only an instance with a folder of code can be given."""
+
+
+def refuse_not_offered(what: str) -> None:
+    """Refused while the default framework is switched off for new instances: nothing outside the projects that exist."""
+    refused = frameworks.not_offered()
+    if refused:
+        log(f"refused: {what} (not offered)", ok=False)
+        abort(409, refused)
 
 
 def _for_new(framework_id: str) -> Framework:

@@ -28,7 +28,8 @@ from pathlib import Path
 from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic import Field, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -59,6 +60,11 @@ EXPOSURE_MODES = ("direct", "proxy", "tunnel", "cloudflare-tunnel")
 
 EXPOSURE_ALIASES = {"cloudflare-quick": "tunnel"}
 """Earlier names of a mode: the same plugin under its old entry point."""
+
+
+OFFER_SWITCHES = ("odoo_enabled", "frappe_enabled")
+"""What new instances can be made with: at least one is on."""
+NOTHING_OFFERED = "Odoo or ERPNext must stay on for new instances. Turn the other one on first."
 
 
 def exposure_mode(name: str) -> str:
@@ -5072,6 +5078,13 @@ class Settings(BaseSettings):
         description="Use the Sudoo.sh marketplace: register with the hub, send a signed heartbeat every 15 minutes, "
         "install plugins. Off: the panel never contacts the hub; installed free plugins keep working.",
     )
+    marketplace_recommended_above: int = Field(
+        6,
+        ge=0,
+        le=60,
+        description="Show Recommended on the Plugins page when the marketplace has more plugins than this: in a "
+        "small one it would only repeat the list right below it. 0: always show it.",
+    )
     share_topology_with_sudoo: bool = Field(
         False,
         description="Share this panel's topology with Sudoo.sh (servers, instances and their parts, statuses, "
@@ -5433,6 +5446,21 @@ class Settings(BaseSettings):
         description="New instance then asks first what the instance runs. An early version: try it in development first. "
         "Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     )
+    odoo_enabled: bool = Field(
+        True,
+        description="Off: New instance offers ERPNext only, no new Odoo project or demo is made, and "
+        "nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new "
+        "branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
+    )
+
+    @field_validator("odoo_enabled")
+    @classmethod
+    def _something_offered(cls, value: bool, info: ValidationInfo) -> bool:
+        """Both switched off in .env: Odoo counts as on (LiveSettings takes the default), and Settings says why."""
+        if not value and info.data.get("frappe_enabled") is False:
+            raise PydanticCustomError("nothing_offered", NOTHING_OFFERED)
+        return value
+
     frappe_check_server: bool = Field(
         True,
         description="Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older "
@@ -6273,6 +6301,7 @@ EDITABLE = (
     "admin_contact_phone",
     "admin_contact_email",
     "marketplace",
+    "marketplace_recommended_above",
     "share_topology_with_sudoo",
     "topology_include_names",
     "topology_interval_seconds",
@@ -6312,6 +6341,7 @@ EDITABLE = (
     "kubernetes_mail_egress",
     "engine_move_no_answer",
     "frappe_enabled",
+    "odoo_enabled",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,
@@ -6591,6 +6621,7 @@ class LiveSettings:
             with self._lock:
                 overrides = {**self._overrides, **values}
                 overrides = {k: v for k, v in overrides.items() if v is not None}
+                self._keep_one_offered(overrides, values)
                 current, replaced = self._validated(overrides, values)
                 self._overrides = {k: getattr(current, k) for k in overrides if k not in replaced}
                 self._current = current
@@ -6603,6 +6634,16 @@ class LiveSettings:
         finally:
             os.close(lock)  # releases the flock
         self.notify(values)  # each listener on its own: one that fails never undoes the change or stops the others
+
+    def _keep_one_offered(self, overrides: dict[str, Any], changed: Mapping[str, Any]) -> None:
+        """Refuses a change that would leave nothing for new instances. Where .env switches everything off, Odoo counts
+        as on; it stays on when ERPNext is turned on, instead of going off by itself."""
+        if not set(changed) & set(OFFER_SWITCHES):
+            return
+        if "odoo_enabled" in self._problems and "odoo_enabled" not in changed:
+            overrides.setdefault("odoo_enabled", True)
+        if not any(overrides.get(key, getattr(self._env, key)) for key in OFFER_SWITCHES):
+            raise ValueError(NOTHING_OFFERED)
 
     def use(self, values: Mapping[str, Any]) -> None:
         """Take these values on top of `.env`, in memory only: the gateway service gets the panel's current values

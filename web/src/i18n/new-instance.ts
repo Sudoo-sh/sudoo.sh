@@ -82,6 +82,7 @@ const en = {
   runs: "What it runs",
   runsOdoo: "Your modules from GitHub, or the official Odoo.",
   runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
+  nothingOffered: "What can be created here could not be read. Load the page again.",
   beta: "Beta",
   betaTitle: "An early version (beta)",
   betaText: (name: string) =>
@@ -215,6 +216,7 @@ const ar: typeof en = {
   runs: "ما الذي تشغّله",
   runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
   runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
+  nothingOffered: "تعذّرت قراءة ما يمكن إنشاؤه هنا. أعد تحميل الصفحة.",
   beta: "تجريبي",
   betaTitle: "إصدار مبكر (تجريبي)",
   betaText: (name) =>

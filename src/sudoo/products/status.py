@@ -27,6 +27,11 @@ Moves between them, and why one is refused:
     paused -> not_for_sale                                  no active customer subscription (the same setting)
     on_sale -> not_for_sale                                 never: pause the sales first
 
+While new instances of what the products are made for are switched off (frameworks.not_offered), nothing new can be sold:
+the store is told that every product on sale is paused, so nobody can pay for it, and told again once they are offered
+(settle_sales; "store_held" on the product says what the store was told). The product stays "on_sale" here, and an order
+the store took before is carried out like any other.
+
 Every change of the sales status is sent to the hub first (store.publish: the store learns "on_sale", "paused" or
 "not_for_sale"); when the hub cannot be reached, nothing changes. Changes of one product are made one at a time (a
 lock per product, held from the check to the write, the hub call included): two administrators changing the status
@@ -41,7 +46,9 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
+from sudoo.core import audit
 from sudoo.core.shared import SharedLock
 from sudoo.storage import Document, storage
 
@@ -69,6 +76,55 @@ def lifecycle(product: Mapping[str, Any]) -> str:
 def sales(product: Mapping[str, Any]) -> str:
     found = product.get("sales_status")
     return str(found) if found in SALES else "not_for_sale"
+
+
+def _for_the_store(product: Mapping[str, Any]) -> str:
+    """The sales status the store is told: paused while nothing new can be made with what the product is for."""
+    found = sales(product)
+    return "paused" if found == "on_sale" and frameworks.not_offered() else found
+
+
+def _told(product: Mapping[str, Any]) -> bool:
+    return bool(product.get("store_held")) == (_for_the_store(product) == "paused")
+
+
+def untold() -> list[Document]:
+    """The products on sale the store has to be told about (settle_sales); none on a panel that cannot sell: the store
+    sells nothing of it."""
+    from sudoo import products
+
+    found = [p for p in products.all_products() if sales(p) == "on_sale" and not _told(p)]
+    return found if found and not plan_refusal() else []
+
+
+def settle_sales() -> list[str]:
+    """Tells the store about every product on sale that it does not have right after the switch of new instances was
+    turned; the names of those it could not be told about (tried again by the timer of sales/)."""
+    from sudoo import products
+
+    from . import store
+
+    waiting = []
+    for product_id in [str(p["id"]) for p in untold()]:
+        with _lock(product_id):
+            product = products.get(product_id)
+            if product is None or sales(product) != "on_sale" or _told(product):
+                continue
+            to = _for_the_store(product)
+            reason = (
+                "Nothing new is made with it on this panel now" if to == "paused" else "Offered again on this panel"
+            )
+            try:
+                store.publish(product, to, reason)
+            except store.StoreUnavailable:
+                waiting.append(str(product["name"]))
+                continue
+            with products.LOCK:
+                stored = products.get(product_id)
+                if stored is not None:
+                    storage().put(products.COLLECTION, product_id, {**stored, "store_held": to == "paused"})
+            audit.record("system", None, "product sales told to the store", detail=f"{product_id}: {to}")
+    return waiting
 
 
 def _lock(product_id: str) -> SharedLock:
@@ -189,6 +245,9 @@ def _check_sales(product: Mapping[str, Any], to: str, pricing: dict[str, Any] | 
     if refused:
         raise StatusError(refused, 403)
     if to == "on_sale":
+        not_offered = frameworks.not_offered()
+        if not_offered:
+            raise StatusError(not_offered)
         checks = product.get("checks") or {}
         bad = [
             v for v in product.get("versions") or [] if (checks.get(v) or {}).get("status") not in ("passed", "warning")
@@ -250,7 +309,9 @@ def change(
                 raise StatusError("This product was deleted meanwhile.", 404)
             if status == "draft" and products.users_of(product_id):  # added to a branch since the check above
                 raise StatusError(f"{found['name']} is on branches: remove it from them before it goes back to draft.")
-            values: dict[str, Any] = {"status": status} if status is not None else {"sales_status": sales_status}
+            values: dict[str, Any] = (
+                {"status": status} if status is not None else {"sales_status": sales_status, "store_held": False}
+            )
             if new_pricing:
                 values["pricing"] = new_pricing
             return {
@@ -284,11 +345,14 @@ def set_pricing(product_id: str, user: str, pricing: Any, revision: Any = None) 
         refused = plan_refusal()
         if refused:
             raise StatusError(refused, 403)
+        held: dict[str, Any] = {}
         if sales(product) == "on_sale":
             from . import store
 
             try:
-                store.publish({**product, "pricing": cleaned}, "on_sale", "selling options changed")
+                told = _for_the_store(product)
+                store.publish({**product, "pricing": cleaned}, told, "selling options changed")
+                held = {"store_held": told == "paused"}
             except store.StoreUnavailable as error:
                 raise StatusError(f"The store could not be told ({error}); nothing changed.", 503) from None
         entry: dict[str, Any] = {"field": "pricing", "from": "", "to": "", "by": user, "at": round(time.time()),
@@ -297,7 +361,7 @@ def set_pricing(product_id: str, user: str, pricing: Any, revision: Any = None) 
         def update(found: Document | None) -> Document:
             if found is None:
                 raise StatusError("This product was deleted meanwhile.", 404)
-            return {**found, "pricing": cleaned, "history": [*(found.get("history") or []), entry][-HISTORY_KEPT:],
+            return {**found, **held, "pricing": cleaned, "history": [*(found.get("history") or []), entry][-HISTORY_KEPT:],
                     "revision": int(found.get("revision") or 0) + 1, "changed_at": entry["at"],
                     "changed_by": user}  # fmt: skip
 

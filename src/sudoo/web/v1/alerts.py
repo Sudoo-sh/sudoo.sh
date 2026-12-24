@@ -18,7 +18,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import alerts, roles
+from sudoo import alerts, frameworks, roles
 from sudoo.config import settings
 from sudoo.instances import geoip
 
@@ -37,7 +37,7 @@ def default_password_alert(role: str, manage_settings: bool) -> dict[str, Any] |
     """The standing alert while ODOO_ADMIN_PASSWORD is still \"admin\": for admins only, with a link to the setting
     for those who may change it. Only that the password is the default is sent, never the password itself. The
     setting is read live, so the alert is gone from the next answer once the password is changed."""
-    if role not in roles.ADMINISTRATORS or settings.odoo_admin_password != "admin":
+    if role not in roles.ADMINISTRATORS or settings.odoo_admin_password != "admin" or not frameworks.has_use():
         return None
     now = time.time()
     return {

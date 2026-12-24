@@ -450,7 +450,9 @@ bar at once. The **setup page** walks through eight steps, with the progress at 
    **I have read and accept**, and for a company also **I accept it on behalf of my company, and I am authorised to
    bind it**, then **Accept and continue** ([section 22](#22-the-licence-agreement)).
 2. **Server**: memory, processors, free disk, system, virtualisation and ports 80 and 443, measured now (**Check
-   again** measures again), whether Kubernetes can run, the three questions and the engine ([The engine](#the-engine)).
+   again** measures again), what the server will run (Odoo, ERPNext in beta, or both, as answered to the installer;
+   [section 43](#43-erpnext-instances-beta)), whether Kubernetes can run, the three questions and the engine ([The
+   engine](#the-engine)). ERPNext runs on Docker only, so with ERPNext alone there is no engine to choose.
 3. **Address**: Direct, Proxy or Tunnel ([section 7](#7-public-addresses)), and the panel's name: the server's
    address for now, your own name, or a sudoo.cloud name (with a linked account).
 4. **E-mail** (optional): your mail server (SMTP), with **Send a test** before anything is saved ([section 6](#6-e-mail)).
@@ -658,8 +660,9 @@ A visual effect decorates the whole panel for a season: snow that falls and sett
 is a marketplace plugin that holds only a description (numbers and colours); the panel draws it. No effect is installed
 or turned on by itself.
 
-1. Open **Plugins**, **Visual effects**. Each effect has a small preview.
-2. Press **Turn on**. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+1. Open **Plugins**, **Visual effects**. Each effect has a small preview. Effects are in **Marketplace** as well.
+2. Press **Turn on**, in either tab. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+   When you do not see it, its card says why: outside its dates, or effects turned off for you or by your device.
 3. Under **Options**, choose whether it shows on its own dates or all year, and its strength in percent.
 
 **Turn off** hides it at once. When several effects are on, the one turned on last shows. Only a super admin can turn
@@ -4980,6 +4983,22 @@ the mail catcher, code checks).
 
 **Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
+
+**A server for ERPNext only.** The installer asks what a new server will run, and the setup page shows the answer to
+check. Later, with ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
+**New instance** then starts with ERPNext, and no new Odoo instance, project or demo is made. The Odoo instances and projects
+that exist go on in full: updates, new branches, previews, backups, restores and upgrades; a project of plain Odoo gets
+another instance from its own page (**New instance**).
+
+Nothing new can be sold meanwhile, because the Products are for Odoo: the store shows those on sale as paused, so nobody can
+pay for one, and the selling pages say so. Orders already placed are carried out, a new customer's first Workspace
+included, and renewals and updates go on. When the store cannot be told, the switch stays on and the message names the
+Products. Once Odoo is on again they are for sale again. The selling pages leave the menu only when there are no Products
+and no orders.
+
+While there are no Odoo instances, projects or Products, what is only
+for Odoo steps back: Products, Starter data, the **Odoo** tab of Settings, and the download of Odoo images ahead of time. One
+of the two always stays on, so the switch of the last one is locked and says why.
 
 Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
 only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only

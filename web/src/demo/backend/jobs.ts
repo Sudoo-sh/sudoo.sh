@@ -72,6 +72,8 @@ export interface Plan {
   onDone?: (job: Job) => void;
   /** how the new code was switched in, from the start (a restart that would have been seamless says why) */
   switch?: Job["switch"];
+  /** it stays queued while this is true (the plugin jobs run one after the other) */
+  waits?: () => boolean;
   /** the plugin jobs have no instance */
   panel?: boolean;
 }
@@ -136,6 +138,7 @@ export function startJob(plan: Plan): Job {
 
   void (async () => {
     await pause(500);
+    while (plan.waits?.()) await pause(300);
     job.status = "running";
     if (instance && plan.status) instance.status = plan.status;
     plan.onStart?.();

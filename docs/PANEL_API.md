@@ -567,7 +567,7 @@ changes nothing when the hub does not answer 200 (the store is built on the hub;
 
 | Call to the hub | Body | Expected answer |
 | :--- | :--- | :--- |
-| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
+| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change; `paused` for every product on sale while `ODOO_ENABLED` is off, and `on_sale` again after), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
 | `GET /api/v1/store/products/<id>/subscriptions` | | 200, `{"active": <customer subscriptions still running>}`: asked before a product whose sales are paused is archived, moved to draft or taken off the store (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`) |
 
 ### Starter data
@@ -890,11 +890,12 @@ installing answer **409**.
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /plugins` | `plugins.view` | | 200, the installed plugins: `id`, `name`, `version`, `tier`, `publisher`, `permissions`, `requires`, `enabled`, `status` (`active`, `disabled`, `modified`, `blocked`, `switched_off`, `unlicensed`), `loaded`, `restart_pending`, `licence` (`state`, `standing`, `expires_at`, `grace_until`, `phase`: `active`, `expiring`, `grace`, `ended`, `no_lease`, `unlicensed`; null for free plugins), `latest_version`, `update_available`; `meta.restart_pending` |
+| `GET /plugins` | `plugins.view` | | 200, the installed plugins: `id`, `name`, `version`, `tier`, `publisher` and `icon_url` (as the store gives them, never the package's own claim; null when not known), `permissions`, `requires`, `enabled`, `status` (`active`, `disabled`, `modified`, `blocked`, `switched_off`, `unlicensed`), `loaded`, `restart_pending`, `licence` (`state`, `standing`, `expires_at`, `grace_until`, `phase`: `active`, `expiring`, `grace`, `ended`, `no_lease`, `unlicensed`; null for free plugins), `latest_version`, `update_available`; `meta.restart_pending` |
+| `GET /plugins/work` | `plugins.view` | | 200, the plugin jobs that wait or run now, oldest first: `[{"plugin", "restarts", "job"}]`; `restarts` says whether the panel restarts afterwards |
 | `GET /plugins/notices` | `plugins.view` | | 200, banners: `[{"plugin", "kind", "level", "text", "date"}]` for licences ending, in grace or ended, changed files, and the hub refusing the panel |
 | `GET /health` | `plugins.view` | | 200, `{"status": "ok" \| "degraded", "problems": [{"kind", "key", "title", "detail", "level", "since", "last", "count"}], "plugins": [{"group", "name", "label", "failures", "stage", "error", "disabled", "since", "last"}]}`: settings with wrong values (`kind` `config`), plugins that failed or were switched off (`plugin`), parts that did not start (`startup`), background jobs that keep failing (`background`). Errors are cleaned of secrets ([ADMIN_GUIDE](ADMIN_GUIDE.md#when-something-fails)) |
 | `POST /health/plugins/<group>/<name>/enable` | `settings.manage` | | 200; switches a plugin that was switched off after failing on again (loaded again at its next use); audit-logged. 404 when it has not failed |
-| `POST /plugins` | `settings.manage` | `{"id": "com.sudoo.smtp", "version": "1.2.0"}` (version optional: the newest); `"turn_on": true` also turns on a visual effect, which is otherwise installed off | **202**, the job (kind `plugin-install`); the backend restarts when it has finished. **409** while jobs run or when that version is installed |
+| `POST /plugins` | `settings.manage` | `{"id": "com.sudoo.smtp", "version": "1.2.0"}` (version optional: the newest); `"turn_on": true` also turns on a visual effect, which is otherwise installed off | **202**, the job (kind `plugin-install`); the backend restarts when it has finished (once, after the last plugin job). Another plugin's job is waited for. **409** while a job for the same plugin waits or runs, while instances' jobs run, or when that version is installed |
 | `POST /plugins/<id>/update` | `settings.manage` | `{}` | **202**, the job installing the newest version |
 | `POST /plugins/<id>/disable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts without it. **409** when another installed plugin needs it |
 | `POST /plugins/<id>/enable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts with it. **409** when its files were changed |
@@ -946,7 +947,7 @@ to `/help/<path>`, the web app's Help pages.
 | `GET /setup` | public | | 200, `{"needed", "contact", "default_language"}`: whether the panel still has no account, and the server's default language (`en` or `ar`) |
 | `GET /setup/server-check` | setup code (`X-Setup-Code`) before the first account, then `settings.manage` | `?grow=`, `?separation=`, `?team=` (`yes` or `no`): the answers to the engine questions; `?fresh=1` measures again | 200, the server's figures, `needs`, `recommendation` (`fits`, `recommended`, `default`, `reason`, `reason_code`, `reasons`, `beta`), `figures` (`measured` false while they are placeholders), `engine` (`current`, `wanted`, `available`, `switch_command`). Read only |
 | `GET /setup/draft` | setup code | | 200, the setup wizard's choices so far (secrets only as set or not); 409 once the panel is set up |
-| `PUT /setup/draft` | setup code | any of `step`, `language`, `engine`, `needs`, `exposure`, `name`, `mail` (with `password`), `github`, `account`, `admin` | 200, the draft; nothing is applied; 400 naming a wrong value |
+| `PUT /setup/draft` | setup code | any of `step`, `language`, `runs` (`odoo`, `erpnext` or `both`: what new instances can be made with), `engine`, `needs`, `exposure`, `name`, `mail` (with `password`), `github`, `account`, `admin` | 200, the draft; nothing is applied; 400 naming a wrong value |
 | `POST /setup/test-email` | setup code | `{"to"}`, optionally `mail` and `password` | 200 `{"sent_to"}`, sent with the draft's mail server; at most 5 every 15 minutes |
 | `POST /setup` | public | `{"setup_code", "password", "first_name", "email", "licence"}` required (`licence`: the acceptance of the licence agreement, as `POST /licence/acceptances` takes it); `last_name`, `phone`, `username` optional (made from `email` when absent) | **201**, signed in as the first account, a super admin ([10](#10-signing-in-from-a-web-app)); the setup wizard's draft is checked first and applied after, and `setup` says what was applied (`settings`, `restart_needed`, `linked`, `link_error`, `github`, `engine`) |
 | `GET /contact` | public | | 200, who to contact, and `default_language` |
@@ -1003,6 +1004,7 @@ to `/help/<path>`, the web app's Help pages.
     "recovery_codes_needed": false,
     "brand_color": "#714B67",
     "language": "en",
+    "odoo": {"offered": true, "shown": true},
     "tours": {"seen": ["panel-welcome"], "tips": true, "enabled": true},
     "search_history": {"enabled": true, "default": true}
   }
@@ -1010,6 +1012,10 @@ to `/help/<path>`, the web app's Help pages.
 ```
 
 `permissions` is what the web app uses to show or hide buttons; the server checks again on every call.
+`odoo` is about `ODOO_ENABLED`: `offered` says whether new instances can be made with Odoo, `shown` whether what is only for
+Odoo has a use here (it is offered, or an instance, a project or a Product of it exists). While it is not offered, a new Odoo
+instance outside the projects that exist, a new project, a demo of its own and a new order entered in the panel answer
+**409**; an order the store pushes was placed there and is taken.
 `search_history` is Search's history: `enabled` is `SEARCH_HISTORY_ENABLED` (false: hidden and nothing stored for
 anyone) and `default` is `SEARCH_HISTORY_DEFAULT` (whether it is on for people who never chose in My account).
 `restricted` is `"password"` (choose your own password first), `"second_factor"` (set one up first) or `null`.
@@ -2237,7 +2243,7 @@ read answers 404, as one that does not exist.
 
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
-| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
+| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `on_hold` (`null`, or `{"store_told"}` while `ODOO_ENABLED` is off and nothing new can be sold: whether the store knows it already), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
 | `PUT /sales/layers` | `{"layers": [{"id", "name", "kind": "finance" \| "technical", "members": [account]}]}` | 200, the layers (`orders.manage`); 400 unless every finance layer comes first, 2 to 6 layers, members are the panel's own accounts |
 | `PUT /sales/specialists` | `{"specialists": [{"name", "hours": "mon-fri 09:00-17:00" \| ""}]}` | 200 (`demos.manage`) |
 | `GET /sales/people` | | 200, the company's own active accounts (never clients): `name`, `display_name`, `role` (`orders.manage`, `demos.manage` or `suggestions.manage`) |

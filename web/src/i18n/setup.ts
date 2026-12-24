@@ -32,6 +32,19 @@ const en = {
     accepted: (version: string) => `Licence agreement version ${version} accepted.`,
     acceptAgain: "Read it again",
   },
+  runs: {
+    title: "What will this server run?",
+    text: "What new instances can be made with. Change it later in Settings, Instances.",
+    names: { odoo: "Odoo", erpnext: "ERPNext", both: "Both" },
+    odoo: "Your modules from GitHub, or the official Odoo.",
+    erpnext: "An early version, with the apps you choose.",
+    both: "Each new instance asks which one.",
+    needs: "ERPNext needs at least 4 GB of memory (8 GB recommended) and 15 GB of free disk to prepare an instance.",
+    tooSmall:
+      "ERPNext needs at least 4 GB of memory (8 GB recommended) and 15 GB of free disk to prepare an instance. This server has less, so new ERPNext instances may not be possible here.",
+    trademark: "ERPNext is a trademark of its owner; Sudoo.sh is not affiliated with it.",
+    done: "Runs",
+  },
   server: {
     title: "Your server",
     text: "What this server has, measured now, and the engine that suits it.",
@@ -213,6 +226,19 @@ const ar: typeof en = {
     licence: "ثم اقرأ اتفاقية الترخيص ووافق عليها.",
     accepted: (version: string) => `تمت الموافقة على اتفاقية الترخيص، الإصدار ${version}.`,
     acceptAgain: "اقرأها مرة أخرى",
+  },
+  runs: {
+    title: "ما الذي سيشغّله هذا الخادم؟",
+    text: "ما يمكن إنشاء البيئات الجديدة به. يمكنك تغييره لاحقًا من الإعدادات، تبويب البيئات.",
+    names: { odoo: "Odoo", erpnext: "ERPNext", both: "كلاهما" },
+    odoo: "وحداتك من GitHub، أو Odoo الرسمي.",
+    erpnext: "إصدار مبكر، بالتطبيقات التي تختارها.",
+    both: "تسأل كل بيئة جديدة أيّهما تشغّل.",
+    needs: "يحتاج ERPNext إلى ذاكرة 4 غيغابايت على الأقل (ويُنصح بـ 8) وإلى 15 غيغابايت فارغة على القرص لتجهيز بيئة.",
+    tooSmall:
+      "يحتاج ERPNext إلى ذاكرة 4 غيغابايت على الأقل (ويُنصح بـ 8) وإلى 15 غيغابايت فارغة على القرص لتجهيز بيئة. لدى هذا الخادم أقل من ذلك، فقد لا يمكن إنشاء بيئات ERPNext جديدة عليه.",
+    trademark: "ERPNext علامة تجارية لمالكها، ولا ترتبط بها Sudoo.sh.",
+    done: "يشغّل",
   },
   server: {
     title: "خادمك",

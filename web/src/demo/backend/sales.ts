@@ -494,6 +494,7 @@ route("GET", "/sales", () => {
   return ok({
     gate: { state: "on", until: null },
     show_selling: setting("sales_enabled") !== false,
+    on_hold: setting("odoo_enabled") === false ? { store_told: true } : null,
     me: {
       layers: myLayers().map(({ id, name, kind }) => ({ id, name, kind })),
       specialist: specialists.some((s) => s.name === ME),

@@ -49,6 +49,25 @@ class OdooFramework(Framework):
     }  # fmt: skip
     config_file = "config/odoo.conf"
     owner_input = "ODOO_USER"
+    switch = "odoo_enabled"
+    own_settings = (
+        "odoo_versions", "odoo_min_version", "prepull_images", "odoo_image_check_hours", "odoo_auto_update",
+        "odoo_auto_update_production", "odoo_image", "postgres_image", "enterprise_source", "enterprise_path",
+        "enterprise_git_url", "enterprise_git_branch", "enterprise_marker", "upgrade_methods", "openupgrade_repository",
+        "openupgrade_refs", "openupgrade_lib", "upgrade_rollback_minutes", "upgrade_max_hours",
+        "upgrade_rehearsal_keep_days", "upgrade_rehearsal_run_tests", "upgrade_rehearsals_kept", "upgrade_service_url",
+        "odoo_admin_password", "odoo_admin_password_per_instance",
+    )  # fmt: skip
+
+    def offered(self) -> bool:
+        return self.settings.odoo_enabled
+
+    def needed(self) -> bool:
+        from sudoo import products, projects
+
+        return bool(products.all_products()) or any(
+            projects.framework_of(one) == self.manifest.id for one in projects.all_projects()
+        )
 
     def versions(self) -> list[str]:
         from sudoo.instances import odoo

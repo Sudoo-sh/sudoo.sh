@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Refresh a safe copy of an ERPNext production instance** in its place (`refresh-copy` in the API): it gets production's
+- **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
+  its menu (`refresh-copy` in the API): it gets production's
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
@@ -18,6 +19,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
+- **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
+  too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
+  when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
+  for too little memory or disk names the setting that lowers it.
+
+### Fixed
+
+- **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
+  was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
+  after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
+- **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
+  `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
+
+## [3.17.1] - 2026-12-24
+
+### Changed
+
 - **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
   on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
@@ -3233,7 +3251,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...HEAD
+[3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1

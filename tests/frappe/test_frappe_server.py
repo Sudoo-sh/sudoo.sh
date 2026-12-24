@@ -51,8 +51,8 @@ def test_a_server_that_can(able: dict[str, Any]) -> None:
     ("missing", "value", "code_of", "said"),
     [
         ("docker", False, "server_version", "software is too old"), ("buildx", 1, "build_tool", "cannot build"),
-        ("buildx", None, "build_tool", "cannot build"), ("memory", 3 * GB - 1, "memory", "3.0 GB are needed"),
-        ("disk", 15 * GB - 1, "disk", "15.0 GB are needed"),
+        ("buildx", None, "build_tool", "cannot build"), ("memory", 4 * GB - 1, "memory", "4.0 GB are needed"),
+        ("disk", 30 * GB - 1, "disk", "30.0 GB are needed"),
     ],
 )  # fmt: skip
 def test_what_is_missing_is_said_with_what_helps(
@@ -75,17 +75,25 @@ def update_code(**settings: Any) -> str | None:
 
 def test_an_update_needs_room_too(able: dict[str, Any]) -> None:
     assert update_code() is None
-    able["memory"] = 3 * GB - 1
+    able["memory"] = 4 * GB - 1
     found = server.update_problem(Settings(frappe_build_wait_hours=2))
-    assert found is not None and found.code == "memory" and found.needed == 3 * GB and found.wait == 7200
+    assert found is not None and found.code == "memory" and found.needed == 4 * GB and found.wait == 7200
     assert "to build the new code" in found.text and "instance:" not in found.text
     assert update_code(frappe_check_server=False) is None
-    able.update(memory=None, disk=15 * GB - 1)
+    able.update(memory=None, disk=30 * GB - 1)
     assert update_code() == "disk"
     assert update_code(frappe_update_disk_gb=5) is None
     able["disk"] = 5 * GB - 1
     assert update_code(frappe_update_disk_gb=5) == "disk"
     assert able["asked"] == []  # asked every few seconds while an update waits: no command is run
+
+
+@pytest.mark.parametrize(("missing", "setting"), [("memory", "FRAPPE_BUILD_MEMORY"), ("disk", "FRAPPE_BUILD_DISK_GB")])
+def test_too_little_room_names_the_setting_that_lowers_it(able: dict[str, Any], missing: str, setting: str) -> None:
+    able[missing] = GB
+    found = server.problem(Settings())
+    assert found is not None and "1.0 GB are free" in found.text
+    assert f"An administrator can lower what is needed with the setting {setting}" in found.text
 
 
 def test_the_settings_decide_how_much(able: dict[str, Any]) -> None:

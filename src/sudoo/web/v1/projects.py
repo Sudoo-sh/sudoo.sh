@@ -367,7 +367,8 @@ def project_resource(
         "options": projects.options(project),
         "default_server": project.get("default_server") or "main",  # where its new instances go (premium/servers.py)
         "own_options": {k: v for k, v in (project.get("options") or {}).items() if v is not None},
-        # automatic Odoo updates (instances/odoo_updates.py): the server's mode, which decides unless per_project
+        # automatic Odoo updates (instances/odoo_updates.py): the server's mode, which decides unless per_project;
+        # None: its instances run something else
         "odoo_updates": odoo_update_summary(project),
         "access": {
             "mode": access.mode(project),
@@ -383,10 +384,19 @@ def project_resource(
     }
 
 
-def odoo_update_summary(project: Mapping[str, Any]) -> dict[str, Any]:
-    """The project's automatic Odoo updates: its choice, the server's mode, and what applies in each stage."""
+def refuse_another_framework(project: Mapping[str, Any]) -> None:
+    """For what only projects of the default framework have."""
+    if projects.framework_of(project) != frameworks.DEFAULT:
+        abort(409, "This project's instances do not run Odoo.")
+
+
+def odoo_update_summary(project: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The project's automatic Odoo updates: its choice, the server's mode, and what applies in each stage. None for a
+    project whose instances run something else."""
     from sudoo.instances import odoo_updates
 
+    if projects.framework_of(project) != frameworks.DEFAULT:
+        return None
     return {
         "choice": odoo_updates.project_choice(project),
         "server_mode": str(settings.odoo_auto_update),
@@ -966,8 +976,7 @@ def change_project(project_id: str) -> Response:
     if "name" in data:
         values["name"] = _name(data, required=True)
     if "odoo_version" in data or "edition" in data:
-        if projects.framework_of(found) != frameworks.DEFAULT:
-            abort(409, "This project's instances do not run Odoo.")
+        refuse_another_framework(found)
         values["odoo_version"], values["edition"] = _version_and_edition(data, found)
         if projects.is_workspace(found) and (values["odoo_version"], values["edition"]) != (
             found["odoo_version"],
@@ -975,6 +984,8 @@ def change_project(project_id: str) -> Response:
         ):  # the order recorded this version and edition: a later edit would no longer match it
             abort(409, "A Workspace's Odoo version and edition are fixed by its order and cannot be edited.")
     options = _options(data["options"]) if "options" in data else {}
+    if "odoo_auto_update" in options:
+        refuse_another_framework(found)
     if "default_server" in data:  # where its new instances go when nobody chooses (402 without several servers)
         from sudoo.premium import servers
 

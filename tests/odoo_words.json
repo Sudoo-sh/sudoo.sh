@@ -158,7 +158,7 @@
   "sudoo/web/v1/production_mail.py": 5,
   "sudoo/web/v1/products.py": 5,
   "sudoo/web/v1/project_resources.py": 8,
-  "sudoo/web/v1/projects.py": 67,
+  "sudoo/web/v1/projects.py": 68,
   "sudoo/web/v1/recovery.py": 1,
   "sudoo/web/v1/resources.py": 20,
   "sudoo/web/v1/restore_copy.py": 3,

@@ -15,6 +15,7 @@ from sudoo import frameworks, projects
 from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
+from sudoo.core.state import STATE
 from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import built_code, capacity, planning, resources, store
@@ -310,6 +311,10 @@ def copied(started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch)
     folder = store.folder("try")
     folder.mkdir(parents=True)
     (folder / "docker-compose.yml").write_text("services: {}\n")
+    # as built_code.create_instance writes them for every instance
+    every = {"GATEWAY_PORT": "20990", "FRAPPE_PORT": "20991", "AUTO_UPDATE": "false", "AUTO_UPGRADE": "false",
+             "AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": "0", "CREATED_AT": "1800000000"}  # fmt: skip
+    store.update_env("live", **every)
     env = store.read_env("live")
     store.write_env("try", {**env, "STAGE": "staging", "COPY_OF": "live"})
     found: list[tuple[Any, ...]] = []
@@ -376,6 +381,25 @@ def test_what_became_of_production_is_not_for_everybody(
     )
     answer = refresh(admin)
     assert answer.status_code == 404 and "live" not in json.dumps(answer.json)
+
+
+def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(admin: Client, copied: list[Any]) -> None:
+    STATE.update("try", rebuilt_at=1_700_000_000.0, rebuilt_from="live")
+
+    def shown(name: str) -> Any:
+        return admin[0].get(f"/api/v1/instances/{name}").json["data"]
+
+    try:
+        assert shown("try")["safe_copy"] == {
+            "refreshed_at": "2023-11-14T22:13:20Z", "unfinished": False, "keeps_state": True,
+        }  # fmt: skip
+        store.update_env("try", FRAPPE_COPYING="live")
+        assert shown("try")["safe_copy"]["unfinished"] is True
+        assert shown("live")["safe_copy"] is None
+        store.update_env("try", STAGE="production")
+        assert shown("try")["safe_copy"] is None
+    finally:
+        STATE.remove("try")
 
 
 def test_a_server_that_cannot_make_one_says_so_before_anything_starts(

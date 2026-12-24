@@ -197,7 +197,7 @@ def test_how_much_node_takes_follows_the_memory_of_the_build(server: Server) -> 
     def node(**settings: object) -> str:
         return images.build_limits(Settings(**settings))["NODE_OPTIONS"]  # type: ignore[arg-type]
 
-    assert node() == "--max-old-space-size=1228"  # two fifths of 3g
+    assert node() == "--max-old-space-size=1638"  # two fifths of 4g
     assert node(frappe_build_memory="5g") == "--max-old-space-size=2048"
     assert node(frappe_build_memory="1g") == "--max-old-space-size=512"
     assert node(frappe_build_memory="5g", frappe_build_node_memory_mb=1000) == "--max-old-space-size=1000"

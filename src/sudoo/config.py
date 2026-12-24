@@ -5477,7 +5477,7 @@ class Settings(BaseSettings):
         "the creation starts all the same.",
     )
     frappe_build_disk_gb: int = Field(
-        15, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
+        30, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
     frappe_update_disk_gb: int = Field(
         0,
@@ -5552,7 +5552,9 @@ class Settings(BaseSettings):
         "not run from its image.",
     )
     frappe_build_memory: str = Field(
-        "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
+        "4g",
+        description="Most memory building a Frappe image may take, and what must be free for it; the build fails when it "
+        "needs more.",
     )
     frappe_build_node_memory_mb: int = Field(
         0,

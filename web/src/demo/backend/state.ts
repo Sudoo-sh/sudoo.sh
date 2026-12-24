@@ -1,5 +1,5 @@
 // The demo's data: an Odoo integrator's server with three client projects, their branches in development, staging
-// and production, backups, team accounts, the audit log and alerts. Everything is fictional: example.com
+// and production, a fourth client that runs ERPNext (erpnext.ts), backups, team accounts, the audit log and alerts. Everything is fictional: example.com
 // addresses, *.demo.sudoo.sh links, documentation IP ranges (RFC 5737). It lives in this tab's memory only.
 
 import type {
@@ -8,12 +8,13 @@ import type {
   Backup,
   BackupKind,
   DeployKey,
-  PushRepository,
   Failure,
   GitHubAppState,
   InstalledPlugin,
+  Instance,
   Job,
   Permission,
+  PushRepository,
   Role,
   RoleInfo,
   Setting,
@@ -21,11 +22,12 @@ import type {
   Token,
   User,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import { versionOf } from "@/lib/runs";
+import { seedErpnext, SITE } from "./erpnext";
 import { logText, type LogContext } from "./logs";
 import seedSettings from "./settings.json";
 import { seedProfiles } from "./profiler";
-import { backupFile, DAY, hash, hex, HOUR, iso, MINUTE, OPENED, seeded, SECOND } from "./util";
+import { backupFile, DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, seeded, SECOND } from "./util";
 
 // ---------------------------------------------------------------- roles (as src/sudoo/roles.py)
 
@@ -355,6 +357,7 @@ export const PROJECT_NAMES: Record<string, string> = {
   "nile-logistics": "Nile Logistics",
   "zahra-clinic": "Zahra Clinic",
   "cedar-hotels": "Cedar Hotels",
+  "orchard-foods": "Orchard Foods",
 };
 export const projectReference = (id: string) => ({
   id,
@@ -582,13 +585,19 @@ export function ageText(ms: number) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
+/** What an instance runs of Odoo, for what only Odoo has; answered as the server's gate answers for any other. */
+export function odooOf(instance: Pick<Instance, "odoo">): NonNullable<Instance["odoo"]> {
+  if (!instance.odoo) throw new Problem(404, "ERPNext instances do not support this.");
+  return instance.odoo;
+}
+
 export function contextOf(instance: Instance): LogContext {
   const repo = findRepo(instance.git.repository);
   return {
     name: instance.name,
-    database: instance.odoo.database,
-    version: instance.odoo.version,
-    edition: instance.odoo.edition,
+    database: instance.odoo?.database ?? SITE,
+    version: versionOf(instance),
+    edition: instance.odoo?.edition ?? "community",
     repository: instance.git.repository,
     branch: instance.git.branch,
     modules: repo?.modules,
@@ -968,7 +977,7 @@ export function addJob(job: Job, log: string) {
   logs.set(job.id, log);
 }
 
-function pastJob(
+export function pastJob(
   instance: Instance,
   action: string,
   kind: string,
@@ -1005,13 +1014,13 @@ function pastJob(
 }
 
 export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withModules = true) => [
-  `Using Odoo ${i.odoo.version} already on this server`,
+  `Using Odoo ${odooOf(i).version} already on this server`,
   "Preparing the instance",
   ...(i.source === "repository" ? ["Downloading the code"] : []),
-  ...(i.odoo.edition === "enterprise" ? [`Preparing the Odoo ${i.odoo.version} Enterprise add-ons`] : []),
+  ...(odooOf(i).edition === "enterprise" ? [`Preparing the Odoo ${odooOf(i).version} Enterprise add-ons`] : []),
   ...(i.source === "repository" ? ["Installing Python requirements"] : []),
   "Starting the database",
-  `Creating the Odoo ${i.odoo.edition === "enterprise" ? "Enterprise" : "Community"} database (about 1-2 minutes)`,
+  `Creating the Odoo ${odooOf(i).edition === "enterprise" ? "Enterprise" : "Community"} database (about 1-2 minutes)`,
   ...(i.source === "repository" && withModules
     ? [`Installing the repository's modules (${findRepo(i.git.repository)?.modules.length ?? 1})`]
     : []),
@@ -1063,25 +1072,26 @@ function seedJobs() {
 // ---------------------------------------------------------------- backups
 
 export function addBackup(
-  instance: Pick<Instance, "name" | "odoo">,
+  instance: Pick<Instance, "name" | "odoo" | "runtime">,
   kind: BackupKind,
   at: number,
   size?: number,
   comment?: string,
 ): Backup {
-  const series = instance.odoo.version;
+  const series = instance.odoo?.version ?? instance.runtime?.version ?? null;
+  const database = instance.odoo?.database ?? SITE;
   const head = instances.get(instance.name)?.git.commit?.sha;
   const backup: Backup = {
-    file: backupFile(instance.name, instance.odoo.database, at, kind),
+    file: backupFile(instance.name, database, at, kind),
     instance: instance.name,
-    db: instance.odoo.database,
-    stamp: backupFile(instance.name, instance.odoo.database, at, kind).split("__")[2]!,
+    db: database,
+    stamp: backupFile(instance.name, database, at, kind).split("__")[2]!,
     kind,
     size: size ?? Math.round((140 + (hash(instance.name + at) % 260)) * MIB),
     created: at / 1000,
     version: series,
     series,
-    edition: instance.odoo.edition,
+    edition: instance.odoo?.edition ?? null,
     revision: head ? `${head}${hash(instance.name + head).toString(16)}`.padEnd(40, "0").slice(0, 40) : null,
     comment: comment || null,
   };
@@ -1370,7 +1380,7 @@ function seedAudit() {
       ip: "203.0.113.57",
       event: "settings changed",
       ok: true,
-      detail: "MAX_PRODUCTION_INSTANCES=3, ALERT_WEBHOOK_1_URL=(set)",
+      detail: "MAX_PRODUCTION_INSTANCES=4, ALERT_WEBHOOK_1_URL=(set)",
     },
     {
       ts: (OPENED - 6 * HOUR) / 1000,
@@ -1721,6 +1731,8 @@ export const session = {
 };
 
 export function seedAll() {
+  // again (a test): the steps below are Odoo's, and seedErpnext makes its instances anew
+  for (const [name, instance] of instances) if (!instance.odoo) instances.delete(name);
   for (const seed of SEEDS) {
     const instance = build(seed);
     instances.set(instance.name, instance);
@@ -1740,5 +1752,6 @@ export function seedAll() {
   seedAudit();
   seedProfiles([...instances.values()]);
   seedAlerts();
+  seedErpnext(); // last: what is drawn by chance for the others above stays as it is
   jobs.sort((a, b) => Date.parse(b.started_at!) - Date.parse(a.started_at!));
 }

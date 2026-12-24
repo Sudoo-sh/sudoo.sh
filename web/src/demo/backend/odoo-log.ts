@@ -4,7 +4,7 @@
 // latest module installs and updates). Pages and filters as the server's (web/v1/logs.py, instances/logs.py), with
 // the web app's own filter code (lib/logs.ts).
 
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Instance } from "@/api/types";
 import {
   appendLines,
   entryText,
@@ -15,12 +15,16 @@ import {
   type LogEntry,
   type LogFilters,
 } from "@/lib/logs";
-import { ASLEEP } from "./state";
+import { runsOdoo } from "@/lib/runs";
+import { type Head, namesOf, written } from "./erpnext-log";
+import { ASLEEP, odooOf } from "./state";
 import { hash, Problem } from "./util";
 
-interface Stored {
+export interface Stored {
   id: string;
   lines: string[];
+  /** the parts of its first line, for a log whose lines are not in Odoo's form (erpnext-log.ts) */
+  head?: Head;
 }
 
 const HISTORY_MINUTES = 180;
@@ -61,7 +65,7 @@ function stamps(at: number, n: number): [string, string] {
 }
 
 function entryAt(instance: Instance, n: number, at: number): Stored {
-  const db = instance.odoo.database;
+  const db = odooOf(instance).database;
   const r = hash(`${instance.name}:${n}`);
   const [stamp, id] = stamps(at, n);
   const pid = 7 + (r % 3);
@@ -180,10 +184,21 @@ function entryAt(instance: Instance, n: number, at: number): Stored {
 const SLOT = 1500;
 
 /** The entries of the slots up to `until` (now) that are not in the store yet. */
-function catchUp(instance: Instance, store: { entries: Stored[]; n: number }, until = Date.now()): Stored[] {
+function catchUp(
+  instance: Instance,
+  log: string,
+  store: { entries: Stored[]; n: number },
+  until = Date.now(),
+): Stored[] {
   const fresh: Stored[] = [];
   const now = Math.floor(until / SLOT);
   for (; store.n <= now; store.n++) {
+    if (log !== "odoo.log") {
+      const at = store.n * SLOT + (hash(`${log}#${store.n}`) % SLOT);
+      const found = written(instance, log, store.n, at);
+      if (found) fresh.push({ id: stamps(at, store.n)[1], ...found });
+      continue;
+    }
     const r = hash(`${instance.name}#${store.n}`);
     if (r % 10 < 3) continue; // a quiet slot
     fresh.push(entryAt(instance, store.n, store.n * SLOT + (r % SLOT)));
@@ -193,32 +208,39 @@ function catchUp(instance: Instance, store: { entries: Stored[]; n: number }, un
   return fresh;
 }
 
-function storeOf(instance: Instance) {
-  let store = STORES.get(instance.name);
+function storeOf(instance: Instance, log = mainLog(instance)) {
+  const key = `${instance.name}/${log}`;
+  let store = STORES.get(key);
   if (!store) {
     store = { entries: [], n: Math.floor((Date.now() - HISTORY_MINUTES * 60_000) / SLOT) };
-    STORES.set(instance.name, store);
+    STORES.set(key, store);
   }
   // Odoo is not running: its log ends where it stopped; once it starts again, it writes from then on (nothing for
   // the time it was not running)
-  const since = ASLEEP_SINCE.get(instance.name);
+  const since = ASLEEP_SINCE.get(key);
   if (ASLEEP.includes(instance.status)) {
-    if (since === undefined) ASLEEP_SINCE.set(instance.name, Date.now());
-    catchUp(instance, store, since ?? Date.now());
+    if (since === undefined) ASLEEP_SINCE.set(key, Date.now());
+    catchUp(instance, log, store, since ?? Date.now());
     return store;
   }
   if (since !== undefined) {
-    ASLEEP_SINCE.delete(instance.name);
+    ASLEEP_SINCE.delete(key);
     store.n = Math.max(store.n, Math.floor(Date.now() / SLOT));
   }
-  catchUp(instance, store);
+  catchUp(instance, log, store);
   return store;
 }
 
-/** The last `count` entries of odoo.log, up to now (a followed log asks again for the new ones). */
-export const recent = (instance: Instance, count: number): Stored[] => storeOf(instance).entries.slice(-count);
+/** The logs of an instance: what the programs that run write (odoo.log, or one for each program of ERPNext), the first
+ *  the one shown when none is named. */
+export const running = (instance: Instance): string[] => (runsOdoo(instance) ? ["odoo.log"] : namesOf(instance));
+const mainLog = (instance: Instance) => running(instance)[0]!;
 
-/** The end of odoo.log as text (GET .../logs?lines=). */
+/** The last `count` entries of a running program's log, up to now (a followed log asks again for the new ones). */
+export const recent = (instance: Instance, count: number, log?: string): Stored[] =>
+  storeOf(instance, log).entries.slice(-count);
+
+/** The end of the instance's first log as text (GET .../logs?lines=). */
 export const odooLogText = (instance: Instance, lines: number) =>
   recent(instance, lines)
     .flatMap((e) => e.lines)
@@ -228,13 +250,13 @@ export const odooLogText = (instance: Instance, lines: number) =>
 // ---------------------------------------------------------------- install.log and update.log
 
 function jobLog(instance: Instance, log: string): Stored[] {
-  const db = instance.odoo.database;
+  const db = odooOf(instance).database;
   const start = Date.now() - (log === "install.log" ? 26 : 3) * 3_600_000;
   const lines: [number, string][] = [];
   const add = (s: number, level: Level, logger: string, text: string) =>
     lines.push([s, `${stamps(start + s * 1000, 0)[0]} 1 ${level} ${db} ${logger}: ${text}`]);
   if (log === "install.log") {
-    add(0, "INFO", "odoo", `Odoo version ${instance.odoo.version}`);
+    add(0, "INFO", "odoo", `Odoo version ${odooOf(instance).version}`);
     add(0, "INFO", "odoo", "Using configuration file at /etc/odoo/odoo.conf");
     add(1, "INFO", "odoo.modules.loading", "loading 1 modules...");
     add(4, "INFO", "odoo.modules.loading", "1 modules loaded in 2.94s, 0 queries (+0 extra)");
@@ -258,7 +280,7 @@ function jobLog(instance: Instance, log: string): Stored[] {
     add(40, "INFO", "odoo.modules.loading", "Modules loaded.");
     add(40, "INFO", "odoo.service.server", "Initiating shutdown");
   } else {
-    add(0, "INFO", "odoo", `Odoo version ${instance.odoo.version}`);
+    add(0, "INFO", "odoo", `Odoo version ${odooOf(instance).version}`);
     add(1, "INFO", "odoo.modules.loading", "updating modules list");
     add(3, "INFO", "odoo.modules.loading", "loading 58 modules...");
     add(9, "INFO", "odoo.modules.registry", "module acme_sale_extras: creating or updating database tables");
@@ -278,7 +300,7 @@ function jobLog(instance: Instance, log: string): Stored[] {
       ],
     );
     add(12, "INFO", "odoo.service.server", "Initiating shutdown");
-    add(400, "INFO", "odoo", `Odoo version ${instance.odoo.version}`);
+    add(400, "INFO", "odoo", `Odoo version ${odooOf(instance).version}`);
     add(402, "INFO", "odoo.modules.loading", "updating modules list");
     add(405, "INFO", "odoo.modules.registry", "module acme_sale_extras: creating or updating database tables");
     add(418, "INFO", "odoo.modules.loading", "58 modules loaded in 12.40s, 8114 queries (+8114 extra)");
@@ -332,6 +354,9 @@ export function filtersFrom(query: URLSearchParams): LogFilters {
   };
 }
 
+/** What the server sends about each line of an entry: the parts of its first, and that the others belong to it. */
+export const headsOf = (stored: Stored) => stored.lines.map((_, i) => (i ? null : (stored.head ?? null)));
+
 const parsed = new WeakMap<Stored, LogEntry>();
 function entryOfStored(stored: Stored): LogEntry {
   let entry = parsed.get(stored);
@@ -340,6 +365,7 @@ function entryOfStored(stored: Stored): LogEntry {
       [],
       stored.lines,
       stored.lines.map(() => stored.id),
+      stored.head && headsOf(stored),
     )[0]!;
     parsed.set(stored, entry);
   }
@@ -354,13 +380,13 @@ export function keeper(filters: LogFilters) {
 
 /** GET /instances/<name>/logs/entries. */
 export function page(instance: Instance, log: string, query: URLSearchParams) {
-  if (!["odoo.log", "install.log", "update.log"].includes(log))
-    throw new Problem(400, "Choose one of the logs: odoo.log, install.log, update.log.");
+  const offered = runsOdoo(instance) ? ["odoo.log", "install.log", "update.log"] : namesOf(instance);
+  if (!offered.includes(log)) throw new Problem(400, `Choose one of the logs: ${offered.join(", ")}.`);
   const limit = Number(query.get("limit") ?? 500);
   if (!Number.isInteger(limit) || limit < 1 || limit > 2000)
     throw new Problem(400, "limit is a whole number from 1 to 2000.");
   const keep = keeper(filtersFrom(query));
-  const all = log === "odoo.log" ? storeOf(instance).entries : jobLog(instance, log);
+  const all = running(instance).includes(log) ? storeOf(instance, log).entries : jobLog(instance, log);
   const before = query.get("before");
   const after = query.get("after");
   const around = query.get("around");
@@ -392,13 +418,14 @@ export function page(instance: Instance, log: string, query: URLSearchParams) {
       const entry = entryOfStored(stored);
       return {
         id: stored.id,
-        time: entry.time,
+        time: stored.head ? null : entry.time, // its line has none the server reads: the id says when
         level: entry.level,
         pid: entry.pid ? Number(entry.pid) : null,
         database: entry.db,
         logger: entry.logger,
         traceback: entry.traceback,
         text: stored.lines.join("\n"),
+        ...(stored.head ? { message: stored.head.message } : {}),
       };
     }),
     meta: {

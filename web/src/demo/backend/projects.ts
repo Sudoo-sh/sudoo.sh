@@ -6,8 +6,7 @@ import { seedOpenOdoo } from "./open-odoo";
 import { seedBackupSchedule } from "./backup-schedule";
 import { seedDeployWindows } from "./deploy-windows";
 import { seedChecks } from "./checks";
-import type { Build, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
   describeSwitch,
@@ -21,6 +20,8 @@ import {
 import {
   commitsOf,
   instances,
+  ME,
+  odooOf,
   OWNER,
   PROJECT_NAMES,
   projectReference,
@@ -33,6 +34,7 @@ import { branchBuilds, resetBuilds } from "./builds";
 import { projectHealth } from "./health";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
+import { FRAPPE } from "./erpnext";
 import { projectSummary } from "./odoo-updates";
 
 /** The sample projects' logos and banners (web/src/demo/art/, drawn for the demo: fictional companies). */
@@ -71,7 +73,7 @@ export interface DemoProject {
   pinned_servers?: string[];
   /** the projects whose repository its code may use as a submodule (projects/submodule_projects.py) */
   submodule_projects?: string[];
-  /** what its instances run; none in the demo's own data: Odoo */
+  /** what its instances run, when that is not Odoo (erpnext.ts) */
   framework?: string;
 }
 
@@ -85,6 +87,7 @@ const SEEDED_TAGS: Record<string, string[]> = {
   "nile-logistics": ["Logistics"],
   "zahra-clinic": ["Clinic", "Gaza"],
   "cedar-hotels": ["Hotels", "Workspace"],
+  "orchard-foods": ["Food", "ERPNext"],
 };
 
 /** The people with access shown on a card (PROJECT_CARD_PEOPLE): not administrators, not clients. */
@@ -100,6 +103,25 @@ function peopleOf(project: DemoProject): Project["people"] {
   return { shown: found.slice(0, limit), total: found.length };
 }
 const RANK: Record<Stage, number> = { development: 0, staging: 1, production: 2 };
+
+/** A project without a repository of its own, whose instances run Odoo or, with `framework`, that. */
+export const plainProject = (id: string, name: string, framework?: string): DemoProject => ({
+  id,
+  name,
+  repository: "",
+  plain: true,
+  repo: null,
+  version: "",
+  edition: "community",
+  origin: "created",
+  created_at: Date.now(),
+  created_by: ME,
+  own: {},
+  stages: {},
+  autoCreated: {},
+  access: seededAccess(id),
+  ...(framework ? { framework } : {}),
+});
 
 export function seedProjects() {
   projects.clear();
@@ -120,8 +142,8 @@ export function seedProjects() {
       name: PROJECT_NAMES[id]!,
       repository: `${OWNER}/${id}`,
       repo,
-      version: lead?.odoo.version ?? "19.0",
-      edition: lead?.odoo.edition ?? "community",
+      version: lead?.odoo?.version ?? "19.0",
+      edition: lead?.odoo?.edition ?? "community",
       origin: members.length ? "adopted" : "linked",
       created_at: OPENED - (members.length ? 74 : 4) * DAY,
       created_by: members.length ? "system" : "omar",
@@ -139,25 +161,25 @@ export function seedProjects() {
     projects.get(id)!.access.stages = stages;
     setLocks(id, projects.get(id)!.access, () => undefined);
   }
+  // the client that runs ERPNext: a project without a repository, for its instances are built from apps (erpnext.ts)
+  const orchard = "orchard-foods";
+  projects.set(orchard, {
+    ...plainProject(orchard, PROJECT_NAMES[orchard]!, FRAPPE),
+    created_at: OPENED - 46 * DAY,
+    created_by: "omar",
+    tags: [...SEEDED_TAGS[orchard]!],
+  });
   // no instance is outside a project: the upgrade gave each loose instance a plain project of its own
   for (const instance of [...instances.values()].filter((i) => !i.project)) {
     const id = instance.name;
     PROJECT_NAMES[id] = instance.name;
     projects.set(id, {
-      id,
-      name: instance.name,
-      repository: "",
-      plain: true,
-      repo: null,
-      version: instance.odoo.version,
-      edition: instance.odoo.edition,
+      ...plainProject(id, instance.name),
+      version: odooOf(instance).version,
+      edition: odooOf(instance).edition,
       origin: "adopted",
       created_at: OPENED - 74 * DAY,
       created_by: "system",
-      own: {},
-      stages: {},
-      autoCreated: {},
-      access: seededAccess(id),
     });
     instance.project = projectReference(id);
   }
@@ -270,6 +292,10 @@ export function branchList(project: DemoProject, everything = false): ProjectBra
     );
 }
 
+/** What a project of ERPNext's framework is called: after what its instances run (one without the app is Frappe). */
+const frameworkName = (members: Instance[]) =>
+  members.length && members.every((i) => i.runtime?.name === "Frappe") ? "Frappe" : "ERPNext";
+
 export function projectResource(project: DemoProject): Project {
   const listed = branchList(project);
   const shown = new Set(listed.map((b) => b.name));
@@ -283,7 +309,9 @@ export function projectResource(project: DemoProject): Project {
     repository: project.plain
       ? null
       : { full_name: project.repository, url: `https://github.com/${project.repository}` },
-    odoo: { version: project.version, edition: project.edition },
+    ...(project.framework
+      ? { framework: project.framework, framework_name: frameworkName(members), odoo: null }
+      : { framework: "odoo", framework_name: "Odoo", odoo: { version: project.version, edition: project.edition } }),
     origin: project.origin,
     created_at: iso(project.created_at),
     created_by: project.created_by,
@@ -315,7 +343,7 @@ export function projectResource(project: DemoProject): Project {
       const other = projects.get(id);
       return other ? [{ id, name: other.name, repository: other.plain ? null : other.repository, hidden: false }] : [];
     }),
-    odoo_updates: projectSummary(project),
+    ...(project.framework ? {} : { odoo_updates: projectSummary(project) }),
     access: {
       mode: project.access.mode,
       grants: project.access.grants.length,

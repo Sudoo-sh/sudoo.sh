@@ -3,10 +3,9 @@
 // project's branches of the stages RESTORE_TO_NEW_STAGES names, each with whether its Odoo series fits), and the keep
 // policy the Backups pages show (GET /backups/keep-policy).
 
-import type { KeepPolicy, RestoreTargets, Stage } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Instance, KeepPolicy, RestoreTargets, Stage } from "@/api/types";
 import { branchNames, projects, stageOf } from "./projects";
-import { instances, setting } from "./state";
+import { instances, odooOf, setting } from "./state";
 
 const NAME_MAX = 28;
 
@@ -86,9 +85,9 @@ export function targets(instance: Instance): RestoreTargets {
         name,
         stage,
         problem:
-          series(version) === series(instance.odoo.version)
+          series(version) === series(odooOf(instance).version)
             ? null
-            : `${name} runs Odoo ${version}; this backup is of Odoo ${series(instance.odoo.version)}.`,
+            : `${name} runs Odoo ${version}; this backup is of Odoo ${series(odooOf(instance).version)}.`,
       });
     }
   return { ...base, available: true, reason: null, branches };

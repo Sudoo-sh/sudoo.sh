@@ -306,6 +306,23 @@ describe("a snowball", () => {
     expect([ball.x - x, ball.y - y]).toEqual([40, -25]);
   });
 
+  it("stays where it is put down also beside a heap, and rolls down a slope when it has a swing", () => {
+    const rest = (vx: number, snow = 700) => {
+      const ledge = card({ depth: 5 });
+      heap(ledge, 200, snow, 14);
+      const balls = createBalls(world([ledge]));
+      balls.take(200, surfaceAt(ledge, 100));
+      Object.assign(balls.held!, { x: 316, y: 272, r: 20 });
+      const ball = balls.held!;
+      balls.letGo(vx, 0);
+      pass(balls, 3);
+      return ball.x;
+    };
+    expect(rest(0)).toBeCloseTo(316);
+    expect(rest(15)).toBeCloseTo(316);
+    expect(rest(80)).toBeGreaterThan(rest(80, 0) + 3);
+  });
+
   it("bursts when it lands hard, and its snow lies there", () => {
     const ledge = card({ depth: 5, y: 700 });
     const high = card({ y: 100 });

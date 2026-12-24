@@ -26,6 +26,8 @@ const PUSHED = 240;
 const LOOK_SECONDS = 0.25;
 /** So long it may roll on to find room. */
 const ROLL_ON_SECONDS = 2;
+/** Let go or landing slower than this to the side, it was put down and stays. */
+const PUT_DOWN = 40;
 
 export interface Ball {
   x: number;
@@ -237,7 +239,8 @@ export function createBalls(world: World): Balls {
     const at = ball.x - on.x;
     ball.vx *= 1 - Math.min(1, seconds * (ball.homeless ? 0.4 : 2.2));
     const slope = on.heights[placeAt(on, at - 8)]! - on.heights[placeAt(on, at + 8)]!;
-    ball.vx += slope * 22 * seconds;
+    // snow sticks: what lies still stays there, what rolls goes down the slope
+    if (ball.vx) ball.vx += slope * 22 * seconds;
     if (Math.abs(ball.vx) < 5) ball.vx = 0;
     ball.x += ball.vx * seconds;
     ball.turn += (ball.vx * seconds) / ball.r;
@@ -317,7 +320,7 @@ export function createBalls(world: World): Balls {
         ball.y = top - ball.r * 0.88;
         if (ball.vy > 220) grains.puff(ball.x, top, 3 + ball.vy / 160, ball.vx);
         ball.vy = 0;
-        ball.vx *= 0.8;
+        ball.vx = Math.abs(ball.vx) < PUT_DOWN ? 0 : ball.vx * 0.8;
         ball.looked = ball.homeless = 0;
       }
       return;
@@ -331,7 +334,7 @@ export function createBalls(world: World): Balls {
       if (at < 2 || at > ledge.w - 2 || ball.y > ledge.y + 6 || ball.y + ball.r < surfaceAt(ledge, at) - 1) continue;
       ball.on = ledge;
       ball.vy = 0;
-      ball.vx *= 0.8;
+      ball.vx = Math.abs(ball.vx) < PUT_DOWN ? 0 : ball.vx * 0.8;
       ball.looked = ball.homeless = 0;
       return;
     }

@@ -26,6 +26,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
   was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
   after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
+- **ERPNext: an unfinished copy of production can be deleted as any other instance.** Its deletion asked for a backup, which
+  such a copy refuses. It is now deleted without one; the last state it had before is kept as its deletion backup, and the
+  dialog says whether there is one. It can no longer be moved to production, where it would lose its warning.
+- **ERPNext: the job of a copy no longer names the production instance** it was made of: everybody who sees the copy can
+  read its steps and notes.
 - **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
   `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
 - **A project without a repository shows its instances first.** Its page used to ask for a first push to a repository it

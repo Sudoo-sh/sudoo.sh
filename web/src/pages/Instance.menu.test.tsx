@@ -18,6 +18,7 @@ vi.mock("@/components/charts/Ring", () => ({ Ring: chart }));
 
 import type { Instance } from "@/api/types";
 import words from "@/i18n/instance";
+import { dateTime } from "@/lib/format";
 import { instances, seedAll } from "@/demo/backend/state";
 import { seedProjects } from "@/demo/backend/projects";
 import { RequireSession } from "@/components/Session";
@@ -263,6 +264,37 @@ describe("a safe copy of production", () => {
     await show(choose("staging", true));
     await settle();
     expect(await menu()).not.toContain(t.refreshCopy);
+  });
+
+  it("is deleted without a backup while it is unfinished, and the question says so", async () => {
+    for (const [unfinished, last] of [
+      [true, null],
+      [true, "2026-12-20T10:00:00Z"],
+      [false, null],
+    ] as const) {
+      const name = copy(unfinished);
+      shown.more = {
+        ...shown.more,
+        safe_copy: { refreshed_at: null, unfinished, keeps_state: true, last_state_at: last },
+      };
+      await show(name);
+      await settle();
+      const offered = await menu();
+      const remove = offered.find((text) => text === t.delete)!;
+      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (one) => one.textContent?.trim() === remove,
+      )!;
+      await act(async () => fireEvent.click(item));
+      const dialog = await until("the question", () => document.querySelector('[role="dialog"]'));
+      expect(dialog.textContent!.includes(words.en.remove.unfinished)).toBe(unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.noLastState)).toBe(unfinished && !last);
+      expect(dialog.textContent!.includes(words.en.remove.lastStateKept(dateTime(last)))).toBe(!!last);
+      expect(dialog.textContent!.includes(words.en.remove.backupFirst)).toBe(!unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.withoutBackup)).toBe(!unfinished);
+      act(() => root.unmount());
+      host.remove();
+      document.body.innerHTML = "";
+    }
   });
 
   it("says that it stays off while it is unfinished", async () => {

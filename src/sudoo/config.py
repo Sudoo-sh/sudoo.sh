@@ -5417,8 +5417,9 @@ class Settings(BaseSettings):
     # -- Frappe and ERPNext (frameworks/frappe/)
     frappe_enabled: bool = Field(
         False,
-        description="New instance then asks first what the instance runs. ERPNext instances run on "
-        "this server only and need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+        description="New instance then asks first what the instance runs. ERPNext instances run on this server only and "
+        "need more memory than Odoo ones. Off: nothing new can be made with it, and the ERPNext instances that exist "
+        "go on. Its other settings are in .env.",
     )
     odoo_enabled: bool = Field(
         True,

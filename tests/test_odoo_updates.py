@@ -391,3 +391,31 @@ def test_the_instance_page_wording_has_no_container_words() -> None:
     assert instance_routes.ACTIONS["update-images"][0] == "Update Odoo"
     for word in ("image", "docker", "container", "pull"):
         assert word not in odoo_updates.AUTO_TITLE.lower() and word not in odoo_updates.TITLE.lower()
+
+
+def test_only_projects_that_run_odoo_have_them(
+    app: Flask, project: str, admin: tuple[Any, dict[str, str]], passwords: dict[str, str]
+) -> None:
+    web, headers = admin
+    other = projects.create_plain(name="Books", odoo_version="", edition="", framework="frappe", user="admin1")["id"]
+    empty = projects.create_plain(name="Nothing yet", odoo_version="18.0", user="admin1")["id"]
+    clients.add_client(other, "au-client", "admin1", updates=True)
+    client, client_headers = sign_in(app, "au-client", PASSWORD.format("au-client"))
+    try:
+        listed = {one["id"]: one for one in web.get("/api/v1/projects").get_json()["data"]}
+        shown = {i: web.get(f"/api/v1/projects/{i}").get_json()["data"] for i in (project, other, empty)}
+        for answer in (listed, shown):
+            assert answer[other]["odoo_updates"] is None
+            assert answer[project]["odoo_updates"]["choice"] == answer[empty]["odoo_updates"]["choice"] == "server"
+        assert client.get(f"/api/v1/client/projects/{other}").get_json()["data"]["odoo_updates"] is None
+        refused = [
+            web.patch(f"/api/v1/projects/{other}", json={"options": {"odoo_auto_update": "on"}}, headers=headers),
+            client.put(f"/api/v1/client/projects/{other}/odoo-updates", json={"choice": "on"}, headers=client_headers),
+        ]
+        assert [(one.status_code, one.get_json()["detail"]) for one in refused] == [
+            (409, "This project's instances do not run Odoo.")
+        ] * 2
+        assert odoo_updates.project_choice(projects.get(other)) == "server"
+    finally:
+        for one in (other, empty):
+            projects.remove(one)

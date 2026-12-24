@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
   field any more.
 
+### Fixed
+
+- **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
+  `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
+
 ## [3.17.0] - 2026-12-24
 
 ### Added

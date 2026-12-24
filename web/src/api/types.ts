@@ -1260,8 +1260,8 @@ export interface Project {
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
-  /** automatic Odoo updates (missing from older panels) */
-  odoo_updates?: ProjectOdooUpdates;
+  /** automatic Odoo updates; null: its instances do not run Odoo (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates | null;
   /** where its new instances go when nobody chooses ("main", or another server's id) */
   default_server?: string;
   /** panel_roles: everyone's role applies; restricted: only the teams and people granted see it */
@@ -1442,8 +1442,8 @@ export interface ClientProject extends ClientProjectSummary {
   notices: AccessPass[];
   /** updates: the client may choose the project's automatic Odoo updates (missing from older panels) */
   given: { backups: boolean; shell: boolean; updates?: boolean };
-  /** the project's automatic Odoo updates (missing from older panels) */
-  odoo_updates?: ProjectOdooUpdates;
+  /** the project's automatic Odoo updates; null: its instances do not run Odoo (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates | null;
   /** the client's lock of the whole project, or null */
   locked: ClientAccess["locked"];
   confirmations: ClientConfirmation[];

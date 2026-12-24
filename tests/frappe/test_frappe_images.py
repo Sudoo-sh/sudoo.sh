@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import shutil
 import subprocess
+import sys
+import time
+from collections.abc import Mapping
 from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +21,7 @@ from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
-from sudoo.frameworks.frappe import images
+from sudoo.frameworks.frappe import difference, images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
 from sudoo.instances import integrity, restore_preview
 from sudoo.repos import guarded_git
@@ -77,9 +82,10 @@ class Server:
             if self.fails:
                 raise JobError("command failed: docker buildx bake")
             self.definition = json.loads(text or "")
-            target = self.definition["target"]["image"]
-            self.secret = Path(target["secret"][0].split("src=")[1]).read_text()
-            self.images |= set(target["tags"])
+            targets = self.definition["target"]
+            recipe = targets.get("releases") or targets["image"]
+            self.secret = Path(recipe["secret"][0].split("src=")[1]).read_text()
+            self.images |= set(targets["image"]["tags"])
         return 0
 
     def docker(self, *args: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
@@ -376,3 +382,163 @@ def test_room_is_asked_for_when_it_is_this_builds_turn(server: Server, monkeypat
     images.ensure(job, RECIPE, [FRAPPE, SHOP], Settings())
     assert server.did("bake") == 1
     assert "starts when that one has ended" in "".join(job.log)
+
+
+# ------------------------------------------------------------------ in two parts (FRAPPE_BUILD_IN_PARTS)
+
+ERPNEXT = App("erpnext", "https://github.com/frappe/erpnext", "v16.64.0", "b" * 40)
+
+
+@pytest.fixture
+def parts(server: Server, monkeypatch: pytest.MonkeyPatch) -> Server:
+    monkeypatch.setitem(CODE, "erpnext", {"erpnext/hooks.py": "", "erpnext/__init__.py": '__version__ = "16.64.0"'})
+    server.apps = "frappe\nerpnext\nshop\n"
+    return server
+
+
+def in_parts(*apps: App, **settings: Any) -> str:
+    return ensure(*apps, frappe_build_in_parts=True, **settings)
+
+
+def test_a_new_commit_of_a_branch_leaves_the_part_with_the_releases_as_it_was(parts: Server) -> None:
+    in_parts(FRAPPE, ERPNEXT, SHOP)
+    first = parts.definition["target"]
+    in_parts(FRAPPE, ERPNEXT, replace(SHOP, commit="d" * 40))
+    second = parts.definition["target"]
+    # what Docker finds in its cache: the arguments, the recipe and the first stage's text are the same
+    assert first["releases"]["args"] == second["releases"]["args"]
+    assert first["sources"]["dockerfile-inline"] == second["sources"]["dockerfile-inline"]
+    assert first["image"]["tags"] != second["image"]["tags"]
+    in_parts(FRAPPE, replace(ERPNEXT, ref="v16.65.0", commit="e" * 40), SHOP)
+    assert parts.definition["target"]["releases"]["args"] != first["releases"]["args"]
+
+
+def test_each_part_has_its_own_apps(parts: Server) -> None:
+    in_parts(FRAPPE, SHOP, ERPNEXT)
+    target = parts.definition["target"]
+    assert json.loads(parts.secret) == [{"url": "/opt/sudoo-apps/erpnext", "branch": "v16.64.0"}]
+    assert target["releases"]["contexts"] == {"frappe/build:v16.68.0": "target:sources"}
+    assert "shop" not in target["sources"]["dockerfile-inline"]
+    added = target["image"]["dockerfile-inline"]
+    assert "bench get-app --branch main /opt/sudoo-apps/shop" in added
+    assert "get-app --branch v16" not in added
+    assert target["image"]["contexts"] == {"releases": "target:releases"}
+    assert "tags" not in target["releases"] and target["image"]["tags"] == [image_ref(RECIPE, [FRAPPE, ERPNEXT, SHOP])]
+    assert target["image"]["labels"][docker_build.LABEL_FRAMEWORK] == "frappe"
+
+
+def test_the_files_of_the_second_part_get_the_rights_the_recipe_gives(parts: Server, tmp_path: Path) -> None:
+    """The recipe lets the group write to the bench and then copies the assets, whose copies do not get that right."""
+    in_parts(FRAPPE, ERPNEXT, SHOP)
+    step = parts.definition["target"]["image"]["dockerfile-inline"].split("find apps")[1].split("python3")[0]
+    commands = ("find apps" + step).replace("\\\n", " ").rstrip().removesuffix("&&")
+    put(tmp_path / "bench", {"apps/shop/a.py": "", "sites/assets/assets.json": "{}", "assets/assets.json": "{}"})
+    for file in (tmp_path / "bench").rglob("*.*"):
+        file.chmod(0o644)
+    before = tmp_path / "before"
+    before.touch()
+    time.sleep(0.02)
+    (tmp_path / "bench/sites/assets/assets.json").write_text('{"shop.js": "x"}')
+    (tmp_path / "bench/apps/shop/a.py").write_text("x")
+    commands = commands.replace("/tmp/before", str(before))
+    subprocess.run(["sh", "-c", f"umask 022 && {commands}"], cwd=tmp_path / "bench", check=True, timeout=60)
+    assert (tmp_path / "bench/assets/assets.json").stat().st_mode & 0o777 == 0o644
+    assert (tmp_path / "bench/assets/assets.json").read_text() == '{"shop.js": "x"}'
+    assert (tmp_path / "bench/apps/shop/a.py").stat().st_mode & 0o777 == 0o664
+
+
+def test_what_git_writes_about_a_download_is_no_reason_to_build_again(parts: Server) -> None:
+    seen: list[str] = []
+    run = parts.run
+
+    def spied(cmd: list[str], text: str | None) -> int:
+        if "bake" in cmd:
+            folder = Path(next(word for word in cmd if word.startswith("fs.read=")).removeprefix("fs.read="))
+            seen.append((folder / "apps" / ".dockerignore").read_text())
+        return run(cmd, text)
+
+    parts.run = spied  # type: ignore[method-assign]
+    in_parts(FRAPPE, ERPNEXT, SHOP)
+    assert seen == ["**/.git\n"]  # also those of submodules
+    for one in ("sources", "image"):  # bench clones the copies, so each is made a repository again
+        assert "git commit" in parts.definition["target"][one]["dockerfile-inline"]
+
+
+def test_the_name_of_a_branch_is_one_word_for_the_shell(parts: Server) -> None:
+    in_parts(FRAPPE, ERPNEXT, replace(SHOP, ref="team/a+b"))
+    assert "--branch team/a+b /opt" in parts.definition["target"]["image"]["dockerfile-inline"]
+    assert images._word("a;b") == "'a;b'"
+
+
+@pytest.mark.parametrize("settings", [{}, {"frappe_build_in_parts": True}])
+def test_apps_at_releases_only_are_built_in_one_part(parts: Server, settings: dict[str, Any]) -> None:
+    parts.apps = "frappe\nerpnext\n"
+    ensure(FRAPPE, ERPNEXT, **settings)
+    assert set(parts.definition["target"]) == {"sources", "image"}
+
+
+def test_frappe_on_a_branch_is_built_in_one_part(parts: Server) -> None:
+    in_parts(replace(FRAPPE, ref="version-16"), ERPNEXT, SHOP, frappe_releases_only=False)
+    assert set(parts.definition["target"]) == {"sources", "image"}
+
+
+def test_in_one_part_unless_it_is_switched_on(parts: Server) -> None:
+    ensure(FRAPPE, ERPNEXT, SHOP)
+    assert set(parts.definition["target"]) == {"sources", "image"}
+
+
+# ------------------------------------------------------------------ what the second part adds (difference.py)
+
+
+def put(folder: Path, files: Mapping[str, str]) -> None:
+    for path, content in files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(content)
+
+
+def test_only_what_differs_is_taken(tmp_path: Path) -> None:
+    before, after, out = tmp_path / "before", tmp_path / "after", tmp_path / "out"
+    put(before, {"apps/frappe/a.py": "a", "env/lib/old/x.py": "x", "sites/apps.txt": "frappe\n", "kind": "file"})
+    shutil.copytree(before, after)
+    shutil.rmtree(after / "env/lib/old")
+    (after / "kind").unlink()
+    put(after, {"apps/shop/b.py": "b", "sites/apps.txt": "frappe\nshop\n", "kind/now": "a folder"})
+    (after / "assets").mkdir()
+    (after / "assets/shop").symlink_to("/nowhere/shop/public")
+    (after / "apps/frappe/a.py").touch()  # written again with the same text
+    (after / "apps/shop/run.sh").write_text("")
+    (after / "apps/shop/run.sh").chmod(0o775)
+    (after / "apps/shop/empty").mkdir()
+
+    difference.write(str(before), str(after), str(out))
+    files = {str(path.relative_to(out / "files")) for path in (out / "files").rglob("*") if not path.is_dir()}
+    assert files == {"apps/shop/b.py", "apps/shop/run.sh", "sites/apps.txt", "kind/now", "assets/shop"}
+    assert (out / "files/apps/shop/empty").is_dir()
+    assert (out / "files/apps/shop/run.sh").stat().st_mode & 0o777 == 0o775
+    assert (out / "files/assets/shop").is_symlink()
+    assert (out / "removed").read_text().split("\0") == ["env/lib/old", "kind", ""]
+
+
+def test_a_changed_mode_or_link_counts(tmp_path: Path) -> None:
+    before, after, out = tmp_path / "before", tmp_path / "after", tmp_path / "out"
+    put(before, {"run.sh": "x", "same.sh": "x"})
+    (before / "link").symlink_to("one")
+    shutil.copytree(before, after, symlinks=True)
+    (after / "run.sh").chmod(0o755)
+    (after / "link").unlink()
+    (after / "link").symlink_to("two")
+    difference.write(str(before), str(after), str(out))
+    assert sorted(path.name for path in (out / "files").iterdir()) == ["link", "run.sh"]
+    assert (out / "files/link").readlink() == Path("two")
+
+
+def test_the_difference_runs_without_the_panel(tmp_path: Path) -> None:
+    """It runs in the build, where there is Python and nothing of the panel."""
+    put(tmp_path / "before", {"a": "1"})
+    put(tmp_path / "after", {"a": "2"})
+    done = subprocess.run(
+        [sys.executable, "-I", difference.__file__, *(str(tmp_path / one) for one in ("before", "after", "out"))],
+        capture_output=True, text=True, timeout=60,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "out/files/a").read_text() == "2"

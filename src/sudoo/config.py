@@ -5589,6 +5589,12 @@ class Settings(BaseSettings):
     frappe_build_cache_gb: int = Field(
         10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
     )
+    frappe_build_in_parts: bool = Field(
+        False,
+        description="Build a Frappe image in two parts: the apps at a release, then those that follow a branch. A new "
+        "commit of a branch then builds the second part only, while FRAPPE_BUILD_CACHE_GB has room for the first. Off: "
+        "every build makes all apps anew.",
+    )
     frappe_images_keep_unused: int = Field(
         2, ge=0, le=100, description="Newest Frappe images without an instance that are kept, to go back to."
     )

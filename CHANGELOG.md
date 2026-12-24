@@ -8,29 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Refresh a safe copy of an ERPNext production instance** in its place (`refresh-copy` in the API): it gets production's
-  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
-  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
-  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
 
 ### Changed
 
-- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
-  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
-  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
 - **ERPNext is not marked as beta any more** in the panel and its documentation. It stays off until an administrator turns it
   on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
   field any more.
-
-### Fixed
-
-- **ERPNext: a development copy of production cannot reach other services any more**, as a staging copy could not
-  before. What reaches out was already switched off in its data, but its network was open. It stays closed when the copy
-  gets another stage, except production. `FRAPPE_STAGING_OUTGOING` opens it, as for staging. When the panel starts after
-  the update, it starts running copies again, one after the other, to close their networks; one that is asleep gets it
-  when it wakes. A copy that could not be started again gets a failed job that says why, and is tried again at the panel's
-  next start. Other instances are not touched.
 
 ## [3.17.0] - 2026-12-24
 

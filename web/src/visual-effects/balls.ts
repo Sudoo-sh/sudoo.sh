@@ -17,6 +17,8 @@ const HARD_THROW = 900;
 const TALLEST = 3; // balls on each other
 /** How close balls on each other are, as a share of their radii. */
 const SINKS = 0.86;
+/** Room kept above a head: the snow below it still moves a little. */
+const SPARE = 3;
 /** A smaller ball on top is no head. */
 const SMALLEST_HEAD = 6;
 const REST_SECONDS = 4 * 3600;
@@ -137,7 +139,8 @@ export function createBalls(world: World): Balls {
 
   function burst(ball: Ball, on: DeepLedge | null) {
     grains.puff(ball.x, ball.y, ball.r, ball.vx);
-    if (on) {
+    // the snow of one that stood on another is thrown wide, it does not lift the one below
+    if (on && !ball.under) {
       heap(on, ball.x - on.x, ball.r * ball.r * 1.7, Math.ceil(ball.r / STEP) + 3);
       stir(on);
     }
@@ -189,6 +192,12 @@ export function createBalls(world: World): Balls {
     if (world.free(boxOf(ball, ball.x, on), on)) {
       ball.homeless = 0;
       if (isHead(ball)) lookForArms(ball, on);
+      return true;
+    }
+    // a head with a little less room than before is pressed smaller
+    const pressed = ball.under ? fitsOn(ball, ball.under, on) : 0;
+    if (pressed) {
+      ball.r = pressed;
       return true;
     }
     ball.homeless += LOOK_SECONDS;
@@ -256,10 +265,13 @@ export function createBalls(world: World): Balls {
 
   /** The radius with which `ball` has room on top of `other`: its own, or pressed a little smaller; 0: none. */
   function fitsOn(ball: Ball, other: Ball, on: DeepLedge): number {
-    for (const share of [1, 0.85, 0.72, 0.6]) {
+    for (const share of [1, 0.85, 0.72, 0.6, 0.5]) {
       const r = ball.r * share;
       const y = other.y - (other.r + r) * SINKS;
-      if (r >= Math.min(ball.r, SMALLEST_HEAD) && world.free({ x: other.x - r, y: y - r, w: r * 2, h: r * 2 }, on))
+      if (
+        r >= Math.min(ball.r, SMALLEST_HEAD) &&
+        world.free({ x: other.x - r, y: y - r - SPARE, w: r * 2, h: r * 2 }, on)
+      )
         return r;
     }
     return 0;

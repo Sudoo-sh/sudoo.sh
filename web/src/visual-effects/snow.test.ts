@@ -494,6 +494,23 @@ describe("a snowman", () => {
     expect(build({ free: (box) => !overlaps(box, { x: 380, y: 0, w: 80, h: 250 }) }).head.under).toBeNull();
   });
 
+  it("gets a smaller head when its room shrinks a little, and loses it when there is none", () => {
+    let words = 226;
+    const { ledge, balls, body, head } = build({ free: (box) => !overlaps(box, { x: 380, y: 0, w: 80, h: words }) });
+    const { r } = head;
+    words = Math.ceil(head.y - head.r) + 2;
+    pass(balls, 1);
+    expect(head.under).toBe(body);
+    expect(head.r).toBeLessThan(r);
+    expect(head.y - head.r).toBeGreaterThanOrEqual(words);
+    const under = surfaceAt(ledge, body.x - ledge.x);
+    words = body.y - body.r - 2;
+    pass(balls, 1);
+    expect(balls.all).toEqual([body]);
+    // the snow of the head does not lift the body
+    expect(surfaceAt(ledge, body.x - ledge.x)).toBeCloseTo(under, 0);
+  });
+
   it("keeps its arms to itself where words are beside it", () => {
     const { head } = build({ free: (box) => !overlaps(box, { x: 0, y: 0, w: 385, h: 400 }) });
     expect(head.under).not.toBeNull();

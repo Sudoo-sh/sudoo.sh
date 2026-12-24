@@ -656,6 +656,7 @@ def _remember_code(name: str, saved: Iterable[Path], code: dict[str, str]) -> No
 
 
 def _bring_back(job: Job, name: str, file: str, first: str) -> None:
+    must_be_finished(name)  # before its code changes: the way on is another refresh
     title = frameworks.title_of(name)
     framework, then = frameworks.of(name), _codes(name).get(file)
     now = _code_of(framework, store.read_env(name)) if then else {}

@@ -67,9 +67,11 @@ describe("the sample project that runs ERPNext", () => {
   test("its page names both instances, and its status watches production", async () => {
     const page = await get<{ plain_instances: string[] }>(`/projects/${LIVE}`);
     expect(page.plain_instances).toEqual([LIVE, COPY]);
-    const status = await get<{ production: boolean; targets: { name: string }[] }>(`/projects/${LIVE}/status`);
+    const status = await get<{ production: boolean; targets: { name: string; state: string }[] }>(
+      `/projects/${LIVE}/status`,
+    );
     expect(status.production).toBe(true);
-    expect(status.targets.map((t) => t.name)).toContain(LIVE);
+    expect(status.targets.filter((t) => t.name === LIVE).map((t) => t.state)).toEqual(["up", "up"]);
   });
 
   test("leaves the other projects, the first ones and the production limit as they were", async () => {

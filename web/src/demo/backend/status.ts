@@ -90,7 +90,9 @@ function target(id: string, kind: StatusTarget["kind"], name: string, branch: st
   const { days } = history(id);
   const instance = kind === "instance" ? instances.get(name) : undefined;
   const asleep = instance && ["paused", "switched_off", "stopped"].includes(instance.status);
-  const state = asleep ? "down" : kind === "backups" && hash(id) % 5 === 0 ? "degraded" : "up";
+  // some projects show a late backup; the instances of erpnext.ts have one of last night in their list
+  const late = kind === "backups" && hash(id) % 5 === 0 && !!instances.get(name)?.odoo;
+  const state = asleep ? "down" : late ? "degraded" : "up";
   return {
     id,
     kind,

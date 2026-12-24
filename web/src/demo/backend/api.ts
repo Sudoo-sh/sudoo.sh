@@ -473,6 +473,7 @@ route("GET", "/contact", () => {
 const setupDraft: Record<string, unknown> = {
   step: "welcome",
   language: defaultLanguage(),
+  runs: "odoo",
   engine: "docker",
   needs: { grow: null, separation: null, team: null },
   exposure: "direct",

@@ -42,6 +42,7 @@ import { Brand } from "@/components/app/Brand";
 import { Button, Callout, CopyField, Field, Segmented, Spinner, Switch, Tag } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
+import { RunsStep, SetupChoice } from "@/components/SetupChoice";
 import { SetupStepper } from "@/components/SetupStepper";
 import type { Person } from "@/lib/password";
 import { back, blocker, codeFromHash, indexOf, next, OPTIONAL, resumeAt } from "@/lib/setup-steps";
@@ -339,6 +340,11 @@ function Wizard() {
               check={check}
               failed={checkFailed}
               checking={checking}
+              runs={draft.runs}
+              onRuns={(runs) =>
+                // ERPNext has no engine to choose: the server stays as the installer prepared it
+                update(runs === "erpnext" && check ? { runs, engine: check.engine.current } : { runs })
+              }
               engine={draft.engine}
               needs={draft.needs}
               onEngine={(engine) => update({ engine })}
@@ -459,7 +465,7 @@ function Wizard() {
 function changesOf(step: SetupStep, draft: SetupDraft): Partial<SetupDraft> {
   switch (step) {
     case "server":
-      return { engine: draft.engine, needs: draft.needs };
+      return { runs: draft.runs, engine: draft.engine, needs: draft.needs };
     case "address":
       return { exposure: draft.exposure, name: draft.name };
     case "email":
@@ -528,6 +534,8 @@ function ServerStep({
   check,
   failed,
   checking,
+  runs,
+  onRuns,
   engine,
   needs,
   onEngine,
@@ -538,6 +546,8 @@ function ServerStep({
   check: ServerCheck | null;
   failed: boolean;
   checking: boolean;
+  runs: SetupDraft["runs"];
+  onRuns: (runs: SetupDraft["runs"]) => void;
   engine: Engine;
   needs: SetupNeeds;
   onEngine: (engine: Engine) => void;
@@ -622,136 +632,102 @@ function ServerStep({
         </Button>
       </div>
 
-      {figures && (
-        <p className="faint small setup-minimum">
-          {t.minimum(figures.min_cpus, Math.round(figures.min_memory_mb / 1024))}{" "}
-          {!figures.measured && <Tag tone="caution">{t.toBeMeasured}</Tag>}
-        </p>
-      )}
+      <RunsStep runs={runs} check={check} onChange={onRuns} />
+      {runs !== "erpnext" && (
+        <>
+          {(!advice || advice.fits) && (
+            <div className="setup-section">
+              <h2>{t.questions}</h2>
+              <div className="setup-question">
+                <span>{t.grow}</span>
+                {yesNo("grow")}
+              </div>
+              <div className="setup-question">
+                <span>{t.separation}</span>
+                {yesNo("separation")}
+              </div>
+              <div className="setup-question">
+                <span>{t.team}</span>
+                <Segmented<"" | "one" | "team">
+                  value={needs.team === null ? "" : needs.team ? "team" : "one"}
+                  onChange={(value) => onNeeds({ ...needs, team: value === "team" })}
+                  options={[
+                    { value: "one", label: t.onePerson },
+                    { value: "team", label: t.aTeam },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
 
-      {advice && !advice.fits ? (
-        <div className="setup-why">
-          <span className="faint small">{t.cannotRun}</span>
-          <ul>
-            {advice.reasons.map((reason) => (
-              <li key={reason} dir="auto">
-                {reason}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div className="setup-section">
-          <h2>{t.questions}</h2>
-          <div className="setup-question">
-            <span>{t.grow}</span>
-            {yesNo("grow")}
+          <div className="setup-section">
+            <h2>{t.engine}</h2>
+            <p className="muted">{t.engineText}</p>
+            {figures && (
+              <p className="faint small setup-minimum">
+                {t.minimum(figures.min_cpus, Math.round(figures.min_memory_mb / 1024))}{" "}
+                {!figures.measured && <Tag tone="caution">{t.toBeMeasured}</Tag>}
+              </p>
+            )}
+            {advice && !advice.fits && (
+              <div className="setup-why">
+                <span className="faint small">{t.cannotRun}</span>
+                <ul>
+                  {advice.reasons.map((reason) => (
+                    <li key={reason} dir="auto">
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="setup-choices" role="radiogroup" aria-label={t.engine}>
+              <SetupChoice
+                name={t.docker}
+                text={t.dockerText}
+                icon={<Boxes />}
+                chosen={engine === "docker"}
+                recommended={advice?.recommended === "docker"}
+                onChoose={() => onEngine("docker")}
+              />
+              <SetupChoice
+                name={t.kubernetes}
+                beta
+                text={t.kubernetesText}
+                icon={<Ship />}
+                chosen={engine === "kubernetes"}
+                recommended={advice?.recommended === "kubernetes"}
+                onChoose={() => onEngine("kubernetes")}
+              />
+            </div>
+            {advice && advice.fits && (
+              <div className="setup-why" aria-live="polite">
+                <span className="faint small">{t.why}</span>
+                <p>
+                  {answered && advice.reason_code in t.reasons
+                    ? t.reasons[advice.reason_code as keyof typeof t.reasons]
+                    : answered
+                      ? advice.reason
+                      : t.answerFirst}
+                </p>
+                {advice.beta && advice.recommended === "kubernetes" && <p className="faint small">{t.betaDefault}</p>}
+              </div>
+            )}
+            <p className="faint small">{t.noHa}</p>
+            {check?.engine.wanted && <Callout>{t.wanted}</Callout>}
+            {check && engine !== prepared && (
+              <div className="setup-switch">
+                <strong>{t.switchTitle}</strong>
+                <p className="muted">
+                  {t.prepared(prepared === "kubernetes" ? t.kubernetes : t.docker)} {t.switchText}
+                </p>
+                <CopyField block value={check.engine.switch_command.replace("{engine}", engine)} />
+              </div>
+            )}
           </div>
-          <div className="setup-question">
-            <span>{t.separation}</span>
-            {yesNo("separation")}
-          </div>
-          <div className="setup-question">
-            <span>{t.team}</span>
-            <Segmented<"" | "one" | "team">
-              value={needs.team === null ? "" : needs.team ? "team" : "one"}
-              onChange={(value) => onNeeds({ ...needs, team: value === "team" })}
-              options={[
-                { value: "one", label: t.onePerson },
-                { value: "team", label: t.aTeam },
-              ]}
-            />
-          </div>
-        </div>
+        </>
       )}
-
-      <div className="setup-section">
-        <h2>{t.engine}</h2>
-        <p className="muted">{t.engineText}</p>
-        <div className="setup-choices" role="radiogroup" aria-label={t.engine}>
-          <EngineChoice
-            name={t.docker}
-            text={t.dockerText}
-            icon={<Boxes />}
-            chosen={engine === "docker"}
-            recommended={advice?.recommended === "docker"}
-            onChoose={() => onEngine("docker")}
-          />
-          <EngineChoice
-            name={t.kubernetes}
-            beta
-            text={t.kubernetesText}
-            icon={<Ship />}
-            chosen={engine === "kubernetes"}
-            recommended={advice?.recommended === "kubernetes"}
-            onChoose={() => onEngine("kubernetes")}
-          />
-        </div>
-        {advice && advice.fits && (
-          <div className="setup-why" aria-live="polite">
-            <span className="faint small">{t.why}</span>
-            <p>
-              {answered && advice.reason_code in t.reasons
-                ? t.reasons[advice.reason_code as keyof typeof t.reasons]
-                : answered
-                  ? advice.reason
-                  : t.answerFirst}
-            </p>
-            {advice.beta && advice.recommended === "kubernetes" && <p className="faint small">{t.betaDefault}</p>}
-          </div>
-        )}
-        <p className="faint small">{t.noHa}</p>
-        {check?.engine.wanted && <Callout>{t.wanted}</Callout>}
-        {check && engine !== prepared && (
-          <div className="setup-switch">
-            <strong>{t.switchTitle}</strong>
-            <p className="muted">
-              {t.prepared(prepared === "kubernetes" ? t.kubernetes : t.docker)} {t.switchText}
-            </p>
-            <CopyField block value={check.engine.switch_command.replace("{engine}", engine)} />
-          </div>
-        )}
-      </div>
     </>
-  );
-}
-
-function EngineChoice({
-  name,
-  text,
-  icon,
-  chosen,
-  recommended,
-  beta,
-  onChoose,
-}: {
-  name: string;
-  text: string;
-  icon: ReactNode;
-  chosen: boolean;
-  recommended: boolean;
-  beta?: boolean;
-  onChoose: () => void;
-}) {
-  const t = useT(setupWords).server;
-  return (
-    <button
-      type="button"
-      className="choice setup-choice"
-      role="radio"
-      aria-checked={chosen}
-      aria-pressed={chosen}
-      onClick={onChoose}
-    >
-      {icon}
-      <span>
-        <span className="t">{name}</span> {beta && <Tag>{t.beta}</Tag>}{" "}
-        {recommended && <Tag tone="accent">{t.recommended}</Tag>}
-        <br />
-        <span className="d">{text}</span>
-      </span>
-      <span className="setup-radio" aria-hidden="true" />
-    </button>
   );
 }
 
@@ -1052,6 +1028,7 @@ function DoneStep({
   };
   const engineName = (engine: Engine) => (engine === "kubernetes" ? t.server.kubernetes : t.server.docker);
   const rows: [string, ReactNode][] = [
+    [t.runs.done, t.runs.names[draft.runs]],
     [d.engine, engineName(result.engine.current)],
     [
       d.address,

@@ -450,7 +450,9 @@ bar at once. The **setup page** walks through eight steps, with the progress at 
    **I have read and accept**, and for a company also **I accept it on behalf of my company, and I am authorised to
    bind it**, then **Accept and continue** ([section 22](#22-the-licence-agreement)).
 2. **Server**: memory, processors, free disk, system, virtualisation and ports 80 and 443, measured now (**Check
-   again** measures again), whether Kubernetes can run, the three questions and the engine ([The engine](#the-engine)).
+   again** measures again), what the server will run (Odoo, ERPNext in beta, or both, as answered to the installer;
+   [section 43](#43-erpnext-instances-beta)), whether Kubernetes can run, the three questions and the engine ([The
+   engine](#the-engine)). ERPNext runs on Docker only, so with ERPNext alone there is no engine to choose.
 3. **Address**: Direct, Proxy or Tunnel ([section 7](#7-public-addresses)), and the panel's name: the server's
    address for now, your own name, or a sudoo.cloud name (with a linked account).
 4. **E-mail** (optional): your mail server (SMTP), with **Send a test** before anything is saved ([section 6](#6-e-mail)).
@@ -4973,7 +4975,8 @@ the mail catcher, code checks).
 **Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
 
-**A server for ERPNext only.** With ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
+**A server for ERPNext only.** The installer asks what a new server will run, and the setup page shows the answer to
+check. Later, with ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
 **New instance** then starts with ERPNext, and no new Odoo instance, project or demo is made. The Odoo instances and projects
 that exist go on in full: updates, new branches, previews, backups, restores and upgrades; a project of plain Odoo gets
 another instance from its own page (**New instance**).

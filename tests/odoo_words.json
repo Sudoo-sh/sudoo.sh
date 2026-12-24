@@ -134,7 +134,7 @@
   "sudoo/sales/provision.py": 3,
   "sudoo/sales/subscriptions.py": 1,
   "sudoo/server_check.py": 8,
-  "sudoo/setup_wizard.py": 1,
+  "sudoo/setup_wizard.py": 8,
   "sudoo/status/__init__.py": 1,
   "sudoo/storage/sqlite.py": 1,
   "sudoo/topology/builder.py": 13,

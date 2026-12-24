@@ -24,7 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   by default, without a restart). With Odoo off, New instance starts with ERPNext, no new Odoo project or demo is made, and
   the pages and settings that are only for Odoo step back while nothing of it exists. Odoo instances and projects that exist
   go on in full. Meanwhile nothing new can be sold: the store shows the Products on sale as paused before anybody pays,
-  and an order already placed is carried out. One of the two always stays on: the last switch is locked and says why.
+  and an order already placed is carried out. One of the two always stays on: the last switch is locked and says why. On a
+  new server the installer asks what it will run (Odoo, ERPNext or both), and the setup page shows the answer in its
+  Server step, to check or change.
 
 ### Changed
 

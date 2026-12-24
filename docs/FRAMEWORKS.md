@@ -5,8 +5,8 @@
 hooks a framework implements, capabilities, the naming and migration rules, who owns which setting, the API and the
 web app, and the order the work is done in.
 
-> Odoo stays the default and built in. **Frappe, with ERPNext, is the second framework**: an early version that
-> administrators turn on with `FRAPPE_ENABLED` ([Admin guide](ADMIN_GUIDE.md#43-erpnext-instances-beta)). Nothing here
+> Odoo stays the default and built in. **Frappe, with ERPNext, is the second framework**: it is off until
+> administrators turn it on with `FRAPPE_ENABLED` ([Admin guide](ADMIN_GUIDE.md#43-erpnext-instances)). Nothing here
 > changes what an existing instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which
 > part is built when.
 
@@ -45,7 +45,7 @@ another one (Frappe with ERPNext is the first) can be added without touching the
 | | Engine | Framework |
 | :--- | :--- | :--- |
 | Question | **Where** does an instance run? | **What** runs? |
-| Examples | Docker, Kubernetes (beta) | Odoo, Frappe (beta) |
+| Examples | Docker, Kubernetes (beta) | Odoo, Frappe |
 | Knows | containers, volumes, networks, pods | services, commands, versions, modules, backups |
 | Does not know | what the application is | which platform runs it |
 | Package | `src/sudoo/engines/` | `src/sudoo/frameworks/` |

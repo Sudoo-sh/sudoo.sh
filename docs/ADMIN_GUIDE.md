@@ -52,7 +52,7 @@ domains and certificates, off-site copies of backups.
 40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
 41. [Plugin settings and MCP](#41-plugin-settings-and-mcp)
 42. [Ask AI](#42-ask-ai)
-43. [ERPNext instances (beta)](#43-erpnext-instances-beta)
+43. [ERPNext instances](#43-erpnext-instances)
 
 ---
 
@@ -450,8 +450,8 @@ bar at once. The **setup page** walks through eight steps, with the progress at 
    **I have read and accept**, and for a company also **I accept it on behalf of my company, and I am authorised to
    bind it**, then **Accept and continue** ([section 22](#22-the-licence-agreement)).
 2. **Server**: memory, processors, free disk, system, virtualisation and ports 80 and 443, measured now (**Check
-   again** measures again), what the server will run (Odoo, ERPNext in beta, or both, as answered to the installer;
-   [section 43](#43-erpnext-instances-beta)), whether Kubernetes can run, the three questions and the engine ([The
+   again** measures again), what the server will run (Odoo, ERPNext or both, as answered to the installer;
+   [section 43](#43-erpnext-instances)), whether Kubernetes can run, the three questions and the engine ([The
    engine](#the-engine)). ERPNext runs on Docker only, so with ERPNext alone there is no engine to choose.
 3. **Address**: Direct, Proxy or Tunnel ([section 7](#7-public-addresses)), and the panel's name: the server's
    address for now, your own name, or a sudoo.cloud name (with a linked account).
@@ -4962,12 +4962,12 @@ plugin.
 
 ---
 
-## 43. ERPNext instances (beta)
+## 43. ERPNext instances
 
-The panel can also run **ERPNext**, and other applications made with the Frappe framework, next to Odoo. This is an early
-version, so it is **off** until an administrator turns it on: **Settings > Instances > ERPNext (beta)**. It applies at once,
-without a restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first what the instance runs; ERPNext is marked **Beta** there and on its instances.
-While it is off, nothing of it is shown.
+The panel can also run **ERPNext**, and other applications made with the Frappe framework, next to Odoo. It is **off**
+until an administrator turns it on: **Settings > Instances > ERPNext**. It applies at once, without a
+restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first
+what the instance runs. While it is off, nothing of it is shown.
 
 **What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
 later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
@@ -4979,9 +4979,11 @@ starting, pausing and its public address, its logs and terminal, newer releases 
 one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
 Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on.
 
-**What does not yet:** automatic updates after a push, running on Kubernetes or on another server, importing a database,
-restoring a backup into another instance, and everything made for Odoo only (modules, upgrades between versions, tools,
-the mail catcher, code checks).
+**What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
+another server. There are no automatic updates after a push, a database cannot be imported, a backup is not restored into
+another instance, and what is made for Odoo only is not there (modules, upgrades between versions, tools, the mail
+catcher, code checks). Try your apps and a new release in a development instance first, and keep backups outside this
+server.
 
 **Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
@@ -5002,7 +5004,7 @@ While there are no Odoo instances, projects or Products, what is only
 for Odoo steps back: Products, Starter data, the **Odoo** tab of Settings, and the download of Odoo images ahead of time. One
 of the two always stays on, so the switch of the last one is locked and says why.
 
-Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
+Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe) and are changed in `.env`
 only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
 `FRAPPE_ENABLED`.
 

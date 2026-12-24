@@ -125,8 +125,8 @@ const en = {
     },
     odooOffer: { title: "Odoo", text: "Whether new instances can be made with Odoo" },
     erpnext: {
-      title: "ERPNext (beta)",
-      text: "Business software other than Odoo that this panel can run too, in an early version",
+      title: "ERPNext",
+      text: "Business software other than Odoo that this panel can run too",
     },
     accessRules: {
       title: "Production access rules (beta)",
@@ -1385,7 +1385,7 @@ const en = {
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     frappe_enabled:
-      "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+      "New instance then asks first what the instance runs. ERPNext instances run on this server only and need more memory than other instances. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     odoo_enabled:
       "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
@@ -2674,7 +2674,7 @@ const ar: typeof en = {
   lead: (env) => [
     "تُطبَّق التغييرات فورًا وتُحفظ فوق ملف ",
     env,
-    " على الخادم. يعيد زر «استخدم .env» قيمته. تُخزَّن كلمات المرور مشفّرة ولا تُعرض أبدًا.",
+    " على الخادم. يعيد زر «استخدم ‎.env» قيمته. تُخزَّن كلمات المرور مشفّرة ولا تُعرض أبدًا.",
   ],
   tabsLabel: "الإعدادات",
   tabs: {
@@ -2764,7 +2764,7 @@ const ar: typeof en = {
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
     odooOffer: { title: "Odoo", text: "إمكان إنشاء بيئات جديدة بـ Odoo" },
-    erpnext: { title: "ERPNext (تجريبي)", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا، في إصدار مبكر" },
+    erpnext: { title: "ERPNext", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
       text: "تتيح لبيئات الإنتاج تحديد من يمكنه فتحها حسب الدولة والعنوان؛ والقواعد نفسها في تبويب الإعدادات لكل بيئة",
@@ -3755,7 +3755,7 @@ const ar: typeof en = {
       proxy: "وكيل: خلف وكيل عكسي أو موزّع أحمال خاص بي",
       tunnel: "نفق: لخادم لا يمكنه فتح منافذ",
       "cloudflare-quick": "نفق (الاسم السابق)",
-      "host-ports": "منافذ الخادم (خيار سابق، في .env فقط)",
+      "host-ports": "منافذ الخادم (خيار سابق، في ‎.env فقط)",
     },
     drift_action: { restore: "أبلغ عنه واستعد إعدادات اللوحة", warn: "أبلغ عنه فقط" },
     backup_keep_week_start: {
@@ -3968,7 +3968,7 @@ const ar: typeof en = {
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     frappe_enabled:
-      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. تعمل بيئات ERPNext على هذا الخادم فقط، وتحتاج إلى ذاكرة أكثر من البيئات الأخرى. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
     odoo_enabled:
       "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:
@@ -4700,7 +4700,7 @@ const ar: typeof en = {
     upgrade_methods:
       "مفصولة بفواصل: enterprise (خدمة الترقية من Odoo S.A. برمز اشتراك Enterprise الخاص بالعميل) وopenupgrade (OpenUpgrade من OCA لـ Community). فارغ: لا ترقيات.",
     upgrade_service_url:
-      "المكان الذي يُنزَّل منه سكربت الترقية من Odoo عند تشغيل الترقية. في ملف .env فقط: يُرسل إليه رمز الاشتراك.",
+      "المكان الذي يُنزَّل منه سكربت الترقية من Odoo عند تشغيل الترقية. في ملف ‎.env فقط: يُرسل إليه رمز الاشتراك.",
     openupgrade_repository:
       "مستودع OpenUpgrade في GitHub (رخصة AGPL-3.0)؛ تنزّل العملية المؤقتة التي تشغّل الترقية مصادره دون تعديل.",
     openupgrade_refs:
@@ -5028,18 +5028,18 @@ const ar: typeof en = {
   },
   env: {
     empty: "فارغ",
-    useEnv: "استخدم .env",
-    backToEnv: (title) => `عاد «${title}» إلى قيمة .env`,
+    useEnv: "استخدم ‎.env",
+    backToEnv: (title) => `عاد «${title}» إلى قيمة ‎.env`,
   },
   invalid: {
     notice: (n) =>
       n === 1
-        ? "لإعداد واحد قيمة خاطئة في .env، لذا تُستخدم قيمته الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحه هنا أو في .env:"
-        : `لـ ${n} إعدادات قيم خاطئة في .env، لذا تُستخدم قيمها الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحها هنا أو في .env:`,
+        ? "لإعداد واحد قيمة خاطئة في ‎.env، لذا تُستخدم قيمته الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحه هنا أو في ‎.env:"
+        : `لـ ${n} إعدادات قيم خاطئة في ‎.env، لذا تُستخدم قيمها الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحها هنا أو في ‎.env:`,
     row: (value, why) =>
       value === null
-        ? [`القيمة في .env خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`]
-        : ["القيمة في .env، ", value, `، خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`],
+        ? [`القيمة في ‎.env خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح ‎.env.`]
+        : ["القيمة في ‎.env، ", value, `، خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح ‎.env.`],
   },
   testEmail: {
     title: "أرسل رسالة تجريبية",
@@ -5095,7 +5095,7 @@ const ar: typeof en = {
       "أبقِ هذه الصفحة مفتوحة على العنوان الحالي إلى أن يعمل العنوان الجديد. وإن تعذّر الوصول إلى اللوحة بعد ذلك فأعد EXPOSURE إلى قيمته في /opt/odoo/manager/.env ثم شغّل: docker compose up -d.",
     to: {
       direct:
-        "تجيب البوابة على المنفذين 80 و443 لهذا الخادم. افتحهما للإنترنت (تتحقق جهة إصدار الشهادات من المنفذ 80). تنتقل اللوحة إلى اسمها (اسم اللوحة، أو الاسم العام للخادم) بعد إصدار شهادته، وحتى ذلك الحين إلى https://<عنوان الخادم> بشهادة اللوحة الخاصة التي تحذّر منها المتصفحات مرة واحدة. تنتقل البيئات إلى أسمائها المُدارة ونطاقاتها المخصصة وتتغير روابطها. وتُفعَّل النطاقات المخصصة (acme) ما لم يُضبط CUSTOM_DOMAINS في .env.",
+        "تجيب البوابة على المنفذين 80 و443 لهذا الخادم. افتحهما للإنترنت (تتحقق جهة إصدار الشهادات من المنفذ 80). تنتقل اللوحة إلى اسمها (اسم اللوحة، أو الاسم العام للخادم) بعد إصدار شهادته، وحتى ذلك الحين إلى https://<عنوان الخادم> بشهادة اللوحة الخاصة التي تحذّر منها المتصفحات مرة واحدة. تنتقل البيئات إلى أسمائها المُدارة ونطاقاتها المخصصة وتتغير روابطها. وتُفعَّل النطاقات المخصصة (acme) ما لم يُضبط CUSTOM_DOMAINS في ‎.env.",
       proxy:
         "تستمع اللوحة والبوابات على 127.0.0.1 فقط. يجب أن يوجّه وكيلك اسم اللوحة إلى منفذ اللوحة وعنوان كل بيئة إلى منفذ بوابتها، وأن يرسل عنوان الزائر في X-Real-IP. تتغير الروابط إلى العناوين التي يقدّمها وكيلك.",
       tunnel:

@@ -2,6 +2,7 @@
 // most of them never need to ask again.
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { WorkItem } from "@/lib/plugin-work";
 import { api, ApiError } from "./client";
 import type {
   PushRepository,
@@ -553,10 +554,23 @@ export const useBranchCreateAccess = (projectId: string) =>
   });
 
 export const usePlugins = () =>
-  useQuery({ queryKey: keys.plugins, queryFn: () => api.get<InstalledPlugin[]>("/plugins") });
-/** The visual effects, installed and offered, and whether the panel allows them and reached the marketplace. */
-export const useVisualEffects = () =>
   useQuery({
+    queryKey: keys.plugins,
+    queryFn: () => api.get<InstalledPlugin[]>("/plugins"),
+    // the panel is about to restart for a plugin: ask until it is back and has loaded it
+    refetchInterval: (query) => (query.state.data?.some((plugin) => plugin.restart_pending) ? 3_000 : false),
+  });
+/** The plugin jobs under way, whoever started them (missing from older panels: none). */
+export const usePluginWorkList = () =>
+  useQuery({
+    queryKey: [...keys.plugins, "work"],
+    queryFn: () => api.get<WorkItem[]>("/plugins/work"),
+    retry: false,
+  });
+/** The visual effects, installed and offered, and whether the panel allows them and reached the marketplace. */
+export const useVisualEffects = (enabled = true) =>
+  useQuery({
+    enabled,
     queryKey: ["visual-effects", "list"],
     queryFn: async () => {
       const answer = await api.page<VisualEffectItem[]>("/visual-effects");

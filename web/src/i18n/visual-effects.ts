@@ -42,6 +42,16 @@ const en = {
       behind: "On, another effect shows",
     } as Record<string, string>,
   },
+  // on a plugin's card: why an effect that is on is not seen, or does not move, here
+  note: {
+    season: (from: string, to: string) => `On. It shows from ${from} to ${to}.`,
+    out_of_season: "On. It shows when its dates come.",
+    not_allowed: "On, but visual effects are not allowed in Settings, General.",
+    behind: "On, but another effect shows now.",
+    off_for_you: "On for this panel. You turned effects off for yourself in My account.",
+    paused: "On. It stands still for you: you paused it.",
+    reduced: "On. Your device asks for less motion, so it stays still.",
+  },
   options: {
     title: (name: string) => `${name}: options`,
     show: "When it shows",
@@ -94,6 +104,15 @@ const ar: typeof en = {
       out_of_season: "يعمل، وينتظر موعده",
       behind: "يعمل، ويظهر مؤثر آخر",
     },
+  },
+  note: {
+    season: (from, to) => `يعمل، ويظهر من ${from} إلى ${to}.`,
+    out_of_season: "يعمل، ويظهر عندما يحين موعده.",
+    not_allowed: "يعمل، لكن المؤثرات المرئية غير مسموحة في الإعدادات، عام.",
+    behind: "يعمل، لكن مؤثرًا آخر يظهر الآن.",
+    off_for_you: "يعمل في هذه اللوحة، لكنك أوقفت المؤثرات لنفسك من حسابي.",
+    paused: "يعمل، وهو ثابت لديك لأنك أوقفته مؤقتًا.",
+    reduced: "يعمل، ويبقى ثابتًا لأن جهازك يطلب حركة أقل.",
   },
   options: {
     title: (name) => `خيارات ${iso(name)}`,

@@ -80,7 +80,10 @@ so at the top of every page for super admins and administrators.
 3. The panel then restarts its backend by itself, which takes a few seconds; the web app, the links and every
    instance keep running. A message says when the plugin is ready.
 
-Installing is refused while other jobs run (a restart would cut them off): wait until they finish. If a step fails,
+The plugin's card shows how far it is; press it to see the steps. Several plugins install one after the other, and the
+panel restarts once, after the last. One plugin is never installed twice at the same time, also not by two people.
+
+Installing is refused while instances' jobs run (a restart would cut them off): wait until they finish. If a step fails,
 the card says why in plain words; **Details** shows the job's steps and why it failed. The technical log is in the server's log (`docker logs sudoo-panel`).
 
 ---

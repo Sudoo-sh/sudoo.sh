@@ -4436,23 +4436,32 @@ route("GET", "/docs/:*path", ({ params }) => {
 
 // ---------------------------------------------------------------- plugins and the marketplace
 
-function pluginJob(id: string, title: string, steps: string[], onDone: () => void) {
+const unfinishedPluginJobs = () =>
+  jobs.filter((j) => j.instance === "panel:plugins" && (j.status === "running" || j.status === "queued")).reverse();
+const pluginOf = new Map<string, { plugin: string; restarts: boolean }>(); // by the job's id
+const pluginWork = () => unfinishedPluginJobs().map((job) => ({ ...pluginOf.get(job.id)!, job }));
+
+function pluginJob(id: string, title: string, steps: string[], onDone: () => void, kind = "plugin-install") {
   need("settings.manage");
-  if (jobs.some((j) => j.instance === "panel:plugins" && (j.status === "running" || j.status === "queued")))
-    throw new Problem(409, "Another plugin is being installed. Try again when it has finished.");
+  if (pluginWork().some((work) => work.plugin === id))
+    throw new Problem(409, "This plugin is being worked on already. Wait until that has finished.");
+  const before = unfinishedPluginJobs();
   const job = startJob({
     instance: "panel:plugins",
     action: title,
-    kind: "plugin-install",
+    kind,
     steps,
     seconds: 1.6,
     panel: true,
+    waits: () => before.some((j) => j.status === "running" || j.status === "queued"),
     context: { name: id, database: "", version: "", edition: "community" },
     onDone: () => {
       onDone();
       publish("plugins", "", {});
     },
   });
+  pluginOf.set(job.id, { plugin: id, restarts: !EFFECTS[id] });
+  publish("plugins", "", {});
   return accepted(job);
 }
 
@@ -4461,6 +4470,10 @@ route("GET", "/plugins", () => {
   return ok(plugins, { restart_pending: false });
 });
 route("GET", "/plugins/notices", () => ok([]));
+route("GET", "/plugins/work", () => {
+  need("plugins.view", "/api/v1/plugins/work");
+  return ok(pluginWork());
+});
 route("GET", "/health", () => {
   need("plugins.view", "/api/v1/health");
   return ok({ status: "ok", problems: [], plugins: [] });
@@ -4489,6 +4502,7 @@ route("POST", "/plugins", ({ body }) => {
         tier: entry.tier,
         description: entry.description,
         publisher: entry.publisher,
+        icon_url: entry.icon_url,
         permissions: EFFECTS[entry.id] ? [] : ["alerts.read"],
         enabled: !EFFECTS[entry.id] || body.turn_on === true,
         status: !EFFECTS[entry.id] || body.turn_on === true ? ("active" as const) : ("disabled" as const),
@@ -4617,6 +4631,7 @@ route("DELETE", "/plugins/:id", ({ params }) => {
     () => {
       plugins.splice(plugins.indexOf(plugin), 1);
     },
+    "plugin-uninstall",
   );
 });
 route("GET", "/visual-effects", () => {

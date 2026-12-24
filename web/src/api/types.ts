@@ -2620,6 +2620,8 @@ export interface InstalledPlugin {
   type: string | null;
   tier: "free" | "paid";
   description: string;
+  /** as the store gives it, through the panel (missing from older panels) */
+  icon_url?: string | null;
   publisher: Publisher | null;
   permissions: string[];
   enabled: boolean;

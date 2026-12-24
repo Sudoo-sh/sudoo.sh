@@ -764,7 +764,7 @@ def test_a_plugin_is_installed_once_at_a_time(hub: FakeHub, admin: Client, slow_
     job = asked[0].get_json()["data"]["id"]
     # a page that is opened now shows the same installation
     under_way = web.get("/api/v1/plugins/work").get_json()["data"]
-    assert [(item["plugin"], item["job"]["id"]) for item in under_way] == [(FREE, job)]
+    assert [(item["plugin"], item["restarts"], item["job"]["id"]) for item in under_way] == [(FREE, True, job)]
     slow_download.set()
     assert wait(job).status == "success"
     assert web.get("/api/v1/plugins/work").get_json()["data"] == []

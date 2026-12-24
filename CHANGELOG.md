@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins, a button on every card:** Install, Buy, Update or Turn on, without opening the plugin first. The work stays
+  where it was pressed: the button turns into a ring that fills, then a tick; press the ring for the steps. After the
+  page is loaded again, or in someone else's browser, the card still shows it.
+- **Visual effects from the Marketplace tab** are on as soon as they are installed, and the card then offers **Turn
+  off**. When you do not see the effect, the card says why.
+
+### Changed
+
+- **Several plugins can be installed at once:** they wait for each other, and the panel restarts once, after the last.
+  A second request for the same plugin is refused while the first one runs.
+- **Recommended** no longer repeats the plugins listed right below it when the store has only a few.
+
+### Fixed
+
+- Plugins show their icon again instead of a letter, also in the **Installed** tab.
+- An installed plugin no longer says **Unknown publisher** when the store did not answer during its installation.
+- No scrollbar under **Recommended** while pointing at a card, and a single recommendation has a normal card's width.
+
 ## [3.15.1] - 2026-12-24
 
 ### Fixed

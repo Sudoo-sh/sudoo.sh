@@ -2,7 +2,7 @@
 
     GET    /api/v1/plugins                         installed plugins: status, licence, update available
     GET    /api/v1/plugins/notices                 banners: licences ending or ended, modified plugins
-    GET    /api/v1/plugins/work                    the plugin jobs that wait or run now: [{"plugin", "job"}]
+    GET    /api/v1/plugins/work                    the plugin jobs that wait or run now: [{"plugin", "restarts", "job"}]
     POST   /api/v1/plugins                         install {"id", "version"?, "turn_on"?} -> 202 job (then the backend restarts;
                                                    an effect needs no restart, and "turn_on" shows it at once);
                                                    409 while a job for the same plugin waits or runs, other plugins
@@ -66,7 +66,9 @@ UNREACHABLE = "The marketplace cannot be reached right now. Installed plugins ke
 _LATEST: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}  # "installed" -> (when asked, the hub's view)
 _LATEST_SECONDS = 600
 _LATEST_LOCK = threading.Lock()
-_START_LOCK = SharedLock("plugin-start")  # "is one for this plugin under way?" and the start, together, in every process
+_START_LOCK = SharedLock(
+    "plugin-start"
+)  # "is one for this plugin under way?" and the start, together, in every process
 
 
 def _hub_error(error: Exception) -> NoReturn:
@@ -198,7 +200,12 @@ def work() -> Response:
     """What the cards show after the page is loaded again, or opened by someone else, while a plugin is installed."""
     found = [j for j in jobs.live() if j.instance == plugin_manager.JOB_INSTANCE and j.details.get("plugin")]
     found.sort(key=lambda j: j.started)
-    return ok([{"plugin": j.details["plugin"], "job": job_resource(j)} for j in found])
+    return ok(
+        [
+            {"plugin": j.details["plugin"], "restarts": bool(j.details.get("restarts")), "job": job_resource(j)}
+            for j in found
+        ]
+    )
 
 
 def _install_blocked(restarts: bool = True) -> str | None:
@@ -230,7 +237,7 @@ def _start_install(
             abort(409, blocked)
         job = jobs.start(
             plugin_manager.JOB_INSTANCE, title, "plugin-install", plugin_manager.install, plugin_id, version,
-            g.user["name"], turn_on, user=g.user["name"], details={"plugin": plugin_id},
+            g.user["name"], turn_on, user=g.user["name"], details={"plugin": plugin_id, "restarts": restarts},
         )  # fmt: skip
     events.publish("plugins", plugin_id, {"changed": True})  # the other open pages show it as well
     return job
@@ -370,7 +377,8 @@ def uninstall(plugin_id: str) -> Response:
         log("plugin uninstall requested", detail=rec["id"])
         job = jobs.start(
             plugin_manager.JOB_INSTANCE, f"Uninstall {rec.get('name', rec['id'])}", "plugin-uninstall",
-            plugin_manager.uninstall, rec["id"], g.user["name"], user=g.user["name"], details={"plugin": rec["id"]},
+            plugin_manager.uninstall, rec["id"], g.user["name"], user=g.user["name"],
+            details={"plugin": rec["id"], "restarts": not plugin_manager.is_effect(rec)},
         )  # fmt: skip
     events.publish("plugins", rec["id"], {"changed": True})
     return _accepted(job)

@@ -5415,9 +5415,9 @@ class Settings(BaseSettings):
     )
     odoo_enabled: bool = Field(
         True,
-        description="Off: New instance offers ERPNext only, and no new Odoo project or demo is made. The Odoo instances and "
-        "projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or "
-        "ERPNext stays on: turn the other one on first.",
+        description="Off: New instance offers ERPNext only, no new Odoo project or demo is made, and "
+        "nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new "
+        "branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     )
 
     @field_validator("odoo_enabled")

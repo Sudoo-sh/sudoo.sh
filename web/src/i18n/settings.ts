@@ -1381,7 +1381,7 @@ const en = {
     frappe_enabled:
       "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
     odoo_enabled:
-      "Off: New instance offers ERPNext only, and no new Odoo project or demo is made. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
+      "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
       "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one.",
     build_failed_modules_status:
@@ -3949,7 +3949,7 @@ const ar: typeof en = {
     frappe_enabled:
       "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
     odoo_enabled:
-      "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
+      "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:
       "للنقل بين Docker وKubernetes (تجريبي)، عندما لا يستجيب Odoo خلال أربع دقائق. إعادة البيئة تعتمد على النسخة الاحتياطية المأخوذة قبل النقل: ما كتبه الزوار بعد النقل لن يكون في البيئة. لذلك تحفظه اللوحة أولًا في نسخة احتياطية ثانية، ولا تتراجع عن النقل من دونها.",
     build_failed_modules_status:

@@ -102,19 +102,18 @@ export function effectNote(
   return reduced ? "reduced" : null;
 }
 
-/** With so few plugins in the store, the suggestions would only repeat the list right below them. */
-export const FEW_PLUGINS = 6;
-
-/** The suggestions worth showing above the list: none until the list is known, never an installed plugin, and in a
- *  small store none that the list shows anyway. */
+/** The suggestions worth showing above the list: none until the list is known, never an installed plugin, and none that
+ *  the list shows anyway while the store has no more than `above` plugins (the setting MARKETPLACE_RECOMMENDED_ABOVE;
+ *  0: they always show). */
 export function worthSuggesting(
   picks: Recommendation[] | undefined,
   listed: CatalogPlugin[] | undefined,
   installed: InstalledPlugin[],
+  above: number,
 ): Recommendation[] {
   if (!picks || !listed) return [];
   const have = new Set(installed.map((plugin) => plugin.id));
-  const shown = new Set(listed.length <= FEW_PLUGINS ? listed.map((plugin) => plugin.id) : []);
+  const shown = new Set(above > 0 && listed.length <= above ? listed.map((plugin) => plugin.id) : []);
   return picks.filter(({ plugin }) => !have.has(plugin.id) && !shown.has(plugin.id));
 }
 

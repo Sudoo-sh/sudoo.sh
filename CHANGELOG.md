@@ -18,7 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Several plugins can be installed at once:** they wait for each other, and the panel restarts once, after the last.
   A second request for the same plugin is refused while the first one runs.
-- **Recommended** no longer repeats the plugins listed right below it when the store has only a few.
+- **Recommended** no longer repeats the plugins listed right below it when the store has only a few
+  (`MARKETPLACE_RECOMMENDED_ABOVE`, 6 by default; 0 always shows it).
 
 ### Fixed
 

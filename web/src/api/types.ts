@@ -2789,6 +2789,8 @@ export interface PanelHealth {
 
 export interface MarketplaceStatus {
   enabled: boolean;
+  /** MARKETPLACE_RECOMMENDED_ABOVE (missing from older panels: 6) */
+  recommended_above?: number;
   hub_url: string;
   installation_id: string | null;
   registered: boolean;

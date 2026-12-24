@@ -5028,6 +5028,13 @@ class Settings(BaseSettings):
         description="Use the Sudoo.sh marketplace: register with the hub, send a signed heartbeat every 15 minutes, "
         "install plugins. Off: the panel never contacts the hub; installed free plugins keep working.",
     )
+    marketplace_recommended_above: int = Field(
+        6,
+        ge=0,
+        le=60,
+        description="Show Recommended on the Plugins page when the marketplace has more plugins than this: in a "
+        "small one it would only repeat the list right below it. 0: always show it.",
+    )
     share_topology_with_sudoo: bool = Field(
         False,
         description="Share this panel's topology with Sudoo.sh (servers, instances and their parts, statuses, "
@@ -5934,6 +5941,7 @@ EDITABLE = (
     "admin_contact_phone",
     "admin_contact_email",
     "marketplace",
+    "marketplace_recommended_above",
     "share_topology_with_sudoo",
     "topology_include_names",
     "topology_interval_seconds",

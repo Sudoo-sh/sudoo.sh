@@ -51,6 +51,7 @@ import {
   Group,
   GroupId,
   KNOWN,
+  MARKETPLACE_KEYS,
   PRIORITY_ROWS,
   STAGES,
   TABS,
@@ -857,7 +858,7 @@ export function SettingsPage() {
                   </Button>
                 }
               >
-                {rows(["marketplace"])}
+                {rows(MARKETPLACE_KEYS)}
                 <MarketplaceSettings />
               </Section>
             )}

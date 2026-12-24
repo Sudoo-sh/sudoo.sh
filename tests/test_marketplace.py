@@ -1197,6 +1197,19 @@ def test_catalogue_marks_installed_plugins(hub: FakeHub, admin: Client) -> None:
     assert web.get("/api/v1/marketplace/categories").get_json()["data"][0]["type"] == "mailer"
 
 
+def test_when_recommended_shows_is_a_setting(hub: FakeHub, admin: Client) -> None:
+    web, headers = admin
+    assert web.get("/api/v1/marketplace").get_json()["data"]["recommended_above"] == 6
+    change = {"marketplace_recommended_above": 0}
+    assert web.patch("/api/v1/settings", json=change, headers=headers).status_code == 200
+    try:
+        assert web.get("/api/v1/marketplace").get_json()["data"]["recommended_above"] == 0
+        refused = web.patch("/api/v1/settings", json={"marketplace_recommended_above": 61}, headers=headers)
+        assert refused.status_code == 400
+    finally:
+        live.change({"marketplace_recommended_above": None})
+
+
 def test_views_recommendations_and_icons(hub: FakeHub, admin: Client) -> None:
     png = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
     hub.publish(Listing(FREE, "Hello mailer", versions={"1.0.0": make_package(FREE, "1.0.0")}, icon=png,

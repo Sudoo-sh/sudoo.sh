@@ -102,15 +102,16 @@ describe("the suggestions", () => {
   const listed = (count: number) => Array.from({ length: count }, (_, i) => store({ id: `s${i}` }));
 
   it("do not repeat a small store's own list", () => {
-    expect(worthSuggesting([pick("s0"), pick("elsewhere")], listed(3), []).map((p) => p.plugin.id)).toEqual([
+    expect(worthSuggesting([pick("s0"), pick("elsewhere")], listed(6), [], 6).map((p) => p.plugin.id)).toEqual([
       "elsewhere",
     ]);
-    expect(worthSuggesting([pick("s0")], listed(20), [])).toHaveLength(1);
+    expect(worthSuggesting([pick("s0")], listed(7), [], 6)).toHaveLength(1);
+    expect(worthSuggesting([pick("s0")], listed(1), [], 0)).toHaveLength(1); // 0: always
   });
 
   it("wait for the list, and leave out what is installed", () => {
-    expect(worthSuggesting([pick("s0")], undefined, [])).toEqual([]);
-    expect(worthSuggesting([pick("s0")], listed(20), [own({ id: "s0" })])).toEqual([]);
+    expect(worthSuggesting([pick("s0")], undefined, [], 6)).toEqual([]);
+    expect(worthSuggesting([pick("s0")], listed(20), [own({ id: "s0" })], 6)).toEqual([]);
   });
 
   it("take the store's entry when it is listed", () => {

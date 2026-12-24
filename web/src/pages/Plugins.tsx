@@ -681,7 +681,7 @@ export function Catalogue({ installed }: { installed: InstalledPlugin[] }) {
   const { data: recommended } = useRecommendations(usable);
   const byId = Object.fromEntries(installed.map((p) => [p.id, p]));
   const browsing = !q && !type && !tier;
-  const picks = browsing ? worthSuggesting(recommended, plugins, installed) : [];
+  const picks = browsing ? worthSuggesting(recommended, plugins, installed, status?.recommended_above ?? 6) : [];
 
   if (!usable) return null;
   return (

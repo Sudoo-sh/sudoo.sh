@@ -4650,7 +4650,9 @@ route("PATCH", "/visual-effects/:id", ({ params, body }) => {
   publish("plugins", "", {});
   return ok(item);
 });
-route("GET", "/marketplace", () => ok(marketplace));
+route("GET", "/marketplace", () =>
+  ok({ ...marketplace, recommended_above: Number(setting("marketplace_recommended_above") ?? 6) }),
+);
 route("POST", "/marketplace/heartbeat", () => {
   marketplace.last_heartbeat_at = iso(Date.now());
   return ok(marketplace);

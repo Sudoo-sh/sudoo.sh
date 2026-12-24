@@ -17,13 +17,20 @@ import { renderPage, startDemo } from "@/test/demo-page";
 import { ProjectPage, ProjectsPage } from "./Projects";
 
 type Facts = Record<string, unknown>;
+const UPDATES = {
+  choice: "server",
+  server_mode: "per_project",
+  production_follows_server: false,
+  applies: { production: false, staging: false, development: false },
+};
 const asProject = (project: Facts): Facts => ({
   ...project,
   name: `Books ${String(project.name).replace(/odoo/gi, "x")}`, // a name people gave says nothing
   framework: "frappe",
   framework_name: "ERPNext",
   odoo: null,
-  odoo_updates: undefined,
+  // an older panel sends it for every project, whatever it runs
+  odoo_updates: UPDATES,
   kind: "plain",
   repository: null,
   last_deploy: null,

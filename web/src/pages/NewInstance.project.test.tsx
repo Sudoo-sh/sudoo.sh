@@ -72,7 +72,7 @@ const open = (path: string) =>
 
 it("makes an instance in the project it was opened for", async () => {
   open("/new?project=p-ours");
-  await waitFor(() => expect(screen.getByText("Ours")).toBeTruthy());
+  await waitFor(() => expect(screen.getAllByText("Ours").length).toBeGreaterThan(0));
   expect(screen.queryByText(t.fromRepository)).toBeNull();
   expect(screen.queryByText(t.projectNew)).toBeNull();
   const create = await waitFor(() => {

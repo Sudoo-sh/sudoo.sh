@@ -191,6 +191,7 @@ restarts through the panel; running instances are not restarted for them. What t
 | `CONTAINER_LOG_MAX_FILES` | int | `3` | **live** | Rotated log files kept per container (1 to 20). |
 | `DRIFT_ACTION` | str | `restore` | **live** | When an instance's containers or files were changed outside the panel: `warn` reports it (audit log, banner, e-mail to super admins); `restore` reports it and then recreates Odoo and its database from the panel's own configuration, backing the database up first when its container is affected. Connectors and `.env` are only ever reported. |
 | `DRIFT_RESTORE_PARALLEL` | int | `1` | **live** | How many instances `DRIFT_ACTION=restore` recreates at the same time (1 to 50); the others wait for a later check. A restore also waits while the server's memory is at or above `CAPACITY_WARNING_PERCENT`, and keeps to the running limits. |
+| `DRIFT_RESTORE_RETRY_MINUTES` | int | `30` | **live** | `DRIFT_ACTION=restore` puts an instance back once for the same differences. When they are still there, it is tried again after this many minutes (1 to 1440); other differences are handled at once. |
 
 The memory of an in-memory `/tmp` counts towards the container's memory limit; very large uploads to Odoo need room
 there.

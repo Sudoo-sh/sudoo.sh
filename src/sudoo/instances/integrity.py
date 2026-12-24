@@ -70,7 +70,6 @@ FILES_LOCK = _LOCK  # taken before store.env_lock by every change of an instance
 _SEEN: dict[str, tuple[str, ...]] = {}  # instance -> differences found by the previous check, not yet confirmed
 _ATTEMPTED: dict[str, tuple[tuple[str, ...], float]] = {}  # instance -> (differences, when) of the last repair
 _WAITING: dict[str, tuple[tuple[str, ...], str]] = {}  # instance -> (differences, why) of a repair told to wait
-_REPAIR_RETRY_SECONDS = 1800
 _last_check = 0.0
 _IMAGES: dict[str, dict[str, Any]] = {}  # image id -> {"user", "env", "volumes"}
 _DOCKER_VERSION: list[int] = []
@@ -871,7 +870,8 @@ def _maybe_repair(name: str, found: list[Finding], signature: tuple[str, ...]) -
     if STATE.get(name).get("deploy"):  # a seamless update is being finished (seamless.recover): never in between
         return
     attempted = _ATTEMPTED.get(name)
-    if attempted and attempted[0] == signature and time.time() - attempted[1] < _REPAIR_RETRY_SECONDS:
+    retry_seconds = settings.drift_restore_retry_minutes * 60
+    if attempted and attempted[0] == signature and time.time() - attempted[1] < retry_seconds:
         return  # tried already for these very differences; again after a while, or when they change
     from sudoo.instances import capacity, operations
 

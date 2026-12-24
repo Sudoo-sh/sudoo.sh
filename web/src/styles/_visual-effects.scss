@@ -84,6 +84,7 @@
   pointer-events: none;
 }
 .effect-status {
+  margin-top: auto; // with the buttons, at the card's foot
   min-height: 1.5em;
   font-size: var(--text-13);
 }
@@ -93,9 +94,6 @@
   gap: var(--s3);
   flex: 1;
   padding: var(--s4) var(--s5);
-  > .row-wrap {
-    margin-top: auto;
-  }
   .pc-titles {
     display: flex;
     flex-direction: column;

@@ -268,6 +268,7 @@ def ensure(
             + (", and FRAPPE_BUILD_NODE_MEMORY_MB with it" if settings.frappe_build_node_memory_mb else ""),
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
+            timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
             stall=settings.frappe_build_stall_minutes * 60,
             network=reach,
         )

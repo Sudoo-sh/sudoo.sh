@@ -1257,7 +1257,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRA
 | `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
 | `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `0` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`; 0: two fifths of it. |
 | `FRAPPE_BUILD_THREADS` | int | `1` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
-| `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `60` | `.env` only | Minutes building a Frappe image may take. |
+| `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `180` | `.env` only | Minutes building a Frappe image may take. A slow connection needs more: a build downloads a lot. One that does nothing any more is ended sooner (FRAPPE_BUILD_STALL_MINUTES). |
 | `FRAPPE_BUILD_STALL_MINUTES` | int | `10` | `.env` only | Minutes without any work after which building a Frappe image is stopped; 0: never. |
 | `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |
 | `FRAPPE_DOWNLOAD_RETRIES` | int | `5` | `.env` only | How often a download for a Frappe image is tried again. |

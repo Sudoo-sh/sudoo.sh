@@ -5480,7 +5480,11 @@ class Settings(BaseSettings):
         description="Threads the tools that build a Frappe image use. More is faster and takes more memory.",
     )
     frappe_build_timeout_minutes: int = Field(
-        60, ge=5, le=1440, description="Minutes building a Frappe image may take."
+        180,
+        ge=5,
+        le=1440,
+        description="Minutes building a Frappe image may take. A slow connection needs more: a build downloads a lot. One "
+        "that does nothing any more is ended sooner (FRAPPE_BUILD_STALL_MINUTES).",
     )
     frappe_build_stall_minutes: int = Field(
         10,

@@ -19,7 +19,7 @@ sends it with every request (layout.py)."""
 VERSIONS = ("15", "16")
 """The versions this package was written for, oldest first. FRAPPE_VERSIONS chooses among them."""
 
-CAPABILITIES = frozenset({"import", "mail_catcher", "seamless_relay", "staging_neutralise", "tests"})
+CAPABILITIES = frozenset({"import", "mail_catcher", "push_updates", "seamless_relay", "staging_neutralise", "tests"})
 """What Frappe can support (docs/FRAMEWORKS.md, section 6). Not among them: editions and Enterprise sources (Frappe
 has none), upgrades between major versions, starter data, the profiler, the hosting tools, and signing in as another
 user, which Frappe allows in developer mode only."""

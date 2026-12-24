@@ -5519,6 +5519,12 @@ class Settings(BaseSettings):
         "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
         "addresses are never asked.",
     )
+    frappe_follow_default: Literal["own", "branches", "none"] = Field(
+        "own",
+        description="Which apps of a Frappe instance a push updates, unless the instance says otherwise: 'own', those "
+        "on a branch of a repository the panel has its own access to; 'branches', all on a branch; 'none'. Never "
+        "Frappe, ERPNext or an app at a release. For now nothing updates by itself after a push.",
+    )
     frappe_password_signs_out: bool = Field(
         True,
         description="A new administrator's password for a Frappe instance also signs out whoever is signed in as the "

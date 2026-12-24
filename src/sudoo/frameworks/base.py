@@ -28,6 +28,7 @@ CAPABILITIES = frozenset(
     {
         "editions", "enterprise_sources", "modules", "tests", "upgrades", "seamless_relay", "staging_neutralise",
         "python_requirements", "starter_data", "import", "connect_as", "profiler", "mail_catcher", "odoosh_tools",
+        "push_updates",
     }
 )  # fmt: skip
 """What a framework may support beyond what every one does (docs/FRAMEWORKS.md, section 6)."""
@@ -348,6 +349,14 @@ class Framework(ABC):
         """The newest code of the instance, in an image built now; None when it runs that already. The instance is
         not touched."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def followed(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        """The apps a push updates, as in `apps_of`; with the capability `push_updates` only."""
+        return []
+
+    def pushed_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+        """As `new_code`, with the newest code of the `followed` apps only."""
+        raise NotImplementedError(f"the framework {self.manifest.id} is not updated by a push")
 
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
         """The apps of an instance that are at a release, each with its name, its `ref`, the `releases` it can go to

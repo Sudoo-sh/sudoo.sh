@@ -426,6 +426,16 @@ describe("a snowman", () => {
     expect(build({ stack: false }).head.under).toBeNull();
   });
 
+  it("has a smaller head where there is little room above it, and none where there is less", () => {
+    const whole = build().head.r;
+    // words above, but only over the body: the ball comes in from the side
+    const { head, body } = build({ free: (box) => !overlaps(box, { x: 380, y: 0, w: 80, h: 236 }) });
+    expect(head.under).toBe(body);
+    expect(head.r).toBeLessThan(whole);
+    expect(head.y - head.r).toBeGreaterThanOrEqual(236);
+    expect(build({ free: (box) => !overlaps(box, { x: 380, y: 0, w: 80, h: 250 }) }).head.under).toBeNull();
+  });
+
   it("keeps its arms to itself where words are beside it", () => {
     const { head } = build({ free: (box) => !overlaps(box, { x: 0, y: 0, w: 385, h: 400 }) });
     expect(head.under).not.toBeNull();

@@ -15,6 +15,10 @@ const SMALLEST = 4;
 const HARD_LANDING = 760;
 const HARD_THROW = 900;
 const TALLEST = 3; // balls on each other
+/** How close balls on each other are, as a share of their radii. */
+const SINKS = 0.86;
+/** A smaller ball on top is no head. */
+const SMALLEST_HEAD = 6;
 const REST_SECONDS = 4 * 3600;
 /** A ball at rest looks around for words that appeared this often. */
 const LOOK_SECONDS = 0.25;
@@ -104,7 +108,7 @@ function height(ball: Ball): number {
   return count;
 }
 
-export const isHead = (ball: Ball) => ball.under !== null && ball.above === null && ball.r >= 6;
+export const isHead = (ball: Ball) => ball.under !== null && ball.above === null && ball.r >= SMALLEST_HEAD;
 
 export function createBalls(world: World): Balls {
   const { grains, random = Math.random } = world;
@@ -226,6 +230,17 @@ export function createBalls(world: World): Balls {
     if (ball.age > REST_SECONDS) burst(ball, on);
   }
 
+  /** The radius with which `ball` has room on top of `other`: its own, or pressed a little smaller; 0: none. */
+  function fitsOn(ball: Ball, other: Ball, on: DeepLedge): number {
+    for (const share of [1, 0.85, 0.72, 0.6]) {
+      const r = ball.r * share;
+      const y = other.y - (other.r + r) * SINKS;
+      if (r >= Math.min(ball.r, SMALLEST_HEAD) && world.free({ x: other.x - r, y: y - r, w: r * 2, h: r * 2 }, on))
+        return r;
+    }
+    return 0;
+  }
+
   /** A flying ball meets another at rest. True when that ended its flight. */
   function meets(ball: Ball): boolean {
     for (const other of all) {
@@ -238,7 +253,9 @@ export function createBalls(world: World): Balls {
         return true;
       }
       const sits = Math.abs(other.x - ball.x) < other.r * 0.95 && ball.r < other.r * 1.25;
-      if (world.stack && sits && on && height(other) < TALLEST && world.free(boxOf(ball, other.x, on), on)) {
+      const fits = world.stack && sits && on && height(other) < TALLEST ? fitsOn(ball, other, on) : 0;
+      if (fits) {
+        ball.r = fits;
         ball.under = other;
         other.above = ball;
         ball.vx = ball.vy = 0;
@@ -361,7 +378,7 @@ export function createBalls(world: World): Balls {
         else if (ball.under) {
           const { under } = ball;
           ball.x += (under.x - ball.x) * Math.min(1, seconds * 10);
-          ball.y = under.y - under.r * 0.86 - ball.r * 0.86;
+          ball.y = under.y - (under.r + ball.r) * SINKS;
           ball.turn *= 1 - Math.min(1, seconds * 6);
           look(ball, seconds);
         } else if (ball.on) {

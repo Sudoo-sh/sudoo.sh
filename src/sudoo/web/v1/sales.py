@@ -20,10 +20,11 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import entitlements
+from sudoo import entitlements, frameworks, products
 from sudoo.config import settings
+from sudoo.products import status as product_status
 from sudoo.projects import access
-from sudoo.sales import brand, gate, products_hook, team
+from sudoo.sales import brand, gate, orders, products_hook, team
 
 from .. import validation as check
 from ..security import log, refuse_unless, require
@@ -50,7 +51,11 @@ def overview() -> Response:
     state = gate.state()
     data: dict[str, Any] = {
         "gate": {"state": state["state"], "until": iso(state["until"])},
-        "show_selling": settings.sales_enabled and entitlements.current().selling is not False,
+        "show_selling": settings.sales_enabled and entitlements.current().selling is not False
+        # nothing new can be sold, and nothing was: the pages would only be in the way
+        and (frameworks.not_offered() is None or bool(products.all_products() or orders.all_orders())),
+        # nothing new can be sold while new instances are switched off; whether the store knows it already
+        "on_hold": {"store_told": not product_status.untold()} if frameworks.not_offered() else None,
         "me": {
             "layers": [
                 {"id": layer["id"], "name": layer["name"], "kind": layer["kind"]} for layer in team.layers_of(name)

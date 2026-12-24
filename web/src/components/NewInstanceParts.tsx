@@ -136,12 +136,15 @@ export function StageChoice({
 /** An instance without a repository lives in a project too: one that exists, or a new one made with the instance. */
 export function ProjectChoice({
   projects,
+  existingOnly,
   chosen,
   onChoose,
   newName,
   onNewName,
 }: {
   projects: Project[];
+  /** no new project can be made */
+  existingOnly?: boolean;
   chosen: string;
   onChoose: (id: string) => void;
   newName: string;
@@ -152,7 +155,7 @@ export function ProjectChoice({
     <>
       <Field className="full" label={t.project} hint={t.projectHint}>
         <SelectBox value={chosen} onValueChange={(value) => onChoose(value)}>
-          <option value="">{t.projectNew}</option>
+          {!existingOnly && <option value="">{t.projectNew}</option>}
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}

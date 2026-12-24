@@ -264,9 +264,6 @@ def _workspace_target(
         return found, {}, version
     if data.get("create_project") is not True:
         raise OrderError("This Workspace has no project here: the first order sets create_project to true.", 400)
-    not_offered = frameworks.not_offered()
-    if not_offered:
-        raise OrderError(not_offered, 409)
     name = _text(data, "project_name", 120) or _text(data, "customer_name", 120) or "workspace"
     spec = {"workspace_id": workspace_id, "name": name, "product": product_id, "repository": repository,
             "branch": products.repository_branch(product, version), "odoo_version": version,
@@ -456,6 +453,11 @@ def create_once(
                 if owner != token_id or (not owner and not staff):
                     raise OrderError("This Idempotency-Key is already used by another connection.", 409)
                 return earlier, False
+        # nobody pays first and is refused after: an order the store pushes was placed there, and the store takes none
+        # while nothing new is offered (products/status.py settle_sales); one entered here is not paid yet
+        not_offered = None if fields.get("store") or fields.get("kind", "new") != "new" else frameworks.not_offered()
+        if not_offered:
+            raise OrderError(not_offered, 409)
         made = dict(fields)
         materialize(made, by, token_id)  # the Workspace's first project, only now that the order is checked and new
         stamp = {"created_token": token_id} if token_id else {}

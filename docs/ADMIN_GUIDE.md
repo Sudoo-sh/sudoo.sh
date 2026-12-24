@@ -4974,7 +4974,16 @@ them as before: updates, newer releases, backups, restores and deletion.
 
 **A server for ERPNext only.** With ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
 **New instance** then starts with ERPNext, and no new Odoo instance, project or demo is made. The Odoo instances and projects
-that exist go on in full: updates, new branches, previews, backups, restores and upgrades. While there are none, what is only
+that exist go on in full: updates, new branches, previews, backups, restores and upgrades; a project of plain Odoo gets
+another instance from its own page (**New instance**).
+
+Nothing new can be sold meanwhile, because the Products are for Odoo: the store shows those on sale as paused, so nobody can
+pay for one, and the selling pages say so. Orders already placed are carried out, a new customer's first Workspace
+included, and renewals and updates go on. When the store cannot be told, the switch stays on and the message names the
+Products. Once Odoo is on again they are for sale again. The selling pages leave the menu only when there are no Products
+and no orders.
+
+While there are no Odoo instances, projects or Products, what is only
 for Odoo steps back: Products, Starter data, the **Odoo** tab of Settings, and the download of Odoo images ahead of time. One
 of the two always stays on, so the switch of the last one is locked and says why.
 

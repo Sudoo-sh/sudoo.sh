@@ -567,7 +567,7 @@ changes nothing when the hub does not answer 200 (the store is built on the hub;
 
 | Call to the hub | Body | Expected answer |
 | :--- | :--- | :--- |
-| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
+| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change; `paused` for every product on sale while `ODOO_ENABLED` is off, and `on_sale` again after), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
 | `GET /api/v1/store/products/<id>/subscriptions` | | 200, `{"active": <customer subscriptions still running>}`: asked before a product whose sales are paused is archived, moved to draft or taken off the store (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`) |
 
 ### Starter data
@@ -1013,8 +1013,8 @@ to `/help/<path>`, the web app's Help pages.
 `permissions` is what the web app uses to show or hide buttons; the server checks again on every call.
 `odoo` is about `ODOO_ENABLED`: `offered` says whether new instances can be made with Odoo, `shown` whether what is only for
 Odoo has a use here (it is offered, or an instance, a project or a Product of it exists). While it is not offered, a new Odoo
-instance outside the projects that exist, a new project, a demo of its own and the first order of a new Workspace answer
-**409**.
+instance outside the projects that exist, a new project, a demo of its own and a new order entered in the panel answer
+**409**; an order the store pushes was placed there and is taken.
 `search_history` is Search's history: `enabled` is `SEARCH_HISTORY_ENABLED` (false: hidden and nothing stored for
 anyone) and `default` is `SEARCH_HISTORY_DEFAULT` (whether it is on for people who never chose in My account).
 `restricted` is `"password"` (choose your own password first), `"second_factor"` (set one up first) or `null`.
@@ -2242,7 +2242,7 @@ read answers 404, as one that does not exist.
 
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
-| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
+| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `on_hold` (`null`, or `{"store_told"}` while `ODOO_ENABLED` is off and nothing new can be sold: whether the store knows it already), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
 | `PUT /sales/layers` | `{"layers": [{"id", "name", "kind": "finance" \| "technical", "members": [account]}]}` | 200, the layers (`orders.manage`); 400 unless every finance layer comes first, 2 to 6 layers, members are the panel's own accounts |
 | `PUT /sales/specialists` | `{"specialists": [{"name", "hours": "mon-fri 09:00-17:00" \| ""}]}` | 200 (`demos.manage`) |
 | `GET /sales/people` | | 200, the company's own active accounts (never clients): `name`, `display_name`, `role` (`orders.manage`, `demos.manage` or `suggestions.manage`) |

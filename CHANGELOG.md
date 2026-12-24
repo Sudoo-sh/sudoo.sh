@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **ERPNext instances (beta), off by default.** The panel can create and manage ERPNext next to Odoo: from releases of
+  ERPNext and Frappe 15 and 16 and your own apps, with projects, stages, backups and restores, newer releases that are put
+  back when they fail, logs, a terminal, and a safe copy of production. It is an early version, so an administrator turns it
+  on: **Settings > Instances > ERPNext (beta)**, without a restart. The server needs Docker 28 or later, 3 GB of free memory
+  while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
+  is made and the instances that exist go on. What works and what does not yet:
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+
+### Changed
+
+- **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
+  keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
+  instance's name, at the top of its page, opens its **...** menu.
+
 ### Fixed
 
 - **Winter on the Overview:** pointing at a part of the summary card no longer hides the frost behind it. The same holds
@@ -37,14 +53,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
   instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
   `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
-
-### Changed
-
-- **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group
-  `sudoo.frameworks`), next to the engine that runs it, and engines are loaded from their entry points too. Odoo is the
-  only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
-  changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
-  administrators like any other plugin that fails.
 
 ## [3.14.0] - 2026-12-23
 

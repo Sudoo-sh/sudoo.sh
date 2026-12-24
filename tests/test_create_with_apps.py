@@ -12,10 +12,10 @@ import pytest
 from flask.testing import FlaskClient
 
 from sudoo import frameworks, projects
-from sudoo.config import live, settings
+from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
-from sudoo.frameworks import frappe
+from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import capacity, planning, resources, store
 from sudoo.limits import queue, quotas
@@ -38,7 +38,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[dict[str, An
         return Job(name, action, kind, more["user"])
 
     monkeypatch.setattr(jobs, "start", start)
-    monkeypatch.setattr(frappe, "CREATABLE", True)
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: None)  # tests/frappe/test_frappe_server.py
     offered = settings.model_copy(update={"frappe_enabled": True})
     monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(offered))
     before = {one["id"] for one in projects.all_projects()}
@@ -185,7 +185,7 @@ def test_the_apps_the_form_lists(admin: Client, started: list[Any], monkeypatch:
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").json["data"] == listed
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=12").status_code == 400
     assert admin[0].get("/api/v1/frameworks/other/apps?version=16").status_code == 404
-    monkeypatch.setattr(frappe, "CREATABLE", False)
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
 
 
@@ -200,7 +200,10 @@ def production(admin: Client, started: list[Any]) -> Iterator[str]:
     store.write_env(
         "live",
         {"FRAMEWORK": "frappe", "FRAPPE_VERSION": "16", "FRAPPE_APPS": json.dumps(commits), "STAGE": "production",
-         "PROJECT": plan["project"], "GIT_BRANCH": "", "CREATED_BY": "admin1"},
+         "PROJECT": plan["project"], "GIT_BRANCH": "", "CREATED_BY": "admin1",
+         # as built_code.create_instance writes them for every instance
+         **plan["ports"], "AUTO_UPDATE": "false", "AUTO_UPGRADE": "false", "AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": 0,
+         "CREATED_AT": 1_800_000_000, "INSTANCE_ID": "0" * 32, "FRAPPE_IMAGE": "sudoo-frappe:1"},
     )  # fmt: skip
     yield "live"
     shutil.rmtree(store.folder("live"))
@@ -296,3 +299,104 @@ def test_a_copy_of_a_production_without_a_project_makes_one(
         lambda user, permission, name: (403, "Your role cannot do this.") if permission == "backups.manage" else None,
     )  # fmt: skip
     assert copy_of(admin, production).status_code == 403 and not started
+
+
+def test_a_server_that_cannot_make_one_says_so_before_anything_starts(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch, production: str
+) -> None:
+    problem = ServerProblem("memory", "This server has too little free memory.", 3 * GIB, GIB)
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: problem)
+    before = len(projects.all_projects())
+    answer = post(admin)
+    assert (answer.status_code, answer.json["detail"]) == (409, problem.text)
+    assert not started and len(projects.all_projects()) == before
+    odoo, erpnext = admin[0].get("/api/v1/frameworks").json["data"]
+    assert (odoo["id"], odoo["beta"], odoo["problem"]) == ("odoo", False, None)
+    assert (erpnext["offered"], erpnext["beta"]) == (True, True)
+    assert erpnext["problem"] == {
+        "code": "memory", "detail": problem.text, "needed_bytes": 3 * GIB, "free_bytes": GIB,
+    }  # fmt: skip
+    assert copy_of(admin, production).status_code == 202  # nothing is built for a copy
+
+
+def test_switched_off_nothing_of_it_can_be_reached(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FRAPPE_ENABLED off, as every panel starts: nothing new, and an instance that exists goes on being managed."""
+    assert Settings().frappe_enabled is False
+    off = FrappeFramework(settings.model_copy(update={"frappe_enabled": False}))
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", off)
+    asked: list[str] = []
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: asked.append("server"))
+    monkeypatch.setattr(FrappeFramework, "offered_apps", lambda self, version: asked.append("apps"))
+    client, headers = admin
+    before = len(projects.all_projects())
+    assert post(admin).status_code == 400 and copy_of(admin, production).status_code == 400
+    assert client.get("/api/v1/instance-plan?framework=frappe&version=16").status_code == 400
+    assert client.get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
+    listed = {one["id"]: one for one in client.get("/api/v1/frameworks").json["data"]}
+    assert listed["odoo"]["offered"] and not listed["frappe"]["offered"] and listed["frappe"]["problem"] is None
+    assert not started and not asked and len(projects.all_projects()) == before
+    store.update_env(production, FRAMEWORK="odoo")
+    assert [one["id"] for one in client.get("/api/v1/frameworks").json["data"]] == ["odoo"]  # nothing runs it
+    store.update_env(production, FRAMEWORK="frappe")
+
+    # an administrator of Odoo sees the switch on the Settings page (Server), and none of the others
+    def settings_of() -> list[str]:
+        shown = [one["key"] for one in client.get("/api/v1/settings").json["data"]]
+        return [key for key in shown if key.startswith("frappe_")]
+
+    assert len(settings_of()) > 40  # an instance runs it
+    store.update_env(production, FRAMEWORK="odoo")
+    assert settings_of() == ["frappe_enabled"]
+    store.update_env(production, FRAMEWORK="frappe")
+
+    # the one that exists: shown, listed, and everything that keeps it running is still accepted
+    assert client.get(f"/api/v1/instances/{production}").json["data"]["runtime"]["name"] == "Frappe"
+    releases = [{"name": "frappe", "ref": "v16.68.0", "releases": ["v16.69.0"], "problem": None}]
+    monkeypatch.setattr(FrappeFramework, "newer_releases", lambda self, env: releases)
+    assert client.get(f"/api/v1/instances/{production}/releases").json["data"] == releases
+    done: list[str] = []
+
+    def start(name: str, action: str, kind: str, *args: Any, **more: Any) -> Job:
+        done.append(kind)
+        return Job(name, action, kind, more["user"])
+
+    monkeypatch.setattr(jobs, "start", start)
+    for action, body in (
+        ("restart", {}), ("backup", {}), ("update", {}), ("pause", {}),
+        ("change-release", {"releases": {"frappe": "v16.69.0"}}),
+    ):  # fmt: skip
+        body = {"confirm_production": True, **body}
+        answer = client.post(f"/api/v1/instances/{production}/actions/{action}", json=body, headers=headers)
+        assert answer.status_code == 202, (action, answer.json)
+    assert len(done) == 5
+
+
+def test_the_switch_works_at_once_in_both_directions(
+    admin: Client, started: list[Any], production: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Settings > Instances > ERPNext (beta): no restart, and the instance that exists does not mind."""
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))  # the panel's own, as it runs
+    client, headers = admin
+
+    def turn(on: bool) -> None:
+        answer = client.patch("/api/v1/settings", json={"frappe_enabled": on}, headers=headers)
+        assert answer.status_code == 200, answer.json
+        (row,) = [one for one in answer.json["data"] if one["key"] == "frappe_enabled"]
+        assert (row["value"], row["applies"], row["pending_restart"]) == (on, "now", False)
+
+    def offered() -> bool:
+        return next(one["offered"] for one in client.get("/api/v1/frameworks").json["data"] if one["id"] == "frappe")
+
+    try:
+        for number, on in enumerate((False, True, False, True)):
+            turn(on)
+            assert offered() is on
+            assert client.get("/api/v1/instance-plan?framework=frappe&version=16").status_code == (200 if on else 400)
+            assert post(admin, name=f"books{number}").status_code == (202 if on else 400)
+            assert copy_of(admin, production, name=f"try{number}").status_code == (202 if on else 400)
+            assert client.get(f"/api/v1/instances/{production}").status_code == 200
+        assert len(started) == 4
+    finally:
+        live.change({"frappe_enabled": None})

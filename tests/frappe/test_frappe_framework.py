@@ -1,4 +1,4 @@
-"""Frappe as a framework of the panel: what it says about itself, and that nobody is offered it yet."""
+"""Frappe as a framework of the panel: what it says about itself, and that nobody is offered it unasked."""
 
 from __future__ import annotations
 
@@ -6,22 +6,20 @@ import pytest
 
 from sudoo import frameworks
 from sudoo.config import FRAPPE_SERVICES, STAGES, Settings
-from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT
 from sudoo.instances import resources, store
 from sudoo.web.v1 import resources as resources_api
 
 
-def test_nobody_is_offered_it_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_administrator_decides_whether_it_is_offered(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings().frappe_enabled is False
     with pytest.raises(frameworks.UnknownFramework, match="ERPNext is not offered"):
         frameworks.for_new("frappe")
-    assert frameworks.for_new("odoo").manifest.id == "odoo"
-    assert not FrappeFramework(Settings(frappe_enabled=True)).offered()
-    # once an instance can be made, the setting decides
-    monkeypatch.setattr(frappe, "CREATABLE", True)
-    assert FrappeFramework(Settings(frappe_enabled=True)).offered()
-    assert not FrappeFramework(Settings()).offered()
+    assert frameworks.for_new("odoo").manifest.id == "odoo" and not frameworks.named("odoo").manifest.beta
+    on = FrappeFramework(Settings(frappe_enabled=True))
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", on)
+    assert on.offered() and frameworks.for_new("frappe") is on and on.manifest.beta
 
 
 def test_its_versions_are_a_setting() -> None:

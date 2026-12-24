@@ -4,12 +4,13 @@ import { Boxes, Package } from "lucide-react";
 import { useCapacity } from "@/api/queries";
 import type { FrameworkInfo, Project, Stage } from "@/api/types";
 import { STAGE_ICON, STAGES } from "@/components/StageTag";
-import { Callout, Field } from "@/components/app/basics";
+import { Button, Callout, Field, Tag } from "@/components/app/basics";
 import { LearnMore } from "@/components/app/effects";
 import { SelectBox } from "@/components/app/select";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/new-instance";
+import { bytes } from "@/lib/format";
 import { radioGroupKeys } from "@/lib/radio-group";
 
 const LIFETIMES = [7, 14, 30, 60, 90];
@@ -26,16 +27,17 @@ export function RunsChoice({
 }) {
   const t = useT(words);
   const choices = [
-    { id: "odoo", name: "Odoo", text: t.runsOdoo },
-    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name) })),
+    { id: "odoo", name: "Odoo", text: t.runsOdoo, beta: false },
+    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name), beta: !!f.beta })),
   ];
+  const chosen = choices.find((choice) => choice.id === runs);
   return (
     <section className="card">
       <div className="card-head">
         <Boxes />
         <h2>{t.runs}</h2>
       </div>
-      <div className="card-body">
+      <div className="card-body stack">
         <div className="grid-2" role="radiogroup" aria-label={t.runs} onKeyDown={radioGroupKeys}>
           {choices.map((choice) => (
             <button
@@ -49,15 +51,37 @@ export function RunsChoice({
             >
               <Package />
               <span>
-                <span className="t">{choice.name}</span>
+                <span className="t">
+                  {choice.name} {choice.beta && <Tag tone="accent">{t.beta}</Tag>}
+                </span>
                 <br />
                 <span className="d">{choice.text}</span>
               </span>
             </button>
           ))}
         </div>
+        {chosen?.beta && (
+          <Callout>
+            <b>{t.betaTitle}.</b> {t.betaText(chosen.name)}
+          </Callout>
+        )}
       </div>
     </section>
+  );
+}
+
+/** Why this server cannot make an instance of `framework` now, before anyone fills in the form for nothing. */
+export function CannotNow({ framework, onRetry }: { framework: FrameworkInfo; onRetry: () => void }) {
+  const t = useT(words);
+  if (!framework.problem) return null;
+  const { code, detail, needed_bytes: needed, free_bytes: free } = framework.problem;
+  return (
+    <Callout tone="danger">
+      <b>{t.cannotNow(framework.name)}</b> {t.serverProblem[code]?.(bytes(needed), bytes(free)) ?? detail}{" "}
+      <Button size="sm" onClick={onRetry}>
+        {t.tryAgain}
+      </Button>
+    </Callout>
   );
 }
 

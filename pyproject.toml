@@ -72,7 +72,7 @@ kubernetes = "sudoo.engines.kubernetes:KubernetesEngine"
 [project.entry-points."sudoo.frameworks"]
 # what instances run (src/sudoo/frameworks/, docs/FRAMEWORKS.md)
 odoo = "sudoo.frameworks.odoo:OdooFramework"
-frappe = "sudoo.frameworks.frappe:FrappeFramework"  # not offered yet
+frappe = "sudoo.frameworks.frappe:FrappeFramework"  # offered while FRAPPE_ENABLED is on
 
 [project.entry-points."sudoo.update_triggers"]
 polling = "sudoo.triggers.polling:Polling"

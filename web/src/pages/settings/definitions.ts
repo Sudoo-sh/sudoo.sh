@@ -326,6 +326,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         id: "gateway",
         keys: ["gateway_max_upload_mb", "gateway_idle_timeout_seconds", "gateway_websocket_max_message_mb"],
       },
+      { id: "erpnext", keys: ["frappe_enabled"] },
     ],
   },
   {

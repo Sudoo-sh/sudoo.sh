@@ -25,6 +25,7 @@ import { startDemo } from "@/test/demo-page";
 import { InstanceView } from "./Instance";
 
 /** What the panel answers about the instance shown, over what the demo has. */
+let offered = true;
 let shown: { name: string; more: Record<string, unknown>; permissions: string[] };
 
 beforeAll(() => {
@@ -41,6 +42,7 @@ beforeAll(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const reply = await demo(input, init);
     const path = new URL(String(input), "http://panel.test/").pathname;
+    if (path === "/api/v1/frameworks") return Response.json({ data: [{ id: "frappe", name: "ERPNext", offered }] });
     if (path !== `/api/v1/instances/${shown.name}` || !reply.ok) return reply;
     const body = await reply.json();
     return Response.json({
@@ -55,6 +57,7 @@ let root: Root;
 let host: HTMLElement;
 
 beforeEach(() => {
+  offered = true;
   seedAll();
   seedProjects();
 });
@@ -166,6 +169,16 @@ describe("a right click on an instance's name", () => {
       expect(offered.filter((text) => ODOO_ONLY.includes(text!) || /odoo/i.test(text!))).toEqual([]);
     },
   );
+
+  it("goes on without a copy while no new ERPNext instances are offered", async () => {
+    offered = false;
+    await show(choose("production", true));
+    const { dots, right } = await both();
+    expect(right).toEqual(dots);
+    const has = right.map((item) => item.text);
+    expect(has).not.toContain(t.safeCopy);
+    expect(has).toEqual(expect.arrayContaining([t.changeRelease, t.pause, t.switchOff, t.delete]));
+  });
 
   it("offers what the menu of an Odoo instance does, and nothing of the others", async () => {
     await show(choose("production", false));

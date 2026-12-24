@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useCapacity, useInstance } from "@/api/queries";
+import { useCapacity, useFrameworks, useInstance } from "@/api/queries";
 import { type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
 import { Monogram } from "@/components/InstanceCard";
@@ -73,6 +73,7 @@ import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
+import newWords from "@/i18n/new-instance";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
 import { isHidden, renamed, shown as shownParts } from "@/lib/ui-layout";
 import { AREAS } from "@/lib/ui-layout-registry";
@@ -281,7 +282,11 @@ export function InstanceView({
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
   const e = useT(engineWords);
+  const n = useT(newWords);
   const navigate = useNavigate();
+  // a copy is a new instance: only while the panel offers new ones of what this one runs
+  const { data: frameworks } = useFrameworks(!!instance && !instance.odoo);
+  const copyOffered = !!frameworks?.some((f) => f.offered && f.id === instance?.runtime?.framework);
   const { data: offered } = useOfferedEngines(instance?.odoo?.version ?? "", !!instance?.odoo && can("instances.move"));
 
   const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
@@ -365,7 +370,7 @@ export function InstanceView({
                   <ArrowUpCircle /> {t.changeRelease}
                 </MenuItem>
               )}
-              {isCopied(instance) && can("instances.create") && can("instances.restore") && (
+              {isCopied(instance) && copyOffered && can("instances.create") && can("instances.restore") && (
                 <MenuItem
                   onSelect={item(() =>
                     navigate(`/new?copy=${encodeURIComponent(instance.name)}`, { viewTransition: true }),
@@ -485,6 +490,11 @@ export function InstanceView({
                 )}
                 <Tag mono>{versionOf(instance)}</Tag>
                 <Tag>{kindOf(instance)}</Tag>
+                {instance.runtime?.beta && (
+                  <span title={n.betaTitle}>
+                    <Tag tone="accent">{n.beta}</Tag>
+                  </span>
+                )}
                 {instance.engine === "kubernetes" && (
                   <span title={e.onKubernetes}>
                     <Tag tone="accent" icon={<Boxes />}>

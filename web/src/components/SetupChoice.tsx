@@ -46,8 +46,9 @@ export function SetupChoice({
   );
 }
 
-/** What ERPNext needs (the installer checks the same memory); the disk is what building an instance takes. */
-const ERPNEXT = { memory_mb: 3600, disk_gb: 15 };
+/** What ERPNext needs: a server of 8 GB (it reports a little less), of which 4 GB must be free to build an instance, and
+ * the free disk a build takes. */
+const ERPNEXT = { memory_mb: 7200, disk_gb: 30 };
 
 /** What new instances can be made with: Odoo, ERPNext or both. The installer asked it first. */
 export function RunsStep({

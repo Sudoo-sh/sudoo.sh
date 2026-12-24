@@ -1707,7 +1707,7 @@ While an image is built, the code of its apps runs on this server. The panel the
 public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
-tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
+tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 4 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 30 GB).
 `FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
 
 | Message | Reason | What to do |
@@ -4970,7 +4970,8 @@ restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next
 what the instance runs. While it is off, nothing of it is shown.
 
 **What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
-later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
+later, 4 GB of free memory while it is built and 30 GB of free disk. A server with 8 GB of memory is recommended: the
+system, the panel and the running instances use memory too, so one with 4 GB never has 4 GB free. The first build downloads a lot and can take
 from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
 an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
 

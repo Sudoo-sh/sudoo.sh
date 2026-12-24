@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   on in **Settings > Instances > ERPNext**. It runs on Docker only; what it needs and what it does not do today is in the
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances). `GET /frameworks` and the `runtime` of an instance have no `beta`
   field any more.
+- **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
+  too little for a full build when measured). A server with 8 GB of memory is recommended, and the setup page now warns
+  below that. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal for too
+  little memory or disk names the setting that lowers it.
 
 ## [3.17.0] - 2026-12-24
 

@@ -51,8 +51,8 @@ def test_a_server_that_can(able: dict[str, Any]) -> None:
     ("missing", "value", "code_of", "said"),
     [
         ("docker", False, "server_version", "software is too old"), ("buildx", 1, "build_tool", "cannot build"),
-        ("buildx", None, "build_tool", "cannot build"), ("memory", 3 * GB - 1, "memory", "3.0 GB are needed"),
-        ("disk", 15 * GB - 1, "disk", "15.0 GB are needed"),
+        ("buildx", None, "build_tool", "cannot build"), ("memory", 4 * GB - 1, "memory", "4.0 GB are needed"),
+        ("disk", 30 * GB - 1, "disk", "30.0 GB are needed"),
     ],
 )  # fmt: skip
 def test_what_is_missing_is_said_with_what_helps(
@@ -66,6 +66,14 @@ def test_what_is_missing_is_said_with_what_helps(
     assert ("ocker" in caplog.text) is (missing in ("docker", "buildx"))
     assert (found.needed > found.free > 0) is (missing in ("memory", "disk"))
     assert code(frappe_check_server=False) is None  # an administrator may let it start all the same
+
+
+@pytest.mark.parametrize(("missing", "setting"), [("memory", "FRAPPE_BUILD_MEMORY"), ("disk", "FRAPPE_BUILD_DISK_GB")])
+def test_too_little_room_names_the_setting_that_lowers_it(able: dict[str, Any], missing: str, setting: str) -> None:
+    able[missing] = GB
+    found = server.problem(Settings())
+    assert found is not None and "1.0 GB are free" in found.text
+    assert f"An administrator can lower what is needed with the setting {setting}" in found.text
 
 
 def test_the_settings_decide_how_much(able: dict[str, Any]) -> None:

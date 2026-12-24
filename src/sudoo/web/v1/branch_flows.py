@@ -243,6 +243,8 @@ def _production_branch(found: dict[str, Any]) -> str | None:
 def read_address(project_id: str) -> Response:
     found = _project(project_id)
     result = address.offer(found)
+    if result["instance"] and not access.sees_instance(g.user, result["instance"]):
+        abort(404, "This project has no production instance that you may see.")
     result["may"] = access.refusal(g.user, "projects.manage", found, _production_branch(found)) is None
     return ok(result)
 

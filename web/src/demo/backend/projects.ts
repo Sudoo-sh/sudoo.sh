@@ -71,6 +71,8 @@ export interface DemoProject {
   pinned_servers?: string[];
   /** the projects whose repository its code may use as a submodule (projects/submodule_projects.py) */
   submodule_projects?: string[];
+  /** what its instances run; none in the demo's own data: Odoo */
+  framework?: string;
 }
 
 export const projects = new Map<string, DemoProject>();
@@ -305,7 +307,7 @@ export function projectResource(project: DemoProject): Project {
           )[0] ?? [],
       ),
     ),
-    health: healthSummary(members),
+    health: healthSummary(members, project.framework),
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
@@ -337,11 +339,12 @@ export function projectResource(project: DemoProject): Project {
 }
 
 /** The last recorded health score of the project (projects/health.py summary): null when off or without production. */
-function healthSummary(members: Instance[]): Project["health"] {
+function healthSummary(members: Instance[], framework?: string): Project["health"] {
   if (setting("health_score") === false) return null;
   const found = projectHealth(
     members.filter((i) => i.stage === "production"),
     setting,
+    framework,
   );
   return found.score == null ? null : { score: found.score, colour: found.colour };
 }

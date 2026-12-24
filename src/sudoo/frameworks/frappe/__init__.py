@@ -67,6 +67,8 @@ class FrappeFramework(Framework):
     data_services = ("db", "cache", "queue")
     copying_key = COPYING
     port_key = PORT
+    # a safe copy of production proves that its data restores; an instance has no branch whose builds could be checked
+    health_signals = Framework.health_signals | {"restore_test"}
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
     @property

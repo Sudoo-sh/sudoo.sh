@@ -89,6 +89,7 @@ from sudoo.core.state import STATE
 from sudoo.instances import (
     admin_credential,
     backups,
+    built_code,
     capacity,
     cutover,
     deploy_queue,
@@ -156,13 +157,14 @@ ACTIONS = {
     "restore": ("Restore a backup", "restore", "instances.restore"),
     "rollback": ("Roll back the restore", "restore", "instances.restore"),
     "restore-from-storage": ("Restore from backup storage", "restore", "instances.restore"),
+    "refresh-copy": ("Refresh from production", "restore", "instances.restore"),  # a safe copy (built_code.refresh)
     "delete": ("Delete instance", "delete", "instances.delete"),
     "change-engine": ("Move to another engine", "move", "instances.move"),
 }
 
 
 STARTING_ACTIONS = frozenset(
-    {"start", "restart", "restore", "restore-from-storage", "rollback", "upgrade", "change-engine"}
+    {"start", "restart", "restore", "restore-from-storage", "refresh-copy", "rollback", "upgrade", "change-engine"}
 )
 """Actions that always end with Odoo running (operations.wake, restart, _finish_restore, upgrade_modules): on an
 instance that is not running they count as one more running instance, like a start."""
@@ -878,10 +880,28 @@ def _copying(source: str, framework_id: str, data: Mapping[str, Any]) -> dict[st
         abort(409, f"{source} is not a production instance: only production is copied.")
     own = env.get("PROJECT", "")
     project = {} if data.get("project") or data.get("new_project") else {"project": own}
-    if not own or {**data, **project}.get("project") != own:
-        # the people of the other project would see production's data, as after a download and an upload
-        refuse_unless("backups.manage", f"copy {source} into another project", source)
+    _refuse_elsewhere(source, own, {**data, **project}.get("project"))
     return {**data, **project, "version": frameworks.of(source).version_of(env)}
+
+
+def _refuse_elsewhere(source: str, own: str, project: Any) -> None:
+    """A copy of `source`, of project `own`, in another one: its people would see production's data, as after a download
+    and an upload."""
+    if not own or project != own:
+        refuse_unless("backups.manage", f"copy {source} into another project", source)
+
+
+def _refresh_of(name: str) -> tuple[Callable[..., Any], tuple[Any, ...]]:
+    """The job that refreshes a safe copy: for whoever may make one of the same production instance there."""
+    env = store.read_env(name)
+    source = env.get(built_code.COPY_OF, "")
+    if source and store.exists(source):  # the right first: what became of it is not for everybody
+        refuse_unless("instances.restore", f"copy {source}", source)
+        _refuse_elsewhere(source, store.read_env(source).get("PROJECT", ""), env.get("PROJECT", ""))
+    problem = built_code.refresh_problem(name)
+    if problem:
+        abort(409, problem)
+    return built_code.refresh, (name,)
 
 
 def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:
@@ -1486,6 +1506,8 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
                 f"{settings.seamless_keep_previous_hours:g} hours after a seamless update.",
             )
         return seamless.rollback_code, (name,)
+    if action == "refresh-copy":
+        return _refresh_of(name)
     if action == "delete":
         _check_delete_confirmed(name, data, production)
         if check.flag(data, "without_backup"):

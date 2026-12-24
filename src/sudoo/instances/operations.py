@@ -1068,6 +1068,7 @@ def repair(job: Job, name: str) -> None:
     """Put the panel's own configuration back after the instance was changed outside the panel (integrity.py):
     back up the database first when its container is affected, write the panel's files back, stop containers that
     pretend to belong to the instance, and recreate the affected containers. A paused instance stays paused."""
+    built_code.must_be_finished(name)
     found = integrity.findings(name)
     restorable = [finding for finding in found if finding.restorable]
     job.expect(3 + any(finding.part == "db" for finding in restorable))

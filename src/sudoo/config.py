@@ -5668,6 +5668,11 @@ class Settings(BaseSettings):
         description="Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves "
         "them.",
     )
+    copy_refresh_backup: bool = Field(
+        True,
+        description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
+        "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
+    )
     frappe_staging_keep: str = Field(
         "",
         description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "

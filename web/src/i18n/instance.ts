@@ -33,6 +33,7 @@ const en = {
     getLatest: "Get latest code",
     changeRelease: "Choose another release",
     safeCopy: "Make a safe copy",
+    refreshCopy: "Refresh from production",
     /** the two buttons while their job runs and for a moment after it succeeded (with the interface effects on) */
     restarting: "Restarting…",
     restarted: "Restarted",
@@ -62,7 +63,19 @@ const en = {
     production: "This is the production instance: its users cannot work until the change is finished.",
     run: "Change the release",
   },
+  refresh: {
+    title: "Refresh this copy from production?",
+    text: "This copy gets the data and the code production has now. Its name, address, settings and administrator password stay. Everything that reaches out is switched off again before it starts. Production is not changed.",
+    kept: "What the copy holds now is saved first, and you can go back to it for some time.",
+    lost: "What was written in this copy is lost.",
+    away: "The copy is not available until this is finished, usually a few minutes.",
+    run: "Refresh from production",
+    unfinishedTitle: "This copy is not finished, so it stays off.",
+    unfinishedText:
+      "Its last refresh from production failed. Until it is safe, it could write e-mails and call other services for production. Refresh it again, or delete it.",
+  },
   jobs: {
+    refreshCopy: "Refresh from production",
     changeRelease: "Change the release",
     start: "Start",
     restart: "Restart",
@@ -507,6 +520,7 @@ const ar: typeof en = {
     getLatest: "اجلب أحدث شيفرة",
     changeRelease: "اختر إصدارًا آخر",
     safeCopy: "أنشئ نسخة آمنة",
+    refreshCopy: "حدّث من الإنتاج",
     restarting: "جارٍ إعادة التشغيل…",
     restarted: "أُعيد التشغيل",
     gettingLatest: "جارٍ جلب أحدث شيفرة…",
@@ -534,7 +548,19 @@ const ar: typeof en = {
     production: "هذه بيئة الإنتاج: لا يستطيع مستخدموها العمل حتى ينتهي التغيير.",
     run: "غيّر الإصدار",
   },
+  refresh: {
+    title: "هل تريد تحديث هذه النسخة من الإنتاج؟",
+    text: "تحصل هذه النسخة على بيانات الإنتاج وشيفرته كما هي الآن. ويبقى اسمها وعنوانها وإعداداتها وكلمة مرور المدير. ويُوقف كل ما يتصل بالخارج مرة أخرى قبل أن تعمل. ولا يتغير الإنتاج.",
+    kept: "يُحفظ أولًا ما في النسخة الآن، ويمكنك العودة إليه لبعض الوقت.",
+    lost: "يضيع ما كُتب في هذه النسخة.",
+    away: "لا تكون النسخة متاحة حتى ينتهي ذلك، ويستغرق عادة بضع دقائق.",
+    run: "حدّث من الإنتاج",
+    unfinishedTitle: "هذه النسخة غير مكتملة، ولذلك تبقى متوقفة.",
+    unfinishedText:
+      "فشل آخر تحديث لها من الإنتاج. وإلى أن تصبح آمنة قد ترسل رسائل بريد وتتصل بخدمات أخرى باسم الإنتاج. حدّثها مرة أخرى أو احذفها.",
+  },
   jobs: {
+    refreshCopy: "التحديث من الإنتاج",
     changeRelease: "تغيير الإصدار",
     start: "التشغيل",
     restart: "إعادة التشغيل",

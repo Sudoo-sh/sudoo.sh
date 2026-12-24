@@ -48,6 +48,7 @@ vi.mock("@/components/Shell", () => ({
 }));
 vi.mock("@/components/Session", () => ({ useCan: () => () => true, useMe: () => ({ role: "admin" }) }));
 
+import { PluginWorkProvider } from "@/components/PluginWork";
 import dict from "@/i18n/plugins";
 import { Catalogue, catalogueEmpty, catalogueQuery } from "./Plugins";
 
@@ -92,7 +93,9 @@ function render(locale: "en" | "ar" = "en") {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <Catalogue installed={[]} busy={false} onStarted={() => {}} />
+        <PluginWorkProvider>
+          <Catalogue installed={[]} />
+        </PluginWorkProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -195,6 +198,10 @@ describe("the marketplace tab", () => {
     expect(html).toContain(dict.en.price.free);
     expect(html).toContain(dict.en.price.perMonth("$9")); // the cheapest plan, without ".00"
     expect(html).toContain(`>${dict.en.price.paid}<`); // a paid plugin with no plan listed says only "Paid"
+    // a card is not a button that holds a button: its name opens it, and its action is a button of its own
+    expect(html).not.toMatch(/<button(?:(?!<\/button>)[^])*<button/);
+    expect(html).toContain('aria-label="Install: Sample mailer"');
+    expect(html).toContain('aria-label="Buy: Pro backups"');
     expect(html).toContain(dict.en.catalogue.allCategories);
     expect(html).toContain(`${dict.en.types.backup} (1)`);
     expect(html).not.toContain(dict.en.catalogue.emptyMarketplace);
@@ -214,8 +221,10 @@ describe("the marketplace tab", () => {
   it("shows suggestions only while browsing, and the reason for each", () => {
     reset();
     const pick = plugin("com.sudoo.mailer", "Sample mailer", "free");
-    feed.plugins = [pick];
     feed.recommended = [{ plugin: pick, score: 0.9, reasons: ["Popular with Odoo integrators"] }];
+    feed.plugins = [pick]; // a small store: the list below shows it already
+    expect(render()).not.toContain(dict.en.catalogue.recommended);
+    feed.plugins = [pick, ...Array.from({ length: 9 }, (_, i) => plugin(`com.sample.p${i}`, `Sample ${i}`, "free"))];
     const html = render();
     expect(html).toContain(dict.en.catalogue.recommended);
     expect(html).toContain("Popular with Odoo integrators");
@@ -237,7 +246,7 @@ describe("the marketplace tab", () => {
   it("shows nothing while the marketplace is switched off", () => {
     reset();
     feed.enabled = false;
-    expect(render()).toBe("");
+    expect(render()).not.toContain("toolbar");
   });
 });
 

@@ -700,6 +700,7 @@ def status() -> dict[str, Any]:
     running = [c for c in commands_done().values() if c.get("status") == "running"]
     return {
         "enabled": enabled(),
+        "recommended_above": settings.marketplace_recommended_above,
         "hub_url": client.hub_url(),
         "installation_id": installation_id,
         "registered": registered,

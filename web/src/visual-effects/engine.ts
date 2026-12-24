@@ -23,6 +23,7 @@ import {
   STEP,
   type Ledge,
 } from "./ledge";
+import { followDialogs } from "./dialogs";
 import { mapQuietPlaces, type QuietMap } from "./quiet";
 import { between } from "./random";
 import { spritesFor, type Sprite } from "./sprites";
@@ -32,7 +33,6 @@ import type { Effect, Layer, Limits, Mode, Theme } from "./types";
 const MAX_DPR = 2;
 const MAX_SURFACES = 16;
 const FRAME_MS = 1000 / 60;
-const DIALOG = '[role="dialog"], [role="alertdialog"]';
 /** Work on the map of quiet places in one frame, in milliseconds. */
 const MAP_SLICE_MS = 0.5;
 /** The map is made again at most this often after the page changed. */
@@ -127,7 +127,7 @@ export function createEngine(options: EngineOptions): Engine {
   let cost = 0;
   let frames = 0;
   let destroyed = false;
-  let dialog = !!document.querySelector(DIALOG);
+  const dialogs = followDialogs(() => start());
 
   // ---------------------------------------------------------------- size, theme, surfaces
 
@@ -414,7 +414,7 @@ export function createEngine(options: EngineOptions): Engine {
 
   // ---------------------------------------------------------------- running and stopping
 
-  const moving = () => mode === "on" && !dialog && !document.hidden && !destroyed;
+  const moving = () => mode === "on" && !dialogs.open && !document.hidden && !destroyed;
 
   function loop(now: number) {
     frame = 0;
@@ -521,17 +521,10 @@ export function createEngine(options: EngineOptions): Engine {
   const pages = new MutationObserver((changes) => {
     if (changes.some((change) => !isOurs(change))) pageChanged();
   });
-  const overlays = new MutationObserver(() => {
-    const open = !!document.querySelector(DIALOG);
-    if (open === dialog) return;
-    dialog = open;
-    start();
-  });
 
   measure();
   paintSprites();
   pages.observe(root, { childList: true, subtree: true, characterData: true, attributeFilter: [SURFACE, "dir"] });
-  overlays.observe(document.body, { childList: true });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("scroll", onScroll, { passive: true, capture: true });
   start();
@@ -555,7 +548,7 @@ export function createEngine(options: EngineOptions): Engine {
       frame = timer = frosting = 0;
       toFrost.clear();
       pages.disconnect();
-      overlays.disconnect();
+      dialogs.stop();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("scroll", onScroll, { capture: true });
       for (const frost of frosts.values()) frost.canvas.remove();

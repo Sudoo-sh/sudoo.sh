@@ -66,12 +66,12 @@ def _expected() -> set[str]:
         try:
             if engines.kind_of(store.read_env(name)) != engines.DOCKER:
                 continue
+            services = frameworks.services_of(name)  # reads its .env again
+            connector = integrity._connector_name(name)
         except OSError:  # deleted meanwhile
             continue
-        services = frameworks.services_of(name)
         names |= {store.container(name, service) for service in services}
         names |= {f"{store.candidate_project(name)}-{service}-1" for service in services[:1]}
-        connector = integrity._connector_name(name)
         if connector:
             names.add(connector)
     return names

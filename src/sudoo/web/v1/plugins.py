@@ -2,8 +2,11 @@
 
     GET    /api/v1/plugins                         installed plugins: status, licence, update available
     GET    /api/v1/plugins/notices                 banners: licences ending or ended, modified plugins
+    GET    /api/v1/plugins/work                    the plugin jobs that wait or run now: [{"plugin", "restarts", "job"}]
     POST   /api/v1/plugins                         install {"id", "version"?, "turn_on"?} -> 202 job (then the backend restarts;
-                                                   an effect needs no restart, and "turn_on" shows it at once)
+                                                   an effect needs no restart, and "turn_on" shows it at once);
+                                                   409 while a job for the same plugin waits or runs, other plugins
+                                                   wait their turn
     POST   /api/v1/plugins/<id>/update             install the newest version -> 202 job
     POST   /api/v1/plugins/<id>/disable|enable     switch off or on (the backend restarts) -> the plugin
     GET    /api/v1/plugins/<id>/settings           its settings, projects and addresses (never a secret's value)
@@ -47,7 +50,8 @@ from urllib.parse import parse_qs, urlsplit
 from flask import Blueprint, Response, abort, g, request
 
 from sudoo import accounts, plugin_manager, plugin_settings
-from sudoo.core import jobs
+from sudoo.core import events, jobs
+from sudoo.core.shared import SharedLock
 from sudoo.hub import HubRefused, HubUnavailable, marketplace
 
 from .. import validation as check
@@ -62,6 +66,9 @@ UNREACHABLE = "The marketplace cannot be reached right now. Installed plugins ke
 _LATEST: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}  # "installed" -> (when asked, the hub's view)
 _LATEST_SECONDS = 600
 _LATEST_LOCK = threading.Lock()
+_START_LOCK = SharedLock(
+    "plugin-start"
+)  # "is one for this plugin under way?" and the start, together, in every process
 
 
 def _hub_error(error: Exception) -> NoReturn:
@@ -125,7 +132,7 @@ def plugin_resource(
         "type": rec.get("type"),
         "tier": rec.get("tier", "free"),
         "description": rec.get("description", ""),
-        "publisher": rec.get("publisher"),
+        **store_facts(rec, seen),
         "permissions": rec.get("permissions", []),
         "requires": rec.get("requires", []),
         "enabled": rec.get("enabled", True),
@@ -155,6 +162,13 @@ def plugin_resource(
     }
 
 
+def store_facts(rec: dict[str, Any], seen: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The publisher and the icon of an installed plugin, as the store gives them (`seen`: its catalogue entry) or as
+    they were kept at the installation. Never from the package: anyone can write a name into a manifest."""
+    found = plugin_manager.store_facts(rec, seen)
+    return {"publisher": found["publisher"], "icon_url": _with_icon({**found, "id": rec["id"]})["icon_url"]}
+
+
 def _installed(plugin_id: str) -> dict[str, Any]:
     rec = plugin_manager.record(check.plugin_id(plugin_id))
     if rec is None:
@@ -180,24 +194,53 @@ def notices() -> Response:
     return ok([{**notice, "date": iso(notice.get("date"))} for notice in plugin_manager.notices()])
 
 
+@blueprint.get("/plugins/work")
+@require("plugins.view")
+def work() -> Response:
+    """What the cards show after the page is loaded again, or opened by someone else, while a plugin is installed."""
+    found = [j for j in jobs.live() if j.instance == plugin_manager.JOB_INSTANCE and j.details.get("plugin")]
+    found.sort(key=lambda j: j.started)
+    return ok(
+        [
+            {"plugin": j.details["plugin"], "restarts": bool(j.details.get("restarts")), "job": job_resource(j)}
+            for j in found
+        ]
+    )
+
+
 def _install_blocked(restarts: bool = True) -> str | None:
-    """Why a plugin cannot be installed right now (jobs running, a restart coming), or None. A visual effect
+    """Why a plugin cannot be installed right now (an instance's job running, a restart coming), or None. Other plugin
+    jobs are no reason: they run one after the other, and the panel restarts once, after the last one. A visual effect
     (`restarts` False) needs no restart, so running jobs do not matter to it."""
-    if restarts and jobs.any_unfinished():  # in every worker process
-        running = ", ".join(sorted({j.instance for j in jobs.all_jobs() if j.status in ("queued", "running")}))
+    busy = {*jobs.ACTIVE_JOB, *(j.instance for j in jobs.live())}  # in every worker process
+    others = busy - {plugin_manager.JOB_INSTANCE}
+    if restarts and others:
+        running = ", ".join(sorted(others))
         return f"Jobs are running ({running}). Install when they have finished: the panel restarts afterwards."
     if plugin_manager.restart_pending():
         return "The panel is about to restart. Try again in a minute."
     return None
 
 
-def _start_install(plugin_id: str, version: str | None, title: str, turn_on: bool = False) -> jobs.Job:
-    if blocked := _install_blocked(restarts=not turn_on):
-        abort(409, blocked)
-    return jobs.start(
-        plugin_manager.JOB_INSTANCE, title, "plugin-install", plugin_manager.install, plugin_id, version,
-        g.user["name"], turn_on, user=g.user["name"],
-    )  # fmt: skip
+def _none_under_way(plugin_id: str) -> None:
+    """Refuse a second job for the same plugin (a double click, two tabs, two administrators)."""
+    if (job := plugin_manager.job_of(plugin_id)) is not None:
+        abort(409, f"This plugin is being worked on already ({job.action}). Wait until that has finished.")
+
+
+def _start_install(
+    plugin_id: str, version: str | None, title: str, turn_on: bool = False, restarts: bool = True
+) -> jobs.Job:
+    with _START_LOCK:
+        _none_under_way(plugin_id)
+        if blocked := _install_blocked(restarts):
+            abort(409, blocked)
+        job = jobs.start(
+            plugin_manager.JOB_INSTANCE, title, "plugin-install", plugin_manager.install, plugin_id, version,
+            g.user["name"], turn_on, user=g.user["name"], details={"plugin": plugin_id, "restarts": restarts},
+        )  # fmt: skip
+    events.publish("plugins", plugin_id, {"changed": True})  # the other open pages show it as well
+    return job
 
 
 def _accepted(job: jobs.Job) -> Response:
@@ -221,7 +264,7 @@ def install() -> Response:
     # a visual effect only: show it as soon as it is installed ("Turn on" on the Plugins page)
     turn_on = check.flag(data, "turn_on") if "turn_on" in data else False
     log("plugin install requested", detail=f"{plugin_id} {version or 'latest'}")
-    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}", turn_on))
+    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}", turn_on, restarts=not turn_on))
 
 
 @blueprint.post("/plugins/<plugin_id>/update")
@@ -230,7 +273,8 @@ def update(plugin_id: str) -> Response:
     _marketplace_on()
     rec = _installed(plugin_id)
     log("plugin update requested", detail=plugin_id)
-    return _accepted(_start_install(rec["id"], None, f"Update {rec.get('name', rec['id'])}"))
+    effect = plugin_manager.is_effect(rec)
+    return _accepted(_start_install(rec["id"], None, f"Update {rec.get('name', rec['id'])}", restarts=not effect))
 
 
 def _switch(plugin_id: str, value: bool) -> Response:
@@ -326,13 +370,17 @@ def uninstall(plugin_id: str) -> Response:
         abort(400, f'To uninstall, send {{"confirm": "{rec["id"]}"}}.')
     if needed_by := plugin_manager.dependents(rec["id"]):
         abort(409, f"Uninstall {', '.join(needed_by)} first: it needs this plugin.")
-    if jobs.any_unfinished():
-        abort(409, "Jobs are running. Uninstall when they have finished: the panel restarts afterwards.")
-    log("plugin uninstall requested", detail=rec["id"])
-    job = jobs.start(
-        plugin_manager.JOB_INSTANCE, f"Uninstall {rec.get('name', rec['id'])}", "plugin-uninstall",
-        plugin_manager.uninstall, rec["id"], g.user["name"], user=g.user["name"],
-    )  # fmt: skip
+    with _START_LOCK:
+        _none_under_way(rec["id"])
+        if jobs.any_unfinished():
+            abort(409, "Jobs are running. Uninstall when they have finished: the panel restarts afterwards.")
+        log("plugin uninstall requested", detail=rec["id"])
+        job = jobs.start(
+            plugin_manager.JOB_INSTANCE, f"Uninstall {rec.get('name', rec['id'])}", "plugin-uninstall",
+            plugin_manager.uninstall, rec["id"], g.user["name"], user=g.user["name"],
+            details={"plugin": rec["id"], "restarts": not plugin_manager.is_effect(rec)},
+        )  # fmt: skip
+    events.publish("plugins", rec["id"], {"changed": True})
     return _accepted(job)
 
 
@@ -639,21 +687,30 @@ def recommended() -> Response:
 # ---------------------------------------------------------------- plugin icons, through the panel
 
 _ICON_RE = re.compile(r"^[0-9a-f]{6,64}$")
+_PUBLIC_ICON_RE = re.compile(r"^/(?:[a-z0-9-]+/)?icons/([0-9a-f]{64})\.(?:svg|png)$")  # in the hub's public bucket
 _ICONS: dict[tuple[str, str], tuple[bytes, str]] = {}
 _ICON_TYPES = ("image/png", "image/svg+xml")
 
 
 def _with_icon(item: dict[str, Any]) -> dict[str, Any]:
-    """The hub's icon_url (an address on the hub, which the web app's CSP does not load) as the panel's own
-    address for it, or null."""
-    url = item.get("icon_url")
-    parts = urlsplit(url) if isinstance(url, str) else None
-    tag = parse_qs(parts.query).get("v", [""])[0] if parts else ""
+    """The hub's icon_url (an address the web app's CSP does not load) as the panel's own address for it, or null.
+    Only the icon's hash is read from it, from either form the hub gives: its own endpoint with "?v=<hash>", or a file
+    named after the hash in its public bucket. The panel always fetches the icon from the hub's endpoint."""
     plugin_id = str(item.get("id") or "")
-    expected = f"/api/v1/catalog/{plugin_id}/icon"
-    if parts is None or parts.path != expected or not _ICON_RE.match(tag) or not check.PLUGIN_ID_RE.match(plugin_id):
+    tag = _icon_tag(item.get("icon_url"), plugin_id)
+    if not tag or not check.PLUGIN_ID_RE.match(plugin_id):
         return {**item, "icon_url": None}
     return {**item, "icon_url": f"{PREFIX}/marketplace/icons/{plugin_id}?v={tag}"}
+
+
+def _icon_tag(url: Any, plugin_id: str) -> str | None:
+    if not isinstance(url, str):
+        return None
+    parts = urlsplit(url)
+    if parts.scheme == "https" and (public := _PUBLIC_ICON_RE.fullmatch(parts.path)):
+        return public[1][:12]  # as long as the hub's own "v": one icon keeps one address
+    tag = parse_qs(parts.query).get("v", [""])[0]
+    return tag if parts.path == f"/api/v1/catalog/{plugin_id}/icon" and _ICON_RE.fullmatch(tag) else None
 
 
 @blueprint.get("/marketplace/icons/<plugin_id>")

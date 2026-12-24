@@ -318,6 +318,7 @@ export function me(): Session {
     effects: { on: setting("panel_effects") !== false },
     visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
+    odoo: { offered: setting("odoo_enabled") !== false, shown: true }, // the samples are Odoo projects
     project_list: {
       pins: setting("project_pins") !== false,
       tags: Number(setting("project_tags_max") ?? 8) > 0,
@@ -3078,6 +3079,8 @@ route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
   if (Object.keys(body).some((key) => key.startsWith("offsite_"))) need("offsite.configure");
   if (Object.keys(body).some((key) => SECURITY_SETTINGS.has(key))) confirmed();
+  if (!["odoo_enabled", "frappe_enabled"].some((key) => body[key] ?? setting(key)))
+    throw new Problem(400, "Odoo or ERPNext must stay on for new instances. Turn the other one on first.");
   for (const [key, value] of Object.entries(body)) {
     const s = settings.find((x) => x.key === key);
     if (!s) throw new Problem(400, `${key.toUpperCase()}: unknown setting.`);

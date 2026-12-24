@@ -6,13 +6,15 @@ import { FolderPlus, Plus } from "lucide-react";
 import { PlusMenu, type PlusMenuItem } from "@/components/app/effects";
 import { useCan } from "@/components/Shell";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import dashboard from "@/i18n/dashboard";
 
 export function CreateMenu() {
   const t = useT(dashboard).overview;
   const can = useCan();
+  const { offered } = useOdoo(); // a project is made on its own for Odoo only; another one comes with its instance
   const items: PlusMenuItem[] = [
-    ...(can("projects.manage")
+    ...(offered && can("projects.manage")
       ? [{ key: "project", label: t.newProject, to: "/projects/new", icon: <FolderPlus /> }]
       : []),
     ...(can("instances.create") ? [{ key: "instance", label: t.newInstance, to: "/new", icon: <Plus /> }] : []),

@@ -123,6 +123,7 @@ const en = {
       title: "Gateway",
       text: "What visitors may send to an instance through the gateway, which every instance shares",
     },
+    odooOffer: { title: "Odoo", text: "Whether new instances can be made with Odoo" },
     erpnext: {
       title: "ERPNext (beta)",
       text: "Business software other than Odoo that this panel can run too, in an early version",
@@ -425,6 +426,7 @@ const en = {
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
     engine_move_no_answer: "When Odoo does not answer after a move",
     frappe_enabled: "Offer ERPNext for new instances",
+    odoo_enabled: "Offer Odoo for new instances",
     build_failed_modules_status: "A build whose modules failed to upgrade",
     failure_log_lines: "Lines kept with a failure",
     install_python_requirements: "Install Python requirements on builds",
@@ -1379,6 +1381,8 @@ const en = {
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     frappe_enabled:
       "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+    odoo_enabled:
+      "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
       "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one.",
     build_failed_modules_status:
@@ -2473,6 +2477,11 @@ const en = {
     secretNotSet: "Not set",
     pickColour: "Pick a colour",
   },
+  /** the switch of what new instances can be made with, while it is the only one that is on */
+  lastOffer: {
+    odoo_enabled: "Locked: nothing else is offered for new instances. Turn on ERPNext first.",
+    frappe_enabled: "Locked: nothing else is offered for new instances. Turn on Odoo first.",
+  } as Record<string, string>,
   defaultPassword: {
     notice: "New instances still get the well-known Odoo login admin / admin. Change the Odoo admin password.",
     goToField: "Go to the field",
@@ -2742,6 +2751,7 @@ const ar: typeof en = {
       text: "حد العمليات والسجلات لـ Odoo وقاعدة البيانات في كل بيئة، تُطبَّق عند تشغيل البيئة في المرة التالية، وما يحدث حين يغيّرها أحد يدويًا. المعالج والذاكرة: تبويب الموارد",
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
+    odooOffer: { title: "Odoo", text: "إمكان إنشاء بيئات جديدة بـ Odoo" },
     erpnext: { title: "ERPNext (تجريبي)", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا، في إصدار مبكر" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
@@ -3014,6 +3024,7 @@ const ar: typeof en = {
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
     engine_move_no_answer: "عندما لا يستجيب Odoo بعد النقل",
     frappe_enabled: "عرض ERPNext للبيئات الجديدة",
+    odoo_enabled: "عرض Odoo للبيئات الجديدة",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
     failure_log_lines: "الأسطر المحفوظة مع الفشل",
     install_python_requirements: "تثبيت متطلبات Python عند البناء",
@@ -3941,6 +3952,8 @@ const ar: typeof en = {
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     frappe_enabled:
       "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+    odoo_enabled:
+      "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:
       "للنقل بين Docker وKubernetes (تجريبي)، عندما لا يستجيب Odoo خلال أربع دقائق. إعادة البيئة تعتمد على النسخة الاحتياطية المأخوذة قبل النقل: ما كتبه الزوار بعد النقل لن يكون في البيئة. لذلك تحفظه اللوحة أولًا في نسخة احتياطية ثانية، ولا تتراجع عن النقل من دونها.",
     build_failed_modules_status:
@@ -4974,6 +4987,10 @@ const ar: typeof en = {
     secretSet: "معيّن. اكتب لاستبداله",
     secretNotSet: "غير معيّن",
     pickColour: "اختر لونًا",
+  },
+  lastOffer: {
+    odoo_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل ERPNext أولًا.",
+    frappe_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل Odoo أولًا.",
   },
   defaultPassword: {
     notice: "ما زالت البيئات الجديدة تحصل على تسجيل الدخول المعروف admin / admin في Odoo. غيّر كلمة مرور admin في Odoo.",

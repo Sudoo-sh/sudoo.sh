@@ -216,6 +216,8 @@ class Framework(ABC):
     them is shown."""
     switch: ClassVar[str] = ""
     """The setting that offers it for new instances; "": it always is."""
+    own_settings: ClassVar[tuple[str, ...]] = ()
+    """More settings that are for this framework only, whose names do not begin alike."""
     owner_input: ClassVar[str] = ""
     """Which of `inputs` holds the "uid:gid" the configuration file belongs to, so that only the application reads it."""
 
@@ -232,6 +234,10 @@ class Framework(ABC):
     def offered(self) -> bool:
         """Whether new instances can be made with it. An installed framework that is not offered only runs what it has."""
         return True
+
+    def needed(self) -> bool:
+        """Whether something other than an instance still needs it while it is switched off (a project, for one)."""
+        return False
 
     @abstractmethod
     def versions(self) -> list[str]:

@@ -20,6 +20,12 @@ const en = {
       "This panel has not heard from Sudoo.sh for too long: orders, bookings and subscriptions are read-only until it does. Running instances keep running.",
     off: "Selling needs this panel to be linked to Sudoo.sh (Settings, Plan). Running instances are not affected.",
   },
+  /** Odoo switched off for new instances */
+  hold: {
+    text: "Odoo is switched off for new instances, so nothing new can be sold: the store shows your Products as paused. Orders already placed, renewals and updates go on.",
+    waiting: "The store could not be told yet; the panel keeps trying, and an order placed meanwhile is carried out.",
+    settings: "Open the setting",
+  },
   common: {
     save: "Save",
     saved: "Saved",
@@ -427,6 +433,11 @@ const ar: typeof en = {
     read_only:
       "لم تتصل هذه اللوحة بـ Sudoo.sh منذ مدة طويلة: الطلبات والحجوزات والاشتراكات للقراءة فقط حتى تتصل. البيئات العاملة تستمر في العمل.",
     off: "يحتاج البيع إلى ربط هذه اللوحة بـ Sudoo.sh (الإعدادات، الخطة). البيئات العاملة لا تتأثر.",
+  },
+  hold: {
+    text: "Odoo متوقف للبيئات الجديدة، فلا يمكن بيع شيء جديد: يعرض المتجر منتجاتك متوقفة مؤقتًا. وتستمر الطلبات المقدَّمة سابقًا والتجديدات والتحديثات.",
+    waiting: "تعذّر إبلاغ المتجر حتى الآن؛ تواصل اللوحة المحاولة، ويُنفَّذ أي طلب يُقدَّم في هذه الأثناء.",
+    settings: "افتح الإعداد",
   },
   common: {
     save: "حفظ",

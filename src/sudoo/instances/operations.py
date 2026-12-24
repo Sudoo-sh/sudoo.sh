@@ -257,7 +257,7 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
 
 def _create(job: Job, plan: dict[str, Any]) -> None:
     engine = engines.named(plan.get("engine") or engines.DOCKER)
-    framework = frameworks.for_new(plan.get("framework") or frameworks.DEFAULT)
+    framework = frameworks.named(plan.get("framework") or frameworks.DEFAULT)  # offered when it was asked for
     if framework.built_image:
         built_code.create_instance(job, plan, framework, engine)
         return

@@ -20,6 +20,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   page is loaded again, or in someone else's browser, the card still shows it.
 - **Visual effects from the Marketplace tab** are on as soon as they are installed, and the card then offers **Turn
   off**. When you do not see the effect, the card says why.
+- **A server for ERPNext only.** Settings > Instances now has a switch for Odoo beside the one for ERPNext (`ODOO_ENABLED`, on
+  by default, without a restart). With Odoo off, New instance starts with ERPNext, no new Odoo project or demo is made, and
+  the pages and settings that are only for Odoo step back while nothing of it exists. Odoo instances and projects that exist
+  go on in full. Meanwhile nothing new can be sold: the store shows the Products on sale as paused before anybody pays,
+  and an order already placed is carried out. One of the two always stays on: the last switch is locked and says why.
 
 ### Changed
 

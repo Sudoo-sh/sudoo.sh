@@ -40,9 +40,10 @@ def listen() -> None:
 
 def run_forever() -> None:
     """Every minute: demo reminders; every SUBSCRIPTION_CHECK_MINUTES: subscription reminders and ends, and the store's
-    progress reports the hub did not take. Each round
+    progress reports and the sales on hold the hub did not take. Each round
     is safe to run twice (what it sends and starts is claimed in the storage first)."""
     from sudoo.config import settings  # late: config.py imports hours.py of this package
+    from sudoo.products import status as product_status
 
     from . import demos, provision, store_report, subscriptions
 
@@ -70,5 +71,9 @@ def run_forever() -> None:
                 store_report.resend()
             except Exception:  # noqa: BLE001
                 log.exception("store reports")
+            try:
+                product_status.settle_sales()
+            except Exception:  # noqa: BLE001
+                log.exception("sales on hold")
         WAKE.wait(TICK_SECONDS)
         WAKE.clear()

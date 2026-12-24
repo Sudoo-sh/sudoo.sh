@@ -113,6 +113,9 @@ export interface Session extends Profile {
   visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
+  /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
+   *  offered, or something of it exists); missing from older panels: both */
+  odoo?: { offered: boolean; shown: boolean };
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */

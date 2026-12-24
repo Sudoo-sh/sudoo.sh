@@ -16,6 +16,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   is made and the instances that exist go on. What works and what does not yet:
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
 
+- **A server for ERPNext only.** Settings > Instances now has a switch for Odoo beside the one for ERPNext (`ODOO_ENABLED`, on
+  by default, without a restart). With Odoo off, New instance starts with ERPNext, no new Odoo project or demo is made, and
+  the pages and settings that are only for Odoo step back while nothing of it exists. Odoo instances and projects that exist
+  go on in full. One of the two always stays on: the last switch is locked and says why.
+
 ### Changed
 
 - **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances

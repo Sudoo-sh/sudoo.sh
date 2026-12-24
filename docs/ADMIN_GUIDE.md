@@ -4972,6 +4972,12 @@ the mail catcher, code checks).
 **Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
 
+**A server for ERPNext only.** With ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
+**New instance** then starts with ERPNext, and no new Odoo instance, project or demo is made. The Odoo instances and projects
+that exist go on in full: updates, new branches, previews, backups, restores and upgrades. While there are none, what is only
+for Odoo steps back: Products, Starter data, the **Odoo** tab of Settings, and the download of Odoo images ahead of time. One
+of the two always stays on, so the switch of the last one is locked and says why.
+
 Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
 only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
 `FRAPPE_ENABLED`.

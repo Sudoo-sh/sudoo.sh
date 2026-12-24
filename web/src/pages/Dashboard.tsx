@@ -12,6 +12,7 @@ import {
   CalendarClock,
   FolderGit2,
   FolderPlus,
+  Plus,
   Search,
   TriangleAlert,
   Unplug,
@@ -27,6 +28,7 @@ import { Ring } from "@/components/charts/Ring";
 import { CapacityQueue } from "@/components/CapacityQueue";
 import { ExpiringSoon } from "@/components/ExpiringSoon";
 import { RecentActivity } from "@/components/RecentActivity";
+import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { Parts } from "@/components/Customise";
 import { AREAS } from "@/lib/ui-layout-registry";
@@ -267,6 +269,7 @@ export function DashboardPage() {
 
 function Overview() {
   const can = useCan();
+  const odoo = useOdoo();
   const { overview: t, howMany } = useT(dashboard);
   const searchWords = useT(projectWords).browse;
   // the figures arrive several times a minute: drawn at low priority, so a click never waits for them
@@ -395,16 +398,24 @@ function Overview() {
                     icon={<FolderGit2 />}
                     title={t.noProjectsTitle}
                     action={
-                      can("projects.manage") ? (
+                      odoo.offered ? (
+                        can("projects.manage") ? (
+                          <Button asChild variant="primary">
+                            <Link to="/projects/new" viewTransition>
+                              <FolderPlus /> {t.newProject}
+                            </Link>
+                          </Button>
+                        ) : undefined
+                      ) : can("instances.create") ? (
                         <Button asChild variant="primary">
-                          <Link to="/projects/new" viewTransition>
-                            <FolderPlus /> {t.newProject}
+                          <Link to="/new" viewTransition>
+                            <Plus /> {t.newInstance}
                           </Link>
                         </Button>
                       ) : undefined
                     }
                   >
-                    {t.noProjectsText}
+                    {odoo.offered ? t.noProjectsText : t.noProjectsWithInstance}
                   </Empty>
                 </div>
               )}

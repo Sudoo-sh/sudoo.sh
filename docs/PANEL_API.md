@@ -1003,6 +1003,7 @@ to `/help/<path>`, the web app's Help pages.
     "recovery_codes_needed": false,
     "brand_color": "#714B67",
     "language": "en",
+    "odoo": {"offered": true, "shown": true},
     "tours": {"seen": ["panel-welcome"], "tips": true, "enabled": true},
     "search_history": {"enabled": true, "default": true}
   }
@@ -1010,6 +1011,10 @@ to `/help/<path>`, the web app's Help pages.
 ```
 
 `permissions` is what the web app uses to show or hide buttons; the server checks again on every call.
+`odoo` is about `ODOO_ENABLED`: `offered` says whether new instances can be made with Odoo, `shown` whether what is only for
+Odoo has a use here (it is offered, or an instance, a project or a Product of it exists). While it is not offered, a new Odoo
+instance outside the projects that exist, a new project, a demo of its own and the first order of a new Workspace answer
+**409**.
 `search_history` is Search's history: `enabled` is `SEARCH_HISTORY_ENABLED` (false: hidden and nothing stored for
 anyone) and `default` is `SEARCH_HISTORY_DEFAULT` (whether it is on for people who never chose in My account).
 `restricted` is `"password"` (choose your own password first), `"second_factor"` (set one up first) or `null`.

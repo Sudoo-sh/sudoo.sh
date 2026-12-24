@@ -281,6 +281,8 @@ const en = {
     title: "New project",
     text: "A project is one GitHub repository; each of its branches can run as an instance.",
     steps: ["Repository", "Odoo", "Check"],
+    notOffered:
+      "This panel does not offer Odoo for new instances, and a new project is for Odoo. The projects that exist go on. An administrator can turn Odoo on in Settings, Instances.",
     link: "Link a repository",
     linkText: "A repository that exists on GitHub, with its branches.",
     create: "Create a new repository",
@@ -644,6 +646,8 @@ const ar: typeof en = {
     title: "مشروع جديد",
     text: "المشروع مستودع واحد على GitHub؛ ويمكن لكل فرع من فروعه أن يعمل بيئةً.",
     steps: ["المستودع", "Odoo", "المراجعة"],
+    notOffered:
+      "لا تعرض هذه اللوحة Odoo للبيئات الجديدة، والمشروع الجديد مخصص لـ Odoo. وتستمر المشاريع الموجودة. يستطيع المسؤول تشغيل Odoo من الإعدادات، تبويب البيئات.",
     link: "ربط مستودع",
     linkText: "مستودع موجود في GitHub، بفروعه.",
     create: "إنشاء مستودع جديد",

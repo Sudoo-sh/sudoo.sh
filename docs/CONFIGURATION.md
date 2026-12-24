@@ -1241,6 +1241,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRA
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `ODOO_ENABLED` | bool | `true` | **live** | Offer Odoo for new instances. Off, for a server of ERPNext only: no new Odoo instance, project or demo is made, and the Odoo instances and projects that exist go on in full (updates, new branches, previews, backups, restores, upgrades). While nothing of Odoo exists either, the settings, menu items and downloads that are for Odoo only step back. Odoo or ERPNext always stays on: the panel refuses to turn the last one off, and with both off in `.env` Odoo counts as on and Settings says so. |
 | `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
 | `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
 | `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |

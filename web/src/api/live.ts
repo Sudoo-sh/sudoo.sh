@@ -142,6 +142,8 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
       client.invalidateQueries({ queryKey: ["account"] });
       client.invalidateQueries({ queryKey: ["quota"] });
       client.invalidateQueries({ queryKey: ["offsite"] });
+      if ((data as { changed?: string[] } | null)?.changed?.some((name) => /^(odoo|frappe)_enabled$/.test(name)))
+        client.invalidateQueries({ queryKey: keys.session }); // which pages have a use here
       if ((data as { changed?: string[] } | null)?.changed?.some((name) => name.startsWith("visual_effects"))) {
         client.invalidateQueries({ queryKey: keys.session });
         client.invalidateQueries({ queryKey: ["visual-effects"] });

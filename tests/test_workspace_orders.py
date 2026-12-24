@@ -11,6 +11,7 @@ from flask import Flask
 
 from sales_support import person, project, wipe
 from sudoo import accounts, projects
+from sudoo.config import live
 from sudoo.projects import clients
 from sudoo.sales import orders
 from sudoo.storage import storage
@@ -73,6 +74,20 @@ def test_first_order_makes_one_project_and_replays_are_idempotent(app: Flask, ad
     assert made["bound_to"].startswith("api:")
     assert clients.entries(made) == []  # the order never makes a client: only the seller's staff add one
     assert projects.by_repository("Acme/crm-plus") is None  # kept out of the one-project-per-repo index
+
+
+def test_with_odoo_off_a_new_customer_is_refused_and_one_with_a_project_goes_on(app: Flask, admin: Any) -> None:
+    _product()
+    store = _store(app, admin)
+    pid = _push(store, _body(), "o1").get_json()["data"]["panel_project"]
+    live.change({"odoo_enabled": False, "frappe_enabled": True})
+    try:
+        refused = _push(store, _body(WS2, "wsowner2"), "o2")
+        assert refused.status_code == 409 and "does not offer Odoo" in refused.get_json()["detail"]
+        assert projects.by_workspace(WS2) is None
+        assert _push(store, _body(), "o3").get_json()["data"]["panel_project"] == pid
+    finally:
+        live.change({"odoo_enabled": None, "frappe_enabled": None})
 
 
 def test_two_workspaces_of_one_product_stay_separate(app: Flask, admin: Any) -> None:

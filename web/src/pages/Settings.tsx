@@ -29,6 +29,7 @@ import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
 import { TunnelSwitch } from "@/components/TunnelSwitch";
 import { PlanCard, PremiumFeaturesCard, PremiumSlot } from "@/premium/components";
 import { usePremium } from "@/premium/loader";
+import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { SETTINGS_TOUR } from "@/lib/tour";
 import { PROVIDER_GROUPS, shownForProvider } from "@/lib/offsite-providers";
@@ -56,6 +57,7 @@ import {
   TABS,
   TAB_IDS,
   TabId,
+  isLastOffer,
   keysOfTab,
   limitKey,
   maximumKey,
@@ -77,7 +79,17 @@ const describe = (t: (typeof words)["en"], locale: string, setting: Setting) =>
 
 type Value = string | number | boolean;
 
-function Editor({ setting, value, onChange }: { setting: Setting; value: Value; onChange: (value: Value) => void }) {
+function Editor({
+  setting,
+  value,
+  onChange,
+  locked,
+}: {
+  setting: Setting;
+  value: Value;
+  onChange: (value: Value) => void;
+  locked?: boolean;
+}) {
   const t = useT(words);
   if (setting.secret)
     return (
@@ -123,7 +135,7 @@ function Editor({ setting, value, onChange }: { setting: Setting; value: Value; 
   if (setting.type === "boolean")
     return (
       <div style={{ justifySelf: "end" }}>
-        <Switch checked={Boolean(value)} onChange={onChange} />
+        <Switch checked={Boolean(value)} onChange={onChange} disabled={locked} />
       </div>
     );
   if (setting.type === "integer" || setting.type === "number")
@@ -234,10 +246,12 @@ function useTestAlert() {
 /** The tabs as an accessible tablist: arrow keys, Home and End move between tabs and open them; the chosen tab is
  *  the only one in the Tab order. A dot marks a tab with unsaved changes, or one waiting for a restart. */
 function TabList({
+  tabs,
   tab,
   onSelect,
   marks,
 }: {
+  tabs: typeof TABS;
   tab: TabId;
   onSelect: (id: TabId) => void;
   marks: Record<string, { unsaved: number; restart: boolean }>;
@@ -252,24 +266,24 @@ function TabList({
     chosen?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
   }, [tab]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = TABS.findIndex((t) => t.id === tab);
+    const index = tabs.findIndex((t) => t.id === tab);
     // the arrow keys follow the reading direction: in Arabic the next tab is on the left
     const forward = rtl ? "ArrowLeft" : "ArrowRight";
     const backward = rtl ? "ArrowRight" : "ArrowLeft";
     const next =
       event.key === forward
-        ? (index + 1) % TABS.length
+        ? (index + 1) % tabs.length
         : event.key === backward
-          ? (index - 1 + TABS.length) % TABS.length
+          ? (index - 1 + tabs.length) % tabs.length
           : event.key === "Home"
             ? 0
             : event.key === "End"
-              ? TABS.length - 1
+              ? tabs.length - 1
               : null;
     if (next === null) return;
     event.preventDefault();
-    onSelect(TABS[next]!.id);
-    list.current?.querySelector<HTMLElement>(`#settings-tab-${TABS[next]!.id}`)?.focus();
+    onSelect(tabs[next]!.id);
+    list.current?.querySelector<HTMLElement>(`#settings-tab-${tabs[next]!.id}`)?.focus();
   };
   return (
     <div
@@ -280,7 +294,7 @@ function TabList({
       ref={list}
       onKeyDown={move}
     >
-      {TABS.map((item) => {
+      {tabs.map((item) => {
         const mark = marks[item.id];
         const state = [mark?.unsaved ? t.tabState.unsaved(mark.unsaved) : "", mark?.restart ? t.tabState.restart : ""]
           .filter(Boolean)
@@ -514,7 +528,10 @@ export function SettingsPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") ?? "";
-  const tab: TabId = TAB_IDS.has(asked) ? (asked as TabId) : "general";
+  // where Odoo is switched off and nothing of it exists, the server leaves out what is only for Odoo
+  const odooShown = useOdoo().shown;
+  const tabs = TABS.filter((each) => odooShown || each.id !== "odoo");
+  const tab: TabId = TAB_IDS.has(asked) && tabs.some((each) => each.id === asked) ? (asked as TabId) : "general";
   const [draft, setDraft] = useState<Record<string, Value>>({});
   const [testing, setTesting] = useState(false);
   const testAlert = useTestAlert();
@@ -641,6 +658,7 @@ export function SettingsPage() {
       const setting = byKey[key];
       if (!setting) return null;
       const value = key in draft ? draft[key]! : setting.secret ? "" : setting.value;
+      const locked = isLastOffer(key, (each) => Boolean(draft[each] ?? byKey[each]?.value));
       return (
         <SettingRow
           className={flash === key ? "flash" : undefined}
@@ -660,7 +678,7 @@ export function SettingsPage() {
               )}
             </>
           }
-          description={describe(t, locale, setting) ?? ""}
+          description={[describe(t, locale, setting) ?? "", locked && t.lastOffer[key]]}
           more={
             <>
               {setting.problem && (
@@ -701,7 +719,12 @@ export function SettingsPage() {
             </>
           }
         >
-          <Editor setting={setting} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
+          <Editor
+            setting={setting}
+            value={value}
+            onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))}
+            locked={locked}
+          />
         </SettingRow>
       );
     });
@@ -751,7 +774,7 @@ export function SettingsPage() {
               </div>
             </Callout>
           )}
-          <TabList tab={tab} onSelect={select} marks={marks} />
+          <TabList tabs={tabs} tab={tab} onSelect={select} marks={marks} />
           {can("orders.manage") && (
             <nav className="row-wrap" aria-label={selling.configuration}>
               <Button asChild variant="ghost" size="sm">

@@ -55,6 +55,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.shared import SharedLock
@@ -263,6 +264,9 @@ def _workspace_target(
         return found, {}, version
     if data.get("create_project") is not True:
         raise OrderError("This Workspace has no project here: the first order sets create_project to true.", 400)
+    not_offered = frameworks.not_offered()
+    if not_offered:
+        raise OrderError(not_offered, 409)
     name = _text(data, "project_name", 120) or _text(data, "customer_name", 120) or "workspace"
     spec = {"workspace_id": workspace_id, "name": name, "product": product_id, "repository": repository,
             "branch": products.repository_branch(product, version), "odoo_version": version,

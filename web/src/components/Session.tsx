@@ -19,6 +19,10 @@ export const useCan = () => {
   return (permission: Permission) => me.permissions.includes(permission);
 };
 
+const ODOO = { offered: true, shown: true };
+/** Whether new instances can be made with Odoo, and whether the pages that are only for Odoo have a use here. */
+export const useOdoo = () => useContext(SessionContext)?.odoo ?? ODOO;
+
 const RESTRICTED_PAGE = { password: "/change-password", second_factor: "/setup-second-factor" } as const;
 
 /** Pages that need a signed-in session; sends everyone else to the sign-in page. */

@@ -771,6 +771,7 @@ def _create_repository(data: Mapping[str, Any]) -> tuple[str, list[str]]:
 @blueprint.post("/projects")
 def create_project() -> Response:
     _refuse_unless("projects.manage", None, "create a project")
+    instances_api.refuse_not_offered("create a project")
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
@@ -811,6 +812,7 @@ def create_from_odoosh() -> Response:
     from sudoo.projects import odoosh_move as move
 
     _refuse_unless("projects.manage", None, "create a project from Odoo.sh")
+    instances_api.refuse_not_offered("create a project from Odoo.sh")
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()

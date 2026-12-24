@@ -15,6 +15,7 @@ import {
   Hammer,
   Layers,
   LayoutGrid,
+  Plus,
   RefreshCw,
   RotateCcw,
   Rows3,
@@ -73,6 +74,7 @@ import { ProjectMove } from "@/components/ProjectMove";
 import { ProjectDangerZone } from "@/components/ProjectDelete";
 import { ProjectHandoff } from "@/components/ProjectHandoff";
 import { StagingRefresh } from "@/components/StagingRefresh";
+import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan, useMe, usePageTitleParts, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import {
@@ -232,7 +234,8 @@ export function ProjectsPage() {
     setQuery("");
     setFilters(bucket === "all" ? NO_FILTERS : { bucket });
   };
-  const newProject = can("projects.manage") && (
+  const { offered } = useOdoo(); // a project is made on its own for Odoo only; another one comes with its instance
+  const newProject = offered && can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
         <FolderPlus /> {t.list.newProject}
@@ -425,10 +428,17 @@ export function ProjectsPage() {
               title={c.empty.noneTitle}
               action={
                 <div className="row-wrap pl-empty-actions">
-                  {can("projects.manage") && (
+                  {offered && can("projects.manage") && (
                     <Button asChild variant="primary">
                       <Link to="/projects/new" viewTransition>
                         <FolderPlus /> {c.empty.create}
+                      </Link>
+                    </Button>
+                  )}
+                  {!offered && can("instances.create") && (
+                    <Button asChild variant="primary">
+                      <Link to="/new" viewTransition>
+                        <Plus /> {c.empty.createInstance}
                       </Link>
                     </Button>
                   )}
@@ -440,7 +450,7 @@ export function ProjectsPage() {
                 </div>
               }
             >
-              {can("projects.manage") ? c.empty.noneText : c.empty.noneReader}
+              {!can("projects.manage") ? c.empty.noneReader : offered ? c.empty.noneText : c.empty.withInstance}
             </Empty>
           )}
         </div>
@@ -967,6 +977,17 @@ export function ProjectPage() {
 // ---------------------------------------------------------------- the wizard
 
 export function NewProjectPage() {
+  const t = useT(words).wizard;
+  if (useOdoo().offered) return <NewProjectForm />;
+  return (
+    <Page>
+      <PageHead title={t.title} />
+      <Callout>{t.notOffered}</Callout>
+    </Page>
+  );
+}
+
+function NewProjectForm() {
   const t = useT(words).wizard;
   const githubWord = useT(common).nav.github;
   useSubCrumb(t.title);

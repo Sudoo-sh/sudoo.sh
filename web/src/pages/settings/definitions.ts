@@ -28,6 +28,11 @@ export type TabId =
   | "advanced"
   | "about";
 
+/** What new instances can be made with: the last one that is on cannot be turned off (src/sudoo/config.py). */
+const OFFERS = ["odoo_enabled", "frappe_enabled"];
+export const isLastOffer = (key: string, on: (key: string) => boolean) =>
+  OFFERS.includes(key) && on(key) && !OFFERS.some((other) => other !== key && on(other));
+
 export const webhookGroup = (n: 1 | 2 | 3): Group => ({
   id: `webhook${n}`,
   keys: [`alert_webhook_${n}_url`, `alert_webhook_${n}_format`, `alert_webhook_${n}_secret`],
@@ -326,6 +331,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         id: "gateway",
         keys: ["gateway_max_upload_mb", "gateway_idle_timeout_seconds", "gateway_websocket_max_message_mb"],
       },
+      { id: "odooOffer", keys: ["odoo_enabled"] },
       { id: "erpnext", keys: ["frappe_enabled"] },
     ],
   },

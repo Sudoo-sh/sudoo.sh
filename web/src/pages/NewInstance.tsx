@@ -37,12 +37,20 @@ import { ConnectRepositoryButton } from "@/components/ConnectRepository";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
+import { useOdoo } from "@/components/Session";
 import { Page, PageHead, useCan } from "@/components/Shell";
-import { Tag, Button, Callout, Field, Segmented, Switch } from "@/components/app/basics";
+import { Tag, Button, Callout, Field, Segmented, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { NewInstanceWithApps } from "@/components/NewInstanceWithApps";
-import { CapacityNote, LifetimeField, ProjectChoice, RunsChoice, StageChoice } from "@/components/NewInstanceParts";
+import {
+  BetaNote,
+  CapacityNote,
+  LifetimeField,
+  ProjectChoice,
+  RunsChoice,
+  StageChoice,
+} from "@/components/NewInstanceParts";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/new-instance";
@@ -77,12 +85,14 @@ export function NewInstancePage() {
     (p) => p.kind === "plain" && (p.framework ?? "odoo") === "odoo",
   );
   // the choice of what the instance runs shows only when this panel offers more than Odoo
-  const others = (useFrameworks().data ?? []).filter((f) => f.offered && f.id !== "odoo");
+  const { offered: odoo } = useOdoo();
+  const { data: frameworks, isPending: looking } = useFrameworks();
+  const others = (frameworks ?? []).filter((f) => f.offered && f.id !== "odoo");
   const copyOf = useSearchParams()[0].get("copy") ?? ""; // from "Make a safe copy" on a production instance
   const copied = useInstances().data?.find((one) => one.name === copyOf)?.runtime?.framework;
   const [chosenRuns, setRuns] = useState("");
   const runs = chosenRuns || copied || "odoo";
-  const other = others.find((f) => f.id === runs);
+  const other = others.find((f) => f.id === runs) ?? (odoo ? undefined : others[0]);
   const [projectChoice, setProjectChoice] = useState(""); // "": a new project
   const [newProject, setNewProject] = useState("");
   // the name field shows the suggested name (GET /instance-plan without a name) until someone types in it
@@ -278,8 +288,19 @@ export function NewInstancePage() {
     return (
       <Page>
         <PageHead title={t.title}>{t.appsText}</PageHead>
-        <RunsChoice others={others} runs={runs} onChange={setRuns} />
+        {odoo || others.length > 1 ? (
+          <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />
+        ) : (
+          <BetaNote of={other} />
+        )}
         <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
+      </Page>
+    );
+  if (!odoo)
+    return (
+      <Page>
+        <PageHead title={t.title} />
+        {looking ? <Skeleton height={400} /> : <Callout tone="warning">{t.nothingOffered}</Callout>}
       </Page>
     );
   return (
@@ -288,7 +309,7 @@ export function NewInstancePage() {
         {t.text}
       </PageHead>
 
-      {others.length > 0 && <RunsChoice others={others} runs={runs} onChange={setRuns} />}
+      {others.length > 0 && <RunsChoice odoo others={others} runs={runs} onChange={setRuns} />}
       {(waiting || full) && (
         <Callout tone="warning">
           {full ? t.limitReached : t.cooldown(number(quota?.cooldown_minutes), ago(quota!.next_creation_at))}

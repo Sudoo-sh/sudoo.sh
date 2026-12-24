@@ -6,8 +6,7 @@
     installed()     the ids of the installed frameworks, the default first
     for_new(id)     the framework with that id, for a new instance: refused while it is not offered
 
-Where an instance runs is its engine (engines/). Odoo is the only one offered and every existing instance's: none has a
-FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
+Where an instance runs is its engine (engines/). An Odoo instance has no FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
 """
 
 from __future__ import annotations
@@ -29,9 +28,12 @@ __all__ = [
     "Manifest",
     "UnknownFramework",
     "for_new",
+    "has_use",
     "id_of",
+    "in_use",
     "installed",
     "named",
+    "not_offered",
     "of",
     "port_key",
     "present",
@@ -121,10 +123,39 @@ def for_new(framework_id: str) -> Framework:
 def present() -> list[Framework]:
     """What an administrator has to do with: what new instances can be made with, and what those that exist run. One that
     is installed but switched off is not among them."""
+    return [one for one in map(named, installed()) if one.offered() or in_use(one)]
+
+
+def in_use(framework: Framework) -> bool:
+    """Whether an instance runs it, or something else here needs it, whether or not it is offered."""
     from sudoo.instances import store
 
-    used = {id_of(store.read_env(name)) for name in store.names()}
-    return [one for one in map(named, installed()) if one.offered() or one.manifest.id in used]
+    def runs(name: str) -> str:
+        try:
+            return id_of(store.read_env(name))
+        except (OSError, ValueError):  # being deleted, or damaged: what it runs cannot be said
+            return ""
+
+    return framework.needed() or any(runs(name) == framework.manifest.id for name in store.names())
+
+
+def has_use(framework_id: str = DEFAULT) -> bool:
+    """Whether what is made for this framework only (its pages, settings and downloads) has a use here: it is offered
+    for new instances, or something of it exists."""
+    framework = named(framework_id)
+    return framework.offered() or in_use(framework)
+
+
+def not_offered(framework_id: str = DEFAULT) -> str | None:
+    """Why nothing new can be made with it here, or None. Only asked where a person asks for something new: what exists
+    goes on in full (a project's new branches, previews, restore tests, upgrades)."""
+    framework = named(framework_id)
+    if framework.offered():
+        return None
+    title = framework.manifest.name
+    return (
+        f"This panel does not offer {title} for new instances. An administrator can turn it on in Settings > Instances."
+    )
 
 
 def of(name: str) -> Framework:

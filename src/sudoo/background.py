@@ -16,7 +16,7 @@ import subprocess
 import threading
 import time
 
-from sudoo import accounts, alerts, engines, exposure, plugin_manager, premium, triggers
+from sudoo import accounts, alerts, engines, exposure, frameworks, plugin_manager, premium, triggers
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs, resilience
 from sudoo.core.shell import redact, succeeds
@@ -462,20 +462,20 @@ def hourly_backups(tried: dict[str, float], now: float | None = None) -> list[st
 
 PREPULL_CHECK_SECONDS = 1800
 _PREPULL_NOW = threading.Event()
-_PREPULL_INPUTS = {"prepull_images", "odoo_versions", "odoo_min_version", "odoo_image", "postgres_image",
+_PREPULL_INPUTS = {"odoo_enabled", "prepull_images", "odoo_versions", "odoo_min_version", "odoo_image", "postgres_image",
                    "odoo_image_check_hours"}  # fmt: skip
 
 
 def _prepull_images() -> None:
     """Every half hour, and as soon as one of its settings changes: when PREPULL_IMAGES is on, download the images a
     new instance needs that are not on this server yet (the Odoo image of every offered version, the PostgreSQL
-    image), so creating one does not wait for them; and every ODOO_IMAGE_CHECK_HOURS, look for newer Odoo images
+    image), so creating one does not wait for them (not while new ones are switched off); and every ODOO_IMAGE_CHECK_HOURS, look for newer Odoo images
     (refresh_odoo_images). Creating an instance uses the copy on this server and never waits for Docker Hub."""
     live.on_change(lambda changed: _PREPULL_NOW.set() if _PREPULL_INPUTS & set(changed) else None)
     _PREPULL_NOW.wait(60)  # let the panel start first
     while True:
         _PREPULL_NOW.clear()
-        if settings.prepull_images:
+        if settings.prepull_images and not frameworks.not_offered():
             prepull_images()
         refresh_odoo_images()
         _PREPULL_NOW.wait(PREPULL_CHECK_SECONDS)
@@ -496,7 +496,7 @@ def odoo_images_in_use() -> list[str]:
         if version:
             found.append(version)
     offered = odoo.versions()
-    if offered:
+    if offered and not frameworks.not_offered():
         found.append(offered[-1])
     return [f"{settings.odoo_image}:{version}" for version in sorted(set(found), key=odoo.version_key)]
 

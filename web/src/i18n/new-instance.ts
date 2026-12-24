@@ -83,10 +83,6 @@ const en = {
   runsOdoo: "Your modules from GitHub, or the official Odoo.",
   runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
   nothingOffered: "What can be created here could not be read. Load the page again.",
-  beta: "Beta",
-  betaTitle: "An early version (beta)",
-  betaText: (name: string) =>
-    `${name} instances are new in this panel. Try one in development first, and keep backups outside this server.`,
   cannotNow: (name: string) => `This server cannot make a new ${name} instance now.`,
   /** why, by the server's code; another code: the server's own words */
   serverProblem: {
@@ -217,10 +213,6 @@ const ar: typeof en = {
   runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
   runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
   nothingOffered: "تعذّرت قراءة ما يمكن إنشاؤه هنا. أعد تحميل الصفحة.",
-  beta: "تجريبي",
-  betaTitle: "إصدار مبكر (تجريبي)",
-  betaText: (name) =>
-    `بيئات ${ltr(name)} جديدة في هذه اللوحة. جرّب واحدة في التطوير أولًا، واحتفظ بنسخ احتياطية خارج هذا الخادم.`,
   cannotNow: (name) => `لا يستطيع هذا الخادم إنشاء بيئة ${ltr(name)} جديدة الآن.`,
   serverProblem: {
     server_version: () =>

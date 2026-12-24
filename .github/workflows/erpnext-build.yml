@@ -1,0 +1,59 @@
+name: ERPNext build
+
+# How long the image of an ERPNext instance takes, and again after one small commit, each way on a runner of its own
+# (tests/erpnext_build.py). Started by hand only: it downloads several GB. The actions and the code are pinned and no
+# secret is used.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erpnext-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: ${{ matrix.way }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [one-part, two-parts]
+    defaults:
+      run:
+        shell: bash # with pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install the project
+        run: uv sync --frozen --no-dev
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          df -h / && free -m && nproc && docker version && docker buildx version
+
+      - name: Build, then build again after one commit
+        env:
+          WAY: ${{ matrix.way }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/root/manager" "$RUNNER_TEMP/root/instances"
+          export ODOO_ROOT="$RUNNER_TEMP/root"
+          uv run --frozen --no-dev python tests/erpnext_build.py "$WAY"
+
+      - name: What was used
+        if: always()
+        run: |
+          df -h /
+          free -m
+          docker ps -a

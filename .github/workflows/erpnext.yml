@@ -1,0 +1,65 @@
+name: ERPNext
+
+# A refresh of a safe copy that fails, on real ERPNext instances (tests/erpnext_refresh.py), in the runner's Docker.
+# Started by hand only: it downloads about 2 GB. Everything downloaded is pinned and no secret is used.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erpnext-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ERPNEXT_IMAGE: frappe/erpnext@sha256:84fe6a72aad9f0c43dd3244c6e8c49365cee34c8f193b5d42ab2121a757b0a00 # v16.64.0
+  PAYMENTS_COMMIT: 1978965f38b8a1f0ea30c5f5dfd1c37d4888afe3 # v16.0.1
+
+jobs:
+  refresh:
+    name: A failed refresh of a safe copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash # with pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install the project
+        run: uv sync --frozen --no-dev
+
+      - name: Make the image, ERPNext with the payments app
+        run: |
+          df -h / && free -m
+          docker build --tag sudoo-check-erpnext --build-arg ERPNEXT_IMAGE --build-arg PAYMENTS_COMMIT - <<'DOCKERFILE'
+          ARG ERPNEXT_IMAGE
+          FROM $ERPNEXT_IMAGE
+          ARG PAYMENTS_COMMIT
+          RUN git init -q apps/payments && cd apps/payments \
+            && git fetch -q --depth 1 https://github.com/frappe/payments "$PAYMENTS_COMMIT" && git checkout -q FETCH_HEAD \
+            && cd ../.. && uv pip install -q --python env/bin/python -e apps/payments \
+            && ln -s "$PWD/apps/payments/payments/public" assets/payments
+          DOCKERFILE
+          df -h /
+
+      - name: Fail a refresh, try to start the copy, refresh it again
+        env:
+          FRAPPE_ENABLED: "true"
+        run: |
+          mkdir -p "$RUNNER_TEMP/root/manager" "$RUNNER_TEMP/root/instances"
+          export ODOO_ROOT="$RUNNER_TEMP/root"
+          uv run --frozen --no-dev python tests/erpnext_refresh.py sudoo-check-erpnext
+
+      - name: What was used
+        if: always()
+        run: |
+          df -h /
+          free -m
+          docker ps -a

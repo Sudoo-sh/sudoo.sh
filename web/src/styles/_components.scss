@@ -832,6 +832,71 @@
   }
 }
 
+// notices on a phone (components/app/phone-notices.ts): at the top below the header, where they cover no main button
+// (those of a dialog, a save bar and the create menu are at the bottom); the newest in full, the others counted on
+// the strip that shows below it. --top-inset: a line above the top bar, the demo's.
+@media (max-width: 639px) {
+  .toasts {
+    top: calc(var(--top-inset, 0px) + env(safe-area-inset-top, 0px) + var(--topbar) + var(--s2));
+    bottom: auto;
+    left: max(var(--s4), env(safe-area-inset-left, 0px));
+    right: max(var(--s4), env(safe-area-inset-right, 0px));
+    width: auto;
+    display: grid;
+    align-items: start;
+    &:has(> [data-more]) {
+      padding-bottom: 26px; // the strip
+    }
+  }
+  .toast {
+    grid-area: 1 / 1;
+    position: relative;
+    min-width: 0;
+    touch-action: pan-y; // sideways is a swipe (it removes the notice), up and down moves the page
+    @starting-style {
+      transform: translateY(-16px);
+    }
+    &[data-closing] {
+      z-index: 1; // it leaves above the one that takes its place
+      transform: var(--toast-out, translateY(-16px));
+    }
+    &[data-swiping] {
+      transition: none;
+      user-select: none;
+    }
+    &[inert] {
+      position: absolute; // a longer one waiting takes no room
+      inset-inline: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    &[data-more]::after {
+      content: attr(data-more);
+      position: absolute;
+      top: 100%;
+      inset-inline: var(--s3);
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--hairline);
+      border-top: 0;
+      border-radius: 0 0 var(--radius-control) var(--radius-control);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: var(--text-12);
+    }
+  }
+  // a page and a side panel start lower while a notice stays until it is closed
+  :root[data-notice-room] {
+    .page {
+      padding-top: calc(var(--s6) + var(--notice-room));
+    }
+    .drawer .drawer-body {
+      padding-top: calc(var(--s5) + var(--notice-room));
+    }
+  }
+}
+
 // ---------------------------------------------------------------- feedback
 .empty {
   display: flex;

@@ -20,6 +20,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
+- **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
+  newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
+  Wider screens are unchanged.
 
 ### Fixed
 

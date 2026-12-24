@@ -82,6 +82,7 @@ const en = {
     saved: "Saved",
     saveChanges: "Save changes",
     close: "Close",
+    moreNotices: (n: number) => countIn("en", n, { one: "# more notice", other: "# more notices" }),
     copy: "Copy",
     copied: "Copied",
     copyLink: "Copy link",
@@ -271,6 +272,8 @@ const ar: Common = {
     saved: "حُفظ",
     saveChanges: "احفظ التغييرات",
     close: "إغلاق",
+    moreNotices: (n) =>
+      countIn("ar", n, { one: "إشعار آخر", two: "إشعاران آخران", few: "# إشعارات أخرى", other: "# إشعارًا آخر" }),
     copy: "نسخ",
     copied: "نُسخ",
     copyLink: "نسخ الرابط",

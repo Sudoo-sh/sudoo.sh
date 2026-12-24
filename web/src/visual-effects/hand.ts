@@ -141,7 +141,9 @@ export function createHand({ root, offers, take, letGo }: HandOptions): Hand {
     if (event.touches.length !== 1) return open(false);
     const { identifier: id, clientX: x, clientY: y } = event.touches[0]!;
     const offer = offers(x, y);
-    finger = offer && touchable(event.target, root, x, y) ? { id, x, y, offer } : null;
+    // not the event's target: phones give a finger the nearest link, also when it is some pixels beside it. A tap
+    // still goes to that link; only a finger that moves takes the snow
+    finger = offer && touchable(document.elementFromPoint(x, y), root, x, y) ? { id, x, y, offer } : null;
   };
   const onTouchMove = (event: TouchEvent) => {
     const one = finger && same(event.touches);

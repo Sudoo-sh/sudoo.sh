@@ -186,6 +186,21 @@ describe("a finger", () => {
     expect(snow().balls).toBe(0);
   });
 
+  it("takes the snow it is on, also when the phone gives it a link beside it, and not what is on a link", () => {
+    start();
+    const link = root.querySelector("button")!;
+    const sideways = (over: Element) => {
+      document.elementFromPoint = () => over;
+      under = link; // where the phone sends the touch
+      touch("touchstart", 300, 295);
+      const taken = touch("touchmove", 320, 295).defaultPrevented;
+      touch("touchend", 320, 295);
+      return taken;
+    };
+    expect(sideways(link)).toBe(false);
+    expect(sideways(root)).toBe(true);
+  });
+
   it("rolls a ball when it goes sideways, and takes a ball any way", () => {
     start();
     touch("touchstart", 300, 295);

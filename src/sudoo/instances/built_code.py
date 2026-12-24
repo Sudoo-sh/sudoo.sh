@@ -8,6 +8,7 @@ the backup when the data may have been changed.
 
 from __future__ import annotations
 
+import logging
 import secrets
 import subprocess
 import tempfile
@@ -20,13 +21,14 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, vault
+from sudoo.core import audit, jobs, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
+from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import NewCode, Step
 from sudoo.instances import (
@@ -42,7 +44,8 @@ from sudoo.instances import (
 )
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
-COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
+log = logging.getLogger(__name__)
+
 READY_SECONDS = 300.0
 _CHECK_SECONDS = 3.0
 
@@ -236,6 +239,7 @@ def _up(job: Job, name: str, *services: str, **options: Any) -> None:
 def start(job: Job, name: str, strict: bool = False) -> None:
     """Start every service with the current settings and wait until the instance answers; with `strict` it has to."""
     must_be_finished(name)
+    _right_networks(job, name)
     engines.of(name).apply(job, name)
     exposure.ensure(name)
     _up(job, name, timeout=900, orphans=True)
@@ -243,6 +247,69 @@ def start(job: Job, name: str, strict: bool = False) -> None:
         STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
         STATE.record_visit(name)
     wait(job, name, strict)
+
+
+def _right_networks(job: Job, name: str) -> None:
+    """Remove the networks of an instance that are open where they have to be closed, or the other way: starting it
+    keeps a network that is there. Such an instance is taken down, so the caller has to start it. Raises when a
+    network cannot be removed: the instance then stays stopped."""
+    engine = engines.of(name)
+    if not engine.networks_differ(name):
+        return
+    engine.take_down(job, name)
+    if engine.networks_differ(name):
+        raise JobError("the instance's network could not be made anew, so it is not started")
+    engine.apply(job, name)
+
+
+CLOSE_COPY = "Close the copy's network"
+_CLOSE_PASSES, _CLOSE_PAUSE = 10, 60.0
+
+
+def open_copies() -> list[str]:
+    """The copies of production that run on a network with a way out though the settings give them none: made before
+    3.17.1, or while FRAPPE_STAGING_OUTGOING was on. One that is asleep gets the right network when it starts."""
+    found = []
+    for name in store.names():
+        try:
+            env = store.read_env(name)
+            if not env.get(COPY_OF) or stages.is_production(env) or any(STATE.get(name).get(m) for m in sleeping.MARKS):
+                continue
+            framework = frameworks.of(name)
+            if framework.built_image and not env.get(framework.copying_key) and engines.of(name).networks_differ(name):
+                found.append(name)
+        except Exception as error:  # noqa: BLE001 - the others are looked at all the same
+            log.warning("The network of %s could not be checked: %s", name, error)
+    return found
+
+
+def close_copies() -> None:
+    """Once when the panel starts: start each of `open_copies` again, one after the other, which closes its network. No
+    other instance is touched. One that may not start now (a limit) is tried again a few times."""
+    from sudoo.instances import capacity, operations  # late: operations imports this module
+
+    tried: set[str] = set()
+    for turn in range(_CLOSE_PASSES):
+        if turn:
+            time.sleep(_CLOSE_PAUSE)
+        refused = False
+        for name in open_copies():
+            if name in tried:
+                continue
+
+            def begin(name: str = name) -> Job:
+                return jobs.start(name, CLOSE_COPY, "restart", operations.restart, name, holds_slot=True)
+
+            job, why = capacity.start_admitted(name, begin)
+            if job is None:
+                refused = True
+                log.warning("The network of the copy %s is not closed yet: %s", name, why)
+                continue
+            tried.add(name)
+            while job.finished is None:
+                time.sleep(0.2)
+        if not refused:
+            return
 
 
 def wait(job: Job, name: str, strict: bool = False) -> None:
@@ -265,6 +332,7 @@ def _only(job: Job, name: str, service: str) -> None:
     """Stop the instance and start `service` with what it needs: no visitor and no background job in between."""
     must_be_finished(name)
     engines.of(name).stop(job, name, timeout=900)
+    _right_networks(job, name)
     _up(job, name, service, timeout=900)
 
 

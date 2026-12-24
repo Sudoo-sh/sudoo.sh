@@ -145,6 +145,7 @@ def start() -> None:
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
+    resilience.start_thread("copies", _close_copies)
     resilience.attempt("update triggers", triggers.start_all)
     resilience.start_thread("projects", _adopt_instances)
     resilience.start_thread("project-branches", _check_project_branches)
@@ -250,6 +251,13 @@ def _check_project_branches() -> None:
     from sudoo.projects import automation
 
     automation.sync_forever()
+
+
+def _close_copies() -> None:
+    """Copies of production that still run on an open network get a closed one (instances/built_code.py)."""
+    from sudoo.instances import built_code
+
+    built_code.close_copies()
 
 
 def _adopt_instances() -> None:

@@ -4977,6 +4977,7 @@ an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are th
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
 one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
+Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on.
 
 **What does not yet:** automatic updates after a push, running on Kubernetes or on another server, importing a database,
 restoring a backup into another instance, and everything made for Odoo only (modules, upgrades between versions, tools,

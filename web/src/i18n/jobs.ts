@@ -32,6 +32,7 @@ const AR_EXACT: Record<string, string> = {
   "Back up": "النسخ الاحتياطي",
   "Update Odoo": "تحديث Odoo",
   "Update Odoo (automatic)": "تحديث Odoo (تلقائي)",
+  "Close the copy's network": "إغلاق شبكة النسخة",
   "Restore the panel's configuration": "استعادة إعدادات اللوحة",
   "Restore a backup": "استعادة نسخة احتياطية",
   "Roll back the restore": "التراجع عن الاستعادة",

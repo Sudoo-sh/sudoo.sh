@@ -132,7 +132,7 @@ const en = {
       : "It goes on running while it is copied.",
   copySafe: "What reaches out is switched off before the copy starts",
   copySafeText:
-    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
+    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy cannot reach other services, unless an administrator allowed it. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
   copyTime: "How long it takes depends on how much data production has.",
   capacity: {
     blocked: (limit: number, running: number) =>
@@ -264,7 +264,7 @@ const ar: typeof en = {
       : "تستمر في العمل أثناء نسخها.",
   copySafe: "يُوقَف ما يتصل بالخارج قبل أن تبدأ النسخة",
   copySafeText:
-    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
+    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. ولا تستطيع النسخة الاتصال بخدمات أخرى، ما لم يسمح مسؤول بذلك. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
   copyTime: "تعتمد المدة على حجم بيانات بيئة الإنتاج.",
   capacity: {
     blocked: (limit, running) =>

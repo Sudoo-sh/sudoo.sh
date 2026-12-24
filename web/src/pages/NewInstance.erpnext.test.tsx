@@ -1,4 +1,4 @@
-// The New instance page where an administrator turned ERPNext on (FRAPPE_ENABLED): it is marked as an early version, and
+// The New instance page where an administrator turned ERPNext on (FRAPPE_ENABLED): it is a choice beside Odoo, and
 // says before anything is filled in when the server cannot make one. Where it is off, the page does not know it.
 
 // @vitest-environment jsdom
@@ -18,7 +18,6 @@ const erpnext = (problem: ServerProblem | null = null): FrameworkInfo => ({
   name: "ERPNext",
   runs_on: "Frappe",
   offered,
-  beta: true,
   problem,
   versions: ["15", "16"],
   editions: [],
@@ -51,13 +50,12 @@ const cannot = async (code: string) =>
   text(await renderPage("/new", <CannotNow framework={erpnext(problem(code))} onRetry={() => {}} />));
 
 describe("ERPNext on the New instance page", () => {
-  it.each(["en", "ar"] as const)("is a choice marked as an early version: %s", async (locale) => {
+  it.each(["en", "ar"] as const)("is a choice beside Odoo: %s", async (locale) => {
     setLocale(locale, false);
     try {
       const page = await draw();
       expect(page).toContain(words[locale].runs);
-      expect(page).toContain(`ERPNext ${words[locale].beta}`);
-      expect(page).not.toContain(words[locale].betaTitle); // said once it is chosen
+      expect(page).toContain(`ERPNext${words[locale].runsApps("Frappe")}`);
     } finally {
       setLocale("en", false);
     }
@@ -81,7 +79,6 @@ describe("ERPNext on the New instance page", () => {
     try {
       const page = await draw();
       expect(page).toContain(words[locale].appsText);
-      expect(page).toContain(words[locale].betaTitle);
       expect(page).not.toContain(words[locale].runs); // nothing to choose
       expect(page).not.toContain(words[locale].fromRepositoryText); // the form for Odoo
     } finally {

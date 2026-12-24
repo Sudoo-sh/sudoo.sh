@@ -7,7 +7,7 @@ the drawing engine.
 
 Who decides: VISUAL_EFFECTS allows effects on this panel at all; a super admin installs one and turns it on, chooses
 whether it shows in its own dates or always, and how strong it is; each person can turn effects off for themselves
-(the preference "visual_effects"). One effect shows at a time: of those that are on and in season, the one turned on
+(the preference "visual_effects") or only the playing with its snow ("visual_effects_play"). One effect shows at a time: of those that are on and in season, the one turned on
 last. What an administrator chose is kept in the plugin's record under "effect".
 """
 
@@ -117,7 +117,7 @@ def summary() -> dict[str, Any]:
     effect shows, so nothing is loaded."""
     rec = showing()
     return {
-        "showing": None if rec is None else {"id": rec["id"], "revision": revision(rec)},
+        "showing": None if rec is None else {"id": rec["id"], "revision": revision(rec), "play": playable(rec)},
         "default": bool(settings.visual_effects_default),
     }
 
@@ -133,6 +133,12 @@ def follow_the_day() -> None:
     if _LAST and _LAST[0] != now:
         events.publish("plugins", now or "", {"changed": True})
     _LAST[:] = [now]
+
+
+def playable(rec: dict[str, Any]) -> bool:
+    """Whether people may play with this effect's snow: the panel allows it, and the effect has something to play."""
+    found = load(rec)
+    return bool(settings.visual_effects_play and found and any(found[0].get("play", {}).values()))
 
 
 def revision(rec: dict[str, Any]) -> str:

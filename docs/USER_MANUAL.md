@@ -1321,7 +1321,7 @@ tab links to.
 ## 5. Creating an instance
 
 Click **New instance** in the sidebar (roles that may create instances). When an administrator turned ERPNext on, the page
-asks first what the instance runs: these steps are for Odoo, and for ERPNext (**Beta**) you choose the version and the
+asks first what the instance runs: these steps are for Odoo, and for ERPNext you choose the version and the
 release of each app instead, or start with a safe copy of production. Under **Code**, choose first:
 
 * **From a repository**: a branch of your GitHub repository, with its modules (the steps below).
@@ -1965,6 +1965,10 @@ this one stays signed in.
 **Notifications.** Sounds, toasts and desktop notifications for pushes and builds; see
 [Notifications](#notifications) below.
 
+**Visual effects.** Shown while your administrator has a visual effect on, such as falling snow. Choose whether it
+moves, stays still or is off for you, and whether you can play with its snow; see [Visual effects](#visual-effects)
+below.
+
 **Preferences.** The panel remembers, for your account and on every browser you use, how you left it: the Projects
 page as a grid or a list with its sort and filters, the Activity page's sort and page size, the Overview's charts open
 or closed, the last tab of a project's page, the figure and the time range of an instance's chart, the sidebar's
@@ -2019,6 +2023,31 @@ A toast names the branch, the commit and the result, with a link to the build's 
 failure stays until you close it. Several events within a second play one sound, the most serious one. Browsers play
 sounds only after you have clicked or typed on the page once; until then the panel stays silent instead of showing an
 error.
+
+### Visual effects
+
+An administrator can turn on a seasonal effect for the panel: snow that falls and settles on the cards, or autumn
+leaves. It is only decoration and never covers text, fields or buttons. **My account**, **Visual effects** and the menu
+under your name decide it for you alone: **Moving**, **Still** or **Off**. If your device asks for less motion, it stays
+still.
+
+With **Winter** (1.1.0 or later) the snow gets deeper the longer the panel is open, and you can play with it:
+
+| To | Do this |
+| :--- | :--- |
+| Brush the snow | Move the pointer through it. A quick stroke throws it up; it falls on the cards below |
+| Make a snowball | Press on the snow and roll it along the card: the ball grows. Let go to put it down |
+| Throw a ball | Move it and let go while you are moving. It bursts when it lands hard |
+| Build a snowman | Put a smaller ball on top of one that lies there. It looks at your pointer, and waves when you come near |
+
+The pointer turns into a hand where there is snow to take. Links, buttons and text always come first: where one of them
+is under the pointer, your click goes there. On a touch screen, roll a ball by moving your finger sideways through the
+snow; up and down scrolls the page as always. A ball that has no room, because there is text or a button where it would
+lie, rolls on or bursts. Snowballs and snowmen are gone when you open another page; how long it has snowed is kept while
+the browser tab is open.
+
+To keep the snow but not the playing, switch off **Play with the snow** in **My account**, **Visual effects**. The
+switch is there only when the effect can be played with and your administrator allows it.
 
 ### Passkeys
 

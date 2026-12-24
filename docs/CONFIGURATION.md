@@ -69,7 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
-34. [ERPNext and Frappe (beta)](#erpnext-and-frappe-beta)
+34. [ERPNext and Frappe](#erpnext-and-frappe)
 
 ---
 
@@ -97,10 +97,15 @@ reset with **Use .env**.
 | `VISUAL_EFFECTS_STRENGTH` | int | `100` | **live** | How strong an effect is, in percent of what its author made, until a super admin sets that effect's own strength under its **Options**. 10 to 150. |
 | `VISUAL_EFFECTS_MAX_PARTICLES` | int | `220` | **live** | Most particles an effect draws at once in one browser window, however large the window. 10 to 600. |
 | `VISUAL_EFFECTS_FRAME_MS` | int | `4` | **live** | Longest time an effect may take to draw one frame, in milliseconds. A browser that keeps needing longer draws fewer particles, then stops the movement. 1 to 12. |
+| `VISUAL_EFFECTS_MIN_FPS` | int | `30` | **live** | Fewest frames a second a page should get while an effect moves. Counted over five seconds, without those in which somebody scrolls or types, a dialog is open, the tab is hidden or the page loads. Fewer twice in a row: the effect draws one step less (loose snow and playing first, when somebody just played; then fewer particles; then nothing that moves). A step that does not bring 15% more frames is taken back, and nothing is tried for five minutes. 0: off. 0 to 60. |
 | `VISUAL_EFFECTS_MAX_DENSITY` | int | `160` | **live** | Most particles per million pixels an effect may ask for. An effect that asks for more is refused, also one installed before the limit was lowered. 10 to 400. |
 | `VISUAL_EFFECTS_MAX_IMAGES` | int | `4` | **live** | Most pictures an effect may use. 0: only effects without pictures. 0 to 16. |
 | `VISUAL_EFFECTS_MAX_IMAGE_KB` | int | `64` | **live** | Largest picture an effect may use, in KB (still PNG only). 4 to 512. |
 | `VISUAL_EFFECTS_MAX_IMAGE_PX` | int | `256` | **live** | Widest and tallest a picture of an effect may be, in pixels. 16 to 1024. |
+| `VISUAL_EFFECTS_PLAY` | bool | `true` | **live** | Let people play with an effect's snow, where the effect allows it: brush it with the pointer, roll and throw snowballs, build a snowman. Links, buttons, fields and text always come first, and each person can switch it off in **My account**. Off: the snow only lies there. |
+| `VISUAL_EFFECTS_MAX_SNOW` | int | `34` | **live** | Deepest the snow on a card may lie, in pixels, whatever the effect asks for. It never reaches words or controls above the card. 4 to 60. |
+| `VISUAL_EFFECTS_MAX_BALLS` | int | `14` | **live** | Most snowballs in one browser window; a new one then takes the place of the oldest. 0: no snowballs. 0 to 40. |
+| `VISUAL_EFFECTS_MAX_GRAINS` | int | `700` | **live** | Most grains of loose snow in the air at once in one browser window, from brushing and bursting snowballs. A slow browser gets fewer. 0 to 2000. |
 | `OVERVIEW_RECENT_ACTIVITY` | bool | `false` | **live** | Show the last audit events on the Overview (`GET /api/v1/overview/activity`, for those who may see the audit log). Off: the Overview shows none and that endpoint answers `enabled: false` with no entries. The Audit log page and `GET /api/v1/audit` are not affected. |
 | `ACCOUNT_PICTURES` | bool | `true` | **live** | Profile pictures for people: each person may set one (PNG, JPEG, WebP or SVG) and the panel shows it wherever their initials were. Off: the panel shows and sends none and accepts none (`picture_url` is null everywhere); the stored pictures stay. |
 | `ACCOUNT_PICTURE_MAX_KB` | int | `512` | **live** | The largest profile picture, in kilobytes as uploaded. 16 to 2048. |
@@ -1225,23 +1230,23 @@ then restart the panel.
 
 ---
 
-## ERPNext and Frappe (beta)
+## ERPNext and Frappe
 
 ERPNext instances, and other applications that run on Frappe, next to Odoo ones ([Admin guide, ERPNext
-instances](ADMIN_GUIDE.md#43-erpnext-instances-beta)). This is an early version, so it is off: turn it on in
-**Settings > Instances > ERPNext (beta)**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
+instances](ADMIN_GUIDE.md#43-erpnext-instances)). It is off by default: turn it on in
+**Settings > Instances > ERPNext**, or with `FRAPPE_ENABLED=true`, to offer it for new instances. Turned off again, nothing new can be made; the instances that exist go on, and are updated,
 backed up and restored as before. A setting that ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every other setting is `.env` only.
 
 A copy of production, for staging or development, is made harmless before anything of it starts: nothing leaves its
-network until it was checked (for staging not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on), the encryption key of production is not
+network until it was checked and not afterwards either, unless `FRAPPE_STAGING_OUTGOING` is on, the encryption key of production is not
 copied, and e-mail, notifications, webhooks, automations, payments, integrations, server scripts, sign-ins and API keys are
 switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
-The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRAPPE_STAGING_OUTGOING`. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
+The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STAGING_OUTGOING` also opens staging instances that are not copies. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it held before is kept.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. An early version (beta), off by default. Instances that exist go on when it is turned off. |
+| `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. Off by default. Instances that exist go on when it is turned off. |
 | `ODOO_ENABLED` | bool | `true` | **live** | Offer Odoo for new instances. Off, for a server of ERPNext only: no new Odoo instance, project or demo is made, nothing new is sold (the store shows the Products on sale as paused), and the Odoo instances and projects that exist go on in full (updates, new branches, previews, backups, restores, upgrades). While nothing of Odoo exists either, the settings, menu items and downloads that are for Odoo only step back. Odoo or ERPNext always stays on: the panel refuses to turn the last one off, and with both off in `.env` Odoo counts as on and Settings says so. |
 | `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
 | `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
@@ -1292,7 +1297,7 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `FRAPPE_MEMORY_DEVELOPMENT` | text | `proxy=48m,web=448m,live=160m,worker=288m,worker-short=320m,worker-long=320m,scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m` | `.env` only | Most memory each service of a Frappe development instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_MEMORY_STAGING` | text | `proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m` | `.env` only | Most memory each service of a Frappe staging instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
-| `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances reach other networks. Off: nothing leaves them. |
+| `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances and copies of production reach other networks. Off: nothing leaves them. |
 | `COPY_REFRESH_BACKUP` | bool | `true` | `.env` only | Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts back for ROLLBACK_HOURS. Off: what was written in the copy is lost. |
 | `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
 | `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |

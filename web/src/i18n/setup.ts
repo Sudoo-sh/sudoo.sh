@@ -37,7 +37,7 @@ const en = {
     text: "What new instances can be made with. Change it later in Settings, Instances.",
     names: { odoo: "Odoo", erpnext: "ERPNext", both: "Both" },
     odoo: "Your modules from GitHub, or the official Odoo.",
-    erpnext: "An early version, with the apps you choose.",
+    erpnext: "Releases of ERPNext, with the apps you choose.",
     both: "Each new instance asks which one.",
     needs: "ERPNext needs at least 4 GB of memory (8 GB recommended) and 15 GB of free disk to prepare an instance.",
     tooSmall:
@@ -232,7 +232,7 @@ const ar: typeof en = {
     text: "ما يمكن إنشاء البيئات الجديدة به. يمكنك تغييره لاحقًا من الإعدادات، تبويب البيئات.",
     names: { odoo: "Odoo", erpnext: "ERPNext", both: "كلاهما" },
     odoo: "وحداتك من GitHub، أو Odoo الرسمي.",
-    erpnext: "إصدار مبكر، بالتطبيقات التي تختارها.",
+    erpnext: "إصدارات ERPNext، مع التطبيقات التي تختارها.",
     both: "تسأل كل بيئة جديدة أيّهما تشغّل.",
     needs: "يحتاج ERPNext إلى ذاكرة 4 غيغابايت على الأقل (ويُنصح بـ 8) وإلى 15 غيغابايت فارغة على القرص لتجهيز بيئة.",
     tooSmall:

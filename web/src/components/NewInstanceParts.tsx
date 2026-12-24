@@ -4,7 +4,7 @@ import { Boxes, Package } from "lucide-react";
 import { useCapacity } from "@/api/queries";
 import type { FrameworkInfo, Project, Stage } from "@/api/types";
 import { STAGE_ICON, STAGES } from "@/components/StageTag";
-import { Button, Callout, Field, Tag } from "@/components/app/basics";
+import { Button, Callout, Field } from "@/components/app/basics";
 import { LearnMore } from "@/components/app/effects";
 import { SelectBox } from "@/components/app/select";
 import { Input } from "@/components/ui/input";
@@ -14,17 +14,6 @@ import { bytes } from "@/lib/format";
 import { radioGroupKeys } from "@/lib/radio-group";
 
 const LIFETIMES = [7, 14, 30, 60, 90];
-
-/** Says that what the instance will run is an early version. */
-export function BetaNote({ of }: { of: { name: string; beta?: boolean } }) {
-  const t = useT(words);
-  if (!of.beta) return null;
-  return (
-    <Callout>
-      <b>{t.betaTitle}.</b> {t.betaText(of.name)}
-    </Callout>
-  );
-}
 
 /** What the instance runs: Odoo or one of the other frameworks this panel offers. */
 export function RunsChoice({
@@ -41,10 +30,9 @@ export function RunsChoice({
 }) {
   const t = useT(words);
   const choices = [
-    ...(odoo ? [{ id: "odoo", name: "Odoo", text: t.runsOdoo, beta: false }] : []),
-    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name), beta: !!f.beta })),
+    ...(odoo ? [{ id: "odoo", name: "Odoo", text: t.runsOdoo }] : []),
+    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name) })),
   ];
-  const chosen = choices.find((choice) => choice.id === runs);
   return (
     <section className="card">
       <div className="card-head">
@@ -65,16 +53,13 @@ export function RunsChoice({
             >
               <Package />
               <span>
-                <span className="t">
-                  {choice.name} {choice.beta && <Tag tone="accent">{t.beta}</Tag>}
-                </span>
+                <span className="t">{choice.name}</span>
                 <br />
                 <span className="d">{choice.text}</span>
               </span>
             </button>
           ))}
         </div>
-        {chosen && <BetaNote of={chosen} />}
       </div>
     </section>
   );

@@ -454,3 +454,11 @@ def test_connector_name_is_none_for_the_shared_named_tunnel(monkeypatch: pytest.
 
     monkeypatch.setattr(exposure, "provider", lambda: NamedTunnel(integrity.settings))
     assert _REAL_CONNECTOR_NAME("anything") is None
+
+
+def test_a_new_input_of_the_framework_is_no_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    kept = _apply()
+    framework = type(integrity.frameworks.of(NAME))
+    monkeypatch.setattr(framework, "inputs", (*framework.inputs, "ADDED_LATER"))
+    assert "ADDED_LATER" not in kept["inputs"]
+    assert integrity.findings(NAME, _containers(kept["spec"])) == []

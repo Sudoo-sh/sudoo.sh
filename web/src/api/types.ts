@@ -110,7 +110,11 @@ export interface Session extends Profile {
   effects?: { on: boolean };
   /** the visual effect that shows on the panel now (docs/PLUGINS.md section 10), and whether people who never chose
    *  see it (VISUAL_EFFECTS_DEFAULT); null for clients, missing from older panels */
-  visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
+  visual_effects?: {
+    /** `play`: the effect's snow can be played with, and VISUAL_EFFECTS_PLAY allows it; missing from older panels */
+    showing: { id: string; revision: string; play?: boolean } | null;
+    default: boolean;
+  } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
@@ -843,8 +847,6 @@ export interface Instance {
     version: string;
     edition: string | null;
     database: string | null;
-    /** an early version, marked as such */
-    beta?: boolean;
   };
   /** the apps it is built from, for a framework whose code is a set of apps */
   apps?: { name: string; url: string; ref: string; commit: string }[];
@@ -2053,8 +2055,6 @@ export interface FrameworkInfo {
   name: string;
   runs_on: string | null;
   offered: boolean;
-  /** an early version, marked as such */
-  beta?: boolean;
   /** why this server cannot make one now (for those who may create); `code`: "server_version", "build_tool", "memory", "disk" */
   problem?: ServerProblem | null;
   versions: string[];

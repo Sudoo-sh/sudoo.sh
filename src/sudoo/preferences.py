@@ -22,6 +22,7 @@ What is kept (KEYS, each with its own check; anything else is refused):
                            while SEARCH_HISTORY_ENABLED is off
     visual_effects         "on", "paused" (settled snow and frost, nothing moving) or "off": the effect an
                            administrator turned on (visual_effects/); without it, VISUAL_EFFECTS_DEFAULT
+    visual_effects_play    whether the person can play with the effect's snow, where VISUAL_EFFECTS_PLAY allows it
 
 Storage: collection "account_preferences", one document per account (key: the account's name), {"values": {...}}.
 A change sets the keys it names and keeps the others; a key set to null goes back to its default (the web app's).
@@ -68,6 +69,12 @@ def _one_of(*allowed: Any) -> Callable[[str, Any], Any]:
         return value
 
     return check
+
+
+def _yes_or_no(key: str, value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise PreferenceError(f"{key} must be true or false.")
+    return value
 
 
 def _matching(pattern: re.Pattern[str], what: str) -> Callable[[str, Any], str]:
@@ -253,6 +260,7 @@ KEYS: dict[str, Callable[[str, Any], Any]] = {
     "notifications": _notifications,
     "search_history": _search_history,
     "visual_effects": _one_of("on", "paused", "off"),
+    "visual_effects_play": _yes_or_no,
 }
 
 

@@ -83,6 +83,10 @@
   height: 100%;
   pointer-events: none;
 }
+.effect-status {
+  min-height: 1.5em;
+  font-size: var(--text-13);
+}
 .effect-body {
   display: flex;
   flex-direction: column;

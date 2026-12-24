@@ -193,15 +193,17 @@ export function Ring({ value, done }: { value: number; done?: boolean }) {
   return (
     <svg className="work-ring" viewBox="0 0 24 24" aria-hidden focusable="false" data-done={done || undefined}>
       <circle className="track" cx="12" cy="12" r="9.5" />
-      <circle
-        className="fill"
-        cx="12"
-        cy="12"
-        r="9.5"
-        pathLength={100}
-        strokeDasharray={100}
-        strokeDashoffset={100 - (done ? 100 : value)}
-      />
+      {(done || value > 0) && ( // nothing yet: no dot of the line's round end
+        <circle
+          className="fill"
+          cx="12"
+          cy="12"
+          r="9.5"
+          pathLength={100}
+          strokeDasharray={100}
+          strokeDashoffset={100 - (done ? 100 : value)}
+        />
+      )}
       {done && <path className="tick" d="M7.8 12.4l2.9 2.9 5.6-6.1" pathLength={100} />}
     </svg>
   );

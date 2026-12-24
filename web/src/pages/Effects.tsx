@@ -106,8 +106,11 @@ function EffectCard({ item, manage }: { item: VisualEffectItem; manage: boolean 
         <p className="xsmall muted">
           {dates && item.show === "dates" ? t.dates(dayOfYear(dates.from), dayOfYear(dates.to)) : t.allYear}
         </p>
-        <div className="row-wrap">
+        {/* a line of its own, also while it is empty: the buttons stand in the same place on every card */}
+        <div className="effect-status">
           {item.installed && <Status status={DOT[item.status] ?? "unknown"} label={t.status[item.status]} />}
+        </div>
+        <div className="row">
           <span className="spacer" />
           {manage && item.installed && (
             <Button size="sm" variant="ghost" icon={<SlidersHorizontal />} onClick={() => setOptions(true)}>
@@ -125,7 +128,7 @@ function EffectCard({ item, manage }: { item: VisualEffectItem; manage: boolean 
               <WorkButton
                 plugin={subject}
                 label={item.on ? t.turnOff : t.turnOn}
-                variant={item.on ? undefined : "primary"}
+                accent={!item.on}
                 disabled={!item.on && item.status === "refused"}
                 onPress={press}
               />

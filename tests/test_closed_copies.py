@@ -128,7 +128,7 @@ def test_the_networks_docker_has_are_compared(
     wanted = {"backend": {"internal": True}, "front": None}
     monkeypatch.setattr(integrity, "inputs", lambda name: {})
     monkeypatch.setattr(integrity, "render", lambda name, values: {"networks": wanted})
-    docker.write_text(said.replace("P", store.project("shop")) + "\n")
+    docker.write_text(said.replace("P", store.project("shop")))
     assert DockerEngine().networks_differ("shop") is expected
     docker.unlink()
     with pytest.raises(JobError, match="could not be read"):  # never taken for closed

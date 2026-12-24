@@ -73,7 +73,7 @@ from sudoo.storage import Document
 from .. import sub_addresses
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
-from .projects import odoo_update_summary
+from .projects import odoo_update_summary, refuse_another_framework
 from .responses import PREFIX, created, iso, no_content, ok
 
 blueprint = Blueprint("clients", __name__)
@@ -569,6 +569,7 @@ def set_my_odoo_updates(project_id: str) -> Response:
         log(f"refused: automatic Odoo updates of project {project_id}", ok=False, detail="not given to this client")
         abort(403, "You were not given the choice of automatic Odoo updates for this project. Ask the company that "
                    "runs the panel.")  # fmt: skip
+    refuse_another_framework(found)
     data = check.body()
     choice = check.one_of(
         check.text(data, "choice", max_length=20), ("server", "on", "off"), "choice: server, on or off."

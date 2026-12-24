@@ -2,18 +2,18 @@
 
 How it maps the engine's steps (docs/KUBERNETES_ENGINE.md):
 
-    apply             server-side apply of every object of manifests.py; the Odoo Service's cluster address goes
-                      into the instance's .env (ODOO_HOST) for the gateway; the code is copied into the add-ons
+    apply             server-side apply of every object the instance's framework gives (layout.py); the cluster address
+                      of its main service goes into the instance's .env for the gateway; the code is copied into its
                       volume when it changed (a runner Job, tar over exec)
-    up / stop         the Deployment odoo and the StatefulSet db scaled to 1 or 0, waiting until they run or are gone
-    restart           the Odoo pod deleted (its Deployment starts a new one)
+    up / stop         the workload of each service scaled to 1 or 0, waiting until they run or are gone
+    restart           the service's pod deleted (its workload starts a new one)
     remove            the namespace deleted, with every object and volume in it
-    odoo, once        (-u, -i, shell) the code and odoo.conf brought into the cluster first (before_odoo)
+    run, once         for the layout's own program: its settings and the code brought into the cluster first (before_run)
     Python libraries  pip in a pod of its own (`pip`), switched to when the code is brought in (use_libraries)
     commands          `python -m sudoo.engines.kubernetes exec|run|pip|copy-out|logs ...` (cli.py): the same streams as
                       docker exec / compose run / docker cp / docker logs, through the API
 
-The instance's folder also gets kubernetes.json (the namespace and what was last copied into the add-ons volume);
+The instance's folder also gets kubernetes.json (the namespace and what was last copied into the volume with the code);
 store.exists() accepts it as it accepts docker-compose.yml.
 """
 
@@ -37,15 +37,17 @@ from sudoo.core.jobs import JobError
 from ..base import Engine, Observation
 from . import manifests
 from .api import Access, AccessError, Api, ApiError
+from .layout import ClusterLayout, Workload
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Framework, Image
 
     from .terminal import KubernetesTerminal
+    from .topology import KubernetesTopology
 
 KIND = "kubernetes"
 RECORD = "kubernetes.json"
-SERVICES = {"odoo": ("Deployment", "odoo"), "db": ("StatefulSet", "db")}
 CLI = [sys.executable, "-m", "sudoo.engines.kubernetes"]
 
 _API: list[tuple[tuple[Any, ...], Api]] = []
@@ -90,13 +92,27 @@ def write_record(name: str, **values: Any) -> None:
     path.write_text(json.dumps(found, indent=2))
 
 
+def layout_of(name: str) -> ClusterLayout:
+    """How the application of instance `name` runs on a cluster."""
+    from sudoo import frameworks
+
+    return _layout(frameworks.of(name))
+
+
+def _layout(framework: Framework) -> ClusterLayout:
+    found = framework.cluster_layout()
+    if found is None:
+        raise JobError(f"{framework.manifest.name} cannot run on the Kubernetes engine.")
+    return found
+
+
 def server_pods(client: Api, name: str, role: str) -> list[dict[str, Any]]:
     selector = f"sudoo.sh/instance={name},sudoo.sh/role={role},sudoo.sh/component=server"
     return client.list("Pod", manifests.namespace_of(name), selector)
 
 
 def running_pod(client: Api, name: str, role: str) -> dict[str, Any] | None:
-    """The instance's running Odoo or database pod (not one being deleted), or None."""
+    """The running pod of a service of the instance (not one being deleted), or None."""
     for pod in server_pods(client, name, role):
         if (pod.get("status") or {}).get("phase") == "Running" and not pod["metadata"].get("deletionTimestamp"):
             return pod
@@ -162,6 +178,12 @@ def _uptime(started: float | None) -> str:
     return "Up less than a minute"
 
 
+def _workload(layout: ClusterLayout, service: str) -> Workload:
+    if service not in layout.workloads:
+        raise JobError(f"The instance has no service {service}: it has {', '.join(layout.workloads)}.")
+    return layout.workloads[service]
+
+
 class Writes(Protocol):
     """Where the copy of the code says what it does: a job, or the command line's standard error."""
 
@@ -179,47 +201,35 @@ class KubernetesEngine(Engine):
         except (AccessError, ApiError) as error:
             raise JobError(f"The panel cannot reach the Kubernetes cluster: {error}") from None
 
-    def prepare_images(self, job: Job, version: str) -> None:
-        job.step(f"Using Odoo {version} (each node of the cluster downloads it the first time it runs it)")
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
+        job.step(f"Using {images[0]} (each node of the cluster downloads it the first time it runs it)")
 
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
-        from sudoo.instances import resources, store
+        from sudoo.instances import store
 
         client, env = api(), store.read_env(name)
-        if env.get("EDITION") == "enterprise":
-            raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
-        conf_text = store.config_file(name).read_text()
-        limits = resources.effective(name)
+        layout = layout_of(name)
+        refusal = layout.refusal(env)
+        if refusal:
+            raise JobError(refusal)
         ns = manifests.namespace_of(name)
         # what runs now, so applying starts and stops nothing (a new namespace: nothing, and no rights there yet)
-        replicas = self._replicas(client, ns) if client.get("Namespace", ns) else {"odoo": 0, "db": 0}
-        ports = [int(env["ODOO_PORT"])]
-        if env.get("ODOO_WORKERS", "0") not in ("", "0") and env.get("ODOO_GEVENT_PORT", "").isdigit():
-            ports.append(int(env["ODOO_GEVENT_PORT"]))
-        odoo_image = self.odoo_image(env)
-        objects = [
-            manifests.namespace(name, env),
-            manifests.role_binding(name),
-            *manifests.quota(name, settings),
-            *manifests.network_policies(
-                name, manifests.node_blocks(client.list("Node")), ports, manifests.mail_egress(env, settings)
-            ),
-            *manifests.secrets(name, conf_text, env["DB_PASSWORD"]),
-            *manifests.volumes(name, settings),
-        ]
-        servers = [
-            *manifests.database(name, settings.postgres_image, limits, replicas["db"]),
-            *manifests.odoo(name, odoo_image, limits, replicas["odoo"], manifests.config_hash(conf_text), ports),
-        ]
-        job.write(f"Applying {len(objects) + len(servers)} Kubernetes objects in namespace {ns}\n")
-        self._apply(client, name, objects)
-        self.sync_addons(job, name)  # before Odoo's objects: a changed odoo.conf starts it again
-        self.use_libraries(job, name)
-        self._apply(client, name, servers)
-        service = client.get("Service", "odoo", ns) or {}
+        replicas = (
+            self._replicas(client, layout, ns) if client.get("Namespace", ns) else dict.fromkeys(layout.workloads, 0)
+        )
+        objects = layout.objects(name, env, settings, replicas, client.list("Node"))
+        job.write(f"Applying {len(objects)} Kubernetes objects in namespace {ns}\n")
+        kinds = {workload.kind for workload in layout.workloads.values()}
+        first = next((i for i, obj in enumerate(objects) if obj["kind"] in kinds), len(objects))
+        self._apply(client, name, objects[:first])
+        if layout.code_mount:
+            self.sync_addons(job, name)  # before what runs it: changed settings start it again
+            self.use_libraries(job, name)
+        self._apply(client, name, objects[first:])
+        service = client.get("Service", layout.workloads[layout.main].object_name, ns) or {}
         host = str((service.get("spec") or {}).get("clusterIP") or "")
-        if host and env.get("ODOO_HOST") != host:
-            store.update_env(name, ODOO_HOST=host)
+        if host and env.get(layout.host_key) != host:
+            store.update_env(name, **{layout.host_key: host})
         write_record(name, namespace=ns)
 
     def _apply(self, client: Api, name: str, objects: list[dict[str, Any]]) -> None:
@@ -232,11 +242,11 @@ class KubernetesEngine(Engine):
             if obj["kind"] == "RoleBinding":  # the panel's rights in the new namespace: wait until they apply
                 wait("the panel's access to the namespace", lambda: self._can_read(client, ns), 30, 0.5)
 
-    def _replicas(self, client: Api, ns: str) -> dict[str, int]:
+    def _replicas(self, client: Api, layout: ClusterLayout, ns: str) -> dict[str, int]:
         """What runs now (so applying never starts or stops anything): 0 for a new instance."""
         found = {}
-        for service, (kind, object_name) in SERVICES.items():
-            current = client.get(kind, object_name, ns)
+        for service, workload in layout.workloads.items():
+            current = client.get(workload.kind, workload.object_name, ns)
             found[service] = int(((current or {}).get("spec") or {}).get("replicas") or 0)
         return found
 
@@ -248,15 +258,15 @@ class KubernetesEngine(Engine):
         except ApiError:
             return False
 
-    def before_odoo(self, job: Writes, name: str) -> None:
-        """Bring the instance's odoo.conf and code into the cluster before Odoo runs once on them (cli.py, `run ... --
-        odoo`): Docker mounts both. Fails when it cannot, and Odoo then does not run."""
-        from sudoo.instances import store
-
-        conf, _ = manifests.secrets(name, store.config_file(name).read_text(), "")
-        api().apply(conf)
-        self.sync_addons(job, name)
-        self.use_libraries(job, name)
+    def before_run(self, job: Writes, name: str) -> None:
+        """Bring the instance's settings and code into the cluster before its program runs once on them (cli.py, `run`):
+        Docker mounts both. Fails when it cannot, and the program then does not run."""
+        client, layout = api(), layout_of(name)
+        for obj in layout.run_settings(name):
+            client.apply(obj)
+        if layout.code_mount:
+            self.sync_addons(job, name)
+            self.use_libraries(job, name)
 
     def sync_addons(self, job: Writes, name: str) -> None:
         """Copy the instance's checkout (without .git) into its add-ons volume when it changed since the last copy."""
@@ -272,7 +282,7 @@ class KubernetesEngine(Engine):
         script = 'find "$1" -mindepth 1 -delete && tar -x -m --no-overwrite-dir -C "$1"'
         tar = ["tar", "-C", str(addons), "--exclude=.git", "-cf", "-", "."]
         with subprocess.Popen(tar, stdout=subprocess.PIPE) as producer:
-            command = [*CLI, "run", name, "--", "sh", "-c", script, "sh", manifests.ADDONS_MOUNT]
+            command = [*CLI, "run", name, "--", "sh", "-c", script, "sh", layout_of(name).code_mount]
             copied = subprocess.run(command, stdin=producer.stdout, capture_output=True, timeout=1800)
             producer.wait(timeout=60)
         if copied.returncode != 0 or producer.returncode != 0:
@@ -305,21 +315,38 @@ class KubernetesEngine(Engine):
     # ------------------------------------------------------------ lifecycle
 
     def _scale(self, name: str, service: str, replicas: int) -> None:
-        kind, object_name = SERVICES[service]
-        api().patch(kind, object_name, manifests.namespace_of(name), {"spec": {"replicas": replicas}})
+        workload = _workload(layout_of(name), service)
+        api().patch(workload.kind, workload.object_name, manifests.namespace_of(name), {"spec": {"replicas": replicas}})
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
-        client = api()
-        wanted = list(services or ("db", "odoo"))
+        # `ready`: every service but the application is waited for below anyway
+        client, layout = api(), layout_of(name)
+        order = tuple(layout.workloads)[::-1]  # what the application needs before the application itself
+        wanted = services or order
         try:
             for service in wanted:
                 self._scale(name, service, 1)
-            if "db" in wanted:
-                wait("the database pod's start", lambda: self._ready(client, name, "db"), timeout, 2)
-            if "odoo" in wanted:
-                wait("the Odoo pod's start", lambda: running_pod(client, name, "odoo") is not None, timeout, 2)
+            for service in (known for known in order if known in wanted):
+
+                def started(role: str = service) -> bool:
+                    # the application answers later: the readiness check of whoever starts it waits for that
+                    return (
+                        running_pod(client, name, role) is not None
+                        if role == layout.main
+                        else self._ready(client, name, role)
+                    )
+
+                title = layout.workloads[service].title.removeprefix("the ")
+                wait(f"the {title} pod's start", started, timeout, 2)
         except ApiError as error:
             raise JobError(f"Kubernetes: {error}") from None
 
@@ -331,7 +358,7 @@ class KubernetesEngine(Engine):
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:
         try:
             client = api()
-            for service in services or ("odoo", "db"):
+            for service in services or tuple(layout_of(name).workloads):
                 self._scale(name, service, 0)
 
                 def gone(role: str = service) -> bool:
@@ -380,13 +407,28 @@ class KubernetesEngine(Engine):
             *args,
         ]  # options first: the rest is argv
 
-    def odoo_cmd(self, name: str, *args: str) -> list[str]:
-        return [*CLI, "run", name, "--", "odoo", *args]
+    def run_cmd(
+        self,
+        name: str,
+        service: str,
+        *args: str,
+        entrypoint: str | None = None,
+        user: str | None = None,
+        capabilities: tuple[str, ...] = (),
+    ) -> list[str]:
+        """The runner pod starts the command itself, not the image's entrypoint, and its volumes are writable for its
+        user (manifests.py), so `user` and `capabilities` are not needed: a restricted pod could not have them."""
+        self._has_one(name, service)
+        return [*CLI, "run", name, "--", *((entrypoint,) if entrypoint else ()), *args]
 
-    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        return [*CLI, "run", name, "--", "sh", "-c", script, *args]
+    @staticmethod
+    def _has_one(name: str, service: str) -> None:
+        """Runners and logs exist for the service visitors reach only (cli.py)."""
+        if service != layout_of(name).main:
+            raise JobError(f"The Kubernetes engine has no runner and no log for the service {service}.")
 
-    def pip_cmd(self, name: str, script: str, *args: str) -> list[str]:
+    def pip_cmd(self, name: str, service: str, script: str, *args: str) -> list[str]:
+        self._has_one(name, service)
         return [*CLI, "pip", name, "--", "sh", "-c", script, *args]
 
     switches_with_code = True
@@ -397,18 +439,19 @@ class KubernetesEngine(Engine):
     def can_download(self) -> bool:
         return bool(settings.kubernetes_requirements_internet or settings.kubernetes_requirements_addresses)
 
-    def odoo_image(self, env: Mapping[str, str]) -> str:
-        return f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"  # never the digest a move from Docker left
-
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         return [*CLI, "copy-out", name, service, path]
 
-    def filestore_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        return [*CLI, "run", name, "--", "sh", "-c", script, "sh", *args]
-
     def logs_cmd(
-        self, name: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+        self,
+        name: str,
+        service: str,
+        tail: int,
+        follow: bool = False,
+        since: str | None = None,
+        until: str | None = None,
     ) -> list[str]:
+        self._has_one(name, service)
         cmd = [*CLI, "logs", name]
         cmd += ["--since", since] if since else ["--tail", str(tail)]
         if until:
@@ -424,24 +467,36 @@ class KubernetesEngine(Engine):
 
     # ------------------------------------------------------------ facts
 
-    def odoo_host(self, env: Mapping[str, str]) -> str:
-        return env.get("ODOO_HOST") or "127.0.0.1"
+    def host(self, env: Mapping[str, str], service: str) -> str:
+        from sudoo import frameworks
+
+        return env.get(_layout(frameworks.named(frameworks.id_of(env))).host_key) or "127.0.0.1"
+
+    def topology(self) -> KubernetesTopology:
+        from .topology import KubernetesTopology
+
+        return KubernetesTopology()
 
     def observe(self, names: list[str]) -> dict[str, Observation]:
+        from sudoo.frameworks import UnknownFramework
+
         client = api()
         found: dict[str, Observation] = {}
         for name in names:
             ns = manifests.namespace_of(name)
             try:
+                layout = layout_of(name)
                 pods = client.list("Pod", ns, f"sudoo.sh/instance={name},sudoo.sh/component=server")
-            except ApiError:
+            except (ApiError, JobError, UnknownFramework):
                 continue
-            odoo_pod = next((p for p in pods if p["metadata"]["labels"].get("sudoo.sh/role") == "odoo"), None)
-            db_pod = next((p for p in pods if p["metadata"]["labels"].get("sudoo.sh/role") == "db"), None)
-            running = bool(odoo_pod and (odoo_pod.get("status") or {}).get("phase") == "Running")
+            by_role: dict[str, dict[str, Any]] = {}
+            for pod in pods:
+                by_role.setdefault(pod["metadata"]["labels"].get("sudoo.sh/role") or "", pod)
+            main = by_role.get(layout.main)
+            running = bool(main and (main.get("status") or {}).get("phase") == "Running")
             started = None
-            if running and odoo_pod:
-                statuses = (odoo_pod.get("status") or {}).get("containerStatuses") or [{}]
+            if running and main:
+                statuses = (main.get("status") or {}).get("containerStatuses") or [{}]
                 started = _since(((statuses[0].get("state") or {}).get("running") or {}).get("startedAt"))
             cpu = memory = limit = 0.0
             try:
@@ -457,9 +512,12 @@ class KubernetesEngine(Engine):
                     limit += quantity_bytes(
                         str(((container.get("resources") or {}).get("limits") or {}).get("memory") or "0")
                     )
+            services = {
+                service: running if service == layout.main else service in by_role and ready(by_role[service])
+                for service in layout.workloads
+            }
             found[name] = Observation(
-                running=running,
-                db_running=bool(db_pod and ready(db_pod)),
+                services=frozenset(service for service, runs in services.items() if runs),
                 uptime=_uptime(started) if running else "",
                 cpu=round(cpu * 100, 2),
                 memory=int(memory),

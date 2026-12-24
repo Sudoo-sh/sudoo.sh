@@ -1,7 +1,8 @@
 // The demo's project health score (projects/health.py): each production instance's signals from its demo facts, the
 // same points, weights and colours as the panel, the three things to fix first and a month of history.
 
-import type { HealthColour, HealthFix, HealthSignal, HealthSignalKey, Instance, ProjectHealth } from "@/api/types";
+import type { HealthColour, HealthFix, HealthSignal, HealthSignalKey, ProjectHealth } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { DAY, hash, iso, OPENED } from "./util";
 
 export const SIGNALS: HealthSignalKey[] = [
@@ -16,6 +17,10 @@ export const SIGNALS: HealthSignalKey[] = [
   "updates",
   "scheduled_actions",
 ];
+/** The signals an instance can have, by what its project runs (Framework.health_signals); any other has all of them. */
+const SIGNALS_OF: Record<string, HealthSignalKey[]> = {
+  frappe: ["backups", "restore_test", "errors", "response_time", "growth", "certificate", "updates"],
+};
 const DEFAULT_WEIGHTS: Record<HealthSignalKey, number> = {
   backups: 20,
   restore_test: 10,
@@ -66,11 +71,12 @@ function score(signals: HealthSignal[]): number | null {
   return total ? Math.round(measured.reduce((sum, s) => sum + s.weight * s.score!, 0) / total) : null;
 }
 
-export function projectHealth(production: Instance[], setting: Setting): ProjectHealth {
+export function projectHealth(production: Instance[], setting: Setting, framework = "odoo"): ProjectHealth {
+  const having = SIGNALS_OF[framework] ?? SIGNALS;
   const w = weights(setting);
   const branches = production.map((instance) => {
     const found = points(instance);
-    const signals: HealthSignal[] = SIGNALS.map((key) => ({
+    const signals: HealthSignal[] = having.map((key) => ({
       key,
       score: found[key],
       value: null,
@@ -117,7 +123,7 @@ export function projectHealth(production: Instance[], setting: Setting): Project
     branches,
     fixes,
     history,
-    weights: w,
+    weights: Object.fromEntries(having.map((key) => [key, w[key]])),
     thresholds: { green: Number(setting("health_green") ?? 80), amber: Number(setting("health_amber") ?? 50) },
   };
 }

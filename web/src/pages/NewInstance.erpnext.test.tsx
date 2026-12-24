@@ -1,0 +1,103 @@
+// The New instance page where an administrator turned ERPNext on (FRAPPE_ENABLED): it is marked as an early version, and
+// says before anything is filled in when the server cannot make one. Where it is off, the page does not know it.
+
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { FrameworkInfo, ServerProblem } from "@/api/types";
+import words from "@/i18n/new-instance";
+import { setLocale } from "@/i18n";
+import { renderPage, startDemo } from "@/test/demo-page";
+import { CannotNow } from "@/components/NewInstanceParts";
+import { NewInstancePage } from "./NewInstance";
+
+const GIB = 1024 ** 3;
+let offered = true;
+const erpnext = (problem: ServerProblem | null = null): FrameworkInfo => ({
+  id: "frappe",
+  name: "ERPNext",
+  runs_on: "Frappe",
+  offered,
+  beta: true,
+  problem,
+  versions: ["15", "16"],
+  editions: [],
+  capabilities: [],
+});
+
+beforeAll(() => {
+  startDemo();
+  const demo = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), "http://panel.test/").pathname === "/api/v1/frameworks"
+      ? Response.json({ data: [erpnext()] })
+      : demo(input, init),
+  );
+});
+
+const text = (html: string) => {
+  const page = document.createElement("div");
+  page.innerHTML = html;
+  return page.textContent ?? "";
+};
+const draw = async () => text(await renderPage("/new", <NewInstancePage />));
+const problem = (code: string): ServerProblem => ({
+  code,
+  detail: "The server's own words.",
+  needed_bytes: 3 * GIB,
+  free_bytes: GIB,
+});
+const cannot = async (code: string) =>
+  text(await renderPage("/new", <CannotNow framework={erpnext(problem(code))} onRetry={() => {}} />));
+
+describe("ERPNext on the New instance page", () => {
+  it.each(["en", "ar"] as const)("is a choice marked as an early version: %s", async (locale) => {
+    setLocale(locale, false);
+    try {
+      const page = await draw();
+      expect(page).toContain(words[locale].runs);
+      expect(page).toContain(`ERPNext ${words[locale].beta}`);
+      expect(page).not.toContain(words[locale].betaTitle); // said once it is chosen
+    } finally {
+      setLocale("en", false);
+    }
+  });
+
+  it("is not there while it is switched off", async () => {
+    offered = false;
+    try {
+      const page = await draw();
+      expect(page).not.toMatch(/ERPNext|Frappe/);
+      expect(page).not.toContain(words.en.runs);
+    } finally {
+      offered = true;
+    }
+  });
+
+  it.each([
+    ["server_version", "software is too old"],
+    ["build_tool", "cannot build instances now"],
+    ["memory", "3.0 GB are needed, 1.0 GB are free"],
+    ["disk", "3.0 GB are needed, 1.0 GB are free"],
+    ["another", "The server's own words."],
+  ])("says why the server cannot make one: %s", async (code, said) => {
+    const shown = await cannot(code);
+    expect(shown).toContain(words.en.cannotNow("ERPNext"));
+    expect(shown.replace(/[\u2066-\u2069]/g, "")).toContain(said);
+    expect(shown).toContain(words.en.tryAgain);
+  });
+
+  it.each(["en", "ar"] as const)("has its own words for each, without a tool of the server: %s", async (locale) => {
+    setLocale(locale, false);
+    try {
+      const codes = Object.keys(words[locale].serverProblem);
+      expect(codes.sort()).toEqual(["build_tool", "disk", "memory", "server_version"]);
+      for (const code of codes) {
+        const shown = await cannot(code);
+        expect(shown).not.toContain("The server's own words.");
+        expect(shown).not.toMatch(/docker|buildx|container|github|حاوي|دوكر/i);
+      }
+    } finally {
+      setLocale("en", false);
+    }
+  });
+});

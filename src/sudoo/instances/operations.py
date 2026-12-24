@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from sudoo import addons as addons_sources
-from sudoo import engines, exposure
+from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import events, failure_rules, vault
 from sudoo.core.hints import panel_hint, specific_hint
@@ -24,14 +24,17 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.odoo_args import demo_args
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import Image
 from sudoo.instances import (
     backups,
+    built_code,
     disk_use,
     gateway,
     integrity,
     managed_names,
     monitor,
     odoo,
+    public_link,
     python_requirements,
     resources,
     restore_copy,
@@ -101,6 +104,9 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     Its connector is started too, in case it was stopped, so the instance keeps its public link. A sleeping instance
     started only for the job's work (sleeping.after_work) keeps its mark, and that is no visit.
     """
+    if frameworks.of(name).built_image:
+        built_code.start(job, name, strict)
+        return
     refresh_addons_path(job, name)
     resources.write_conf(name)  # workers and limits in odoo.conf, as the compose file gets them
     mail_catcher.prepare(name)  # staging and development: e-mail goes to the mail catcher
@@ -250,9 +256,13 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
 
 
 def _create(job: Job, plan: dict[str, Any]) -> None:
+    engine = engines.named(plan.get("engine") or engines.DOCKER)
+    framework = frameworks.for_new(plan.get("framework") or frameworks.DEFAULT)
+    if framework.built_image:
+        built_code.create_instance(job, plan, framework, engine)
+        return
     name, db, version = plan["name"], plan["db_name"], plan["version"]
     enterprise = plan["edition"] == "enterprise"
-    engine = engines.named(plan.get("engine") or engines.DOCKER)
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
@@ -279,7 +289,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     )
     source = _backup_to_start_from(job, plan)
     foreign = source is not None and source["instance"] != name
-    engine.prepare_images(job, version)
+    engine.prepare_images(job, framework.images(version))
     job.step("Preparing the instance")
     (store.folder(name) / "config").mkdir()
     if engine.kind == engines.DOCKER:
@@ -331,6 +341,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "ENTERPRISE_FOLDER": str(enterprise_folder or ""),
             "STAGE": plan.get("stage") or stages.DEFAULT,
             **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
+            **({frameworks.ENV_KEY: framework.manifest.id} if framework.manifest.id != frameworks.DEFAULT else {}),
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),  # projects/: its repository's project
             # the backup it was started from, shown on its page (instances/restore_copy.py)
             # (not a move to another server: that is the same instance)
@@ -422,12 +433,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             _set_admin_password(job, name, db)
 
     job.step("Creating the public link")
-    gateway.add(name)
-    exposure.ensure(name)
-    tunnel = bool(exposure.provider().instance_ports())  # a connector per instance: its address comes from it
-    url = exposure.wait_for_address(name) if tunnel else exposure.address(name)
-    if not url and tunnel:
-        raise JobError("Cloudflare did not provide a public address for this instance.")
+    url = public_link.open_link(name)
     if url:
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)
@@ -501,22 +507,24 @@ def _before_serving(job: Job, name: str, db: str | None = None) -> None:
     testing.before_serving(job, name, db)
 
 
-def _download_images(job: Job, version: str) -> None:
-    """The first step of a creation: the Odoo and PostgreSQL images. The copies already on this server are used at
+def _download_images(job: Job, images: tuple[Image, ...]) -> None:
+    """The first step of a creation: its images, the application's own first (Framework.images). The copies already on this server are used at
     once (the background refresh keeps them current, background.py); a missing one is downloaded, with its progress
     shown on the step."""
-    odoo_image = f"{settings.odoo_image}:{version}"
-    missing = [image for image in (odoo_image, settings.postgres_image) if not integrity.present(image)]
-    if odoo_image in missing:
-        job.step(f"Downloading Odoo {version}, first time on this server")
+    application = images[0]
+    missing = [image for image in images if not integrity.present(image.reference)]
+    if application in missing:
+        job.step(f"Downloading {application}, first time on this server")
     elif missing:
-        job.step("Downloading the database server")
+        job.step(f"Downloading {missing[0]}")
     else:
-        job.step(f"Using Odoo {version} already on this server")
+        job.step(f"Using {application} already on this server")
     started = time.monotonic()
-    for image in (odoo_image, settings.postgres_image):
-        integrity.ensure_image(job, image)
-    job.write(f"Odoo and the database server ready in {round(time.monotonic() - started)} s.\n")
+    for image in images:
+        integrity.ensure_image(job, image.reference)
+    *others, last = (image.name for image in images)
+    names = f"{', '.join(others)} and {last}" if others else last
+    job.write(f"{names} ready in {round(time.monotonic() - started)} s.\n")
 
 
 def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | None:
@@ -586,14 +594,14 @@ def _record_admin_login(name: str, db: str) -> str:
     """Read the login of the administrator (user 2) of database `db` and keep it as ODOO_ADMIN_LOGIN (shown with the
     instance's credentials). When it cannot be read, the login kept so far is left as it is and returned."""
     sql = "SELECT login FROM res_users WHERE id = 2"
-    kept = store.read_env(name).get("ODOO_ADMIN_LOGIN") or "admin"
+    kept = store.read_env(name).get(store.ADMIN_LOGIN) or "admin"
     login = capture(engines.of(name).exec_cmd(name, "db", "psql", "-U", "odoo", "-d", db, "-tAc", sql)).strip()
     # the database belongs to the instance (its add-ons and its Odoo administrator can change it): only a short,
     # single-line login is kept, anything else leaves the recorded one as it is
     if len(login) > ADMIN_LOGIN_MAX_LENGTH or store.unsafe_env_value(login):
         return kept
     if login and login != kept:
-        store.update_env(name, ODOO_ADMIN_LOGIN=login)
+        store.update_env(name, **{store.ADMIN_LOGIN: login})
     return login or kept
 
 
@@ -614,7 +622,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         job.note("No backup: this instance's data is throw-away.")
     else:
         _backup_before_deletion(job, name, without_backup)
-    job.step("Removing Odoo, its database and its files")
+    job.step(f"Removing {frameworks.title_of(name)}, its database and its files")
     mail_catcher.detach(name)  # Docker keeps a network something is connected to
     engines.of(name).remove(job, name)
     gateway.remove(name)
@@ -628,6 +636,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo.mailcatcher import production as production_mail
 
     production_mail.forget(name)  # nor with a block of its outgoing mail
+    framework = frameworks.of(name)  # while its .env is there
     job.step("Removing the instance folder")
     from sudoo.instances import history
 
@@ -651,6 +660,8 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
 
     masking.forget(name)  # the report of what was masked in its copy
     backups.remove_daily(name)  # the backup above is newer
+    if framework.built_image:
+        built_code.clean_up(job, framework)
 
 
 def _backup_before_deletion(job: Job, name: str, without_backup: bool) -> None:
@@ -777,6 +788,9 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
 
     Restoring the instance's own before-restore backup is a rollback (see rollback): taking a new before-restore
     first would replace the very file being restored."""
+    if frameworks.of(name).built_image:
+        built_code.restore(job, name, file_name)
+        return
     chosen = chosen_backup(name, file_name)
     foreign = not backups.belongs_to(name, chosen)  # another instance's, or an earlier one's of the same name
     if not foreign and chosen["kind"] == "before-restore":
@@ -844,6 +858,9 @@ def rollback(job: Job, name: str) -> None:
     The current state is saved as before-rollback first, never as before-restore: that would replace the snapshot
     being restored. The snapshot itself stays until it expires: the action is offered once per restore, but the
     snapshot can still be put back by restoring its file."""
+    if frameworks.of(name).built_image:
+        built_code.rollback(job, name)
+        return
     snapshot = backups.rollback_snapshot(name)
     if not snapshot:
         raise JobError(
@@ -899,6 +916,8 @@ def change_engine(job: Job, name: str, kind: str) -> None:
         raise JobError(f"The {kind} engine is not offered on this panel (KUBERNETES_ENGINE_BETA).")
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
+    if kind == engines.KUBERNETES and frameworks.of(name).cluster_layout() is None:
+        raise JobError(f"{frameworks.title_of(name)} instances cannot run on the Kubernetes engine yet.")
     engines.named(kind).check_access()  # before the downtime
     python_requirements.refuse_move(name, kind)
     job.expect(7)
@@ -906,7 +925,7 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     STATE.update(name, switched_off=True, paused=False)
     events.publish("instance", name)
     try:
-        engines.named(old).stop(job, name, "odoo")
+        _stop_writing(job, name, old)
         job.step("Backing up the database and files")
         saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
     except Exception as error:
@@ -930,6 +949,14 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     job.note(f"The instance now runs on {kind}.")
 
 
+def _stop_writing(job: Job, name: str, kind: str) -> None:
+    """Before the backup of a move: stop what writes the instance's data on its engine `kind`; the database stays."""
+    if frameworks.of(name).built_image:
+        built_code.nobody_writes(job, name)
+    else:
+        engines.named(kind).stop(job, name, "odoo")
+
+
 def _go_on_where_it_is(job: Job, name: str) -> None:
     """Take the switched-off mark of a move away and start the instance again. Never raises: the caller reports why the
     move stopped."""
@@ -947,7 +974,7 @@ def _keep_what_arrived(job: Job, name: str, kind: str, old: str) -> None:
     STATE.update(name, switched_off=True)
     events.publish("instance", name)
     try:
-        engines.named(kind).stop(job, name, "odoo")
+        _stop_writing(job, name, kind)
         job.step("Backing up the database and files")
         saved = backups.create(job, name, "manual", comment=f"On {kind}, before the move back to {old}")
     except Exception as error:
@@ -978,7 +1005,8 @@ def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]
     """Create the instance on `kind` from the backups `taken`; `back`: after a move that failed."""
     store.update_env(name, **{engines.ENV_KEY: kind})
     engine = engines.named(kind)
-    engine.prepare_images(job, store.read_env(name)["ODOO_VERSION"])
+    framework = frameworks.of(name)
+    engine.prepare_images(job, framework.images(framework.version_of(store.read_env(name))))
     job.step(f"Creating the instance on {kind}")
     engine.apply(job, name)
     for leftover in ("docker-compose.yml", "kubernetes.json"):  # the other engine's file: one engine at a time
@@ -1009,13 +1037,13 @@ def expires_at(env: dict[str, str]) -> int | None:
 
 def restart(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Restarting Odoo")
+    job.step(f"Restarting {frameworks.title_of(name)}")
     _start_odoo(job, name, restart=True)
 
 
 def wake(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Starting Odoo")
+    job.step(f"Starting {frameworks.title_of(name)}")
     _start_odoo(job, name)
 
 
@@ -1056,16 +1084,14 @@ def repair(job: Job, name: str) -> None:
     if not restorable:
         job.note("Nothing else to restore: the instance and its files match the panel's configuration.")
         return
-    services = {finding.part for finding in restorable} & {"odoo", "db"}
-    if any(finding.part == "files" for finding in restorable):
-        services = {"odoo", "db"}  # the files shape both containers
+    services = integrity.affected(name, restorable)
     if any(finding.part == "db" for finding in restorable):
         job.step("Backing up the database first")
         saved = backups.create(job, name, "before-repair")
         job.note(f"Backup taken before the repair: {', '.join(path.name for path in saved)}")
     job.step("Putting the panel's configuration back")
     put_back = integrity.rewrite_if_changed(name)
-    integrity.protect(name, integrity.inputs(name).get("ODOO_USER", ""))
+    integrity.protect_again(name)
     stopped = integrity.stop_strangers(job, name)
     if stopped:
         job.note(f"Stopped what pretended to belong to this instance (kept for review): {', '.join(stopped)}")
@@ -1076,7 +1102,10 @@ def repair(job: Job, name: str) -> None:
             job.run(compose(name, "create", "--force-recreate", *sorted(services)), timeout=600)
         else:
             job.run(compose(name, "up", "-d", "--force-recreate", "--remove-orphans", *sorted(services)), timeout=900)
-            _wait_until_ready(job, name)
+            if frameworks.of(name).built_image:
+                built_code.wait(job, name)
+            else:
+                _wait_until_ready(job, name)
     left = [finding.text for finding in integrity.findings(name) if finding.restorable]
     if left:
         job.note(f"Still different after the repair: {'; '.join(left)}", "warning")
@@ -1190,6 +1219,12 @@ class _Update:
         self.database_touched = False  # an upgrade ran or started: the database may have changed
 
 
+def change_release(job: Job, name: str, releases: Mapping[str, str]) -> None:
+    """Move apps of an instance built from apps to other releases ({app: release}): the data is backed up first, and a
+    failure puts the instance back."""
+    built_code.update(job, name, _paused(name), releases)
+
+
 def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     """Get new code from GitHub (or move submodules to their latest commit), upgrade what changed, restart.
 
@@ -1211,6 +1246,9 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     A newer push may stop it (Job.safe_point, PUSH_SUPERSEDE_RUNNING) until the new code has been looked up, and no
     later: the backup, the code folder, the Python requirements and the database come after the last safe point."""
     job.safe_point()
+    if frameworks.of(name).built_image:
+        built_code.update(job, name, _paused(name))
+        return
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
         raise JobError("This instance has no code repository.")

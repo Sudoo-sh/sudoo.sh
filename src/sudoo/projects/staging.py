@@ -77,7 +77,7 @@ def copy_of_production(job: Job, production: str) -> dict[str, Any]:
             saved = backups.create(job, production, "staging-copy")
     finally:
         lock.release()
-    database = store.read_env(production)["DB_NAME"]
+    database = store.read_env(production).get("DB_NAME", "")  # some frameworks have one of their own, not named there
     chosen = next((path for path in saved if f"__{database}__" in path.name), saved[0] if saved else None)
     found = next((b for b in backups.all_backups() if chosen and b["file"] == chosen.name), None)
     if found is None:

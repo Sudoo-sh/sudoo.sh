@@ -291,7 +291,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /projects/<id>/branches/<branch>/resources` | `instances.view` in the branch | | 200, the branch's `stage`, `own`, `inherited` (the stage and the project), `applies`, `computed`, `sources`, `maxima`, `instances`, `quota_bytes`, `server`, `changed` |
 | `PUT /projects/<id>/branches/<branch>/resources` | `projects.resources` in the branch | `{"limits": {...}}`, `"preview"`, `"confirm_production"` as for a project; `{"limits": {}}` follows the project again | as for a project |
 | `GET /projects/<id>/status` | `instances.view` in the project | | 200, `state` (`operational`, `degraded`, `down`, `unknown`), `checks`, `interval_seconds`, `slow_ms`, `production` (whether the project has a production instance), `targets` (each `id`, `kind`: `instance`, `backups`, `offsite`, `server`; `name`, `branch`, `state`: `up`, `degraded`, `down` or null before the first check; `since`, `checked_at`, `detail`, `response_ms`, `uptime` (`day`, `week`, `month` in %, null without checks), `days` (30, oldest first: `day` as Unix time, `uptime`, `avg_ms`, `degraded`), `hourly_ms` (24, instances only)), `incidents` (30 days, newest first: `id`, `target`, `kind`, `name`, `start`, `end` (null while open), `duration` seconds, `severity`, `what`), `public` (`enabled`, `allowed`, `path`; null without `projects.manage`) ([Project status and notifications](ADMIN_GUIDE.md#project-status-and-notifications)) |
-| `GET /projects/<id>/health` | `instances.view` in the project | | 200, the health score ([Project health score](ADMIN_GUIDE.md#project-health-score)): `score` (0 to 100, or null), `colour` (`green`, `amber`, `red`, `grey`), `coverage` (% of the weights measured), `branches` (each production branch the caller sees, worst first: `branch`, `instance`, `score`, `colour`, `coverage`, `signals`: `key`, `score` (null: not measured), `value`, `weight`, `action`), `fixes` (the three signals losing the most points, with `branch` and `instance`), `history` (`at`, `score`), `weights`, `thresholds` (`green`, `amber`); 404 when `HEALTH_SCORE` is off. `GET /projects` adds `health` (`score`, `colour` of the last recorded point, or null) to each project; for someone a production branch is hidden from, the score is that of the worst production branch they see (null when they see none) |
+| `GET /projects/<id>/health` | `instances.view` in the project | | 200, the health score ([Project health score](ADMIN_GUIDE.md#project-health-score)): `score` (0 to 100, or null), `colour` (`green`, `amber`, `red`, `grey`), `coverage` (% of the weights measured), `branches` (each production branch the caller sees, worst first: `branch`, `instance`, `score`, `colour`, `coverage`, `signals`: `key`, `score` (null: not measured), `value`, `weight`, `action`; only the signals the instance's application can have, all of them for Odoo), `fixes` (the three signals losing the most points, with `branch` and `instance`), `history` (`at`, `score`), `weights` (of the same signals), `thresholds` (`green`, `amber`); 404 when `HEALTH_SCORE` is off. `GET /projects` adds `health` (`score`, `colour` of the last recorded point, or null) to each project; for someone a production branch is hidden from, the score is that of the worst production branch they see (null when they see none) |
 | `PUT /projects/<id>/status/public` | `projects.manage` in the project | `{"enabled": true, "new_link": false}`: turns the public status page on or off; `new_link` replaces its token (the old link stops working) | 200, `enabled`, `allowed`, `path` (`/status/<token>`) |
 | `GET /public-status/<token>` | none (the token) | | 200, `name`, `state`, `targets` (each `kind`, `name`, `state`, `uptime`, `days` with `day` and `uptime`), `at`; **404** for an unknown token, a page that is off, or `STATUS_PUBLIC_PAGES` off |
 | `GET /projects/<id>/notifications` | `projects.manage` in the project | | 200, `enabled` (`NOTIFICATIONS`), `channels` (each `id`, `type`, `name`, `events`, `enabled`, `config` (`chat_id`, `addresses`), `secrets` (each secret's last 4 characters, never the value), `last` (the last delivery: `at`, `ok`, `result`, `event`, `attempts`, `retry_at`)), `events`, `default_events`, `types`, `limit` |
@@ -310,6 +310,9 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /odoo-apps?version=&edition=` | `instances.create` | | 200, the standard Odoo apps offered for that version and edition: `[{"name", "title", "enterprise"}]`. Name several versions (`version=17.0&version=18.0`, or `version=17.0,18.0`, at most `APPS_MAX_VERSIONS`) and each app also has `missing_in`, the chosen versions without it (an app no chosen version has is left out). `meta.max_modules`: how many modules a new instance may get; `meta.max_versions` |
 | `GET /jobs?instance=&limit=30&offset=0` | `instances.view` | | 200, recent jobs, newest first |
 | `GET /jobs/<id>` | `instances.view` | | 200, the job: its steps with their progress, notes, result and `failure`; never its technical log, which stays in the server's log (`docker logs sudoo-panel`) |
+| `GET /instances/<name>/releases` | `instances.update` | | 200, the apps of an instance that are at a release, and the newer ones of the same major version each can go to: `[{"name": "erpnext", "ref": "v16.63.0", "releases": ["v16.64.0"], "problem": null}, ...]` |
+| `GET /frameworks/<id>/apps?version=` | `instances.create` | | 200, the apps the form for a new instance lists: `[{"name": "erpnext", "url": "https://github.com/...", "required": false, "releases": ["v16.64.0", ...], "problem": null}, ...]`, the newest release first. `[]` for a framework without apps of its own; 404 when it is not offered |
+| `GET /frameworks` | `instances.view` | | 200, what instances can run here (one that is switched off only while an instance runs it): `[{"id": "odoo", "name": "Odoo", "runs_on": null, "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it (`FRAPPE_ENABLED` for ERPNext). `beta`: an early version. `problem`, for those who may create: why this server cannot make one now (`code`: `server_version`, `build_tool`, `memory` or `disk`, `detail`, `needed_bytes`, `free_bytes`), or `null`; creating one then answers **409**. `runs_on`: the framework under it, when the name is an application's (`frappe` is called ERPNext and runs on Frappe) |
 | `GET /versions` | `instances.view` | | 200, `[{"version": "19.0", "enterprise": true}, ...]` |
 | `GET /instances/<name>/domains` | `instances.view` | | 200, the instance's custom domains and how to set them up: `mode` (`off`, `acme`, `external`), `limit`, `default_url`, `target` (`{"host", "record_type"}` or `null`), `exposure`, `listener_error`, `authority` (`production`, `staging`, `custom`), `domains`: each with `domain`, `primary`, `status` (`waiting_dns`, `issuing`, `active`, `renewing`, `expiring`, `failed`), `reason`, `tls`, `dns_records` (`[{"type", "name", "value"}]`), `addresses`, `added_at`, `added_by`, `checked_at`, `next_check_at`, `renews_at`, `certificate` (`issued_at`, `expires_at`, `issuer`, `staging`), `url`, `moved_from` (the server the domain moved here from with its instance, or `null`) and `dns_pending` (`true` while a moved domain's DNS does not point at this server yet: `reason` says where to point it) ([Administrator Guide](ADMIN_GUIDE.md#19-custom-domains-and-certificates)) |
 | `POST /instances/<name>/domains` | `domains.manage` | `{"domain": "erp.client.com"}`; a production instance also `"confirm_production": true` | **201**, the domain, `Location`; 400 for a name that cannot be used, 409 when custom domains are off, the domain is taken or the instance has `DOMAINS_PER_INSTANCE` |
@@ -356,7 +359,7 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `odoo` (`version`, `edition`), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
+| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `framework` (what its instances run), `odoo` (`version`, `edition`; `null` for another framework), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
 | `GET /projects/repository-owners?refresh=1` | `projects.manage` | | 200, each account the GitHub App is installed on: `account`, `account_type`, `possible`, `reason` (`ok`, `no_app`, `not_installed`, `suspended`, `personal_account`, `permission_missing`), `message`, `url` and `label` (where to fix it), `accept_url` (where an owner accepts a new permission); `refresh=1` reads the installations from GitHub now |
 | `POST /projects` | `projects.manage` | link: `{"repository": "https://github.com/acme/erp", "odoo_version": "19.0", "edition": "community", "name"?}`; or create a new, empty repository (also `github.manage`): `{"create": {"owner": "acme", "name": "erp", "private": true, "description"?}, "odoo_version", "edition", "name"?}` | **201**, the project (`origin` `linked` or `created`) and `default_branch`, `Location`; 400 when the server cannot read the repository (the GitHub App's explanation) or the name is not one GitHub accepts, 409 when it has a project already, the name is taken on GitHub, the app may not create repositories there, or another project has the `name` (`detail` says what to do, in the caller's language). Without `name` the project is named after the repository in words ("daet-kall": "Daet Kall") |
 | `GET /projects/name-check?name=&project=` | `projects.manage` | | 200 `{"name", "available", "message"}`: whether a project could be called `name` now (names are unique in the panel, compared in any case, with spaces collapsed, after NFKC; `project`: the one being renamed, whose own name stays free for it). 400 for a name with invisible or direction-changing characters. Never says which project has it |
@@ -1096,6 +1099,9 @@ An instance:
     "project": {"id": "sales", "name": "sales", "links": {"self": "/api/v1/projects/sales"}},
     "url": "https://river-stone-apple.example.com",
     "odoo": {"version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "runtime": {"framework": "odoo", "name": "Odoo", "version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "capabilities": ["connect_as", "editions", "..."],
+    "apps": [],
     "source": "repository",
     "git": {
       "repository": "https://github.com/acme-co/sales",
@@ -1284,6 +1290,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `update` | Get latest code | `instances.update` | `{}` |
 | `update-submodules` | Update submodules | `instances.update` | `{}` |
 | `rollback-code` | Roll back the code to the version a seamless update replaced, itself as a seamless update; 409 when none is kept (`SEAMLESS_KEEP_PREVIOUS_HOURS`) | `instances.update` | `{}` |
+| `change-release` | Move apps of an instance built from apps to newer releases of the same major version: the data is always backed up first, and a failure puts the instance back. 409 for an older release, another major version, or an app that follows a branch | `instances.update` | `{"releases": {"erpnext": "v16.64.0"}}` (`GET /instances/<name>/releases` lists the choices) |
 | `restart` | Restart | `instances.update` | `{}` |
 | `start` | Start a paused or switched-off instance | `instances.update` | `{}` |
 | `add-submodule` | Add a submodule | `instances.update` | `{"url": "https://github.com/OCA/web", "path": "oca/web", "branch": "19.0"}` (`path` and `branch` optional) |
@@ -1303,7 +1310,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
 admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`,
-`rollback`, `change-engine` and `switch-branch` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
+`rollback`, `change-engine`, `switch-branch` and `change-release` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
 without them the answer is 400 and nothing starts. `restart` needs `"confirm_production": true` too while
 `CONFIRM_PRODUCTION_RESTART` is on (the default). `GET /session` says which: `"confirm_production_restart"`.
 
@@ -1341,7 +1348,43 @@ submodules included, without creating anything:
 `problems` lists the submodules that could not be read. A module marked `"installable": False` is left out, as are
 those Odoo would not find (inside another module, in hidden or `setup` folders, more than four folders deep).
 
+#### An instance of another framework
+
+`GET /frameworks` says what the panel offers. With `"framework"` (default `odoo`), `POST /instances` takes the
+version and the apps, in the order they are installed:
+
+```json
+{
+  "framework": "frappe", "version": "16", "name": "books", "stage": "development",
+  "apps": [
+    {"name": "frappe", "url": "https://github.com/frappe/frappe", "ref": "v16.68.0"},
+    {"name": "erpnext", "url": "https://github.com/frappe/erpnext", "ref": "v16.64.0"}
+  ]
+}
+```
+
+`"copy_of": "<production instance>"` makes a safe copy instead: a staging or development instance with the data and the
+code of that production instance, so without `version` and `apps`. It needs `instances.restore` there too. It goes into
+production's project; with another `project` or a `new_project`, whose people would see production's data, it also
+needs `backups.manage` on that production instance. Everything that reaches out is switched off in the copy before
+anything of it starts ([Configuration](CONFIGURATION.md#erpnext-and-frappe-beta)). Another stage than production answers
+**409**.
+
+The id of ERPNext is `frappe`, after the framework it runs on. An instance without the `erpnext` app is called Frappe
+(`runtime.name`). `GET /instance-plan?framework=frappe&version=16&apps=frappe,erpnext` suggests its name.
+
+`ref` is a release or a branch; the instance gets the commit it is at when the creation runs. `project`,
+`new_project`, `delete_after_days` and `auto_pause` are as for Odoo, and so are the answers. A project's instances all
+run the same framework: another one answers **409**. An app whose repository is a project's needs `instances.create`
+there. What only Odoo has (`repo`, `branch`, `edition`, `modules`, `install_modules`, `demo`, `starter_data`) answers
+**400**, and so do, for now, `from_backup`, `auto_update`, another server and another engine.
+
 #### Following a log
+
+An instance that runs something else than Odoo has a log for each of its services (`web.log`, `worker.log`...), all of
+which can be read, followed and downloaded with the same filters. Without `log`, the first one is used. A line's time is
+in its `id`; the page's entries also have `message`, and the stream's `lines` event has `heads`: one item for each
+line, `{"level", "logger", "message"}` for a line that starts an entry, `null` for the others.
 
 `GET /instances/<name>/logs/stream` answers with Server-Sent Events, served next to the live events. A browser's
 `EventSource` reconnects by itself and sends the last event's id as `Last-Event-ID`; other clients send it as
@@ -1989,7 +2032,7 @@ signed in to the panel: **no API token can obtain a ticket**, whatever its scope
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /instances/<name>/shell` | `instances.view` | | What the caller may open here, and why not: `{"enabled", "production", "running", "status", "targets": {"shell" \| "odoo-shell" \| "psql": {"allowed": true, "user", "recorded"} or {"allowed": false, "code", "reason"}}, "root": {...}, "limits": {"idle_minutes", "max_minutes", "per_user", "per_instance"}, "open", "open_mine"}` |
+| `GET /instances/<name>/shell` | `instances.view` | | What the caller may open here, and why not: `{"enabled", "production", "running", "status", "targets": {"shell" \| "odoo-shell" \| "psql": {"allowed": true, "user", "recorded"} or {"allowed": false, "code", "reason"}}, "root": {...}, "limits": {"idle_minutes", "max_minutes", "per_user", "per_instance"}, "open", "open_mine"}` An instance that runs something else than Odoo has "shell", "console" (the application's own) and "database" instead, and nothing as root |
 | `POST /instances/<name>/shell/tickets` | `instances.shell` (`psql`: `instances.database_shell`) | `{"target": "shell", "as_root": false, "confirm_production": false}` | **201** `{"ticket", "expires_in", "socket", "protocol": "sudoo.shell.v1", "target", "container", "container_user", "root", "production", "recorded"}`. While `SHELL_REQUIRES_2FA` is on (the default) it also needs, as Connect as, an account with a second factor (**403** `"second_factor_required"`) and a fresh "Confirm it's you" check of the session (**403** `"confirm_required"`) |
 | `GET /instances/<name>/shell/socket` | the ticket | WebSocket, see below | 101 Switching Protocols |
 | `GET /shells?instance=<name>` | `shells.supervise` | | Open shells, then past ones (newest first): `id`, `instance`, `target`, `container_user`, `root`, `production`, `user`, `ip`, `started_at`, `ended_at`, `duration_seconds`, `reason`, `recorded`, `recording` (can be played), `open` |
@@ -2065,7 +2108,7 @@ The client (a client account's session; nothing else is open to it):
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
 | `GET /client/projects` | | 200, its projects: `id`, `name`, `switch`, `closed_branches`, `pending_requests`, `emergency_active`, `instances` |
-| `GET /client/projects/<id>` | | 200, the project with `branches` (`name`, `stage`, `switch`, `instances`: `name`, `status`, `stage`, `url`, `odoo`), `allow`, `people` (whom it may name), `emergency_allowed`, `passes`, `requests`, `notices` (emergency access of the last 7 days), `given`; `meta`: `open_hours`, `open_max_hours`, `request_max_hours`, `emergency_minutes` |
+| `GET /client/projects/<id>` | | 200, the project with `branches` (`name`, `stage`, `switch`, `instances`: `name`, `status`, `stage`, `url`, `odoo` (its version; `null` for an instance that runs something else, which `runs` names: `ERPNext 16`)), `allow`, `people` (whom it may name), `emergency_allowed`, `passes`, `requests`, `notices` (emergency access of the last 7 days), `given`; `meta`: `open_hours`, `open_max_hours`, `request_max_hours`, `emergency_minutes` |
 | `PUT /client/projects/<id>/switch` | `{"branch"?, "state", "hours"?, "inherit"?}` | 200, or **202** (below) |
 | `PUT /client/projects/<id>/allow` | `{"people": [names]}` | 200, or **202** (below) |
 | `PUT /client/projects/<id>/emergency` | `{"allowed": bool}` | 200, or **202** (below) |

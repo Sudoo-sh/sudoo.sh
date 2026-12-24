@@ -13,8 +13,12 @@ import { Sparkline } from "./charts/Sparkline";
 import { Button, Skeleton } from "./app/basics";
 
 /** Where each signal is fixed: a page of the project, or the production instance's tab inside its branch. An instance
- * without a branch (plain Odoo) has its own page. */
-export function fixLink(project: string, fix: Pick<HealthFix, "action" | "branch" | "instance">): string {
+ * without a branch has its own page. `copies`: a safe copy of production is what tests a restore. */
+export function fixLink(
+  project: string,
+  fix: Pick<HealthFix, "action" | "branch" | "instance">,
+  copies = false,
+): string {
   // as ProjectWorkspace's branchPath (not imported: the project cards would import the whole workspace)
   const inBranch = (view: string) =>
     !fix.branch
@@ -24,7 +28,7 @@ export function fixLink(project: string, fix: Pick<HealthFix, "action" | "branch
     case "backups":
       return inBranch("backups");
     case "restore_test":
-      return `/projects/${project}/branches`;
+      return copies ? `/new?copy=${encodeURIComponent(fix.instance)}` : `/projects/${project}/branches`;
     case "code_checks":
       return `/projects/${project}/builds`;
     case "certificate":
@@ -73,7 +77,16 @@ function SignalRow({ signal }: { signal: HealthSignal }) {
   );
 }
 
-export function ProjectHealthView({ project, health }: { project: string; health: Health }) {
+export function ProjectHealthView({
+  project,
+  health,
+  odoo = true,
+}: {
+  project: string;
+  health: Health;
+  odoo?: boolean;
+}) {
+  const fixes = health.fixes;
   const t = useT(words);
   const history = health.history.filter((p) => p.score != null);
   return (
@@ -97,19 +110,19 @@ export function ProjectHealthView({ project, health }: { project: string; health
       {health.score != null && (
         <div className="stack-sm">
           <h3 className="small">{t.fixFirst}</h3>
-          {health.fixes.length === 0 ? (
+          {fixes.length === 0 ? (
             <p className="small muted">{t.nothingToFix}</p>
           ) : (
             <ol className="health-fixes stack-sm">
-              {health.fixes.map((fix) => (
+              {fixes.map((fix) => (
                 <li key={`${fix.instance}:${fix.key}`} className="row-wrap small">
                   <b>{t.signals[fix.key]}</b>
                   <span className="muted">
                     <bdi>{fix.branch || fix.instance}</bdi> · {t.points(fix.score ?? 0)}
                   </span>
-                  <span className="grow">{t.todo[fix.key]}</span>
+                  <span className="grow">{!odoo && fix.key === "restore_test" ? t.makeCopy : t.todo[fix.key]}</span>
                   <Button asChild size="sm">
-                    <Link to={fixLink(project, fix)} viewTransition>
+                    <Link to={fixLink(project, fix, !odoo)} viewTransition>
                       {t.open} <ArrowRight className="flip-rtl" />
                     </Link>
                   </Button>
@@ -121,7 +134,7 @@ export function ProjectHealthView({ project, health }: { project: string; health
       )}
       {health.branches.length > 0 && (
         <div className="stack-sm">
-          <h3 className="small">{t.branches}</h3>
+          <h3 className="small">{odoo ? t.branches : t.instances}</h3>
           {health.branches.map((branch) => (
             <details key={branch.instance} className="health-branch">
               <summary className="row small">
@@ -155,7 +168,7 @@ export function ProjectHealthView({ project, health }: { project: string; health
   );
 }
 
-export function ProjectHealth({ project }: { project: string }) {
+export function ProjectHealth({ project, odoo }: { project: string; odoo: boolean }) {
   const found = useQuery({
     queryKey: ["project-health", project],
     queryFn: () => api.get<Health>(`/projects/${encodeURIComponent(project)}/health`),
@@ -164,5 +177,5 @@ export function ProjectHealth({ project }: { project: string }) {
   });
   if (found.isPending) return <Skeleton height={120} />;
   if (!found.data) return null; // off on this panel, or not allowed
-  return <ProjectHealthView project={project} health={found.data} />;
+  return <ProjectHealthView project={project} health={found.data} odoo={odoo} />;
 }

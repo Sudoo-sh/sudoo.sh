@@ -379,13 +379,19 @@ def _instance(name: str) -> dict[str, Any]:
     try:
         found = instance_resource(name)
     except (KeyError, OSError, ValueError):
-        return {"name": name, "status": "unknown", "stage": None, "url": None, "odoo": None, "branch": None}
+        return dict.fromkeys(("name", "status", "stage", "url", "odoo", "runs", "branch")) | {
+            "name": name, "status": "unknown",
+        }  # fmt: skip
+    runtime = found.get("runtime") or {}
+    own = found.get("odoo") or {}
+    other = "" if own else f"{runtime.get('name', '')} {runtime.get('version', '')}".strip()
     return {
         "name": name,
         "status": found.get("status"),
         "stage": found.get("stage"),
         "url": found.get("url"),
-        "odoo": (found.get("odoo") or {}).get("version"),
+        "odoo": own.get("version"),
+        "runs": other or None,  # another application, with its version
         "branch": (found.get("git") or {}).get("branch"),
         "current_job": (found.get("current_job") or {}).get("action"),
     }

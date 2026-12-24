@@ -1,0 +1,50 @@
+{
+ "stopped": {
+  "running": false,
+  "odoo_memory": 0,
+  "candidate_memory": 0,
+  "db_running": false,
+  "healthy": false,
+  "uptime": "",
+  "cpu": 0.0,
+  "memory": 0,
+  "commit": "",
+  "repo": ""
+ },
+ "db": {
+  "running": false,
+  "odoo_memory": 0,
+  "candidate_memory": 0,
+  "db_running": true,
+  "healthy": false,
+  "uptime": "",
+  "cpu": 6.25,
+  "memory": 314572800,
+  "commit": "",
+  "repo": ""
+ },
+ "odoo": {
+  "running": true,
+  "odoo_memory": 0,
+  "candidate_memory": 0,
+  "db_running": false,
+  "healthy": true,
+  "uptime": "Up N days",
+  "cpu": 6.25,
+  "memory": 314572800,
+  "commit": "",
+  "repo": ""
+ },
+ "db+odoo": {
+  "running": true,
+  "odoo_memory": 0,
+  "candidate_memory": 0,
+  "db_running": true,
+  "healthy": true,
+  "uptime": "Up N days",
+  "cpu": 6.25,
+  "memory": 314572800,
+  "commit": "",
+  "repo": ""
+ }
+}

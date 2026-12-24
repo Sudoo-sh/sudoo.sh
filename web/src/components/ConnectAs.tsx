@@ -24,6 +24,7 @@ import { afterRefusal } from "@/lib/open-odoo";
 import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
 import { Input } from "./ui/input";
+import { runsOdoo } from "@/lib/runs";
 
 interface OdooUser {
   id: number;
@@ -75,6 +76,7 @@ export function ConnectButton({
       mounted.current = false;
     };
   }, []);
+  const label = runsOdoo(instance) ? t.open : t.openPlain;
   if (!instance.url) return null;
   const asleep = ASLEEP.includes(instance.status);
   // a visit wakes it: the gateway refuses a switched-off instance, and a paused one on a locked branch
@@ -90,7 +92,7 @@ export function ConnectButton({
   const plain = (
     <Button asChild variant="primary" size={size}>
       <a href={url} target="_blank" rel="noreferrer" onClick={viaPass}>
-        {t.open} <ArrowUpRight className="flip-rtl" />
+        {label} <ArrowUpRight className="flip-rtl" />
       </a>
     </Button>
   );
@@ -167,7 +169,7 @@ export function ConnectButton({
     ) : wakes ? (
       <Button asChild variant="primary" size={size}>
         <a href={url} target="_blank" rel="noreferrer" onClick={wake}>
-          {t.open} <ArrowUpRight className="flip-rtl" />
+          {label} <ArrowUpRight className="flip-rtl" />
         </a>
       </Button>
     ) : signing ? (
@@ -178,7 +180,7 @@ export function ConnectButton({
         aria-label={signIn.isPending ? t.opening : undefined}
         onClick={() => openDefault()}
       >
-        {t.open} <ArrowUpRight className="flip-rtl" />
+        {label} <ArrowUpRight className="flip-rtl" />
       </Button>
     ) : (
       plain

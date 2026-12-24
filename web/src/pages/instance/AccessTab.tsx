@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import credential from "@/i18n/credential";
+import { kindOf } from "@/lib/runs";
+import { NewPassword } from "./NewPassword";
 
 /** What a read gives back, kept only in this component's state: it is dropped after a short time and on leaving. */
 const HIDE_AFTER_SECONDS = 30;
@@ -44,7 +46,7 @@ function Revealed({ value, onHide }: { value: string; onHide: () => void }) {
   );
 }
 
-export function AccessTab({ instance }: { instance: Instance }) {
+export function AccessTab({ instance, openJob }: { instance: Instance; openJob: (id: string) => void }) {
   const t = useT(words).access;
   const k = useT(credential).access;
   const { data: account } = useAccount();
@@ -76,7 +78,7 @@ export function AccessTab({ instance }: { instance: Instance }) {
     <div className="stack">
       <div className="card">
         <div className="card-head">
-          <h2>{t.title}</h2>
+          <h2>{instance.odoo ? t.title : t.signIn}</h2>
           <span className="spacer" />
           <span className="sub">{t.recorded}</span>
         </div>
@@ -96,55 +98,67 @@ export function AccessTab({ instance }: { instance: Instance }) {
                   icon={<KeyRound />}
                   onClick={() => void read("admin")}
                 >
-                  {k.showAdmin}
+                  {instance.odoo ? k.showAdmin : k.showAdministrator}
                 </Button>
               )}
             </dd>
-            <dt>{t.master}</dt>
-            <dd>
-              {isSuper ? (
-                value?.kind === "master" ? (
-                  <Revealed value={value.secret} onHide={hide} />
-                ) : (
-                  <div className="stack">
-                    <select
-                      className="input"
-                      aria-label={k.reason}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    >
-                      {Object.entries(k.reasons).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      dir="ltr"
-                      placeholder={k.ticket}
-                      aria-label={k.ticket}
-                      value={reference}
-                      onChange={(e) => setReference(e.target.value)}
-                    />
-                    <Button
-                      className="h-auto max-w-full whitespace-normal py-1.5"
-                      icon={<KeyRound />}
-                      onClick={() => void read("master")}
-                    >
-                      {k.showMaster}
-                    </Button>
-                  </div>
-                )
-              ) : (
-                <span className="xsmall faint">{k.masterOnly}</span>
-              )}
-              {isSuper && (
-                <>
-                  {" "}
-                  <span className="xsmall faint">{t.forManager}</span>
-                </>
-              )}
-            </dd>
+            {!instance.odoo && (
+              <>
+                <dt />
+                <dd>
+                  <NewPassword instance={instance} onStart={hide} openJob={openJob} />
+                </dd>
+              </>
+            )}
+            {instance.odoo && (
+              <>
+                <dt>{t.master}</dt>
+                <dd>
+                  {isSuper ? (
+                    value?.kind === "master" ? (
+                      <Revealed value={value.secret} onHide={hide} />
+                    ) : (
+                      <div className="stack">
+                        <select
+                          className="input"
+                          aria-label={k.reason}
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                        >
+                          {Object.entries(k.reasons).map(([id, label]) => (
+                            <option key={id} value={id}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          dir="ltr"
+                          placeholder={k.ticket}
+                          aria-label={k.ticket}
+                          value={reference}
+                          onChange={(e) => setReference(e.target.value)}
+                        />
+                        <Button
+                          className="h-auto max-w-full whitespace-normal py-1.5"
+                          icon={<KeyRound />}
+                          onClick={() => void read("master")}
+                        >
+                          {k.showMaster}
+                        </Button>
+                      </div>
+                    )
+                  ) : (
+                    <span className="xsmall faint">{k.masterOnly}</span>
+                  )}
+                  {isSuper && (
+                    <>
+                      {" "}
+                      <span className="xsmall faint">{t.forManager}</span>
+                    </>
+                  )}
+                </dd>
+              </>
+            )}
             <dt>{t.ports}</dt>
             <dd className="mono small" dir="ltr">
               {data
@@ -154,7 +168,9 @@ export function AccessTab({ instance }: { instance: Instance }) {
                 : "—"}
             </dd>
           </dl>
-          {data?.admin_password_state === "uncertain" && <p className="sub">{k.uncertain}</p>}
+          {data?.admin_password_state === "uncertain" && (
+            <p className="sub">{k.uncertain(instance.odoo ? "Odoo" : kindOf(instance))}</p>
+          )}
           {data?.admin_password_state === "pending" && <p className="sub">{k.pending}</p>}
           {problem && (
             <p className="sub" role="alert">

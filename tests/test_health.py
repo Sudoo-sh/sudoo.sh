@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.config import live
 from sudoo.instances import store
 from sudoo.projects import health
@@ -271,6 +271,58 @@ def test_the_list_scores_only_the_production_branches_the_caller_sees(
         access.forget_restrictions()
 
 
+# ---------------------------------------------------------------- an application other than Odoo
+
+ERPNEXT = ("backups", "restore_test", "errors", "response_time", "growth", "certificate", "updates")
+
+
+def test_odoo_has_every_signal_and_the_others_those_they_can_have() -> None:
+    assert health.signals_of("odoo") == health.SIGNALS and len(health.SIGNALS) == 10
+    assert health.signals_of("frappe") == ERPNEXT
+    assert health.signals_of("not here") == ()  # nothing can be said about it
+    for one in ("odoo", "frappe"):
+        assert frameworks.named(one).health_signals <= set(health.SIGNALS)
+
+
+@pytest.fixture
+def erpnext(project: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The project and its production instance run ERPNext, whose facts lack what only Odoo has."""
+    projects.change(project["id"], lambda p: {**p, "framework": "frappe"})
+    store.update_env("health-prod", FRAMEWORK="frappe", GIT_BRANCH="")
+    monkeypatch.setattr(health, "production_instances", lambda project_id: [("health-prod", "")])
+    lacks = {"build_status": None, "odoo_major": None, "failed_crons": None}
+    monkeypatch.setattr(health, "facts", lambda name, now=None: {**HEALTHY, **lacks, "restore_age_days": None})
+    return projects.get(project["id"]) or {}
+
+
+def test_what_an_application_cannot_have_is_nowhere_in_its_health(admin: Any, erpnext: dict[str, Any]) -> None:
+    data = admin[0].get(f"/api/v1/projects/{erpnext['id']}/health").get_json()["data"]
+    (branch,) = data["branches"]
+    assert tuple(s["key"] for s in branch["signals"]) == ERPNEXT == tuple(data["weights"])
+    assert branch["coverage"] == data["coverage"] == 100  # all it can have was measured
+    total = sum(health.weight(key) for key in ERPNEXT)
+    assert data["score"] == round(100 * (total - health.weight("restore_test")) / total)
+    assert [fix["key"] for fix in data["fixes"]] == ["restore_test"]
+    assert data["history"][-1]["score"] == data["score"] == health.latest(erpnext["id"])["score"]
+    listed = admin[0].get("/api/v1/projects").get_json()["data"]
+    assert next(p for p in listed if p["id"] == erpnext["id"])["health"]["score"] == data["score"]
+
+
+def test_the_database_of_another_application_is_not_asked_for_odoos_actions(
+    project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.undo()  # the real facts
+    asked: list[str] = []
+    monkeypatch.setattr(health, "_failed_crons", lambda name, now: asked.append(name))
+    health.facts("health-prod", now=1_000_000.0)
+    store.update_env("health-prod", FRAMEWORK="frappe")
+    assert health.facts("health-prod", now=1_000_000.0)["failed_crons"] is None
+    assert asked == ["health-prod"]  # once: for Odoo
+
+
+# ---------------------------------------------------------------- who sees which score
+
+
 def test_several_instances_without_a_branch_keep_a_score_each(
     admin: Any, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -345,3 +397,28 @@ def test_an_instance_hidden_on_its_own_and_one_that_is_gone(
     assert not inside("health-prod", "secret")
     assert inside("gone", "") and not inside("gone", "secret")  # nobody can be asked about it: its branch decides
     assert support("health-prod", "") and not support("gone", "") and not support(None, "")
+
+
+def test_a_person_sees_the_score_of_their_instances_with_what_the_application_can_have(
+    admin: Any, erpnext: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both together: ERPNext's signals only, and nothing of the instance that is hidden, in the history either."""
+    from sudoo.projects import access
+
+    pid = str(erpnext["id"])
+    facts = health.facts
+    monkeypatch.setattr(health, "production_instances", lambda project_id: [("health-prod", ""), ("books-two", "")])
+    monkeypatch.setattr(
+        health, "facts", lambda name, now=None: {**facts(name), "update_failed": name == "books-two"}
+    )  # fmt: skip
+    monkeypatch.setattr(health, "shown_to", lambda user, project: lambda name, branch: name == "health-prod")
+    monkeypatch.setattr(access, "sees_everything", lambda user: False)
+    data = admin[0].get(f"/api/v1/projects/{pid}/health").get_json()["data"]
+    point = health.latest(pid)
+    assert point is not None and point["score"] == point["instances"]["books-two"]["score"] < data["score"]
+    (seen,) = data["branches"]
+    assert seen["instance"] == "health-prod" and tuple(s["key"] for s in seen["signals"]) == ERPNEXT
+    assert [p["score"] for p in data["history"]] == [data["score"]] == [point["instances"]["health-prod"]["score"]]
+    assert [fix["instance"] for fix in data["fixes"]] == ["health-prod"] and tuple(data["weights"]) == ERPNEXT
+    listed = admin[0].get("/api/v1/projects").get_json()["data"]
+    assert next(p for p in listed if p["id"] == pid)["health"]["score"] == data["score"]

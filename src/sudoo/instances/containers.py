@@ -49,27 +49,29 @@ def _run(cmd: list[str], timeout: float) -> tuple[int, str]:
 
 
 def _ours(name: str, labels: Iterable[str]) -> bool:
-    from sudoo.instances import odoo
+    from sudoo.engines import compose
 
     prefix = getattr(settings, "connector_prefix", "")
-    ours = {odoo.LABEL_MANAGED, odoo.LABEL_INSTANCE, COMPOSE_PROJECT}
+    ours = {compose.LABEL_MANAGED, compose.LABEL_INSTANCE, COMPOSE_PROJECT}
     return not ours.isdisjoint(labels) or bool(prefix and name.startswith(prefix))
 
 
 def _expected() -> set[str]:
     """The containers the instances of this server have, or have at times."""
-    from sudoo import engines
-    from sudoo.instances import integrity, odoo, store
+    from sudoo import engines, frameworks
+    from sudoo.instances import integrity, store
 
     names: set[str] = set()
     for name in store.names():
         try:
             if engines.kind_of(store.read_env(name)) != engines.DOCKER:
                 continue
+            services = frameworks.services_of(name)  # reads its .env again
+            connector = integrity._connector_name(name)
         except OSError:  # deleted meanwhile
             continue
-        names |= {store.container(name, "odoo"), store.container(name, "db"), f"{odoo.candidate_project(name)}-odoo-1"}
-        connector = integrity._connector_name(name)
+        names |= {store.container(name, service) for service in services}
+        names |= {f"{store.candidate_project(name)}-{service}-1" for service in services[:1]}
         if connector:
             names.add(connector)
     return names

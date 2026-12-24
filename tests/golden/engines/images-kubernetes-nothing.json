@@ -1,0 +1,10 @@
+{
+ "steps": [
+  "Using Odoo 18.0 (each node of the cluster downloads it the first time it runs it)"
+ ],
+ "images": [],
+ "log": [
+  "",
+  "== Using Odoo 18.0 (each node of the cluster downloads it the first time it runs it)"
+ ]
+}

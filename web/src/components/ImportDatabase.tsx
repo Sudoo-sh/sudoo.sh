@@ -18,6 +18,7 @@ import { Button, Callout, Field, Progress, Switch } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { TypedConfirmFields, useConfirmByTyping } from "./app/typed-confirm";
 import { Input } from "./ui/input";
+import { versionOf } from "@/lib/runs";
 
 interface Upload {
   id: string;
@@ -282,7 +283,7 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
             </span>
           )}
         </label>
-        <p className="small muted">{t.version(instance.odoo.version)}</p>
+        <p className="small muted">{t.version(versionOf(instance))}</p>
         <Switch
           checked={neutralize}
           onChange={setNeutralize}

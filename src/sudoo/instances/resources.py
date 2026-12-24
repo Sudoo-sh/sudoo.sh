@@ -53,11 +53,15 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from sudoo import frameworks
 from sudoo.config import MIN_CONTAINER_MEMORY, RESOURCE_KNOBS, memory_bytes, memory_text, settings
 from sudoo.instances import stages, store
 from sudoo.storage import storage
+
+if TYPE_CHECKING:
+    from sudoo.frameworks import Framework
 
 COLLECTION = "instance_resources"
 GEVENT_PORT = 8072  # where Odoo serves WebSockets when it runs with workers
@@ -507,7 +511,18 @@ def reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
             cron = cron_workers(limits)
             counted = max(counted, (settings.resources_base_memory_mb + (workers(limits) + cron) * hard) * 1024**2)
         total += counted
-    return total if stage == stages.PRODUCTION else int(total * settings.capacity_overcommit)
+    return _counted(total, stage)
+
+
+def _counted(memory: int, stage: str) -> int:
+    return memory if stage == stages.PRODUCTION else int(memory * settings.capacity_overcommit)
+
+
+def _framework_memory(name: str, stage: str) -> int | None:
+    try:
+        return frameworks.of(name).memory(stage)
+    except (frameworks.UnknownFramework, OSError):
+        return None
 
 
 def reservations(changes: Mapping[str, tuple[str, Mapping[str, Any]]] | None = None) -> dict[str, Any]:
@@ -521,7 +536,8 @@ def reservations(changes: Mapping[str, tuple[str, Mapping[str, Any]]] | None = N
         else:
             stage = stage_of(name)
             limits = effective(name, stage)
-        by_stage[stage] += reserved_bytes(stage, limits)
+        own = _framework_memory(name, stage)
+        by_stage[stage] += reserved_bytes(stage, limits) if own is None else _counted(own, stage)
     return {"total_bytes": sum(by_stage.values()), "by_stage": by_stage}
 
 
@@ -541,7 +557,7 @@ def plan(changes: Mapping[str, tuple[str, Mapping[str, Any]]]) -> dict[str, Any]
     }
 
 
-def creation_refusal(stage: str, limits: Mapping[str, Any]) -> str | None:
+def creation_refusal(stage: str, limits: Mapping[str, Any], framework: Framework | None = None) -> str | None:
     """Why a new instance of `stage` with the limits `limits` (its stage defaults, project and branch values) may not
     be created on this server: the memory it reserves would take the instances' total above what the server can spare
     for them (RESOURCES_RESERVATION_CHECK; nothing before the first measurement), or None."""
@@ -550,7 +566,8 @@ def creation_refusal(stage: str, limits: Mapping[str, Any]) -> str | None:
     if not settings.resources_reservation_check:
         return None
     before = reservations()["total_bytes"]
-    after = before + reserved_bytes(stage, limits)
+    own = framework.memory(stage) if framework else None
+    after = before + (reserved_bytes(stage, limits) if own is None else _counted(own, stage))
     found = capacity.current()
     usable = int(found["memory"]["usable_bytes"]) if found else 0
     if not usable or after <= before or after <= usable:

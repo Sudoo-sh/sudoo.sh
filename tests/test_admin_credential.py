@@ -88,7 +88,7 @@ class Stop(Exception):
 
 
 def _create_until_files(monkeypatch: pytest.MonkeyPatch, name: str) -> dict[str, str]:  # the .env at that point
-    monkeypatch.setattr(operations, "_download_images", lambda job, version: None)
+    monkeypatch.setattr(operations, "_download_images", lambda job, images: None)
     monkeypatch.setattr(operations, "refresh_addons_path", lambda job, name: None)
     monkeypatch.setattr(operations.events, "publish", lambda topic, key, data=None: None)
     monkeypatch.setattr(jobs.Job, "run_unchecked", lambda self, cmd, timeout=None, input=None: 0)
@@ -646,7 +646,7 @@ def test_the_real_password_step_failing_in_create_stops_before_the_instance_is_r
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     live.change({"odoo_admin_password_per_instance": True})
-    monkeypatch.setattr(operations, "_download_images", lambda job, version: None)
+    monkeypatch.setattr(operations, "_download_images", lambda job, images: None)
     monkeypatch.setattr(operations, "refresh_addons_path", lambda job, name: None)
     monkeypatch.setattr(operations.events, "publish", lambda topic, key, data=None: None)
     monkeypatch.setattr(jobs.Job, "run_unchecked", lambda self, cmd, timeout=None, input=None: 0)

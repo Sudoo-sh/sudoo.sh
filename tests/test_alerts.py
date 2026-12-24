@@ -153,6 +153,21 @@ def _instances(
     monitor.HOST.update(disk_total=100 * 2**30, disk_used=50 * 2**30, memory_total=8 * 2**30, memory_used=2**30)
 
 
+def test_an_alert_names_what_the_instance_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import frameworks
+    from sudoo.instances import disk_use
+
+    _instances(monkeypatch, {NAME: "starting"})
+    monkeypatch.setattr(frameworks, "title_of", lambda name: "ERPNext")
+    monkeypatch.setattr(store, "read_env", lambda name: {"STAGE": "staging"})
+    usage = {"total_bytes": 9, "quota_bytes": 8, "percent": 112.5, "level": "over"}
+    monkeypatch.setattr(disk_use, "usage", lambda name, stage=None: usage)
+    watch.check(1_000_000.0)
+    watch.check(1_000_000.0 + 5 * 60)
+    said = [alert["text"] for alert in _listed()]
+    assert len(said) == 3 and all("ERPNext" in text and "Odoo" not in text for text in said), said
+
+
 def test_instance_down_after_its_minutes_then_recovered(
     monkeypatch: pytest.MonkeyPatch, clean: list[dict[str, Any]]
 ) -> None:

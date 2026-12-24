@@ -3,7 +3,8 @@
 // behind it); Get latest code on a seamless instance waits too while another seamless update runs or the instance is
 // busy, and starts by itself once that ends. "Update now with a restart" and Cancel work as in the real panel.
 
-import type { Instance, QueuedDeploy, Stage } from "@/api/types";
+import type { QueuedDeploy, Stage } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { effective, projectById } from "./build-options";
 import { setting } from "./state";
 import { iso, MINUTE } from "./util";

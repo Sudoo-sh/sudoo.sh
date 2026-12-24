@@ -46,6 +46,8 @@ LABELS = {
     plugins.EXPOSURE_GROUP: "exposure",
     plugins.ADDON_SOURCE_GROUP: "Enterprise add-on source",
     plugins.UPDATE_TRIGGER_GROUP: "update trigger",
+    plugins.ENGINE_GROUP: "engine",
+    plugins.FRAMEWORK_GROUP: "framework",
     plugins.MCP_GROUP: "MCP",
     plugins.FAILURE_HELPER_GROUP: "Ask AI",
 }
@@ -128,7 +130,9 @@ def _audit(event: str, detail: str) -> None:
 
 
 def disabled(group: str, name: str) -> bool:
-    """Whether the plugin was switched off after failing too often (in this run or an earlier one)."""
+    """Whether the plugin was switched off after failing too often (in this run or an earlier one). For the panel's own
+    engines and frameworks only this run counts: an update may have repaired them, and every command of an instance on
+    Kubernetes is a process of its own, which would open the storage just to ask."""
     with _LOCK:
         state = _STATE.get((group, name))
     switched_on_elsewhere = (  # by an administrator, in another worker process
@@ -145,7 +149,9 @@ def disabled(group: str, name: str) -> bool:
         return False
     if state is not None:
         return bool(state.get("disabled"))
-    return group != plugins.STORAGE_GROUP and bool(_persisted().get(_key(group, name), {}).get("disabled"))
+    if group == plugins.STORAGE_GROUP or plugins.of_the_panel(group, name):
+        return False
+    return bool(_persisted().get(_key(group, name), {}).get("disabled"))
 
 
 def failed(group: str, name: str, stage: str, error: BaseException) -> bool:

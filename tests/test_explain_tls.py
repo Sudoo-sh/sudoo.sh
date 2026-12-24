@@ -31,6 +31,7 @@ def _certificate(folder: Path, name: str) -> tuple[Path, Path]:
 class Server:
     def __init__(self, key: Path, cert: Path) -> None:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(str(cert), str(key))
         self.context = context
         self.sock = socket.socket()

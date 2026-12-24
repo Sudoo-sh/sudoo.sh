@@ -427,7 +427,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (!settleLook) return;
     q.setTransform(dpr, 0, 0, dpr, left, top);
     if (snow) {
-      if (quiet) snow.draw(q, quiet, { theme, dpr, clock, wind, brand, still: mode === "still" });
+      if (quiet) snow.draw(q, quiet, { theme, dpr, clock, wind, brand, still: mode === "still" }, left, top);
       return;
     }
     for (const ledge of ledges)
@@ -510,7 +510,8 @@ export function createEngine(options: EngineOptions): Engine {
   const mostGrains = snow?.grains.limit ?? 0;
   const fewGrains = Math.round(mostGrains * 0.25);
 
-  /** Playing goes with moving: not while a dialog is open or the tab is hidden. What was made in play goes when playing is switched off. */
+  /** Playing goes with moving: not while a dialog is open or the tab is hidden. What was made in play goes when
+   *  playing is switched off. */
   function followPlay() {
     if (!snow) return;
     snow.setPlaying(play && !tooSlowToPlay && moving());

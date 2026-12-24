@@ -7,8 +7,9 @@ import { carry, deepen, depthAfter, gatherFalling, heap, isDeep, lay, limitDeep,
 import { createGrains } from "./grains";
 import { createHand, type Hand } from "./hand";
 import { drop, STEP, type Ledge } from "./ledge";
+import { createPictures } from "./pictures";
 import { roomAbove, type QuietMap } from "./quiet";
-import { drawBall, drawGrains, drawSnow, drawSnowman, type Scene } from "./snow-drawing";
+import { drawGrains, drawSnowman, type Scene } from "./snow-drawing";
 import type { Limits, Play, Settle } from "./types";
 
 /** Snow at rest is looked at this often, in seconds. */
@@ -57,6 +58,7 @@ export function createSnow(options: SnowOptions) {
     most: limits.balls ?? LIMITS.balls,
     stack: options.play.snowman === true,
   });
+  const pictures = createPictures();
   let hand: Hand | null = null;
   let seconds = options.snowed?.get() ?? 0;
   let keptAt = seconds;
@@ -205,21 +207,28 @@ export function createSnow(options: SnowOptions) {
         balls.all.length > 0 || all.some((ledge) => ledge.y > y && ledge.y < y + h && ledge.deep.most.some(Boolean)),
       );
     },
-    draw(q: CanvasRenderingContext2D, map: QuietMap, scene: Omit<Scene, "eyes">) {
+    /** `q` works in pixels of the window; `left` and `top`: the window's corner in the canvas's own pixels. */
+    draw(q: CanvasRenderingContext2D, map: QuietMap, scene: Omit<Scene, "eyes">, left: number, top: number) {
       const full: Scene = { ...scene, eyes: hand ?? { x: NaN, y: NaN } };
       const { y, h } = view();
-      for (const ball of balls.all) if (ball.on || ball.under) drawBall(q, ball, full);
+      for (const ball of balls.all) if (ball.on || ball.under) pictures.ball(q, ball, full, left, top);
       for (const ledge of deepOnes())
-        if (ledge.y > y - 8 && ledge.y < y + h + highest && ledge.w > 4) drawSnow(q, ledge, look, full);
-      for (const ball of balls.all) if (!ball.on && !ball.under) drawBall(q, ball, full);
+        if (ledge.y > y - 8 && ledge.y < y + h + highest && ledge.w > 4) pictures.snow(q, ledge, look, full, left, top);
+      for (const ball of balls.all) if (!ball.on && !ball.under) pictures.ball(q, ball, full, left, top);
       for (const ball of balls.all) if (isHead(ball)) drawSnowman(q, ball, full);
       drawGrains(q, grains.all, map, full);
+      pictures.tidy(full.clock);
     },
     destroy() {
       keep();
       setPlaying(false);
       balls.clear();
       grains.clear();
+      pictures.clear();
+    },
+    /** For tests: how many ready pictures there are. */
+    get pictures() {
+      return pictures.count;
     },
   };
 }

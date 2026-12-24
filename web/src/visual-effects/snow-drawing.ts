@@ -10,6 +10,8 @@ import type { Settle, Theme } from "./types";
 
 type Pen = CanvasRenderingContext2D;
 const ROUND = Math.PI * 2;
+/** The snow hangs over the edge no further than this, in pixels. */
+export const HANGS_AT_MOST = 6;
 
 /** Snow and what a snowman wears; the snow on the cards has the colours of the effect's description. */
 const LOOKS = {
@@ -110,7 +112,7 @@ export function drawSnow(q: Pen, ledge: DeepLedge, look: Settle, scene: Scene) {
 }
 
 /** Single crystals that catch the light now and then. */
-function drawGlints(q: Pen, ledge: DeepLedge, { theme, clock }: Scene) {
+export function drawGlints(q: Pen, ledge: DeepLedge, { theme, clock }: Scene) {
   q.fillStyle = LOOKS[theme].glint;
   for (let n = 0; n < ledge.w / 26; n++) {
     const shine = Math.sin(clock * 1.3 + n * 2.4);

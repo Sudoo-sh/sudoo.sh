@@ -257,20 +257,48 @@ describe("nothing to play with", () => {
     cannotTake();
   });
 
-  it("while a dialog is open or the tab is hidden: the ball in the hand is let go", async () => {
+  it.each([
+    ["beside the page", () => document.body],
+    ["inside the page", () => root],
+  ])("while a dialog is open %s: the ball in the hand is let go, and none is taken", async (_where, place) => {
     start();
     roll();
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
-    document.body.append(dialog);
+    place().append(dialog);
     await Promise.resolve();
+    run(200);
     expect(engine!.stats().running).toBe(false);
     expect(root.style.cursor).toBe("");
     const { balls } = snow();
-    pointer("pointermove", 700, 292, { buttons: 1 });
-    run(1000);
+    roll(600, 700);
+    release(700, 292);
     expect(snow().balls).toBe(balls);
+    expect(root.style.cursor).toBe("");
     dialog.remove();
+    await Promise.resolve();
+    run(200);
+    expect(engine!.stats().running).toBe(true);
+  });
+
+  it("while a dialog was open from the start: nothing until it is gone", async () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    root.append(dialog);
+    start();
+    cannotTake();
+    dialog.remove();
+    await Promise.resolve();
+    run(1500);
+    roll();
+    expect(snow().balls).toBe(1);
+  });
+
+  it("while the tab is hidden", () => {
+    start();
+    hidden = true;
+    document.dispatchEvent(new Event("visibilitychange"));
+    cannotTake();
   });
 });
 

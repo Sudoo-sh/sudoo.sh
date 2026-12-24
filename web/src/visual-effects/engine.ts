@@ -27,6 +27,7 @@ import {
   STEP,
   type Ledge,
 } from "./ledge";
+import { followDialogs } from "./dialogs";
 import { mapQuietPlaces, type QuietMap } from "./quiet";
 import { between } from "./random";
 import { createSnow, type Snow, type Snowed } from "./snow";
@@ -37,7 +38,6 @@ import type { Effect, Layer, Limits, Mode, Theme } from "./types";
 const MAX_DPR = 2;
 const MAX_SURFACES = 16;
 const FRAME_MS = 1000 / 60;
-const DIALOG = '[role="dialog"], [role="alertdialog"]';
 /** Work on the map of quiet places in one frame, in milliseconds. */
 const MAP_SLICE_MS = 0.5;
 /** The map is made again at most this often after the page changed. */
@@ -146,7 +146,7 @@ export function createEngine(options: EngineOptions): Engine {
   let cost = 0;
   let frames = 0;
   let destroyed = false;
-  let dialog = !!document.querySelector(DIALOG);
+  const dialogs = followDialogs(() => start());
   let play = options.play === true;
   let tooSlowToPlay = false;
   let brand = "";
@@ -484,7 +484,7 @@ export function createEngine(options: EngineOptions): Engine {
 
   // ---------------------------------------------------------------- running and stopping
 
-  const moving = () => mode === "on" && !dialog && !document.hidden && !destroyed;
+  const moving = () => mode === "on" && !dialogs.open && !document.hidden && !destroyed;
 
   function loop(now: number) {
     frame = 0;
@@ -510,11 +510,10 @@ export function createEngine(options: EngineOptions): Engine {
   const mostGrains = snow?.grains.limit ?? 0;
   const fewGrains = Math.round(mostGrains * 0.25);
 
-  /** Playing goes with moving; what was made in play goes when playing is switched off. */
+  /** Playing goes with moving: not while a dialog is open or the tab is hidden. What was made in play goes when playing is switched off. */
   function followPlay() {
     if (!snow) return;
-    const on = play && !tooSlowToPlay && mode === "on" && !destroyed;
-    snow.setPlaying(on);
+    snow.setPlaying(play && !tooSlowToPlay && moving());
     if (!play || tooSlowToPlay) snow.tidy();
   }
 
@@ -561,6 +560,7 @@ export function createEngine(options: EngineOptions): Engine {
   }
 
   function start() {
+    followPlay();
     if (moving()) {
       if (!frame) {
         last = performance.now();
@@ -569,7 +569,7 @@ export function createEngine(options: EngineOptions): Engine {
     } else if (frame) {
       cancelAnimationFrame(frame);
       frame = 0;
-      snow?.hold();
+      snow?.keep();
     }
     if (mode === "still") {
       snow?.settle();
@@ -588,7 +588,6 @@ export function createEngine(options: EngineOptions): Engine {
       tooSlowToPlay = false;
       if (snow) snow.grains.limit = mostGrains;
     }
-    followPlay();
     start();
   }
 
@@ -624,20 +623,12 @@ export function createEngine(options: EngineOptions): Engine {
   const pages = new MutationObserver((changes) => {
     if (changes.some((change) => !isOurs(change))) pageChanged();
   });
-  const overlays = new MutationObserver(() => {
-    const open = !!document.querySelector(DIALOG);
-    if (open === dialog) return;
-    dialog = open;
-    start();
-  });
 
   measure();
   paintSprites();
   pages.observe(root, { childList: true, subtree: true, characterData: true, attributeFilter: [SURFACE, "dir"] });
-  overlays.observe(document.body, { childList: true });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("scroll", onScroll, { passive: true, capture: true });
-  followPlay();
   start();
 
   return {
@@ -667,7 +658,7 @@ export function createEngine(options: EngineOptions): Engine {
       toFrost.clear();
       snow?.destroy();
       pages.disconnect();
-      overlays.disconnect();
+      dialogs.stop();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("scroll", onScroll, { capture: true });
       for (const frost of frosts.values()) frost.canvas.remove();

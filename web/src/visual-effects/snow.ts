@@ -111,11 +111,8 @@ export function createSnow(options: SnowOptions) {
       grains.clear();
       balls.settle();
     },
-    /** For a while nothing moves (another tab, a dialog): what is in the hand is let go. */
-    hold() {
-      keep();
-      hand?.rest();
-    },
+    /** Remembers how long it has snowed, at a stop. */
+    keep,
     /** A new card, or a card in a new size (`old`). */
     begin(ledge: Ledge, old?: Ledge) {
       const next = deepen(ledge, ++made * 1.7 + ledge.w);

@@ -424,12 +424,21 @@ def odoo_user(reference: str) -> str:
     return f"{found[1]}:{found[2]}" if found else ""
 
 
-def isolated_networks() -> bool:
-    """True when Docker can keep the server itself off an internal network (Docker 28 and later)."""
+def _docker_major() -> int:
     if not _DOCKER_VERSION:
         version = capture(["docker", "version", "--format", "{{.Server.Version}}"])
         _DOCKER_VERSION.extend(int(part) for part in re.findall(r"\d+", version)[:2] or ["0"])
-    return _DOCKER_VERSION[0] >= 28
+    return _DOCKER_VERSION[0]
+
+
+def isolated_networks() -> bool:
+    """True when Docker can keep the server itself off an internal network (Docker 28 and later)."""
+    return _docker_major() >= 28
+
+
+def start_intervals() -> bool:
+    """True when Docker can ask a service that starts more often than one that runs (Docker 25 and later)."""
+    return _docker_major() >= 25
 
 
 # --------------------------------------------------------------------------- applying
@@ -456,7 +465,11 @@ def render(name: str, values: dict[str, str], kept: Mapping[str, str] | None = N
     """The compose document for `values`, checked against the most its framework's rules allow; `kept`: the inputs of
     the panel's record, which say what folders the panel chose for the instance."""
     framework = frameworks.of(name)
-    spec = compose.document(name, framework.services(name, values), isolated_network=isolated_networks())
+    wanted = framework.services(name, values)
+    often = any(one.health and one.health.starting_every for one in wanted.services)
+    spec = compose.document(
+        name, wanted, isolated_network=isolated_networks(), start_interval=often and start_intervals()
+    )
 
     def folder_allowed(source: str, target: str) -> bool:
         return framework.folder_allowed(name, source, target, kept)

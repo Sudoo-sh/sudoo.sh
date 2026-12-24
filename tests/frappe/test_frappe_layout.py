@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -227,6 +228,45 @@ def test_the_setup_makes_the_link(tmp_path: Path, before: str) -> None:
     subprocess.run([*setup.entrypoint, *setup.command], cwd=tmp_path, env={"PATH": path}, check=True)
     assert link.readlink() == tmp_path / "assets"
     assert made_at in (None, link.lstat().st_ino)  # left alone while other services use it
+
+
+def test_every_service_that_others_wait_for_is_asked_as_often_as_the_setting_says() -> None:
+    for more, every in (({}, 1), ({"frappe_ready_check_seconds": 0}, 0)):
+        found = [one for one in made("production", **more).services if one.health]
+        assert {"db", "cache", "queue", "web", "proxy"} <= {one.name for one in found}
+        assert {one.health.starting_every for one in found if one.health} == {every}
+
+
+@pytest.mark.parametrize("before", [None, {}, {"db_host": "elsewhere", "db_port": "3306", "own": [1]}])
+def test_the_setup_writes_where_the_services_are(tmp_path: Path, before: dict[str, Any] | None) -> None:
+    """The same values, as numbers where they are numbers, as `bench set-config` wrote; what others wrote stays."""
+    for folder in ("assets", "sites", "apps"):
+        (tmp_path / folder).mkdir()
+    file = tmp_path / "sites" / "common_site_config.json"
+    if before is not None:
+        file.write_text(json.dumps(before))
+    setup = next(service for service in made("staging").services if service.name == "setup")
+
+    def run() -> int:
+        subprocess.run([*setup.entrypoint, *setup.command], cwd=tmp_path, check=True)
+        return file.stat().st_ino
+
+    first = run()
+    assert json.loads(file.read_text()) == {**({"own": [1]} if before else {}), **{
+        "db_host": "db", "db_port": 3306, "redis_cache": "redis://cache:6379", "redis_queue": "redis://queue:6379",
+        "redis_socketio": "redis://queue:6379", "socketio_port": 9000, "webserver_host": "web", "webserver_port": 8000,
+        "chromium_path": "/usr/lib/chromium/chromium-headless-shell",
+    }}  # fmt: skip
+    assert run() == first and not (tmp_path / "sites" / "common_site_config.json.new").exists()  # written once
+
+
+def test_the_setup_stops_the_start_when_the_configuration_is_broken(tmp_path: Path) -> None:
+    for folder in ("assets", "sites", "apps"):
+        (tmp_path / folder).mkdir()
+    (tmp_path / "sites" / "common_site_config.json").write_text("{broken")
+    setup = next(service for service in made("staging").services if service.name == "setup")
+    ran = subprocess.run([*setup.entrypoint, *setup.command], cwd=tmp_path, capture_output=True)
+    assert ran.returncode and (tmp_path / "sites" / "common_site_config.json").read_text() == "{broken"
 
 
 def test_a_command_gets_its_words_as_they_are() -> None:

@@ -21,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
 
+- **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
+  service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
+  preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+
 ### Fixed
 
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel

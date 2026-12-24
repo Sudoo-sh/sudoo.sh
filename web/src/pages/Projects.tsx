@@ -678,7 +678,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
-          "project-settings:odoo-updates": project.odoo_updates && (
+          "project-settings:odoo-updates": project.odoo && project.odoo_updates && (
             <OdooUpdatesSetting
               summary={project.odoo_updates}
               editable={editable}

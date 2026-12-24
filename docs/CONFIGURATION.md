@@ -1248,7 +1248,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STA
 | `FRAPPE_ENABLED` | bool | `false` | **live** | Offer ERPNext and other Frappe applications for new instances. Off by default. Instances that exist go on when it is turned off. |
 | `ODOO_ENABLED` | bool | `true` | **live** | Offer Odoo for new instances. Off, for a server of ERPNext only: no new Odoo instance, project or demo is made, nothing new is sold (the store shows the Products on sale as paused), and the Odoo instances and projects that exist go on in full (updates, new branches, previews, backups, restores, upgrades). While nothing of Odoo exists either, the settings, menu items and downloads that are for Odoo only step back. Odoo or ERPNext always stays on: the panel refuses to turn the last one off, and with both off in `.env` Odoo counts as on and Settings says so. |
 | `FRAPPE_CHECK_SERVER` | bool | `true` | `.env` only | Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older than 28, no buildx, less free memory than `FRAPPE_BUILD_MEMORY` or less free disk than `FRAPPE_BUILD_DISK_GB`. Off: the creation starts all the same. |
-| `FRAPPE_BUILD_DISK_GB` | int | `15` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
+| `FRAPPE_BUILD_DISK_GB` | int | `30` | `.env` only | Free disk space, in GB, a new Frappe instance needs for its image; `0`: any. |
 | `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
 | `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
@@ -1263,7 +1263,7 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STA
 | `FRAPPE_BUILD_ALLOWED_HOSTS` | text | empty | `.env` only | Host names or networks, comma-separated (`packages.internal`, `10.0.0.0/8`), that a filtered build may reach although they are private. Cloud metadata services and link-local addresses are never reached. |
 | `FRAPPE_BUILD_ONLY_HOSTS` | text | empty | `.env` only | The only hosts a filtered build may reach, with those below them, comma-separated (`github.com` also means `codeload.github.com`). Empty: every public host. |
 | `FRAPPE_BUILD_EXIT_IMAGE` | text | empty | `.env` only | Image that runs the exit of a filtered build; empty: the panel's own. Only for a panel that does not run from its image. |
-| `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
+| `FRAPPE_BUILD_MEMORY` | text | `4g` | `.env` only | Most memory building a Frappe image may take, and what must be free for it; the build fails when it needs more. |
 | `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `0` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`; 0: two fifths of it. |
 | `FRAPPE_BUILD_THREADS` | int | `1` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
 | `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `180` | `.env` only | Minutes building a Frappe image may take. A slow connection needs more: a build downloads a lot. One that does nothing any more is ended sooner (FRAPPE_BUILD_STALL_MINUTES). |

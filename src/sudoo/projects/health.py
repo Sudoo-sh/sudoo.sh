@@ -30,8 +30,10 @@ project's score is its worst production branch's. Colours: green from HEALTH_GRE
 below, grey without a score. The three things to fix first are the signals that lose the most weighted points.
 
 History: collection "project_health", one document per project {"points": [{"at", "score", "branches": {branch:
-score}, "disk": {instance: bytes}}]}, a point every HEALTH_RECORD_MINUTES at most (record(), from the background loop
-and when the score is read), HEALTH_HISTORY_DAYS kept. The project list shows the last recorded point.
+score}, "instances": {instance: {"branch", "score"}}, "disk": {instance: bytes}}]}, a point every HEALTH_RECORD_MINUTES at most (record(), from the background loop
+and when the score is read), HEALTH_HISTORY_DAYS kept. The project list shows the last recorded point. "branches" has the worst score of each branch;
+points from before "instances" was kept have only that. Whoever may not see an instance gets no score it is part of:
+seen() is what everything that shows a point reads it with.
 """
 
 from __future__ import annotations
@@ -348,6 +350,41 @@ def latest(project_id: str) -> Document | None:
     return points[-1] if points else None
 
 
+Shows = Callable[[str | None, str], bool]
+"""Whether somebody may see a production instance's score: its name (None in a point that does not say which) and its
+branch."""
+
+
+def shown_to(user: Mapping[str, Any], project: Mapping[str, Any]) -> Shows:
+    from sudoo.instances import store
+
+    from . import access
+
+    def shows(instance: str | None, branch: str) -> bool:
+        if not access.sees_branch(user, project, branch):
+            return False
+        if instance is not None and store.exists(instance):
+            return access.sees_instance(user, instance)
+        return not user.get(
+            "support"
+        )  # support may be let into single instances only, and this one cannot be asked for
+
+    return shows
+
+
+def seen(point: Mapping[str, Any], shows: Shows | None = None) -> tuple[bool, int | None]:
+    """(whether anything of `point` is for the caller, the worst score of the instances they see). None: everything is."""
+    if point.get("instances") is not None:
+        parts = [(name, str(one["branch"]), one["score"]) for name, one in point["instances"].items()]
+    else:
+        parts = [(None, branch, value) for branch, value in (point.get("branches") or {}).items()]
+    visible = parts if shows is None else [part for part in parts if shows(part[0], part[1])]
+    if len(visible) == len(parts):
+        return True, point["score"]
+    scored = [int(value) for _, _, value in visible if value is not None]
+    return bool(visible), min(scored) if scored else None
+
+
 def record(project: Mapping[str, Any], now: float | None = None) -> dict[str, Any]:
     """Evaluate the project and keep a point of its history when the last one is HEALTH_RECORD_MINUTES old."""
     now = time.time() if now is None else now
@@ -355,7 +392,9 @@ def record(project: Mapping[str, Any], now: float | None = None) -> dict[str, An
     point = {
         "at": now,
         "score": found["score"],
-        "branches": {b["branch"]: b["score"] for b in found["branches"]},
+        # the worst come first, and stay: several instances may have the same branch, or none
+        "branches": {b["branch"]: b["score"] for b in reversed(found["branches"])},
+        "instances": {b["instance"]: {"branch": b["branch"], "score": b["score"]} for b in found["branches"]},
         "disk": found["disk"],
     }
     keep_from = now - int(settings.health_history_days) * 86400
@@ -404,16 +443,13 @@ def record_forever() -> None:  # pragma: no cover - the loop around record_all()
             print(f"health: {error!r}", flush=True)
 
 
-def summary(project_id: str, shows: Callable[[str], bool] | None = None) -> dict[str, Any] | None:
+def summary(project_id: str, shows: Shows | None = None) -> dict[str, Any] | None:
     """What the project list shows: the last recorded score and its colour, or None (off, never recorded). With
-    `shows` (whether the caller sees a branch), the score is that of the worst production branch they see."""
+    `shows`, the score is that of the worst production instance they see."""
     if not settings.health_score:
         return None
     last = latest(project_id)
     if last is None:
         return None
-    value = last["score"]
-    if shows is not None:
-        scored = [int(v) for b, v in (last.get("branches") or {}).items() if v is not None and shows(b)]
-        value = min(scored) if scored else None
+    _, value = seen(last, shows)
     return {"score": value, "colour": colour(value)}

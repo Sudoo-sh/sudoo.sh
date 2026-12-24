@@ -268,3 +268,80 @@ def test_the_list_scores_only_the_production_branches_the_caller_sees(
     finally:
         projects.change(pid, lambda p: {**p, "access": {}})
         access.forget_restrictions()
+
+
+def test_several_instances_without_a_branch_keep_a_score_each(
+    admin: Any, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid = str(project["id"])
+    monkeypatch.setattr(health, "production_instances", lambda project_id: [("plain-good", ""), ("plain-bad", "")])
+    monkeypatch.setattr(
+        health, "facts",
+        lambda name, now=None: {**HEALTHY, "update_failed": True, "build_status": "failed"} if name == "plain-bad"
+        else dict(HEALTHY),
+    )  # fmt: skip
+    found = health.record(project)
+    point = health.latest(pid)
+    assert point is not None and point["instances"]["plain-good"] == {"branch": "", "score": 100}
+    worst = point["instances"]["plain-bad"]["score"]
+    assert worst < 100 and point["branches"] == {"": worst} and found["score"] == worst
+    assert health.seen(point) == (True, worst)
+    assert health.seen(point, lambda name, branch: name == "plain-good") == (True, 100)
+    assert health.seen(point, lambda name, branch: False) == (False, None)
+    assert health.summary(pid, lambda name, branch: name == "plain-good") == {"score": 100, "colour": "green"}
+    data = admin[0].get(f"/api/v1/projects/{pid}/health").get_json()["data"]
+    assert [(b["instance"], b["score"]) for b in data["branches"]] == [("plain-bad", worst), ("plain-good", 100)]
+
+
+def test_points_from_before_the_instances_were_kept_stay_readable() -> None:
+    old = {"at": 1.0, "score": 40, "branches": {"main": 40, "eu": 90}, "disk": {}}
+    asked: list[object] = []
+    assert health.seen(old) == (True, 40)
+    assert health.seen(old, lambda name, branch: bool(asked.append(name)) or branch == "eu") == (True, 90)
+    assert asked == [None, None]  # it does not say which instance
+    assert health.seen({"at": 1.0, "score": None, "branches": {}, "disk": {}}, lambda *_: False) == (True, None)
+
+
+def test_the_history_never_shows_the_score_of_something_hidden(
+    app: Any, project: dict[str, Any], passwords: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from conftest import sign_in
+    from sudoo.projects import access
+
+    pid = str(project["id"])
+    monkeypatch.setattr(health, "production_instances",
+                        lambda project_id: [("health-prod", "main"), ("health-eu", "eu")])  # fmt: skip
+    monkeypatch.setattr(health, "facts", lambda name, now=None: {**HEALTHY, "update_failed": name == "health-prod"})
+    now = 1_800_000_000.0
+    storage().put(health.COLLECTION, pid, {"project": pid, "points": [
+        {"at": now - 7200, "score": 11, "branches": {"main": 11, "eu": 88}, "disk": {}},
+        {"at": now - 3600, "score": 12, "branches": {"main": 12}, "disk": {}}]})  # fmt: skip
+    monkeypatch.setattr(health.time, "time", lambda: now)
+    restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
+                                                                         "level": "admin"}]}}}  # fmt: skip
+    projects.change(pid, lambda p: {**p, "access": restricted})
+    access.forget_restrictions()
+    try:
+        client, _ = sign_in(app, "sync1", passwords["operator"])
+        data = client.get(f"/api/v1/projects/{pid}/health").get_json()["data"]
+        assert [b["branch"] for b in data["branches"]] == ["eu"] and data["score"] == 100
+        assert [point["score"] for point in data["history"]] == [88, 100]  # nothing of `main`, in old points or new
+    finally:
+        projects.change(pid, lambda p: {**p, "access": {}})
+        access.forget_restrictions()
+
+
+def test_an_instance_hidden_on_its_own_and_one_that_is_gone(
+    project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.projects import access
+
+    (store.folder("health-prod") / "docker-compose.yml").write_text("services: {}\n")
+    monkeypatch.setattr(access, "sees_branch", lambda user, project, branch: branch != "secret")
+    monkeypatch.setattr(access, "sees_instance", lambda user, name: user["name"] == "in")
+    inside, outside = (health.shown_to({"name": name}, project) for name in ("in", "out"))
+    support = health.shown_to({"name": "in", "support": {"id": "x"}}, project)
+    assert inside("health-prod", "") and not outside("health-prod", "")
+    assert not inside("health-prod", "secret")
+    assert inside("gone", "") and not inside("gone", "secret")  # nobody can be asked about it: its branch decides
+    assert support("health-prod", "") and not support("gone", "") and not support(None, "")

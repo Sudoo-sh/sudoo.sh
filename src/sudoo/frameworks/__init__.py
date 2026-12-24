@@ -117,6 +117,15 @@ def for_new(framework_id: str) -> Framework:
     return framework
 
 
+def present() -> list[Framework]:
+    """What an administrator has to do with: what new instances can be made with, and what those that exist run. One that
+    is installed but switched off is not among them."""
+    from sudoo.instances import store
+
+    used = {id_of(store.read_env(name)) for name in store.names()}
+    return [one for one in map(named, installed()) if one.offered() or one.manifest.id in used]
+
+
 def of(name: str) -> Framework:
     """The framework instance `name` runs."""
     from sudoo.instances import store

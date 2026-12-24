@@ -206,6 +206,11 @@ class Framework(ABC):
     """Where an instance keeps its data: "db" and "files", each with a service and a folder in it, to measure."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
+    settings_prefix: ClassVar[str] = ""
+    """How the panel's settings for this framework begin. While it is switched off and nothing runs it, only `switch` of
+    them is shown."""
+    switch: ClassVar[str] = ""
+    """The setting that offers it for new instances; "": it always is."""
     owner_input: ClassVar[str] = ""
     """Which of `inputs` holds the "uid:gid" the configuration file belongs to, so that only the application reads it."""
 

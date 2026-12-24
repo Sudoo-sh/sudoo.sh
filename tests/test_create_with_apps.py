@@ -337,9 +337,16 @@ def test_switched_off_nothing_of_it_can_be_reached(
     store.update_env(production, FRAMEWORK="odoo")
     assert [one["id"] for one in client.get("/api/v1/frameworks").json["data"]] == ["odoo"]  # nothing runs it
     store.update_env(production, FRAMEWORK="frappe")
-    # not a word about it where an administrator of Odoo looks
-    shown = client.get("/api/v1/settings").json["data"]
-    assert len(shown) > 100 and not [one["key"] for one in shown if "frappe" in one["key"] or "erpnext" in one["key"]]
+
+    # an administrator of Odoo sees the switch on the Settings page (Server), and none of the others
+    def settings_of() -> list[str]:
+        shown = [one["key"] for one in client.get("/api/v1/settings").json["data"]]
+        return [key for key in shown if key.startswith("frappe_")]
+
+    assert len(settings_of()) > 40  # an instance runs it
+    store.update_env(production, FRAMEWORK="odoo")
+    assert settings_of() == ["frappe_enabled"]
+    store.update_env(production, FRAMEWORK="frappe")
 
     # the one that exists: shown, listed, and everything that keeps it running is still accepted
     assert client.get(f"/api/v1/instances/{production}").json["data"]["runtime"]["name"] == "Frappe"

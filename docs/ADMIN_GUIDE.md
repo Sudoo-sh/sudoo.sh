@@ -4970,5 +4970,6 @@ the mail catcher, code checks).
 **Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
 
-Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta). They are read from
-`.env` only and are not on the Settings page.
+Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
+only. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
+`FRAPPE_ENABLED`.

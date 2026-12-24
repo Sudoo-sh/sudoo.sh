@@ -65,6 +65,7 @@ class FrappeFramework(Framework):
     data_services = ("db", "cache", "queue")
     copying_key = COPYING
     port_key = PORT
+    settings_prefix, switch = "frappe_", "frappe_enabled"
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
     @property

@@ -40,9 +40,9 @@ const en = {
     erpnext: "Releases of ERPNext, with the apps you choose.",
     both: "Each new instance asks which one.",
     needs:
-      "Preparing an ERPNext instance needs 4 GB of free memory and 30 GB of free disk. A server with 8 GB of memory is recommended, because the system, the panel and running instances use memory too.",
+      "ERPNext needs a server with 8 GB of memory and 50 GB of free disk. Preparing an instance takes 4 GB of free memory and 30 GB of free disk; the system, the panel and running instances need the rest.",
     tooSmall:
-      "Preparing an ERPNext instance needs 4 GB of free memory and 30 GB of free disk. A server with 8 GB of memory is recommended, because the system, the panel and running instances use memory too. This server has less, so new ERPNext instances may not be possible here.",
+      "ERPNext needs a server with 8 GB of memory and 50 GB of free disk. Preparing an instance takes 4 GB of free memory and 30 GB of free disk; the system, the panel and running instances need the rest. This server has too little, so new ERPNext instances may not be possible here.",
     trademark: "ERPNext is a trademark of its owner; Sudoo.sh is not affiliated with it.",
     done: "Runs",
   },
@@ -236,9 +236,9 @@ const ar: typeof en = {
     erpnext: "إصدارات ERPNext، مع التطبيقات التي تختارها.",
     both: "تسأل كل بيئة جديدة أيّهما تشغّل.",
     needs:
-      "يحتاج تجهيز بيئة ERPNext إلى 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت فارغة على القرص. ويُنصح بخادم ذاكرته 8 غيغابايت، لأن النظام واللوحة والبيئات العاملة تستخدم الذاكرة أيضًا.",
+      "يحتاج ERPNext إلى خادم ذاكرته 8 غيغابايت وفيه 50 غيغابايت فارغة على القرص. ويستهلك تجهيز البيئة 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت من المساحة الفارغة، والباقي للنظام واللوحة والبيئات العاملة.",
     tooSmall:
-      "يحتاج تجهيز بيئة ERPNext إلى 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت فارغة على القرص. ويُنصح بخادم ذاكرته 8 غيغابايت، لأن النظام واللوحة والبيئات العاملة تستخدم الذاكرة أيضًا. لدى هذا الخادم أقل من ذلك، فقد لا يمكن إنشاء بيئات ERPNext جديدة عليه.",
+      "يحتاج ERPNext إلى خادم ذاكرته 8 غيغابايت وفيه 50 غيغابايت فارغة على القرص. ويستهلك تجهيز البيئة 4 غيغابايت من الذاكرة المتاحة و30 غيغابايت من المساحة الفارغة، والباقي للنظام واللوحة والبيئات العاملة. لدى هذا الخادم أقل مما يكفي، فقد لا يمكن إنشاء بيئات ERPNext جديدة عليه.",
     trademark: "ERPNext علامة تجارية لمالكها، ولا ترتبط بها Sudoo.sh.",
     done: "يشغّل",
   },

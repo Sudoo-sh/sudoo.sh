@@ -46,8 +46,8 @@ export function SetupChoice({
   );
 }
 
-/** What ERPNext needs: a server of 8 GB (it reports a little less), of which 4 GB must be free to build an instance, and
- * the free disk a build takes. */
+/** Below this the page warns: a server of 8 GB reports a little less, and of the 50 GB of free disk a server needs before
+ * the panel is installed, a build takes 30. */
 const ERPNEXT = { memory_mb: 7200, disk_gb: 30 };
 
 /** What new instances can be made with: Odoo, ERPNext or both. The installer asked it first. */

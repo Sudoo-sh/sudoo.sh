@@ -4969,11 +4969,12 @@ until an administrator turns it on: **Settings > Instances > ERPNext**. It appli
 restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first
 what the instance runs. While it is off, nothing of it is shown.
 
-**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
-later, 4 GB of free memory while it is built and 30 GB of free disk. A server with 8 GB of memory is recommended: the
-system, the panel and the running instances use memory too, so one with 4 GB never has 4 GB free. The first build downloads a lot and can take
-from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
-an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
+**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28
+or later, 4 GB of free memory while it is built and 30 GB of free disk. The system, the panel and the running instances
+use memory and disk too, so the server needs 8 GB of memory and 50 GB of free disk before the installation. The first
+build downloads a lot and can take from several minutes to hours on a slow connection; the next ones are faster.
+Running, an instance takes more memory than an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings
+are the most each of them may take.
 
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when

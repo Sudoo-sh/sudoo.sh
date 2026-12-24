@@ -468,10 +468,8 @@ print("wrote", number - 1)
 
 
 def written_notes(name: str) -> list[int]:
-    found = inside(
-        name, 'print([n.title for n in frappe.get_all("Note", {"title": ("like", "w0%")}, order_by="title")])'
-    )
-    return [int(title[1:]) for title in json.loads(found.replace("'", '"'))]
+    query = 'frappe.get_all("Note", {"title": ("like", "w0%")}, order_by="title", pluck="title")'
+    return [int(title[1:]) for title in inside(name, f"print(*{query})").split()]
 
 
 class Busy:
@@ -536,10 +534,29 @@ def damage(file: str) -> None:
             archive.writestr(name, content)
 
 
+def services_of(name: str) -> set[str]:
+    form = '{{.Label "com.docker.compose.service"}}'
+    label = f"label=com.docker.compose.project={PROJECTS[name]}"
+    return set(docker("ps", "--filter", label, "--format", form).stdout.split())
+
+
+DATA = {"db", "cache", "queue"}
+
+
+def left_alone(when: str) -> None:
+    """The panel looks at every instance each 20 seconds and repairs what it finds changed twice: three such rounds."""
+    seen: set[str] = set()
+    for _ in range(26):
+        seen |= services_of(DEV)
+        time.sleep(5)
+    expect(f"{when}: in 130 seconds nothing of the application was started", not seen - DATA, seen)
+    begun = [(job.action, job.status) for job in JOBS.values() if job.instance == DEV and job.kind == "repair"]
+    expect(f"{when}: no repair was begun", not begun, begun)
+
+
 def stays_off(panel: Panel, when: str, held: list[str]) -> None:
-    services = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--format",
-                      '{{.Label "com.docker.compose.service"}}').stdout.split()  # fmt: skip
-    expect(f"{when}: nothing of the application runs", not set(services) - {"db", "cache", "queue"}, services)
+    services = services_of(DEV)
+    expect(f"{when}: nothing of the application runs", not services - DATA, services)
     say("    what holds data and runs:", services)
     expect(f"{when}: it is marked", store.read_env(DEV)["FRAPPE_COPYING"] == LIVE)
     started = panel.run(DEV, "start")
@@ -559,9 +576,7 @@ def stays_off(panel: Panel, when: str, held: list[str]) -> None:
             shown["safe_copy"]["unfinished"] is True,
             shown["safe_copy"],
         )
-    now = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--format",
-                 '{{.Label "com.docker.compose.service"}}').stdout.split()  # fmt: skip
-    expect(f"{when}: still nothing of the application runs", not set(now) - {"db", "cache", "queue"}, now)
+    expect(f"{when}: still nothing of the application runs", not services_of(DEV) - DATA, services_of(DEV))
 
 
 def repaired(key: str, card: str, when: str) -> None:
@@ -660,6 +675,7 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     expect("what the copy held before is kept", len(held) == 1, held)
     expect("production's data is the same to the byte", dump_of_paused(LIVE) == data_before)
     expect("production's files are the same", files_of(LIVE) == files, changed(files, files_of(LIVE)))
+    left_alone("after a damaged dump")
     stays_off(panel, "after a damaged dump", held)
     done = panel.run(DEV, "refresh-copy")
     expect("the next refresh works", done["status"] == "success", done["said"][-1500:])
@@ -721,7 +737,7 @@ def start_again(key: str, card: str) -> None:
     resilience.attempt = lambda *args, **more: None
     background.start()
     resilience.attempt = REAL_ATTEMPT
-    time.sleep(60)
+    left_alone("after the panel was killed")
     say("    what runs of the copy:", docker("ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}",
                                             "--format", "{{.Names}} {{.Status}}").stdout.split("\n"))  # fmt: skip
     panel = Panel()

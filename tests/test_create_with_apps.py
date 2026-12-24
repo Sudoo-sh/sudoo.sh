@@ -200,7 +200,10 @@ def production(admin: Client, started: list[Any]) -> Iterator[str]:
     store.write_env(
         "live",
         {"FRAMEWORK": "frappe", "FRAPPE_VERSION": "16", "FRAPPE_APPS": json.dumps(commits), "STAGE": "production",
-         "PROJECT": plan["project"], "GIT_BRANCH": "", "CREATED_BY": "admin1"},
+         "PROJECT": plan["project"], "GIT_BRANCH": "", "CREATED_BY": "admin1",
+         # as built_code.create_instance writes them for every instance
+         **plan["ports"], "AUTO_UPDATE": "false", "AUTO_UPGRADE": "false", "AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": 0,
+         "CREATED_AT": 1_800_000_000, "INSTANCE_ID": "0" * 32, "FRAPPE_IMAGE": "sudoo-frappe:1"},
     )  # fmt: skip
     yield "live"
     shutil.rmtree(store.folder("live"))
@@ -361,9 +364,10 @@ def test_switched_off_nothing_of_it_can_be_reached(
 
     monkeypatch.setattr(jobs, "start", start)
     for action, body in (
-        ("restart", {}), ("backup", {}), ("update", {}), ("pause", {"confirm_production": True}),
-        ("change-release", {"releases": {"frappe": "v16.69.0"}, "confirm_production": True}),
+        ("restart", {}), ("backup", {}), ("update", {}), ("pause", {}),
+        ("change-release", {"releases": {"frappe": "v16.69.0"}}),
     ):  # fmt: skip
+        body = {"confirm_production": True, **body}
         answer = client.post(f"/api/v1/instances/{production}/actions/{action}", json=body, headers=headers)
         assert answer.status_code == 202, (action, answer.json)
     assert len(done) == 5

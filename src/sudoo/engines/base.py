@@ -165,6 +165,10 @@ class Engine(ABC):
         Raises JobError when that cannot be told."""
         return False
 
+    def runs(self, name: str) -> bool:
+        """Whether anything of the instance runs now. Raises JobError when that cannot be told."""
+        return name in (seen := self.observe([name])) and bool(seen[name].services)
+
     # ------------------------------------------------------------ commands
 
     @abstractmethod

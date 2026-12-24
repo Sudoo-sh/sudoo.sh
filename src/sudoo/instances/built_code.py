@@ -266,35 +266,40 @@ CLOSE_COPY = "Close the copy's network"
 _CLOSE_PASSES, _CLOSE_PAUSE = 10, 60.0
 
 
-def open_copies() -> list[str]:
-    """The copies of production that run on a network with a way out though the settings give them none: made before
-    3.17.1, or while FRAPPE_STAGING_OUTGOING was on. One that is asleep gets the right network when it starts."""
-    found = []
-    for name in store.names():
-        try:
-            env = store.read_env(name)
-            if not env.get(COPY_OF) or stages.is_production(env) or any(STATE.get(name).get(m) for m in sleeping.MARKS):
-                continue
-            framework = frameworks.of(name)
-            if framework.built_image and not env.get(framework.copying_key) and engines.of(name).networks_differ(name):
-                found.append(name)
-        except Exception as error:  # noqa: BLE001 - the others are looked at all the same
-            log.warning("The network of %s could not be checked: %s", name, error)
-    return found
+def _runs_open(name: str) -> bool:
+    """Whether `name` is a copy of production that runs on a network with a way out though the settings give it none:
+    made before 3.17.1, or while FRAPPE_STAGING_OUTGOING was on. Raises JobError when that cannot be told."""
+    env = store.read_env(name)
+    if not env.get(COPY_OF) or stages.is_production(env) or any(STATE.get(name).get(mark) for mark in sleeping.MARKS):
+        return False
+    framework = frameworks.of(name)
+    if not framework.built_image or env.get(framework.copying_key):
+        return False
+    engine = engines.of(name)  # what is stopped stays so, whoever stopped it: its next start closes the network
+    return engine.networks_differ(name) and engine.runs(name)
 
 
 def close_copies() -> None:
-    """Once when the panel starts: start each of `open_copies` again, one after the other, which closes its network. No
-    other instance is touched. One that may not start now (a limit) is tried again a few times."""
+    """Once when the panel starts: start each copy that runs on an open network again, one after the other, which
+    closes it. No other instance is touched. One that may not start now (a limit) is tried again a few times; after the
+    last, a failed job says that its network may still be open, and the panel's next start tries again."""
     from sudoo.instances import capacity, operations  # late: operations imports this module
 
     tried: set[str] = set()
+    waiting: dict[str, str] = {}
     for turn in range(_CLOSE_PASSES):
         if turn:
             time.sleep(_CLOSE_PAUSE)
-        refused = False
-        for name in open_copies():
-            if name in tried:
+        waiting = {}
+        for name in set(store.names()) - tried:
+            try:
+                if not _runs_open(name):
+                    continue
+            except JobError as error:
+                waiting[name] = str(error)
+                continue
+            except Exception as error:  # noqa: BLE001 - the others are looked at all the same
+                log.warning("The network of %s could not be checked: %s", name, error)
                 continue
 
             def begin(name: str = name) -> Job:
@@ -302,14 +307,25 @@ def close_copies() -> None:
 
             job, why = capacity.start_admitted(name, begin)
             if job is None:
-                refused = True
-                log.warning("The network of the copy %s is not closed yet: %s", name, why)
+                waiting[name] = str(why)
                 continue
             tried.add(name)
             while job.finished is None:
                 time.sleep(0.2)
-        if not refused:
+        if not waiting:
             return
+    for name, reason in waiting.items():
+        jobs.start(name, CLOSE_COPY, "restart", _still_open, reason, holds_slot=False)
+
+
+def _still_open(job: Job, reason: str) -> None:
+    job.step("Closing the network")
+    raise JobError(
+        f"this copy of production may still reach other services: its network could not be closed ({reason})",
+        hint=f"This copy of production may still reach other services, because its network could not be closed: "
+        f"{reason}. Restart it, or pause it until that is solved: its network is closed when it starts. The panel tries "
+        "again when it starts the next time.",
+    )
 
 
 def wait(job: Job, name: str, strict: bool = False) -> None:

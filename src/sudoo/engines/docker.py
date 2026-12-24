@@ -75,6 +75,17 @@ _STATE = (
 )
 
 
+def _listed(*args: str) -> list[str]:
+    """The lines `docker` writes. Raises JobError when it does not answer: no answer is not "there is none"."""
+    from sudoo.core.jobs import JobError
+
+    try:
+        done = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=30, check=True)
+    except (subprocess.SubprocessError, OSError) as error:
+        raise JobError("Docker did not answer") from error
+    return done.stdout.splitlines()
+
+
 class DockerEngine(Engine):
     kind = "docker"
     supports_seamless = True
@@ -156,20 +167,20 @@ class DockerEngine(Engine):
         job.run(_compose(name, "down", "--remove-orphans"), timeout=900)
 
     def networks_differ(self, name: str) -> bool:
-        from sudoo.core.jobs import JobError
         from sudoo.instances import integrity, store
 
         wanted = integrity.render(name, integrity.inputs(name))["networks"]
-        command = ["docker", "network", "ls", "--format", "{{.Name}} {{.Internal}}"]
-        try:
-            said = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True).stdout
-        except (subprocess.SubprocessError, OSError) as error:
-            raise JobError("the networks of the instance could not be read") from error
-        there = dict(line.split() for line in said.splitlines())
-        ways = {
-            there.get(f"{store.project(name)}_{key}"): bool((one or {}).get("internal")) for key, one in wanted.items()
-        }
-        return any(is_closed is not None and (is_closed == "true") != closed for is_closed, closed in ways.items())
+        there = dict(line.split() for line in _listed("network", "ls", "--format", "{{.Name}} {{.Internal}}"))
+        for key, one in wanted.items():
+            is_closed = there.get(f"{store.project(name)}_{key}")
+            if is_closed is not None and (is_closed == "true") != bool((one or {}).get("internal")):
+                return True
+        return False
+
+    def runs(self, name: str) -> bool:
+        from sudoo.instances import store
+
+        return bool(_listed("ps", "-q", "--filter", f"label=com.docker.compose.project={store.project(name)}"))
 
     # ------------------------------------------------------------ commands
 

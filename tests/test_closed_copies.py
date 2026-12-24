@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import stat
+import time
 from pathlib import Path
 
 import pytest
@@ -16,10 +17,12 @@ from tests.test_safe_copy import copies as copies
 from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.jobs import JobError
+from sudoo.engines import compose
 from sudoo.engines.docker import DockerEngine
 from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.frappe import FrappeFramework
-from sudoo.instances import built_code, capacity, integrity, operations, store
+from sudoo.frameworks.frappe.layout import COPYING
+from sudoo.instances import built_code, capacity, integrity, operations, resources, store
 
 
 class Networks:
@@ -67,16 +70,21 @@ def test_the_panels_start_closes_a_running_copy_and_touches_nothing_else(world: 
     assert networks.done == []
 
 
-@pytest.mark.parametrize("why", ["asleep", "production", "unfinished", "an Odoo instance"])
+@pytest.mark.parametrize(
+    "why", ["asleep", "switched off", "stopped by hand", "production", "unfinished", "an Odoo instance"]
+)
 def test_copies_the_panels_start_leaves_alone(world: World, networks: Networks, why: str) -> None:
     networks.wrong = {OTHER}
-    if why == "asleep":
-        operations.pause(world.job(OTHER), OTHER)
+    stops = {"asleep": operations.pause, "switched off": operations.switch_off, "stopped by hand": world.engine.stop}
+    if why in stops:
+        stops[why](world.job(OTHER), OTHER)
     else:
         changed = {"production": {"STAGE": "production"}, "unfinished": {MARK: NAME}}
         store.update_env(OTHER, **changed.get(why, {"FRAMEWORK": "odoo"}))
-    assert built_code.open_copies() == []
-    if why == "asleep":  # it is closed before anything of it runs
+    built_code.close_copies()
+    assert networks.done == []
+    assert world.running(OTHER) is (why not in stops)
+    if why in stops:  # it is closed before anything of it runs
         operations.wake(world.job(OTHER), OTHER)
         assert networks.done == [("down", OTHER), ("up", OTHER)]
 
@@ -89,6 +97,37 @@ def test_a_copy_that_may_not_start_yet_is_tried_again(
     monkeypatch.setattr(capacity, "admission_refusal", lambda name: next(answers))
     built_code.close_copies()
     assert networks.done == [("down", OTHER), ("up", OTHER)]
+
+
+def test_an_administrator_is_told_of_a_copy_that_stays_open(
+    world: World, networks: Networks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    networks.wrong = {OTHER}
+    monkeypatch.setattr(built_code, "_CLOSE_PASSES", 3)
+    monkeypatch.setattr(capacity, "admission_refusal", lambda name: "the server is full")
+    built_code.close_copies()
+    job = [job for job in jobs.JOBS.values() if job.instance == OTHER][-1]
+    while job.finished is None:
+        time.sleep(0.01)
+    assert (job.action, job.status) == (built_code.CLOSE_COPY, "failed")
+    said = "".join(job.log)
+    assert "may still reach other services" in said and "the server is full" in said
+    assert networks.done == [] and world.running(OTHER)
+    monkeypatch.setattr(capacity, "admission_refusal", lambda name: None)
+    built_code.close_copies()  # the panel's next start
+    assert networks.done == [("down", OTHER), ("up", OTHER)]
+
+
+def test_a_copy_whose_networks_cannot_be_read_gets_a_failed_job(
+    world: World, networks: Networks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(name: str) -> bool:
+        raise JobError("Docker did not answer")
+
+    monkeypatch.setattr(world.engine, "networks_differ", unreadable)
+    built_code.close_copies()
+    job = [job for job in jobs.JOBS.values() if job.instance == OTHER][-1]
+    assert (job.action, job.status) == (built_code.CLOSE_COPY, "failed") and world.running(OTHER)
 
 
 def test_a_network_that_cannot_be_closed_keeps_the_copy_stopped(world: World, networks: Networks) -> None:
@@ -131,8 +170,22 @@ def test_the_networks_docker_has_are_compared(
     docker.write_text(said.replace("P", store.project("shop")))
     assert DockerEngine().networks_differ("shop") is expected
     docker.unlink()
-    with pytest.raises(JobError, match="could not be read"):  # never taken for closed
+    with pytest.raises(JobError, match="did not answer"):  # never taken for closed
         DockerEngine().networks_differ("shop")
+    with pytest.raises(JobError, match="did not answer"):
+        DockerEngine().runs("shop")
+
+
+def test_an_instance_that_is_no_copy_is_described_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its record and .env have no COPY_OF: the same definition, so its next start recreates nothing."""
+    monkeypatch.setattr(resources, "stage_of", lambda name: "development")
+    before = {key: "1" for key in FrappeFramework.inputs if key not in (COPYING, COPY_OF)}
+    framework = FrappeFramework(settings)
+    old, new = (
+        compose.config_hash(compose.document("shop", framework.services("shop", values), isolated_network=True))
+        for values in (before, {**before, COPYING: "", COPY_OF: ""})
+    )
+    assert old == new
 
 
 def test_an_older_record_gets_the_copys_mark_from_its_env(monkeypatch: pytest.MonkeyPatch) -> None:

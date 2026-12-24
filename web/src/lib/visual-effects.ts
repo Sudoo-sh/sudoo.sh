@@ -1,6 +1,7 @@
 // The visual effect of the panel (docs/PLUGINS.md section 10) as one person has it: which one shows, and their own
-// choice of seeing it move, seeing it still, or not at all, and of playing with it where it can be played with. The drawing itself is in visual-effects/ and loads only
-// when it is needed. (The interface effects of PANEL_EFFECTS are another thing: lib/effects.ts.)
+// choice of seeing it move, seeing it still, or not at all, and of playing with it where it can be played with. The
+// drawing itself is in visual-effects/ and loads only when it is needed. (The interface effects of PANEL_EFFECTS are
+// another thing: lib/effects.ts.)
 
 import { useSession } from "@/api/queries";
 import { oneOf, usePreference, usePreferencesReady } from "./preferences";

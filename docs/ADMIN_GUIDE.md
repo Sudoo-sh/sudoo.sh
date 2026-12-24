@@ -660,8 +660,9 @@ A visual effect decorates the whole panel for a season: snow that falls and sett
 is a marketplace plugin that holds only a description (numbers and colours); the panel draws it. No effect is installed
 or turned on by itself.
 
-1. Open **Plugins**, **Visual effects**. Each effect has a small preview.
-2. Press **Turn on**. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+1. Open **Plugins**, **Visual effects**. Each effect has a small preview. Effects are in **Marketplace** as well.
+2. Press **Turn on**, in either tab. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+   When you do not see it, its card says why: outside its dates, or effects turned off for you or by your device.
 3. Under **Options**, choose whether it shows on its own dates or all year, and its strength in percent.
 
 **Turn off** hides it at once. When several effects are on, the one turned on last shows. Only a super admin can turn

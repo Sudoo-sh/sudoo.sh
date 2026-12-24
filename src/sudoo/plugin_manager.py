@@ -177,6 +177,37 @@ def change_record(
     return storage().change(COLLECTION, plugin_id, change)
 
 
+_ASKED: dict[str, float] = {}  # plugin id -> when the store was last asked who publishes it
+_ASK_SECONDS = 600
+
+
+def store_facts(rec: dict[str, Any], seen: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Who publishes an installed plugin and its icon's address, only as the store states them: `seen` (its catalogue
+    entry), else what the record keeps, else the store is asked, at most every 10 minutes. What is learned is kept in
+    the record, so it is known while the store cannot be reached."""
+    keys = ("publisher", "icon_url")
+    found = {key: (seen or {}).get(key) or rec.get(key) for key in keys}
+    if not found["publisher"] and marketplace.enabled() and time.time() - _ASKED.get(rec["id"], 0) > _ASK_SECONDS:
+        _ASKED[rec["id"]] = time.time()
+        try:
+            page = marketplace.plugin(rec["id"])
+            found = {key: found[key] or page.get(key) for key in keys}
+        except (HubRefused, HubUnavailable):
+            pass
+    learned = {key: value for key, value in found.items() if value and value != rec.get(key)}
+    if learned:
+        _update(rec["id"], **learned)
+    return found
+
+
+def job_of(plugin_id: str) -> Job | None:
+    """The job that installs, updates or removes this plugin and has not ended, in any worker process."""
+    return next(
+        (j for j in jobs.live() if j.instance == JOB_INSTANCE and j.details.get("plugin") == plugin_id),
+        None,
+    )
+
+
 def folder(rec: dict[str, Any]) -> Path:
     return plugins_dir() / rec["id"] / rec["version"]
 
@@ -871,7 +902,9 @@ def _unpack(
         "type": manifest.get("type") or detail.get("type"),
         "tier": detail.get("tier") or manifest.get("tier") or "free",
         "description": str(manifest.get("description") or detail.get("description") or ""),
-        "publisher": detail.get("publisher"),
+        # what the store says, kept from before when it did not answer this time (store_facts asks again)
+        "publisher": detail.get("publisher") or (previous or {}).get("publisher"),
+        "icon_url": detail.get("icon_url") or (previous or {}).get("icon_url"),
         "permissions": list(manifest.get("permissions") or []),
         "requires": [{"id": i, "version": v} for i, v in _requirements(manifest)],
         "entry_points": manifest.get("entry_points") or {},

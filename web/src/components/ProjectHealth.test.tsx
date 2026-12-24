@@ -129,6 +129,22 @@ describe("ProjectHealth", () => {
     expect(show()).toContain("نسخة آمنة");
   });
 
+  it("names and opens the instance itself where there is no branch", () => {
+    const at = (action: HealthSignal["key"]) => fixLink("plain", { action, branch: "", instance: "plain-live" });
+    expect(at("backups")).toBe("/i/plain-live/backups");
+    expect(at("certificate")).toBe("/i/plain-live/domains");
+    expect(at("odoo_version")).toBe("/i/plain-live/upgrade");
+    expect(at("errors")).toBe("/i/plain-live");
+    const two = ["plain-live", "plain-shop"].map((instance) => ({ ...health.branches[0]!, branch: "", instance }));
+    const html = render({
+      ...health,
+      branches: two,
+      fixes: [{ ...health.fixes[0]!, branch: "", instance: "plain-shop" }],
+    });
+    expect(html).toContain("<bdi>plain-live</bdi>");
+    expect(html).toContain('href="/i/plain-shop/backups"');
+  });
+
   it("puts a badge on the project card only with a score", () => {
     expect(renderToStaticMarkup(<HealthBadge health={{ score: 91, colour: "green" }} />)).toContain("91");
     expect(renderToStaticMarkup(<HealthBadge health={{ score: null, colour: "grey" }} />)).toBe("");

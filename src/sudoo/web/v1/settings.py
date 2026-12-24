@@ -71,7 +71,7 @@ def _in_the_way() -> set[str]:
     """The settings of each framework that is switched off and that nothing runs, except the one that offers it: they
     would only be in the way (unless .env has a wrong value for one)."""
     present = {one.manifest.id for one in frameworks.present()}
-    absent = [frameworks.named(one) for one in frameworks.installed() if one not in present]
+    absent = [one for one in frameworks.loaded() if one.manifest.id not in present]
     return {
         key
         for one in absent

@@ -46,7 +46,7 @@ def installed_resource(rec: dict[str, Any], shown: dict[str, Any] | None) -> dic
         "id": rec["id"],
         "name": found[0]["name"] if found else dict.fromkeys(("en", "ar"), rec.get("name", rec["id"])),
         "version": rec["version"],
-        "publisher": rec.get("publisher"),
+        "publisher": plugin_manager.store_facts(rec)["publisher"],
         "tier": rec.get("tier", "free"),
         "installed": True,
         "on": bool(rec.get("enabled")),

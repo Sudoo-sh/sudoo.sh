@@ -124,7 +124,6 @@ import contextlib
 import json
 import time
 from collections.abc import Mapping
-from functools import partial
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -347,8 +346,8 @@ def project_resource(
         # the last recorded health score and its colour (projects/health.py; None: off or not recorded yet)
         "health": health.summary(
             str(project["id"]),
-            # people something may be hidden from: the worst production branch they see
-            None if user is None or access.sees_everything(user) else partial(access.sees_branch, user, project),
+            # people something may be hidden from: the worst production instance they see
+            None if user is None or access.sees_everything(user) else health.shown_to(user, project),
         ),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,

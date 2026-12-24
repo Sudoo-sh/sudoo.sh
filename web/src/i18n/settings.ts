@@ -1004,6 +1004,7 @@ const en = {
     health_score: "Show the project health score",
     project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
+    marketplace_recommended_above: "Recommended: show with more plugins than",
     mailer: "Mailer",
     second_factors: "Second factors offered",
     update_triggers: "Update triggers",
@@ -1596,6 +1597,8 @@ const en = {
       "Show the effect that is turned on to people who have not chosen in My account. Off: only those who turn effects on for themselves see it.",
     visual_effects_strength:
       "How strong an effect is until its own strength is set on the Plugins page. 100: as its author made it.",
+    marketplace_recommended_above:
+      "With only a few plugins in the marketplace, Recommended would repeat the list right below it on the Plugins page. It shows when there are more than this. 0: always.",
     visual_effects_max_particles:
       "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
     visual_effects_frame_ms:
@@ -3599,6 +3602,7 @@ const ar: typeof en = {
     health_score: "إظهار درجة صحة المشروع",
     project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
+    marketplace_recommended_above: "الموصى بها: تظهر عندما يزيد عدد الإضافات على",
     mailer: "مرسل البريد",
     second_factors: "عوامل التحقق الثانية المعروضة",
     update_triggers: "مشغّلات التحديث",
@@ -4151,6 +4155,8 @@ const ar: typeof en = {
       "السماح بالمؤثرات المرئية (الثلج وأوراق الشجر) في هذه اللوحة. لا يظهر شيء حتى يثبّت مسؤول أعلى مؤثرًا من صفحة الإضافات ويشغّله، ويستطيع كل شخص إيقافه لنفسه. عند الإيقاف لا يظهر أي مؤثر لأحد.",
     visual_effects_default: "يظهر المؤثر المشغّل لمن لم يختر في صفحة حسابي. عند الإيقاف يراه فقط من شغّل المؤثرات لنفسه.",
     visual_effects_strength: "قوة المؤثر حتى تُحدَّد قوته الخاصة في صفحة الإضافات. 100: كما صممه صاحبه.",
+    marketplace_recommended_above:
+      "عندما تكون الإضافات في المتجر قليلة، تكرر «الموصى بها» القائمة التي تحتها في صفحة الإضافات. تظهر عندما يزيد عددها على هذا. 0: دائمًا.",
     visual_effects_max_particles:
       "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
     visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",

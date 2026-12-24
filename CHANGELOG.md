@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Winter on the Overview:** pointing at a part of the summary card no longer hides the frost behind it. The same holds
+  for the other cards that carry a visual effect. Without an effect nothing looks different.
+
 ## [3.15.1] - 2026-12-24
 
 ### Fixed

@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   gets, not only at its own drawing time. Below `VISUAL_EFFECTS_MIN_FPS` (30, new, live; 0: off) twice in a row it draws
   one step less, and takes the step back when it did not help. Scrolling, typing, dialogs, hidden tabs and loading pages
   do not count.
+
+## [3.16.0] - 2026-12-24
+
+### Added
+
 - **ERPNext instances (beta), off by default.** The panel can create and manage ERPNext next to Odoo: from releases of
   ERPNext and Frappe 15 and 16 and your own apps, with projects, stages, backups and restores, newer releases that are put
   back when they fail, logs, a terminal, and a safe copy of production. It is an early version, so an administrator turns it
@@ -3200,7 +3205,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...HEAD
+[3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0

@@ -1045,7 +1045,7 @@ Client portal:
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `PUT /client/projects/<id>/odoo-updates` | a client who was given the choice | `{"choice": "server" \| "on" \| "off"}` | 200, `odoo_updates` (the project's automatic Odoo updates as the project shows them); 403 when the client was not given the choice; 400 for another `choice` |
+| `PUT /client/projects/<id>/odoo-updates` | a client who was given the choice | `{"choice": "server" \| "on" \| "off"}` | 200, `odoo_updates` (the project's automatic Odoo updates as the project shows them); 403 when the client was not given the choice; 409 when the project's instances do not run Odoo; 400 for another `choice` |
 
 Project roles and projects:
 

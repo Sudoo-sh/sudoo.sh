@@ -14,6 +14,7 @@ import json
 import re
 import shutil
 import stat
+import threading
 import time
 import zipfile
 from collections.abc import Iterator
@@ -52,6 +53,7 @@ def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
     from sudoo.web.v1 import plugins as api
 
     api._LATEST.clear()
+    plugin_manager._ASKED.clear()
     api._ICONS.clear()
     RESTARTS.clear()
     live.change({"marketplace": True})  # off by default until the marketplace opens
@@ -737,6 +739,84 @@ def test_installing_is_refused_while_jobs_run(hub: FakeHub, admin: Client, monke
     assert answer.status_code == 409 and "Jobs are running" in answer.get_json()["detail"]
 
 
+@pytest.fixture
+def slow_download(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
+    """Downloads wait until the event is set."""
+    go = threading.Event()
+    download = client.download
+
+    def wait_then_download(*args: Any, **kwargs: Any) -> Any:
+        assert go.wait(20)
+        return download(*args, **kwargs)
+
+    monkeypatch.setattr(client, "download", wait_then_download)
+    yield go
+    go.set()
+
+
+def test_a_plugin_is_installed_once_at_a_time(hub: FakeHub, admin: Client, slow_download: threading.Event) -> None:
+    free_listing(hub, module="hello_once", entry="hello-once")
+    web, headers = admin
+    assert web.get("/api/v1/plugins/work").get_json()["data"] == []
+    asked = [web.post("/api/v1/plugins", json={"id": FREE}, headers=headers) for _ in range(3)]
+    assert [answer.status_code for answer in asked] == [202, 409, 409]
+    assert "already" in asked[1].get_json()["detail"]
+    job = asked[0].get_json()["data"]["id"]
+    # a page that is opened now shows the same installation
+    under_way = web.get("/api/v1/plugins/work").get_json()["data"]
+    assert [(item["plugin"], item["job"]["id"]) for item in under_way] == [(FREE, job)]
+    slow_download.set()
+    assert wait(job).status == "success"
+    assert web.get("/api/v1/plugins/work").get_json()["data"] == []
+
+
+def test_two_requests_at_the_same_moment_start_one_job(
+    hub: FakeHub, admin: Client, slow_download: threading.Event
+) -> None:
+    free_listing(hub, module="hello_race", entry="hello-race")
+    web, headers = admin
+    app = web.application
+    cookies = web.get_cookie("sudoo_session")
+    together = threading.Barrier(4)
+    codes: list[int] = []
+
+    def press() -> None:
+        other = app.test_client()
+        if cookies is not None:
+            other.set_cookie("sudoo_session", cookies.value)
+        together.wait(10)
+        codes.append(other.post("/api/v1/plugins", json={"id": FREE}, headers=headers).status_code)
+
+    pressed = [threading.Thread(target=press) for _ in range(4)]
+    for thread in pressed:
+        thread.start()
+    for thread in pressed:
+        thread.join(20)
+    slow_download.set()
+    assert sorted(codes) == [202, 409, 409, 409]
+
+
+def test_other_plugins_wait_their_turn_and_the_panel_restarts_once(
+    hub: FakeHub, admin: Client, slow_download: threading.Event
+) -> None:
+    free_listing(hub, module="hello_first", entry="hello-first")
+    other = "com.example.other"
+    hub.publish(Listing(other, "Other", versions={
+        "1.0.0": make_package(other, "1.0.0", module="other_plugin", entry="other-plugin")}))  # fmt: skip
+    web, headers = admin
+    started = []
+    for plugin_id in (FREE, other):
+        answer = web.post("/api/v1/plugins", json={"id": plugin_id}, headers=headers)
+        assert answer.status_code == 202, answer.get_json()
+        started.append(answer.get_json()["data"]["id"])
+    assert [item["plugin"] for item in web.get("/api/v1/plugins/work").get_json()["data"]] == [FREE, other]
+    slow_download.set()
+    first, second = (wait(job) for job in started)
+    assert (first.status, second.status) == ("success", "success")
+    assert second.steps[0]["started"] >= (first.finished or 0) - 0.05  # never two at once
+    assert set(plugin_manager.records()) == {FREE, other}
+
+
 # ---------------------------------------------------------------- disable, enable, uninstall, permissions
 
 
@@ -1143,6 +1223,62 @@ def test_views_recommendations_and_icons(hub: FakeHub, admin: Client) -> None:
         next(i for i in web.get("/api/v1/marketplace/catalog").get_json()["data"] if i["id"] == PAID)["icon_url"]
         is None
     )
+
+
+def test_an_icon_in_the_stores_public_bucket_is_shown_from_the_panel(
+    hub: FakeHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    digest = "ab12" * 16
+    address = f"https://files.sudoo.sh/sudoo-public/icons/{digest}.svg"
+    own = f"/api/v1/marketplace/icons/{FREE}?v={digest[:12]}"
+    web, _ = admin
+    plugin = {"id": FREE, "name": "Hello"}
+    monkeypatch.setattr(marketplace, "catalog", lambda query: ([{**plugin, "icon_url": address}], {}))
+    monkeypatch.setattr(marketplace, "recommendations", lambda limit: [{"plugin": {**plugin, "icon_url": address}}])
+    assert web.get("/api/v1/marketplace/catalog").get_json()["data"][0]["icon_url"] == own
+    assert web.get("/api/v1/marketplace/recommendations").get_json()["data"][0]["plugin"]["icon_url"] == own
+    for wrong in (
+        address.replace("https:", "http:"),
+        address.replace(".svg", ".html"),
+        address.replace(digest, digest[:20]),
+        address.replace("icons/", "icons/../icons/"),
+        address + "/x",
+        f"https://hub.sudoo.sh/api/v1/catalog/com.example.other/icon?v={digest[:12]}",
+        "javascript:alert(1)",
+        7,
+    ):
+        monkeypatch.setattr(marketplace, "catalog", lambda query, wrong=wrong: ([{**plugin, "icon_url": wrong}], {}))
+        assert web.get("/api/v1/marketplace/catalog").get_json()["data"][0]["icon_url"] is None, wrong
+
+
+def test_the_publisher_and_the_icon_come_from_the_store_and_are_kept(
+    hub: FakeHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    free_listing(hub, module="hello_who", entry="hello-who")
+    web, _ = admin
+    page = marketplace.plugin
+
+    def gone(*args: Any) -> Any:
+        raise HubUnavailable("not now")
+
+    monkeypatch.setattr(marketplace, "plugin", gone)  # the store's page did not answer at the installation
+    assert install(admin, FREE).status == "success"
+    assert (plugin_manager.record(FREE) or {})["publisher"] is None
+    monkeypatch.setattr(plugin_manager, "_ASKED", {})
+    monkeypatch.setattr("sudoo.web.v1.plugins._LATEST", {})
+    monkeypatch.setattr(marketplace, "catalog", gone)
+    assert web.get("/api/v1/plugins").get_json()["data"][0]["publisher"] is None  # and nothing is made up
+    official = {"name": "Sudoo.sh", "slug": "sudoo", "verified": True, "official": True}
+    digest = "cd34" * 16
+    monkeypatch.setattr(marketplace, "plugin", lambda plugin_id: {
+        **page(plugin_id), "publisher": official, "icon_url": f"https://files.sudoo.sh/sudoo-public/icons/{digest}.svg"
+    })  # fmt: skip
+    monkeypatch.setattr(plugin_manager, "_ASKED", {})
+    shown = web.get("/api/v1/plugins").get_json()["data"][0]
+    assert shown["publisher"] == official
+    assert shown["icon_url"] == f"/api/v1/marketplace/icons/{FREE}?v={digest[:12]}"
+    monkeypatch.setattr(marketplace, "plugin", gone)
+    assert web.get("/api/v1/plugins").get_json()["data"][0]["publisher"] == official
 
 
 def test_b64url_round_trip() -> None:

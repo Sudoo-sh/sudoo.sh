@@ -116,6 +116,65 @@ def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest
         code.new_code(Job("t", "t", "t", "t"), env, "16", Settings())
 
 
+@pytest.fixture
+def ready(shop: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The image with the new code is on this server already, and the code can be downloaded."""
+
+    def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: Settings) -> None:
+        subprocess.run(["git", "clone", "-q", str(shop.parent / folder.name), str(folder)], check=True)
+        git(folder, "checkout", "-q", commit if folder.name == "shop" else "HEAD")
+
+    frappe = shop.parent / "frappe"
+    git(frappe, "init", "-q", "-b", "main")
+    commit(frappe)
+    monkeypatch.setattr(images, "fetch", fetch)
+    monkeypatch.setattr(images.docker_build, "present", lambda reference: True)
+    monkeypatch.setattr(images.docker_build, "build", lambda *args, **more: pytest.fail("built again"))
+    return shop
+
+
+def update(monkeypatch: pytest.MonkeyPatch, old: str, new: str, job: Job | None = None) -> code.NewCode:
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": new}, "main", None))
+    env = {code.APPS: code.to_env([App("shop", URL, "main", old), FRAPPE])}
+    found = code.new_code(job or Job("t", "t", "t", "t"), env, "16", Settings())
+    assert found is not None
+    return found
+
+
+def test_the_changes_are_looked_at_when_the_image_is_there_already(
+    ready: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = commit(ready, shop__hooks_dot_py="", shop__patches_dot_txt="", README_dot_md="a")
+    second = commit(ready, README_dot_md="b")
+    third = commit(ready, shop__patches_dot_txt="shop.patches.one")
+    assert update(monkeypatch, first, second).needs.migration is Answer.NO
+    assert update(monkeypatch, second, third).needs.migration is Answer.YES
+
+
+@pytest.mark.parametrize("step", ["fetch", "fetch_commit"])
+def test_an_image_that_is_there_is_used_when_the_code_cannot_be_downloaded(
+    ready: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    first = commit(ready, shop__hooks_dot_py="", README_dot_md="a")
+    second = commit(ready, README_dot_md="b")
+
+    def fails(*args: object) -> None:
+        raise images.NotDownloaded("the code of shop could not be downloaded")
+
+    monkeypatch.setattr(images, step, fails)
+    job = Job("t", "t", "t", "t")
+    found = update(monkeypatch, first, second, job)
+    assert found.needs.migration is Answer.UNSURE and found.needs.assets and found.needs.restart  # as if all changed
+    assert "its data is migrated to be safe" in "".join(job.log)
+
+
+def test_a_ready_image_does_not_hide_a_merge_conflict(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = commit(ready, shop__hooks_dot_py="")
+    second = commit(ready, shop__a_dot_py="<<<<<<< HEAD\nx = 1\n=======\nx = 2\n>>>>>>> other\n")
+    with pytest.raises(JobError, match="unresolved merge conflicts"):
+        update(monkeypatch, first, second)
+
+
 def test_a_damaged_list_of_apps_is_said() -> None:
     for text in ("", "[]", '[{"name": "shop"}]', "{"):
         with pytest.raises(JobError, match="cannot be read"):

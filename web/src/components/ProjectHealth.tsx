@@ -12,11 +12,14 @@ import words from "@/i18n/health";
 import { Sparkline } from "./charts/Sparkline";
 import { Button, Skeleton } from "./app/basics";
 
-/** Where each signal is fixed: a page of the project, or the production instance's tab inside its branch. */
+/** Where each signal is fixed: a page of the project, or the production instance's tab inside its branch. An instance
+ * without a branch (plain Odoo) has its own page. */
 export function fixLink(project: string, fix: Pick<HealthFix, "action" | "branch" | "instance">): string {
   // as ProjectWorkspace's branchPath (not imported: the project cards would import the whole workspace)
   const inBranch = (view: string) =>
-    `/projects/${project}/branches/${encodeURIComponent(fix.branch)}/${view}?instance=${encodeURIComponent(fix.instance)}`;
+    !fix.branch
+      ? `/i/${encodeURIComponent(fix.instance)}${view === "overview" ? "" : `/${view}`}`
+      : `/projects/${project}/branches/${encodeURIComponent(fix.branch)}/${view}?instance=${encodeURIComponent(fix.instance)}`;
   switch (fix.action) {
     case "backups":
       return inBranch("backups");
@@ -99,10 +102,10 @@ export function ProjectHealthView({ project, health }: { project: string; health
           ) : (
             <ol className="health-fixes stack-sm">
               {health.fixes.map((fix) => (
-                <li key={`${fix.branch}:${fix.key}`} className="row-wrap small">
+                <li key={`${fix.instance}:${fix.key}`} className="row-wrap small">
                   <b>{t.signals[fix.key]}</b>
                   <span className="muted">
-                    <bdi>{fix.branch}</bdi> · {t.points(fix.score ?? 0)}
+                    <bdi>{fix.branch || fix.instance}</bdi> · {t.points(fix.score ?? 0)}
                   </span>
                   <span className="grow">{t.todo[fix.key]}</span>
                   <Button asChild size="sm">
@@ -120,9 +123,9 @@ export function ProjectHealthView({ project, health }: { project: string; health
         <div className="stack-sm">
           <h3 className="small">{t.branches}</h3>
           {health.branches.map((branch) => (
-            <details key={branch.branch} className="health-branch">
+            <details key={branch.instance} className="health-branch">
               <summary className="row small">
-                <bdi>{branch.branch}</bdi>
+                <bdi>{branch.branch || branch.instance}</bdi>
                 <span className="spacer" />
                 <b style={{ color: TONE[branch.colour] }}>{branch.score ?? "—"}</b>
               </summary>

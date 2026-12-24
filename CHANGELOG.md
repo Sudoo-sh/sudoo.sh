@@ -25,6 +25,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Plugins show their icon again instead of a letter, also in the **Installed** tab.
 - An installed plugin no longer says **Unknown publisher** when the store did not answer during its installation.
 - No scrollbar under **Recommended** while pointing at a card, and a single recommendation has a normal card's width.
+- **Health score of a project with hidden parts:** people who may see only some of its production instances saw the score
+  of the whole project in the chart of its history. They now get the worst score of the instances they see. With several
+  production instances on one branch, or without a branch (plain Odoo), the project list showed them the best score
+  instead of the worst; each instance's score is kept on its own now. Points kept so far stay in the chart.
+- **What to fix first, for an instance without a branch (plain Odoo):** the buttons led to a page that does not exist.
+  They open the instance's own page, and its name is shown.
 
 ## [3.15.1] - 2026-12-24
 

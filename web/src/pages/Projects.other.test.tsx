@@ -45,6 +45,7 @@ const asInstance = (instance: Facts): Facts => ({
 
 beforeAll(() => {
   startDemo();
+  for (const project of projects.values()) project.framework = "frappe"; // what the demo's own answers go by
   const demo = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const reply = await demo(input, init);
@@ -86,5 +87,9 @@ describe("a project of another application", () => {
     const text = await read(`/projects/${id}${tab}`);
     expect(text).toContain("ERPNext");
     expect(odoo(text)).toEqual([]);
+    if (tab === "/status") {
+      expect(text).toContain("Last restore test"); // the health score is there, with what this application can have
+      expect(text).not.toMatch(/Code checks|scheduled actions/i);
+    }
   });
 });

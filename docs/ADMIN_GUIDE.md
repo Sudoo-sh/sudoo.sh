@@ -2231,7 +2231,9 @@ the **Overview**) and, with the three things to fix first (each with a button to
 production branch's signals and a chart of its history, at the top of the project's **Status** tab. `HEALTH_SCORE`
 turns it off.
 
-Each production instance is scored on these signals, 0 to 100 points each:
+Each production instance is scored on these signals, 0 to 100 points each. An instance of another application than
+Odoo is scored only on those it can have. For ERPNext these are the last backup, the last restore test (its newest safe
+copy), the error rate, the response time, the growth, the certificate and the updates:
 
 | Signal | Full points | No points |
 | :--- | :--- | :--- |

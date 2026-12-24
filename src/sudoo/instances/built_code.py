@@ -127,6 +127,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     job.step(f"Starting {title}")
     start(job, name)
     STATE.update(name, built_seconds=int(time.time() - job.started))
+    if copied:  # production's data was restored and works: what the health score calls a restore test
+        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=plan["copy_of"])
     job.note(f"Code: {code.summary}.")
     job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
 

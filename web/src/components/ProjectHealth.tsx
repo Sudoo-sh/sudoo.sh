@@ -12,16 +12,23 @@ import words from "@/i18n/health";
 import { Sparkline } from "./charts/Sparkline";
 import { Button, Skeleton } from "./app/basics";
 
-/** Where each signal is fixed: a page of the project, or the production instance's tab inside its branch. */
-export function fixLink(project: string, fix: Pick<HealthFix, "action" | "branch" | "instance">): string {
+/** Where each signal is fixed: a page of the project, or the production instance's tab inside its branch. An instance
+ * without a branch has its own page. `copies`: a safe copy of production is what tests a restore. */
+export function fixLink(
+  project: string,
+  fix: Pick<HealthFix, "action" | "branch" | "instance">,
+  copies = false,
+): string {
   // as ProjectWorkspace's branchPath (not imported: the project cards would import the whole workspace)
   const inBranch = (view: string) =>
-    `/projects/${project}/branches/${encodeURIComponent(fix.branch)}/${view}?instance=${encodeURIComponent(fix.instance)}`;
+    !fix.branch
+      ? `/i/${encodeURIComponent(fix.instance)}${view === "overview" ? "" : `/${view}`}`
+      : `/projects/${project}/branches/${encodeURIComponent(fix.branch)}/${view}?instance=${encodeURIComponent(fix.instance)}`;
   switch (fix.action) {
     case "backups":
       return inBranch("backups");
     case "restore_test":
-      return `/projects/${project}/branches`;
+      return copies ? `/new?copy=${encodeURIComponent(fix.instance)}` : `/projects/${project}/branches`;
     case "code_checks":
       return `/projects/${project}/builds`;
     case "certificate":
@@ -70,9 +77,6 @@ function SignalRow({ signal }: { signal: HealthSignal }) {
   );
 }
 
-/** The signals only Odoo has: not shown for a project of another application. */
-const ODOO_SIGNALS: readonly string[] = ["odoo_version"];
-
 export function ProjectHealthView({
   project,
   health,
@@ -82,8 +86,7 @@ export function ProjectHealthView({
   health: Health;
   odoo?: boolean;
 }) {
-  const applies = (signal: { key: string }) => odoo || !ODOO_SIGNALS.includes(signal.key);
-  const fixes = health.fixes.filter(applies);
+  const fixes = health.fixes;
   const t = useT(words);
   const history = health.history.filter((p) => p.score != null);
   return (
@@ -112,14 +115,14 @@ export function ProjectHealthView({
           ) : (
             <ol className="health-fixes stack-sm">
               {fixes.map((fix) => (
-                <li key={`${fix.branch}:${fix.key}`} className="row-wrap small">
+                <li key={`${fix.instance}:${fix.key}`} className="row-wrap small">
                   <b>{t.signals[fix.key]}</b>
                   <span className="muted">
-                    <bdi>{fix.branch}</bdi> · {t.points(fix.score ?? 0)}
+                    <bdi>{fix.branch || fix.instance}</bdi> · {t.points(fix.score ?? 0)}
                   </span>
-                  <span className="grow">{t.todo[fix.key]}</span>
+                  <span className="grow">{!odoo && fix.key === "restore_test" ? t.makeCopy : t.todo[fix.key]}</span>
                   <Button asChild size="sm">
-                    <Link to={fixLink(project, fix)} viewTransition>
+                    <Link to={fixLink(project, fix, !odoo)} viewTransition>
                       {t.open} <ArrowRight className="flip-rtl" />
                     </Link>
                   </Button>
@@ -131,16 +134,16 @@ export function ProjectHealthView({
       )}
       {health.branches.length > 0 && (
         <div className="stack-sm">
-          <h3 className="small">{t.branches}</h3>
+          <h3 className="small">{odoo ? t.branches : t.instances}</h3>
           {health.branches.map((branch) => (
-            <details key={branch.branch} className="health-branch">
+            <details key={branch.instance} className="health-branch">
               <summary className="row small">
-                <bdi>{branch.branch}</bdi>
+                <bdi>{branch.branch || branch.instance}</bdi>
                 <span className="spacer" />
                 <b style={{ color: TONE[branch.colour] }}>{branch.score ?? "—"}</b>
               </summary>
               <ul className="stack-sm">
-                {branch.signals.filter(applies).map((signal) => (
+                {branch.signals.map((signal) => (
                   <SignalRow key={signal.key} signal={signal} />
                 ))}
               </ul>

@@ -3,6 +3,7 @@ sample framework and commands that really run."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
@@ -21,6 +22,7 @@ from sudoo.engines.docker import DockerEngine
 from sudoo.frameworks.copies import Ask, SafeCopy
 from sudoo.frameworks.update import Installation, Needs, NewCode, Step
 from sudoo.instances import backups, integrity, operations, store
+from sudoo.projects import health
 
 MARK = "SAMPLE_COPYING"
 
@@ -108,6 +110,7 @@ def test_nothing_of_the_application_runs_before_the_copy_is_safe(
     assert {"Look at the app web."} < {note["text"] for note in job.notes}
     assert inside(world, "data.txt").read_text() == "rows\n"  # production is as it was
     assert [found["kind"] for found in backups.of_instance(NAME)] == ["staging-copy"]
+    assert health._restore_age(NAME, time.time()) == 0.0  # the health score's proof that production's data restores
 
 
 @pytest.mark.parametrize(("what", "value"), [("cleaning", "exit 1"), ("on", True), ("fails", "false")])

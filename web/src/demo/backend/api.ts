@@ -6767,7 +6767,7 @@ route("GET", "/projects/:id/health", ({ params }) => {
   needInProject(project, "instances.view");
   if (setting("health_score") === false) throw new Problem(404, "The project health score is off on this panel.");
   const production = membersOf(project.id).filter((i) => i.stage === "production");
-  return ok(projectHealth(production, setting));
+  return ok(projectHealth(production, setting, project.framework));
 });
 
 route("GET", "/projects/:id/status", ({ params }) => {

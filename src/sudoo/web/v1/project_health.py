@@ -15,7 +15,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g
 
 from sudoo.config import settings
-from sudoo.projects import access, health
+from sudoo.projects import access, framework_of, health
 
 from .responses import iso, ok
 
@@ -38,7 +38,7 @@ def view(project: Mapping[str, Any], user: Mapping[str, Any]) -> dict[str, Any]:
             for p in health.history(str(project["id"]))
             if not p.get("branches") or set(p["branches"]) & seen or p["score"] is None
         ],
-        "weights": {key: health.weight(key) for key in health.SIGNALS},
+        "weights": {key: health.weight(key) for key in health.signals_of(framework_of(project))},
         "thresholds": {"green": int(settings.health_green), "amber": int(settings.health_amber)},
     }
 

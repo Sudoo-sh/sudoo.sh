@@ -4,19 +4,12 @@
 import type { InstalledPlugin, VisualEffectItem } from "@/api/types";
 import type { CurrentEffect, Effect } from "@/visual-effects/types";
 import autumn from "./effects/autumn.json";
-import autumnIcon from "./effects/autumn.svg";
 import winter from "./effects/winter.json";
-import winterIcon from "./effects/winter.svg";
 import { plugins } from "./state";
 
 export const EFFECTS: Record<string, Effect> = {
   "com.sudoo.effects-winter": winter as Effect,
   "com.sudoo.effects-autumn": autumn as Effect,
-};
-
-export const EFFECT_ICONS: Record<string, string> = {
-  "com.sudoo.effects-winter": winterIcon,
-  "com.sudoo.effects-autumn": autumnIcon,
 };
 
 interface Choice {

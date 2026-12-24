@@ -3,7 +3,8 @@
 
 import type { CatalogPlugin, MarketplaceStatus, PricePlan, Recommendation } from "@/api/types";
 import { plugins } from "./state";
-import { EFFECT_ICONS, EFFECTS } from "./visual-effects";
+import { PLUGIN_ICONS } from "./plugin-icons";
+import { EFFECTS } from "./visual-effects";
 import { DAY, iso, OPENED } from "./util";
 
 const OFFICIAL = { name: "Sudoo.sh", slug: "sudoo", verified: true, official: true };
@@ -144,7 +145,6 @@ const ENTRIES: Entry[] = [
     avg_rating: 0,
     rating_count: 0,
     install_count: 0,
-    icon_url: EFFECT_ICONS[id],
     publisher: OFFICIAL,
     requires: [],
     plans: [],
@@ -164,6 +164,7 @@ export function catalog(): (CatalogPlugin & Entry)[] {
         : "install";
     return {
       ...entry,
+      icon_url: PLUGIN_ICONS[entry.id] ?? null,
       compatible_version: entry.latest_version,
       installed_version: installed?.version ?? null,
       license: installed?.licence

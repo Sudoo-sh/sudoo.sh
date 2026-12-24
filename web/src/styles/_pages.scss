@@ -1090,14 +1090,23 @@
     display: flex;
     align-items: center;
     gap: var(--s1);
-    min-height: 32px;
+    min-height: 32px; // the same in every state: the card keeps its height
+    margin-inline-start: auto;
   }
-  .pc-note {
+  // what others think of it, on a line of its own: the price and the button then share the last one on every card
+  .pc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--s3);
     margin: 0;
     font-size: var(--text-12);
     color: var(--text-3);
-    &.failed {
-      color: var(--negative);
+    .row {
+      gap: 4px;
+    }
+    svg {
+      width: 12px;
+      height: 12px;
     }
   }
   .pc-head {
@@ -1133,12 +1142,14 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-height: calc(2 * 1.5em);
+    &.failed {
+      color: var(--negative);
+    }
   }
   .pc-foot {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--s2) var(--s3);
+    gap: var(--s2);
     margin-top: auto;
     > :not(.pc-action) svg {
       width: 12px;

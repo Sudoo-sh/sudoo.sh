@@ -214,6 +214,7 @@ export function WorkButton({
   label,
   icon,
   variant,
+  accent,
   disabled,
   onPress,
 }: {
@@ -221,6 +222,8 @@ export function WorkButton({
   label: string;
   icon?: ReactNode;
   variant?: "primary" | "ghost" | "soft";
+  /** the card's main action: the panel's colour, softly */
+  accent?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -267,7 +270,8 @@ export function WorkButton({
         aria-disabled={!work!.job || undefined}
         onClick={() => work!.job && details(work!.job)}
       >
-        {value === null ? <MarkSpinner /> : <Ring value={value} />} <span className="tabular">{words}</span>
+        {value === null && job?.status !== "queued" ? <MarkSpinner /> : <Ring value={value ?? 0} />}{" "}
+        <span className="tabular">{words}</span>
       </Button>
     );
   }
@@ -277,7 +281,7 @@ export function WorkButton({
       size="sm"
       variant={variant}
       icon={icon}
-      className="work-button"
+      className={accent ? "work-button accent" : "work-button"}
       disabled={disabled}
       aria-label={`${label}: ${plugin.name}`}
       onClick={onPress}

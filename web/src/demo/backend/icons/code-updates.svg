@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Code updates</title>
+  <rect width="64" height="64" rx="14" fill="#7a4a22"/>
+  <circle cx="21" cy="18" r="5" fill="none" stroke="#fbe6d2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="21" cy="46" r="5" fill="none" stroke="#fbe6d2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="24" r="5" fill="none" stroke="#fbe6d2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 23v18M44 29c0 8-8 9-15 10" fill="none" stroke="#fbe6d2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

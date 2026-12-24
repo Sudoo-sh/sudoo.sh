@@ -110,7 +110,7 @@ const en = {
     restarting: "Restarting",
     details: "Show the details",
     restarts: "The panel restarts when this is ready. Instances keep running.",
-    comesBack: "The panel restarts and comes back by itself. Instances keep running.",
+    comesBack: "The panel restarts and comes back by itself.",
   },
   actionTags: {
     update: "Update available",
@@ -425,7 +425,7 @@ const ar: typeof en = {
     restarting: "إعادة تشغيل",
     details: "اعرض التفاصيل",
     restarts: "يُعاد تشغيل اللوحة عندما يجهز هذا، وتبقى البيئات تعمل.",
-    comesBack: "يُعاد تشغيل اللوحة وتعود من تلقاء نفسها، وتبقى البيئات تعمل.",
+    comesBack: "يُعاد تشغيل اللوحة وتعود من تلقاء نفسها.",
   },
   actionTags: {
     update: "يتوفر تحديث",

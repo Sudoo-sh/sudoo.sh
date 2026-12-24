@@ -233,15 +233,17 @@ function PluginAction({
       <WorkButton
         plugin={plugin}
         label={label}
-        variant={state === "turn_off" ? undefined : primary ? "primary" : "soft"}
+        variant={primary && state !== "turn_off" ? "primary" : undefined}
+        accent={!primary && state !== "turn_off" && state !== "update"}
         onPress={press[state] ?? (() => install("installed"))}
       />
     </>
   );
 }
 
-/** What the card says under its text: the restart that comes, or why an effect that is on is not seen here. */
-function CardNote({ plugin, installed }: { plugin: CatalogPlugin; installed?: InstalledPlugin }) {
+/** What the card says: what the plugin does (`text`) or, in its place so that the card keeps its height, the restart
+ *  that comes, or why an effect that is on is not seen here. */
+function CardText({ plugin, installed, text }: { plugin: CatalogPlugin; installed?: InstalledPlugin; text: string }) {
   const t = useT(dict);
   const effects = useT(effectWords);
   const work = usePluginWork().works[plugin.id];
@@ -249,17 +251,17 @@ function CardNote({ plugin, installed }: { plugin: CatalogPlugin; installed?: In
   const reduced = useReducedMotion();
   const on = plugin.type === "effect" && !!installed?.enabled;
   const { data } = useVisualEffects(on);
-  if (work?.stage === "running" && work.restarts) return <p className="pc-note">{t.card.restarts}</p>;
+  if (work?.stage === "running" && work.restarts) return <p className="pc-text pc-note">{t.card.restarts}</p>;
   if (work?.stage === "restarting" || (!work && installed?.restart_pending))
-    return <p className="pc-note">{t.card.comesBack}</p>;
-  if (work?.stage === "failed") return <p className="pc-note failed">{t.work.notDone[work.verb](plugin.name)}</p>;
-  if (!on) return null;
+    return <p className="pc-text pc-note">{t.card.comesBack}</p>;
+  if (work?.stage === "failed")
+    return <p className="pc-text pc-note failed">{t.work.notDone[work.verb](plugin.name)}</p>;
   const item = data?.items.find((one) => one.id === plugin.id);
-  const note = effectNote(item, choice, reduced);
-  if (!note) return null;
+  const note = on ? effectNote(item, choice, reduced) : null;
+  if (!note) return <p className="pc-text">{text}</p>;
   const dates = item?.effect?.dates;
   return (
-    <p className="pc-note">
+    <p className="pc-text pc-note">
       {note === "out_of_season" && dates
         ? effects.note.season(dayOfYear(dates.from), dayOfYear(dates.to))
         : effects.note[note]}
@@ -298,23 +300,18 @@ export function PluginCard({
           <PublisherBadge publisher={plugin.publisher} />
         </div>
       </div>
-      <p className="pc-text">{why ?? plugin.description}</p>
-      <CardNote plugin={plugin} installed={installed} />
+      <CardText plugin={plugin} installed={installed} text={why ?? plugin.description} />
+      {plugin.action !== "coming_soon" && !why && (
+        <p className="pc-meta">
+          <span className="row">
+            <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
+          </span>
+          <span>{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+        </p>
+      )}
       <div className="pc-foot">
         {plugin.action !== "coming_soon" && (
-          <>
-            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
-            {!why && (
-              <span className="row xsmall faint">
-                <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
-              </span>
-            )}
-            {!why && (
-              <span className="xsmall faint pc-installs">
-                {t.installs(plugin.install_count, number(plugin.install_count))}
-              </span>
-            )}
-          </>
+          <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
         )}
         <Countries plugin={plugin} />
         <span className="spacer" />
@@ -735,7 +732,7 @@ export function Catalogue({ installed }: { installed: InstalledPlugin[] }) {
       {picks.length > 0 && (
         <section className="stack-sm rise" aria-labelledby="recommended">
           <h2 id="recommended" className="row small">
-            <ThumbsUp className="faint" /> {t.recommended}
+            <ThumbsUp className="faint" size={16} /> {t.recommended}
           </h2>
           <div className="reco-row">
             {picks.map((pick) => {

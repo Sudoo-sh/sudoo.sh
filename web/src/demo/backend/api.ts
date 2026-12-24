@@ -127,6 +127,7 @@ import {
   type Scope,
 } from "./access";
 import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence";
+import { PLUGIN_ICONS } from "./plugin-icons";
 import { configureEffect, currentEffect, effectItems, EFFECTS, effectSummary, turnedOn } from "./visual-effects";
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
@@ -4467,7 +4468,8 @@ function pluginJob(id: string, title: string, steps: string[], onDone: () => voi
 
 route("GET", "/plugins", () => {
   need("plugins.view", "/api/v1/plugins");
-  return ok(plugins, { restart_pending: false });
+  const shown = plugins.map((plugin) => ({ ...plugin, icon_url: PLUGIN_ICONS[plugin.id] ?? null }));
+  return ok(shown, { restart_pending: false });
 });
 route("GET", "/plugins/notices", () => ok([]));
 route("GET", "/plugins/work", () => {
@@ -4502,7 +4504,6 @@ route("POST", "/plugins", ({ body }) => {
         tier: entry.tier,
         description: entry.description,
         publisher: entry.publisher,
-        icon_url: entry.icon_url,
         permissions: EFFECTS[entry.id] ? [] : ["alerts.read"],
         enabled: !EFFECTS[entry.id] || body.turn_on === true,
         status: !EFFECTS[entry.id] || body.turn_on === true ? ("active" as const) : ("disabled" as const),

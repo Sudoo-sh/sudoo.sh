@@ -46,9 +46,9 @@ const en = {
   note: {
     season: (from: string, to: string) => `On. It shows from ${from} to ${to}.`,
     out_of_season: "On. It shows when its dates come.",
-    not_allowed: "On, but visual effects are not allowed in Settings, General.",
+    not_allowed: "On, but effects are not allowed in Settings, General.",
     behind: "On, but another effect shows now.",
-    off_for_you: "On for this panel. You turned effects off for yourself in My account.",
+    off_for_you: "On for this panel, but you turned effects off in My account.",
     paused: "On. It stands still for you: you paused it.",
     reduced: "On. Your device asks for less motion, so it stays still.",
   },

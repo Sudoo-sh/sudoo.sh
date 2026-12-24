@@ -52,6 +52,24 @@ it("has no cards about GitHub in its settings", async () => {
   expect(page.textContent).not.toMatch(/GitHub|pull request|Odoo\.sh/i);
 });
 
+it("speaks of no branches in its settings and access, and still shows a lock that is there", async () => {
+  const project = plain();
+  expect((await draw(`/projects/${project.id}/settings`)).textContent).not.toMatch(
+    /its branches|repository and branches/,
+  );
+  expect((await draw(`/projects/${project.id}/access`)).textContent).not.toMatch(
+    /Locked branches|Branches tab|\b1 rights/,
+  );
+  project.access.locks["*"] = { locked_by: "sara", locked_at: 0, reason: "Year end", allow: [] };
+  try {
+    const page = await draw(`/projects/${project.id}/access`);
+    expect(page.textContent).toContain("Locked branches");
+    expect(page.textContent).toContain("Year end");
+  } finally {
+    delete project.access.locks["*"];
+  }
+});
+
 it("keeps branches and builds of a project with a repository", async () => {
   const { id } = linked();
   const page = await draw(`/projects/${id}`);

@@ -131,6 +131,8 @@ const en = {
   handoff: {
     title: "Handoff",
     text: "Everything another team needs to take this project over: repository and branches, settings, people and roles, the latest backups with their checksums, off-site locations and recovery steps, in an archive signed by this panel. No passwords or keys.",
+    textAlone:
+      "Everything another team needs to take this project over: settings, people and roles, the latest backups with their checksums, off-site locations and recovery steps, in an archive signed by this panel. No passwords or keys.",
     download: "Download handoff pack",
     owner: "Owner",
     transfer: "Hand over",
@@ -339,6 +341,8 @@ const ar: typeof en = {
   handoff: {
     title: "التسليم",
     text: "كل ما يحتاجه فريق آخر لتسلّم هذا المشروع: المستودع والفروع، والإعدادات، والأشخاص وأدوارهم، وأحدث النسخ الاحتياطية مع بصماتها، ومواقع النسخ خارج الخادم، وخطوات الاستعادة، في أرشيف موقّع من هذه اللوحة. بلا كلمات مرور أو مفاتيح.",
+    textAlone:
+      "كل ما يحتاجه فريق آخر لتسلّم هذا المشروع: الإعدادات، والأشخاص وأدوارهم، وأحدث النسخ الاحتياطية مع بصماتها، ومواقع النسخ خارج الخادم، وخطوات الاستعادة، في أرشيف موقّع من هذه اللوحة. بلا كلمات مرور أو مفاتيح.",
     download: "نزّل حزمة التسليم",
     owner: "المالك",
     transfer: "سلّم المشروع",

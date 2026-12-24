@@ -39,6 +39,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
   `capabilities` of a project's framework.
 - **The health score's card has its margin back**, and its chart stays inside.
+- **A project without a repository speaks of no branches on its Access and Settings tabs either**: no empty Locked branches
+  card, and no branches in the texts of the backup schedule and the handoff pack. One right is "1 right", and staging has
+  the same Arabic name everywhere.
 
 ## [3.17.1] - 2026-12-24
 

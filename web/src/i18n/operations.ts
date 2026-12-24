@@ -5,6 +5,8 @@ const en = {
   backups: {
     title: "Backups",
     text: "Odoo-format zips (database and files): daily ones for each instance used that day, ones taken by hand, and one before every deletion. Restore one from an instance's page, into that instance or another one of the same Odoo version, or start a new instance from it.",
+    textAny:
+      "The database and files of each instance: daily ones for each instance used that day, ones taken by hand, and one before every deletion. Restore one from an instance's page.",
     summary: (count: string, size: string) => ` ${count} · ${size}`,
     none: "No backups yet",
     noneText: "An instance is backed up before it is deleted, or with Back up now on its page.",
@@ -110,6 +112,8 @@ const ar: typeof en = {
   backups: {
     title: "النسخ الاحتياطية",
     text: "ملفات zip بصيغة Odoo (قاعدة البيانات والملفات): نسخ يومية لكل بيئة استُخدمت في ذلك اليوم، ونسخ تؤخذ يدويًا، ونسخة قبل كل حذف. استعد إحداها من صفحة البيئة، إلى البيئة نفسها أو إلى بيئة أخرى بالإصدار نفسه من Odoo، أو ابدأ منها بيئة جديدة.",
+    textAny:
+      "قاعدة بيانات كل بيئة وملفاتها: نسخ يومية لكل بيئة استُخدمت في ذلك اليوم، ونسخ تؤخذ يدويًا، ونسخة قبل كل حذف. استعد إحداها من صفحة البيئة.",
     summary: (count, size) => ` ${count} · ${size}`,
     none: "لا توجد نسخ احتياطية بعد",
     noneText: "تُنسخ البيئة احتياطيًا قبل حذفها، أو بزر «انسخ احتياطيًا الآن» في صفحتها.",

@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from flask.testing import FlaskClient
 
-from sudoo import frameworks, projects
+from sudoo import engines, exposure, frameworks, projects
 from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job
@@ -20,6 +20,7 @@ from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import built_code, capacity, planning, resources, store
 from sudoo.limits import queue, quotas
+from sudoo.projects import access, address
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -108,9 +109,9 @@ def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> 
         ({"apps": [FRAPPE, {**SHOP, "url": "https://10.0.0.1/acme/shop"}]}, "not a repository address"),
         ({"apps": [FRAPPE, {**SHOP, "ref": "--upload-pack=id"}]}, "not a branch or tag"),
         ({"apps": [FRAPPE, *({**SHOP, "name": f"app{n}"} for n in range(20))]}, "at most 20 apps"),
-        ({"from_backup": "x.zip"}, "from_backup"),
+        ({"from_backup": "x.zip"}, "New instances of ERPNext cannot be given: from_backup"),
         ({"repo": SHOP["url"], "edition": "enterprise"}, "repo, edition"),
-        ({"auto_update": True}, "does not update by itself"),
+        ({"auto_update": True}, "Instances of ERPNext do not update by themselves"),
         ({"server": "second"}, "main server"),
         ({"engine": "kubernetes"}, "that engine"),
         ({"stage": "production", "delete_after_days": 3}, ""),
@@ -184,7 +185,10 @@ def test_the_apps_the_form_lists(admin: Client, started: list[Any], monkeypatch:
     listed = [{"name": "frappe", "url": FRAPPE["url"], "required": True, "releases": ["v16.68.0"], "problem": None}]
     monkeypatch.setattr(FrappeFramework, "offered_apps", lambda self, version: listed if version == "16" else [])
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").json["data"] == listed
-    assert admin[0].get("/api/v1/frameworks/frappe/apps?version=12").status_code == 400
+    assert (
+        admin[0].get("/api/v1/frameworks/frappe/apps?version=12").json["detail"]
+        == "Choose a version of ERPNext from the list."
+    )
     assert admin[0].get("/api/v1/frameworks/other/apps?version=16").status_code == 404
     monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(settings))
     assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404
@@ -501,3 +505,27 @@ def test_the_switch_works_at_once_in_both_directions(
         assert len(started) == 4
     finally:
         live.change({"frappe_enabled": None})
+
+
+def test_its_project_has_productions_address(admin: Client, production: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(exposure, "address", lambda name: f"https://{name}.example.com")
+    project = store.read_env(production)["PROJECT"]
+    read = f"/api/v1/projects/{project}"
+    found = admin[0].get(f"{read}/address").get_json()["data"]
+    assert (found["instance"], found["address"], found["may"]) == (production, "https://live.example.com", True)
+    assert admin[0].get(read).get_json()["data"]["capabilities"] == sorted(FrappeFramework.manifest.capabilities)
+    with monkeypatch.context() as hidden:  # someone whose role in the project does not show production
+        hidden.setattr(access, "sees_instance", lambda user, name: False)
+        assert admin[0].get(f"{read}/address").status_code == 404
+
+    ran: list[Any] = []
+    engine = type("E", (), {
+        "up": lambda self, job, name, *services, timeout=None: ran.append(services),
+        "exec_cmd": lambda self, name, service, *command, stdin=False: [service, *command],
+    })  # fmt: skip
+    monkeypatch.setattr(engines, "of", lambda name: engine())
+    job = Job(production, "Update the public address", "address-update", "ada")
+    job.run = lambda command, timeout=None, input=None: ran.append(command)  # type: ignore[method-assign]
+    address.apply(job, production, "https://books.example.com")
+    assert ran[0] == ("web",) and ran[1][-2:] == ["host_name", "https://books.example.com"]
+    assert [step["title"] for step in job.steps] == ["Telling Frappe its new address"]

@@ -802,7 +802,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
     title = framework.manifest.name
     given = [key for key in NOT_FOR_APPS if data.get(key)]
     if given:
-        abort(400, f"A new {title} instance cannot be given: {', '.join(given)}.")
+        abort(400, f"New instances of {title} cannot be given: {', '.join(given)}.")
     source = check.text(data, "copy_of", max_length=60)
     if source:
         data = _copying(source, framework_id, data)
@@ -815,7 +815,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
         refuse_developer_token(f"create a {stage} instance", "only development instances.")
     for key in ("auto_update", "auto_upgrade"):
         if check.flag(data, key):
-            abort(400, f"A {title} instance does not update by itself yet: send {key} false or leave it out.")
+            abort(400, f"Instances of {title} do not update by themselves yet: send {key} false or leave it out.")
     if check.text(data, "server", default=servers.MAIN, max_length=20) != servers.MAIN:
         abort(400, f"{title} instances run on the main server only.")
     if check.text(data, "engine", default=engines.DOCKER, max_length=20) != engines.DOCKER:
@@ -2125,7 +2125,7 @@ def offered_apps(framework_id: str) -> Response:
         abort(404, "This panel does not offer that framework for new instances.")
     title = framework.manifest.name
     version = check.one_of(
-        request.args.get("version", ""), framework.versions(), f"Choose a {title} version from the list."
+        request.args.get("version", ""), framework.versions(), f"Choose a version of {title} from the list."
     )
     return ok(framework.offered_apps(version))
 

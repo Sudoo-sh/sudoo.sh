@@ -200,7 +200,7 @@ const en = {
     },
     "instance-head": {
       title: "This instance",
-      body: "Its name, stage and status are here, with the Odoo version and, when it has them, its branch and link underneath.",
+      body: "Its name, stage and status are here, with its version and, when it has them, its branch and link underneath.",
     },
     "instance-more": {
       title: "More actions",
@@ -450,7 +450,7 @@ const ar: typeof en = {
     },
     "instance-head": {
       title: "هذه البيئة",
-      body: "اسمها ومرحلتها وحالتها هنا، مع إصدار Odoo، وتحتها فرعها ورابطها إن وُجدا.",
+      body: "اسمها ومرحلتها وحالتها هنا مع إصدارها، وتحتها فرعها ورابطها إن وُجدا.",
     },
     "instance-more": {
       title: "المزيد من الإجراءات",

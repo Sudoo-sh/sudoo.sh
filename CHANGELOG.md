@@ -28,6 +28,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
 - **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
   `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
+- **A project without a repository shows its instances first.** Its page used to ask for a first push to a repository it
+  does not have. Its first tab is now **Instances**, with the stage, state, version and address of each, **New instance** for
+  that project and, for Odoo, a small **Connect a repository**. The Branches and Builds tabs, and the settings about
+  GitHub and branches, are there only with a repository; the Backups tab lists the backups by instance, and production's address is
+  shown. Projects with a repository look as before.
+- **Projects that do not run Odoo speak of what they run:** the rights on the Access tab, the backups, the tour and the
+  messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
+  `capabilities` of a project's framework.
+- **The health score's card has its margin back**, and its chart stays inside.
 
 ## [3.17.1] - 2026-12-24
 

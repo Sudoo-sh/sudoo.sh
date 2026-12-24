@@ -35,10 +35,11 @@ export function ProjectConnect({ project }: { project: Pick<Project, "id" | "nam
     <>
       <Tour def={PROJECT_CONNECT_TOUR} />
       <span className="row" data-tour="project-connect">
-        <Button variant="primary" icon={<FolderGit2 />} onClick={() => setOpen(true)}>
+        <Button size="sm" variant="ghost" icon={<FolderGit2 />} onClick={() => setOpen(true)}>
           {t.button}
         </Button>
         <Button
+          size="sm"
           variant="ghost"
           icon={<CircleHelp />}
           aria-label={t.help}

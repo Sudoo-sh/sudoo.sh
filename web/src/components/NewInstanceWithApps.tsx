@@ -33,7 +33,16 @@ import { radioGroupKeys } from "@/lib/radio-group";
 
 const ADDRESS = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+/;
 
-export function NewInstanceWithApps({ framework, copyOf = "" }: { framework: FrameworkInfo; copyOf?: string }) {
+export function NewInstanceWithApps({
+  framework,
+  copyOf = "",
+  into = "",
+}: {
+  framework: FrameworkInfo;
+  copyOf?: string;
+  /** the project whose page it was opened from */
+  into?: string;
+}) {
   const can = useCan();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -58,7 +67,8 @@ export function NewInstanceWithApps({ framework, copyOf = "" }: { framework: Fra
   const [releases, setReleases] = useState<Record<string, string>>({}); // by app; its newest release without one
   const [extra, setExtra] = useState<ExtraApp[]>([]);
   const [stage, setStage] = useState<Stage>(copyOf ? "staging" : "development");
-  const [project, setProject] = useState(""); // "": a new one
+  const [chosenProject, setProject] = useState<string | null>(null);
+  const project = chosenProject ?? into; // "": a new one
   const [newProject, setNewProject] = useState("");
   const [name, setName] = useState<string | null>(null); // null: the suggested one, until someone types
   const [autoPause, setAutoPause] = useState<boolean | null>(null); // null: the stage's default

@@ -417,6 +417,7 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Starting (.+)$"), lambda name: f"تشغيل {ltr(name)}"),
     (re.compile(r"^Stopping (.+)$"), lambda name: f"إيقاف {ltr(name)}"),
+    (re.compile(r"^Telling (.+) its new address$"), lambda name: f"إبلاغ {ltr(name)} بعنوانه الجديد"),
     (re.compile(r"^Waiting for (.+) to be ready$"), lambda name: f"انتظار جاهزية {ltr(name)}"),
     (
         re.compile(r"^Recreating (.+) from the panel's configuration$"),

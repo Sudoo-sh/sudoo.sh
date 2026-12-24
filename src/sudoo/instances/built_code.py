@@ -505,6 +505,18 @@ def _run(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
     )
 
 
+def tell_address(job: Job, name: str, url: str) -> None:
+    """Tell the instance its public address; the service that is asked is started when it is not running."""
+    from sudoo.instances import operations  # late: operations imports this module
+
+    service, step = frameworks.of(name).address(url)
+    job.step(f"Telling {frameworks.title_of(name)} its new address")
+    with sleeping.after_work(job, name, operations._paused(name)):
+        _up(job, name, service, timeout=900)
+        _run(job, name, service, step, 60)
+    job.note(f"The public address is now {url}.")
+
+
 def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> None:
     """The step in a new container of the service, which need not run."""
     job.run(engines.of(name).run_cmd(name, service, *step.command), timeout=timeout, input=_input(name, step) or None)

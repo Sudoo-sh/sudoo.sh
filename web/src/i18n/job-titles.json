@@ -219,6 +219,7 @@
     "Switching visitors to the new version",
     "Taking a fast snapshot of the database and its files",
     "Telling Odoo its new address",
+    "Telling {} its new address",
     "Testing the modules on the upgraded copy",
     "The branch is not in the repository yet: trying again in {} seconds ({} of {})",
     "The chosen modules are all installed already",

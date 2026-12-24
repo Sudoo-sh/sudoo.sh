@@ -47,6 +47,16 @@ class Image:
 
 
 @dataclass(frozen=True, slots=True)
+class ServerProblem:
+    """Why this server cannot make an instance now."""
+
+    code: str  # the web app has its own words for it: "server_version", "build_tool", "memory", "disk"
+    text: str  # as people read it, with what helps
+    needed: int = 0  # in bytes, for "memory" and "disk"
+    free: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class Mount:
     """Something a service sees at `target`: a folder of the server (`source` is its path) or a volume that keeps the
     instance's data (`source` is its name)."""
@@ -162,6 +172,8 @@ class Manifest:
     capabilities: frozenset[str] = frozenset()
     runs_on: str = ""
     """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
+    beta: bool = False
+    """An early version, marked as such wherever new instances are made and shown."""
     code: tuple[str, ...] = ()
     """Modules of the panel outside frameworks/<id>/ that belong to this framework only, until they move there."""
 
@@ -199,6 +211,13 @@ class Framework(ABC):
     score: not measured, not shown, not among what to fix. These are the ones the panel measures for any application."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
+    settings_prefix: ClassVar[str] = ""
+    """How the panel's settings for this framework begin. While it is switched off and nothing runs it, only `switch` of
+    them is shown."""
+    switch: ClassVar[str] = ""
+    """The setting that offers it for new instances; "": it always is."""
+    own_settings: ClassVar[tuple[str, ...]] = ()
+    """More settings that are for this framework only, whose names do not begin alike."""
     owner_input: ClassVar[str] = ""
     """Which of `inputs` holds the "uid:gid" the configuration file belongs to, so that only the application reads it."""
 
@@ -215,6 +234,10 @@ class Framework(ABC):
     def offered(self) -> bool:
         """Whether new instances can be made with it. An installed framework that is not offered only runs what it has."""
         return True
+
+    def needed(self) -> bool:
+        """Whether something other than an instance still needs it while it is switched off (a project, for one)."""
+        return False
 
     @abstractmethod
     def versions(self) -> list[str]:
@@ -291,6 +314,11 @@ class Framework(ABC):
         """Why an instance of `version` cannot be made of these apps, in a sentence, before anything is downloaded; None
         when nothing speaks against it. `apps`: as for `first_code`."""
         return f"{self.manifest.name} instances cannot be created from apps."
+
+    def server_problem(self) -> ServerProblem | None:
+        """Why this server cannot make a new instance now; None when nothing speaks against it. Asked before
+        a creation, not for a copy: that one runs the code of the other."""
+        return None
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
         """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a

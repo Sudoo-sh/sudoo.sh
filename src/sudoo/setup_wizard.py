@@ -1,12 +1,12 @@
 """The setup wizard of the first-run page: the choices made in the browser before the first account exists.
 
-Steps (web/src/pages/Setup.tsx): 1 welcome and licence, 2 server check and engine, 3 address, 4 e-mail (optional,
+Steps (web/src/pages/Setup.tsx): 1 welcome and licence, 2 server check, what the server runs and engine, 3 address, 4 e-mail (optional,
 with a test), 5 GitHub App (optional), 6 Sudoo.sh account (optional), 7 the first super admin, 8 done.
 
 Until the final confirm (POST /api/v1/setup, web/v1/session.py) nothing is applied: the choices are a draft, kept in
 <ODOO_ROOT>/manager/setup-draft.json (mode 600, the SMTP password encrypted with the vault key) so the setup can be
 left and resumed from any browser with the setup code. The confirm creates the super admin, then applies the draft
-(apply()): settings (address, e-mail, language), the link to the Sudoo.sh account with its link code. Connecting the
+(apply()): settings (what the server runs, address, e-mail, language), the link to the Sudoo.sh account with its link code. Connecting the
 GitHub App goes through GitHub's pages, which need a signed-in super admin, so it is offered on the last step.
 
 The engine is never changed from the browser: when the choice differs from what the installer prepared, the page
@@ -31,6 +31,8 @@ STEPS = ("welcome", "server", "address", "email", "github", "account", "admin", 
 EXPOSURES = config.EXPOSURE_MODES
 NAME_KINDS = ("server", "domain", "managed")
 SECURITY = ("starttls", "ssl", "none")
+RUNS = {"odoo": (True, False), "erpnext": (False, True), "both": (True, True)}
+"""What new instances can be made with: ODOO_ENABLED and FRAPPE_ENABLED for each answer."""
 _LOCK = SharedLock("setup-wizard")
 DOMAIN_RE = re.compile(r"^(?=.{1,253}$)((?!-)[a-z0-9-]{1,63}(?<!-)\.)+(?!-)[a-z0-9-]{1,63}(?<!-)$")
 LINK_CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]{3,31}$")
@@ -57,6 +59,8 @@ def defaults() -> dict[str, Any]:
     return {
         "step": "welcome",
         "language": code.get("LANGUAGE") or settings.default_language,
+        # what the installer asked and wrote into .env
+        "runs": next(name for name, on in RUNS.items() if on == (settings.odoo_enabled, settings.frappe_enabled)),
         "engine": code.get("ENGINE") or check_engine,
         "needs": {"grow": None, "separation": None, "team": None},
         "exposure": (
@@ -127,6 +131,7 @@ def clean(changes: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     unknown = set(changes) - {
         "step",
         "language",
+        "runs",
         "engine",
         "needs",
         "exposure",
@@ -144,6 +149,8 @@ def clean(changes: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
         out["step"] = _choice(changes["step"], "step", STEPS)
     if "language" in changes:
         out["language"] = _choice(changes["language"], "language", ("en", "ar"))
+    if "runs" in changes:
+        out["runs"] = _choice(changes["runs"], "runs", tuple(RUNS))
     if "engine" in changes:
         out["engine"] = _choice(changes["engine"], "engine", server_check.ENGINES)
     if "needs" in changes:
@@ -231,6 +238,7 @@ def secret(key: str) -> str:
 def setting_changes(draft: dict[str, Any]) -> dict[str, Any]:
     """The settings the draft changes (only those that differ from the current ones)."""
     wanted: dict[str, Any] = {"default_language": draft["language"]}
+    wanted["odoo_enabled"], wanted["frappe_enabled"] = RUNS[draft["runs"]]
     exposure = draft["exposure"]
     if exposure != config.exposure_mode(settings.exposure):
         wanted["exposure"] = exposure
@@ -271,7 +279,8 @@ def validate(draft: dict[str, Any]) -> dict[str, Any]:
     if draft["exposure"] == "proxy" and draft["name"]["kind"] != "domain" and not settings.public_host:
         raise DraftError("Proxy needs the name your proxy serves the panel under: choose My own name.")
     try:
-        config.Settings(**{**live.overrides(), **changes})
+        odoo, erpnext = RUNS[draft["runs"]]  # both, although only what differs is changed: .env may have both off
+        config.Settings(**{**live.overrides(), **changes, "odoo_enabled": odoo, "frappe_enabled": erpnext})
     except ValidationError as error:
         first = error.errors()[0]
         raise DraftError(f"{str(first['loc'][0]).upper()}: {first['msg']}.") from error

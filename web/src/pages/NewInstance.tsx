@@ -38,13 +38,21 @@ import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
-import { Tag, Button, Callout, Field, Segmented, Switch } from "@/components/app/basics";
+import { Tag, Button, Callout, Field, Segmented, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { NewInstanceWithApps } from "@/components/NewInstanceWithApps";
-import { CapacityNote, LifetimeField, ProjectChoice, RunsChoice, StageChoice } from "@/components/NewInstanceParts";
+import {
+  BetaNote,
+  CapacityNote,
+  LifetimeField,
+  ProjectChoice,
+  RunsChoice,
+  StageChoice,
+} from "@/components/NewInstanceParts";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
+import { useOdoo } from "@/lib/odoo";
 import words from "@/i18n/new-instance";
 import moduleWords from "@/i18n/modules";
 import engineWords from "@/i18n/kubernetes";
@@ -66,24 +74,31 @@ export function NewInstancePage() {
   const { data: settings } = useSettings();
   const setting = (key: string) => settings?.find((s) => s.key === key)?.value;
 
-  const [source, setSource] = useState<"repository" | "plain">("repository");
-  const plain = source === "plain";
+  const [source, setSource] = useState<"repository" | "plain" | null>(null);
   const [repo, setRepo] = useState("");
   const [branch, setBranch] = useState("");
   const [name, setName] = useState("");
   // plain Odoo lives in a plain project too: one that exists, or a new one made with the instance
-  const { data: projectList } = useProjects();
+  const { data: projectList, isPending: reading } = useProjects();
   const plainProjects = (projectList?.projects ?? []).filter(
     (p) => p.kind === "plain" && (p.framework ?? "odoo") === "odoo",
   );
   // the choice of what the instance runs shows only when this panel offers more than Odoo
-  const others = (useFrameworks().data ?? []).filter((f) => f.offered && f.id !== "odoo");
-  const copyOf = useSearchParams()[0].get("copy") ?? ""; // from "Make a safe copy" on a production instance
+  const { offered: forNew } = useOdoo();
+  const params = useSearchParams()[0];
+  // from the page of a project of plain Odoo: one that exists gets its instances also while Odoo is switched off
+  const into = plainProjects.find((p) => p.id === params.get("project"));
+  const odoo = forNew || !!into;
+  const { data: frameworks, isPending: looking } = useFrameworks();
+  const others = (frameworks ?? []).filter((f) => f.offered && f.id !== "odoo");
+  const plain = (source ?? (into ? "plain" : "repository")) === "plain";
+  const copyOf = params.get("copy") ?? ""; // from "Make a safe copy" on a production instance
   const copied = useInstances().data?.find((one) => one.name === copyOf)?.runtime?.framework;
   const [chosenRuns, setRuns] = useState("");
   const runs = chosenRuns || copied || "odoo";
-  const other = others.find((f) => f.id === runs);
-  const [projectChoice, setProjectChoice] = useState(""); // "": a new project
+  const other = others.find((f) => f.id === runs) ?? (odoo ? undefined : others[0]);
+  const [pickedProject, setProjectChoice] = useState<string | null>(null);
+  const projectChoice = pickedProject ?? into?.id ?? ""; // "": a new project
   const [newProject, setNewProject] = useState("");
   // the name field shows the suggested name (GET /instance-plan without a name) until someone types in it
   const [nameEdited, setNameEdited] = useState(false);
@@ -278,8 +293,19 @@ export function NewInstancePage() {
     return (
       <Page>
         <PageHead title={t.title}>{t.appsText}</PageHead>
-        <RunsChoice others={others} runs={runs} onChange={setRuns} />
+        {odoo || others.length > 1 ? (
+          <RunsChoice odoo={odoo} others={others} runs={other.id} onChange={setRuns} />
+        ) : (
+          <BetaNote of={other} />
+        )}
         <NewInstanceWithApps key={other.id} framework={other} copyOf={copied === other.id ? copyOf : ""} />
+      </Page>
+    );
+  if (!odoo)
+    return (
+      <Page>
+        <PageHead title={t.title} />
+        {looking || reading ? <Skeleton height={400} /> : <Callout tone="warning">{t.nothingOffered}</Callout>}
       </Page>
     );
   return (
@@ -288,7 +314,7 @@ export function NewInstancePage() {
         {t.text}
       </PageHead>
 
-      {others.length > 0 && <RunsChoice others={others} runs={runs} onChange={setRuns} />}
+      {others.length > 0 && !into && <RunsChoice odoo others={others} runs={runs} onChange={setRuns} />}
       {(waiting || full) && (
         <Callout tone="warning">
           {full ? t.limitReached : t.cooldown(number(quota?.cooldown_minutes), ago(quota!.next_creation_at))}
@@ -303,42 +329,45 @@ export function NewInstancePage() {
               <h2>{t.code}</h2>
             </div>
             <div className="card-body form-grid">
-              <div className="full grid-2" role="radiogroup" aria-label={t.code} onKeyDown={radioGroupKeys}>
-                <button
-                  type="button"
-                  className="choice"
-                  role="radio"
-                  aria-checked={!plain}
-                  tabIndex={plain ? -1 : 0}
-                  onClick={() => setSource("repository")}
-                >
-                  <FolderGit2 />
-                  <span>
-                    <span className="t">{t.fromRepository}</span>
-                    <br />
-                    <span className="d">{t.fromRepositoryText}</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="choice"
-                  role="radio"
-                  aria-checked={plain}
-                  tabIndex={plain ? 0 : -1}
-                  onClick={() => setSource("plain")}
-                >
-                  <Box />
-                  <span>
-                    <span className="t">{t.plain}</span>
-                    <br />
-                    <span className="d">{t.plainText}</span>
-                  </span>
-                </button>
-              </div>
+              {forNew && (
+                <div className="full grid-2" role="radiogroup" aria-label={t.code} onKeyDown={radioGroupKeys}>
+                  <button
+                    type="button"
+                    className="choice"
+                    role="radio"
+                    aria-checked={!plain}
+                    tabIndex={plain ? -1 : 0}
+                    onClick={() => setSource("repository")}
+                  >
+                    <FolderGit2 />
+                    <span>
+                      <span className="t">{t.fromRepository}</span>
+                      <br />
+                      <span className="d">{t.fromRepositoryText}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="choice"
+                    role="radio"
+                    aria-checked={plain}
+                    tabIndex={plain ? 0 : -1}
+                    onClick={() => setSource("plain")}
+                  >
+                    <Box />
+                    <span>
+                      <span className="t">{t.plain}</span>
+                      <br />
+                      <span className="d">{t.plainText}</span>
+                    </span>
+                  </button>
+                </div>
+              )}
               {plain ? (
                 <>
                   <ProjectChoice
                     projects={plainProjects}
+                    existingOnly={!forNew}
                     chosen={projectChoice}
                     onChoose={setProjectChoice}
                     newName={newProject}

@@ -5,6 +5,8 @@
 // (projects.manage there) add them to branches and remove them.
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useOdoo } from "@/lib/odoo";
+import { SalesOnHold } from "@/components/SalesNav";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -149,6 +151,7 @@ export function ProductsPage() {
       >
         {t.lead}
       </PageHead>
+      <SalesOnHold />
       {!manage && !off && <Callout tone="info">{t.readOnly}</Callout>}
       {isPending ? (
         <div className="store-grid">
@@ -294,13 +297,16 @@ function Banner({ product, tall }: { product: Pick<Product, "banner" | "name">; 
 
 export function StatusTags({ product }: { product: Pick<Product, "status" | "sales_status"> }) {
   const st = useT(words).status;
+  const { offered } = useOdoo();
   return (
     <>
       {product.status !== "active" && (
         <Tag tone={product.status === "draft" ? "accent" : undefined}>{st.lifecycle[product.status]}</Tag>
       )}
       {product.sales_status !== "not_for_sale" && (
-        <Tag tone={product.sales_status === "on_sale" ? "positive" : "caution"}>{st.sales[product.sales_status]}</Tag>
+        <Tag tone={offered && product.sales_status === "on_sale" ? "positive" : "caution"}>
+          {st.sales[offered ? product.sales_status : "paused"]}
+        </Tag>
       )}
     </>
   );
@@ -968,6 +974,8 @@ function SalesCard({ product, meta }: { product: Product; meta: ProductsMeta }) 
   const [acting, setActing] = useState<StatusAction | null>(null);
   const [pricing, setPricing] = useState(false);
   const priced = !!product.pricing;
+  const { offered } = useOdoo(); // off: the store shows what is on sale as paused, and nothing is put on sale
+  const shown = !offered && product.sales_status === "on_sale" ? "paused" : product.sales_status;
   const actions: StatusAction[] =
     meta.may_sell && product.status === "active"
       ? product.sales_status === "on_sale"
@@ -986,16 +994,12 @@ function SalesCard({ product, meta }: { product: Product; meta: ProductsMeta }) 
         <h2 id="product-sales" className="spacer">
           {st.salesTitle}
         </h2>
-        <Tag
-          tone={
-            product.sales_status === "on_sale" ? "positive" : product.sales_status === "paused" ? "caution" : undefined
-          }
-        >
-          {st.sales[product.sales_status]}
+        <Tag tone={shown === "on_sale" ? "positive" : shown === "paused" ? "caution" : undefined}>
+          {st.sales[shown]}
         </Tag>
       </div>
       <div className="card-body stack-sm">
-        <p className="xsmall muted">{st.salesHints[product.sales_status]}</p>
+        <p className="xsmall muted">{shown === product.sales_status ? st.salesHints[shown] : st.salesOnHold}</p>
         {product.pricing ? (
           <PricingSummary pricing={product.pricing} />
         ) : (
@@ -1011,7 +1015,7 @@ function SalesCard({ product, meta }: { product: Product; meta: ProductsMeta }) 
                 key={action.label}
                 size="sm"
                 variant={action.body.sales_status === "on_sale" ? "primary" : "default"}
-                disabled={action.body.sales_status === "on_sale" && !priced}
+                disabled={action.body.sales_status === "on_sale" && (!priced || !offered)}
                 onClick={() => setActing(action)}
               >
                 {action.label}

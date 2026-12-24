@@ -17,6 +17,7 @@ import { Button, Callout, LoadFailed, Progress, Skeleton, Status, Tag } from "@/
 import { useT } from "@/i18n";
 import instanceWords from "@/i18n/instance";
 import { jobTitle } from "@/i18n/jobs";
+import newWords from "@/i18n/new-instance";
 import { elapsed, percent as asPercent } from "@/lib/format";
 import { NotFoundPage } from "./NotFound";
 import { ShimmerText } from "@/components/app/effects";
@@ -34,6 +35,7 @@ function useTick(ms: number, on: boolean) {
 
 function Head({ name, status, instance }: { name: string; status: ReactNode; instance?: Instance }) {
   const plain = useT(instanceWords).head.plain;
+  const beta = useT(newWords).beta;
   return (
     <div className="page-head">
       <div className="hero spacer">
@@ -49,6 +51,7 @@ function Head({ name, status, instance }: { name: string; status: ReactNode; ins
             <div className="row-wrap small muted">
               <Tag mono>{versionOf(instance)}</Tag>
               <Tag>{kindOf(instance)}</Tag>
+              {instance.runtime?.beta && <Tag tone="accent">{beta}</Tag>}
               {!instance.odoo ? null : instance.source === "plain" ? (
                 <span className="row xsmall" style={{ gap: 4 }}>
                   <Box size={14} strokeWidth={1.5} /> {plain}

@@ -52,6 +52,7 @@ domains and certificates, off-site copies of backups.
 40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
 41. [Plugin settings and MCP](#41-plugin-settings-and-mcp)
 42. [Ask AI](#42-ask-ai)
+43. [ERPNext instances (beta)](#43-erpnext-instances-beta)
 
 ---
 
@@ -327,7 +328,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.14.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.16.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -449,7 +450,9 @@ bar at once. The **setup page** walks through eight steps, with the progress at 
    **I have read and accept**, and for a company also **I accept it on behalf of my company, and I am authorised to
    bind it**, then **Accept and continue** ([section 22](#22-the-licence-agreement)).
 2. **Server**: memory, processors, free disk, system, virtualisation and ports 80 and 443, measured now (**Check
-   again** measures again), whether Kubernetes can run, the three questions and the engine ([The engine](#the-engine)).
+   again** measures again), what the server will run (Odoo, ERPNext in beta, or both, as answered to the installer;
+   [section 43](#43-erpnext-instances-beta)), whether Kubernetes can run, the three questions and the engine ([The
+   engine](#the-engine)). ERPNext runs on Docker only, so with ERPNext alone there is no engine to choose.
 3. **Address**: Direct, Proxy or Tunnel ([section 7](#7-public-addresses)), and the panel's name: the server's
    address for now, your own name, or a sudoo.cloud name (with a linked account).
 4. **E-mail** (optional): your mail server (SMTP), with **Send a test** before anything is saved ([section 6](#6-e-mail)).
@@ -657,8 +660,9 @@ A visual effect decorates the whole panel for a season: snow that falls and sett
 is a marketplace plugin that holds only a description (numbers and colours); the panel draws it. No effect is installed
 or turned on by itself.
 
-1. Open **Plugins**, **Visual effects**. Each effect has a small preview.
-2. Press **Turn on**. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+1. Open **Plugins**, **Visual effects**. Each effect has a small preview. Effects are in **Marketplace** as well.
+2. Press **Turn on**, in either tab. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+   When you do not see it, its card says why: outside its dates, or effects turned off for you or by your device.
 3. Under **Options**, choose whether it shows on its own dates or all year, and its strength in percent.
 
 **Turn off** hides it at once. When several effects are on, the one turned on last shows. Only a super admin can turn
@@ -1687,13 +1691,20 @@ anything; a ! is a warning. `sudo sudoo-install check` runs them all without cha
 | "These containers changed meanwhile" | The installer does not touch instances or connectors; the panel itself may have started or paused an instance. Check `docker ps`. |
 | "No earlier version is kept on this server." | A rollback needs an update made by this installer; install a given version with `update --version X`. |
 
-### A Frappe image is not built (being built)
+### An ERPNext instance is not created
 
 While an image is built, the code of its apps runs on this server. The panel therefore shuts the build in: it reaches
 public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
 
+Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
+tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
+`FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
+
 | Message | Reason | What to do |
 | :--- | :--- | :--- |
+| This server's software is too old to keep the building of an instance away from the server's own network | Docker is older than 28 | Upgrade Docker Engine to 28 or later from Docker's repository |
+| This server cannot build instances now | The panel cannot run `docker buildx` | `docker logs sudoo-panel` has the reason |
+| too little free memory, too little free disk | Building needs them for a while; the image stays on the disk | Pause instances nobody uses, delete what is no longer needed, or lower the setting the message names |
 | this server's software is too old to keep it away from the server's own network | Docker is older than 28; `docker logs sudoo-panel` says so too | Upgrade Docker Engine to 28 or later from Docker's repository |
 | it could not be kept away from this server's own network | The networks, or what checks the addresses, did not start, or the check before the build failed | `docker logs sudoo-panel` has the reason. Often there is no free address range for a new network (`docker network ls`) |
 | the build failed after it asked for addresses it may not reach | An app downloads from inside your network, or from another port | Allow the host in `FRAPPE_BUILD_ALLOWED_HOSTS` or the port in `FRAPPE_BUILD_PORTS` |
@@ -4938,3 +4949,50 @@ plugin.
 * **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
 * **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,
   not a person who already has full control of the server. See [Security](SECURITY.md#7-what-is-not-protected).
+
+---
+
+## 43. ERPNext instances (beta)
+
+The panel can also run **ERPNext**, and other applications made with the Frappe framework, next to Odoo. This is an early
+version, so it is **off** until an administrator turns it on: **Settings > Instances > ERPNext (beta)**. It applies at once,
+without a restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first what the instance runs; ERPNext is marked **Beta** there and on its instances.
+While it is off, nothing of it is shown.
+
+**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
+later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
+from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
+an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
+
+**What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
+starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
+one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
+
+**What does not yet:** automatic updates after a push, running on Kubernetes or on another server, importing a database,
+restoring a backup into another instance, and everything made for Odoo only (modules, upgrades between versions, tools,
+the mail catcher, code checks).
+
+**Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
+them as before: updates, newer releases, backups, restores and deletion.
+
+**A server for ERPNext only.** The installer asks what a new server will run, and the setup page shows the answer to
+check. Later, with ERPNext on, turn off **Settings > Instances > Odoo** (`ODOO_ENABLED`, also at once).
+**New instance** then starts with ERPNext, and no new Odoo instance, project or demo is made. The Odoo instances and projects
+that exist go on in full: updates, new branches, previews, backups, restores and upgrades; a project of plain Odoo gets
+another instance from its own page (**New instance**).
+
+Nothing new can be sold meanwhile, because the Products are for Odoo: the store shows those on sale as paused, so nobody can
+pay for one, and the selling pages say so. Orders already placed are carried out, a new customer's first Workspace
+included, and renewals and updates go on. When the store cannot be told, the switch stays on and the message names the
+Products. Once Odoo is on again they are for sale again. The selling pages leave the menu only when there are no Products
+and no orders.
+
+While there are no Odoo instances, projects or Products, what is only
+for Odoo steps back: Products, Starter data, the **Odoo** tab of Settings, and the download of Odoo images ahead of time. One
+of the two always stays on, so the switch of the last one is locked and says why.
+
+Its settings are in [Configuration, ERPNext and Frappe](CONFIGURATION.md#erpnext-and-frappe-beta) and are changed in `.env`
+only, except the switch. The Settings page lists them with the others of the server; while ERPNext is off and no instance runs it, only
+`FRAPPE_ENABLED`.
+
+ERPNext and Frappe are trademarks of their owners; Sudoo.sh is not affiliated with them.

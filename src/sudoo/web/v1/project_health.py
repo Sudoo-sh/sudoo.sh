@@ -3,7 +3,8 @@
     GET /api/v1/projects/<id>/health   the score, its colour, each production branch the caller sees with its
                                        signals, the three things to fix first, the history and the weights
 
-instances.view in the project; branches hidden from the caller (and their signals and fixes) are left out. 404 when
+instances.view in the project; what is hidden from the caller, a branch or a single instance, is left out: its signals,
+its fixes, and its score wherever it would be the worst, in the history too. 404 when
 HEALTH_SCORE is off.
 """
 
@@ -15,7 +16,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g
 
 from sudoo.config import settings
-from sudoo.projects import access, framework_of, health
+from sudoo.projects import framework_of, health
 
 from .responses import iso, ok
 
@@ -23,21 +24,18 @@ from .responses import iso, ok
 def view(project: Mapping[str, Any], user: Mapping[str, Any]) -> dict[str, Any]:
     """The project's health as the caller may see it (recorded as a point of its history when one is due)."""
     found = health.record(project)
-    branches = [b for b in found["branches"] if access.sees_branch(user, project, b["branch"])]
+    shows = health.shown_to(user, project)
+    branches = [b for b in found["branches"] if shows(b["instance"], b["branch"])]
     scored = [b["score"] for b in branches if b["score"] is not None]
     value = min(scored) if scored else None
-    seen = {b["branch"] for b in branches}
+    points = [(point["at"], *health.seen(point, shows)) for point in health.history(str(project["id"]))]
     return {
         "score": value,
         "colour": health.colour(value),
         "coverage": min((b["coverage"] for b in branches), default=0),
         "branches": branches,
         "fixes": health.top_fixes(branches),
-        "history": [
-            {"at": iso(p["at"]), "score": p["score"]}
-            for p in health.history(str(project["id"]))
-            if not p.get("branches") or set(p["branches"]) & seen or p["score"] is None
-        ],
+        "history": [{"at": iso(at), "score": score} for at, visible, score in points if visible],
         "weights": {key: health.weight(key) for key in health.signals_of(framework_of(project))},
         "thresholds": {"green": int(settings.health_green), "amber": int(settings.health_amber)},
     }

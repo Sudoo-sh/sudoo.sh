@@ -51,7 +51,17 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import account_pictures, accounts, auth, licence, preferences, roles, setup_wizard, visual_effects
+from sudoo import (
+    account_pictures,
+    accounts,
+    auth,
+    frameworks,
+    licence,
+    preferences,
+    roles,
+    setup_wizard,
+    visual_effects,
+)
 from sudoo.auth import methods, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import audit
@@ -92,6 +102,8 @@ def me() -> dict[str, Any]:
         # ACCOUNT_PICTURES: whether this person may set a picture (a client account has none)
         "account_pictures": settings.account_pictures and g.user["role"] != roles.CLIENT,
         "language": accounts.language(account),
+        # ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here
+        "odoo": {"offered": frameworks.not_offered() is None, "shown": frameworks.has_use()},
         # what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
         # PROJECT_QUICK_ACTIONS); the API leaves out what is off, this tells the web app not to draw its place
         "project_list": {

@@ -124,7 +124,6 @@ import contextlib
 import json
 import time
 from collections.abc import Mapping
-from functools import partial
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -347,8 +346,8 @@ def project_resource(
         # the last recorded health score and its colour (projects/health.py; None: off or not recorded yet)
         "health": health.summary(
             str(project["id"]),
-            # people something may be hidden from: the worst production branch they see
-            None if user is None or access.sees_everything(user) else partial(access.sees_branch, user, project),
+            # people something may be hidden from: the worst production instance they see
+            None if user is None or access.sees_everything(user) else health.shown_to(user, project),
         ),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
@@ -771,6 +770,7 @@ def _create_repository(data: Mapping[str, Any]) -> tuple[str, list[str]]:
 @blueprint.post("/projects")
 def create_project() -> Response:
     _refuse_unless("projects.manage", None, "create a project")
+    instances_api.refuse_not_offered("create a project")
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
@@ -811,6 +811,7 @@ def create_from_odoosh() -> Response:
     from sudoo.projects import odoosh_move as move
 
     _refuse_unless("projects.manage", None, "create a project from Odoo.sh")
+    instances_api.refuse_not_offered("create a project from Odoo.sh")
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()

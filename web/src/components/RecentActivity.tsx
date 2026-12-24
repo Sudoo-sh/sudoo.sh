@@ -25,7 +25,7 @@ export function RecentActivity() {
           <p className="sub">{t.text}</p>
         </div>
         <span className="spacer" />
-        <Link to="/audit" viewTransition className="small">
+        <Link to="/activity" viewTransition className="small">
           {t.all}
         </Link>
       </div>

@@ -21,6 +21,8 @@ export interface Specialist {
 export interface SalesOverview {
   gate: { state: GateState; until: string | null };
   show_selling?: boolean;
+  /** nothing new can be sold: Odoo is switched off for new instances (ODOO_ENABLED); whether the store knows it */
+  on_hold?: { store_told: boolean } | null;
   me: { layers: { id: string; name: string; kind: LayerKind }[]; specialist: boolean; lead: boolean };
   timezone: string;
   demo_instances: boolean;

@@ -6,6 +6,68 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-24
+
+### Added
+
+- **ERPNext instances (beta), off by default.** The panel can create and manage ERPNext next to Odoo: from releases of
+  ERPNext and Frappe 15 and 16 and your own apps, with projects, stages, backups and restores, newer releases that are put
+  back when they fail, logs, a terminal, and a safe copy of production. It is an early version, so an administrator turns it
+  on: **Settings > Instances > ERPNext (beta)**, without a restart. The server needs Docker 28 or later, 3 GB of free memory
+  while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
+  is made and the instances that exist go on. What works and what does not yet:
+  [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+- **Plugins, a button on every card:** Install, Buy, Update or Turn on, without opening the plugin first. The work stays
+  where it was pressed: the button turns into a ring that fills, then a tick; press the ring for the steps. After the
+  page is loaded again, or in someone else's browser, the card still shows it.
+- **Visual effects from the Marketplace tab** are on as soon as they are installed, and the card then offers **Turn
+  off**. When you do not see the effect, the card says why.
+- **A server for ERPNext only.** Settings > Instances now has a switch for Odoo beside the one for ERPNext (`ODOO_ENABLED`, on
+  by default, without a restart). With Odoo off, New instance starts with ERPNext, no new Odoo project or demo is made, and
+  the pages and settings that are only for Odoo step back while nothing of it exists. Odoo instances and projects that exist
+  go on in full. Meanwhile nothing new can be sold: the store shows the Products on sale as paused before anybody pays,
+  and an order already placed is carried out. One of the two always stays on: the last switch is locked and says why. On a
+  new server the installer asks what it will run (Odoo, ERPNext or both), and the setup page shows the answer in its
+  Server step, to check or change.
+
+### Changed
+
+- **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
+  keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
+  instance's name, at the top of its page, opens its **...** menu.
+- **The images of the code checks and of the profiler** are built with Docker's current build tool, which the panel's
+  image now has. Nothing to do: images that exist are used as they are, and new ones have the same content.
+- **Several plugins can be installed at once:** they wait for each other, and the panel restarts once, after the last.
+  A second request for the same plugin is refused while the first one runs.
+- **Recommended** no longer repeats the plugins listed right below it when the store has only a few
+  (`MARKETPLACE_RECOMMENDED_ABOVE`, 6 by default; 0 always shows it).
+
+### Fixed
+
+- **Visual effects after a dialog:** an effect that was turned on, or a page that was loaded, while a dialog inside the
+  page was open (such as a page tour) showed nothing, also after the dialog was closed. Dialogs that are hidden instead
+  of removed are noticed too.
+- Plugins show their icon again instead of a letter, also in the **Installed** tab.
+- An installed plugin no longer says **Unknown publisher** when the store did not answer during its installation.
+- No scrollbar under **Recommended** while pointing at a card, and a single recommendation has a normal card's width.
+- **Winter on the Overview:** pointing at a part of the summary card no longer hides the frost behind it. The same holds
+  for the other cards that carry a visual effect. Without an effect nothing looks different.
+- **Health score of a project with hidden parts:** people who may see only some of its production instances saw the score
+  of the whole project in the chart of its history. They now get the worst score of the instances they see. With several
+  production instances on one branch, or without a branch (plain Odoo), the project list showed them the best score
+  instead of the worst; each instance's score is kept on its own now. Points kept so far stay in the chart.
+- **What to fix first, for an instance without a branch (plain Odoo):** the buttons led to a page that does not exist.
+  They open the instance's own page, and its name is shown.
+
+## [3.15.1] - 2026-12-24
+
+### Fixed
+
+- **Links to a page that does not exist:** the instances beside a project's name, the instance of a pull request preview,
+  and the link to the whole audit log on the Overview opened "This page does not exist".
+
+## [3.15.0] - 2026-12-23
+
 ### Added
 
 - **Right-click menu:** a right click on a project, a branch, an instance, a backup, an account, a repository or a plugin
@@ -17,14 +79,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
   instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
   `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
-
-### Changed
-
-- **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group
-  `sudoo.frameworks`), next to the engine that runs it, and engines are loaded from their entry points too. Odoo is the
-  only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
-  changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
-  administrators like any other plugin that fails.
 
 ## [3.14.0] - 2026-12-23
 
@@ -3137,7 +3191,10 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...HEAD
+[3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
+[3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
+[3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0
 [3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0

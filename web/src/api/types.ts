@@ -113,6 +113,9 @@ export interface Session extends Profile {
   visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
+  /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
+   *  offered, or something of it exists); missing from older panels: both */
+  odoo?: { offered: boolean; shown: boolean };
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
@@ -834,7 +837,15 @@ export interface Instance {
   /** null for another framework: `runtime` says what every instance runs (lib/runs.ts) */
   odoo: { version: string; edition: "community" | "enterprise"; database: string } | null;
   /** what it runs, whatever that is; missing from a server of an earlier version */
-  runtime?: { framework: string; name: string; version: string; edition: string | null; database: string | null };
+  runtime?: {
+    framework: string;
+    name: string;
+    version: string;
+    edition: string | null;
+    database: string | null;
+    /** an early version, marked as such */
+    beta?: boolean;
+  };
   /** the apps it is built from, for a framework whose code is a set of apps */
   apps?: { name: string; url: string; ref: string; commit: string }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
@@ -2031,11 +2042,21 @@ export interface Version {
 
 /** GET /frameworks: what instances can run here; `offered`: new ones can be made with it; `runs_on`: the framework
  *  under it, when the name is an application's */
+export interface ServerProblem {
+  code: string;
+  detail: string;
+  needed_bytes: number;
+  free_bytes: number;
+}
 export interface FrameworkInfo {
   id: string;
   name: string;
   runs_on: string | null;
   offered: boolean;
+  /** an early version, marked as such */
+  beta?: boolean;
+  /** why this server cannot make one now (for those who may create); `code`: "server_version", "build_tool", "memory", "disk" */
+  problem?: ServerProblem | null;
   versions: string[];
   editions: string[];
   capabilities: string[];
@@ -2662,6 +2683,8 @@ export interface InstalledPlugin {
   type: string | null;
   tier: "free" | "paid";
   description: string;
+  /** as the store gives it, through the panel (missing from older panels) */
+  icon_url?: string | null;
   publisher: Publisher | null;
   permissions: string[];
   enabled: boolean;
@@ -2829,6 +2852,8 @@ export interface PanelHealth {
 
 export interface MarketplaceStatus {
   enabled: boolean;
+  /** MARKETPLACE_RECOMMENDED_ABOVE (missing from older panels: 6) */
+  recommended_above?: number;
   hub_url: string;
   installation_id: string | null;
   registered: boolean;
@@ -3528,6 +3553,8 @@ export interface ServerCheck {
 export interface SetupDraft {
   step: SetupStep;
   language: "en" | "ar";
+  /** what new instances can be made with */
+  runs: "odoo" | "erpnext" | "both";
   engine: Engine;
   needs: SetupNeeds;
   exposure: "direct" | "proxy" | "tunnel";

@@ -55,6 +55,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.shared import SharedLock
@@ -452,6 +453,11 @@ def create_once(
                 if owner != token_id or (not owner and not staff):
                     raise OrderError("This Idempotency-Key is already used by another connection.", 409)
                 return earlier, False
+        # nobody pays first and is refused after: an order the store pushes was placed there, and the store takes none
+        # while nothing new is offered (products/status.py settle_sales); one entered here is not paid yet
+        not_offered = None if fields.get("store") or fields.get("kind", "new") != "new" else frameworks.not_offered()
+        if not_offered:
+            raise OrderError(not_offered, 409)
         made = dict(fields)
         materialize(made, by, token_id)  # the Workspace's first project, only now that the order is checked and new
         stamp = {"created_token": token_id} if token_id else {}

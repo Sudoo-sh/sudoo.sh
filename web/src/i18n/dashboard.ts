@@ -72,6 +72,7 @@ const en = {
     allProjects: (n: string) => `All ${n} projects`,
     noProjectsTitle: "No projects yet",
     noProjectsText: "A project is one GitHub repository. Each of its branches can run as an instance.",
+    noProjectsWithInstance: "A project is made together with its first instance.",
     attention: {
       title: "Needs attention",
       text: "What to look at, the most urgent first.",
@@ -191,6 +192,7 @@ const ar: typeof en = {
     allProjects: (n) => `كل المشاريع (${n})`,
     noProjectsTitle: "لا توجد مشاريع بعد",
     noProjectsText: "المشروع مستودع واحد على GitHub، ويمكن تشغيل كل فرع منه بيئةً.",
+    noProjectsWithInstance: "يُنشأ المشروع مع أول بيئة فيه.",
     attention: {
       title: "تحتاج إلى انتباه",
       text: "ما يستحق النظر، الأكثر إلحاحًا أولًا.",

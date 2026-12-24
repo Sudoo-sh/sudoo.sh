@@ -9,6 +9,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +62,7 @@ export function Button({
   loading?: boolean;
   block?: boolean;
   asChild?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const square = !children;
   const shape = square ? (size ? (`icon-${size}` as const) : "icon") : (size ?? "default");

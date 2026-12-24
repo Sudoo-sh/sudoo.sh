@@ -107,7 +107,7 @@ export function PlainInstances({ names, odoo }: { names: string[] | undefined; o
     <span className="row-wrap small" data-testid="plain-instances">
       <span className="muted">{odoo ? t.plainInstances : t.instances}</span>
       {names.map((name) => (
-        <Link key={name} to={`/instances/${name}`} viewTransition dir="ltr" className="mono">
+        <Link key={name} to={`/i/${encodeURIComponent(name)}`} viewTransition dir="ltr" className="mono">
           {name}
         </Link>
       ))}

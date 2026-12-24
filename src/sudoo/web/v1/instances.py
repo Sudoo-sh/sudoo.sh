@@ -693,6 +693,8 @@ def create() -> Response:
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
     found = projects.by_repository(github.repo_name(repo) or "") if repo else None
+    if found is None and (repo or not check.text(data, "project", max_length=40)):
+        refuse_not_offered("create an instance")
     plain_id: str | None = None
     new_project = ""
     if not repo:
@@ -779,6 +781,14 @@ NOT_FOR_APPS = ("repo", "branch", "edition", "demo", "install_modules", "modules
 """What only an instance with a folder of code can be given."""
 
 
+def refuse_not_offered(what: str) -> None:
+    """Refused while the default framework is switched off for new instances: nothing outside the projects that exist."""
+    refused = frameworks.not_offered()
+    if refused:
+        log(f"refused: {what} (not offered)", ok=False)
+        abort(409, refused)
+
+
 def _for_new(framework_id: str) -> Framework:
     try:
         return frameworks.for_new(framework_id)
@@ -819,6 +829,10 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
         problem = framework.apps_problem(apps, version)
         if problem:
             abort(400, problem)
+        cannot = framework.server_problem()
+        if cannot:
+            log("instance creation refused (this server)", ok=False, detail=cannot.text[:300])
+            abort(409, cannot.text)
     _, plain_id, new_project = _plain_project(data, custom_name, framework_id)
     key = request_key("create", data)
     with quotas.LOCK:
@@ -2070,11 +2084,20 @@ def job(job_id: str) -> Response:
 # ---------------------------------------------------------------- versions
 
 
+def _server_problem(framework: Framework) -> dict[str, Any] | None:
+    found = framework.server_problem() if framework.offered() else None
+    if found is None:
+        return None
+    return {"code": found.code, "detail": found.text, "needed_bytes": found.needed, "free_bytes": found.free}
+
+
 @blueprint.get("/frameworks")
 @require("instances.view")
 def installed_frameworks() -> Response:
-    """What instances can run on this panel; `offered`: whether new ones can be made with it."""
-    found = [frameworks.named(framework_id) for framework_id in frameworks.installed()]
+    """What instances can run on this panel: what new ones can be made with (`offered`), and what those that exist run;
+    `problem`: why this server cannot make one now, for those who may create. Another one that is installed but switched
+    off is not mentioned."""
+    may_create = access.refusal(g.user, "instances.create") is None
     return ok(
         [
             {
@@ -2082,11 +2105,13 @@ def installed_frameworks() -> Response:
                 "name": framework.manifest.name,
                 "runs_on": framework.manifest.runs_on or None,
                 "offered": framework.offered(),
+                "beta": framework.manifest.beta,
+                "problem": _server_problem(framework) if may_create else None,
                 "versions": framework.versions(),
                 "editions": list(framework.manifest.editions),
                 "capabilities": sorted(framework.manifest.capabilities),
             }
-            for framework in found
+            for framework in frameworks.present()
         ]
     )
 

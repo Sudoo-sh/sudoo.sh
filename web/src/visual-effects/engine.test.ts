@@ -126,6 +126,99 @@ describe("stopping", () => {
     expect(engine!.stats().running).toBe(true);
   });
 
+  describe.each([
+    ["beside the page", () => document.body],
+    ["inside the page", () => root],
+    ["deep inside the page", () => root.querySelector("section")!],
+  ])("with a dialog %s", (_where, place) => {
+    const open = () => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      place().append(dialog);
+      return dialog;
+    };
+    /** The observers are told, and what they put off for a moment is done. */
+    const settled = async () => {
+      await Promise.resolve();
+      run(200);
+      await Promise.resolve();
+    };
+
+    it("waits while it is open, and goes on when it is gone", async () => {
+      start();
+      run(1500);
+      const dialog = open();
+      await settled();
+      expect(engine!.stats().running).toBe(false);
+      drawsNothingFor(2000);
+      dialog.remove();
+      await settled();
+      expect(engine!.stats().running).toBe(true);
+    });
+
+    it("that was open before the effect: it draws as soon as it is gone", async () => {
+      const dialog = open();
+      start();
+      run(3000);
+      expect(engine!.stats()).toMatchObject({ running: false, frames: 0 });
+      dialog.remove();
+      await settled();
+      run(1000);
+      expect(engine!.stats().running).toBe(true);
+      expect(engine!.stats().frames).toBeGreaterThan(20);
+    });
+
+    it("lies still in the still mode, before, during and after it", async () => {
+      const dialog = open();
+      start({ mode: "still" });
+      run(1500);
+      expect(drawn.calls.fill).toBeGreaterThan(0);
+      dialog.remove();
+      await settled();
+      expect(engine!.stats()).toMatchObject({ running: false, frames: 0 });
+      open();
+      await settled();
+      engine!.setMode("on");
+      run(500);
+      expect(engine!.stats()).toMatchObject({ running: false, frames: 0 });
+    });
+
+    it.each([
+      ["an attribute", (el: HTMLElement, hide: boolean) => el.toggleAttribute("hidden", hide)],
+      ["a class", (el: HTMLElement, hide: boolean) => el.classList.toggle("away", hide)],
+      ["a class around it", (el: HTMLElement, hide: boolean) => el.parentElement!.classList.toggle("away", hide)],
+    ])("follows one that is only hidden, by %s", async (_how, hide) => {
+      const style = document.createElement("style");
+      style.textContent = ".away, [hidden] { display: none }";
+      document.head.append(style);
+      const dialog = open();
+      hide(dialog, true);
+      start();
+      run(500);
+      expect(engine!.stats().running).toBe(true);
+      for (const hidden of [false, true]) {
+        hide(dialog, hidden);
+        await settled();
+        expect(engine!.stats().running).toBe(hidden);
+      }
+      style.remove();
+      document.body.classList.remove("away");
+    });
+  });
+
+  it("looks for dialogs a few times a second at most, however much the page changes", async () => {
+    start();
+    run(1500);
+    const look = vi.spyOn(document, "querySelectorAll");
+    for (let i = 0; i < 100; i++) {
+      root.append(document.createElement("p"));
+      await Promise.resolve();
+      run(10);
+    }
+    expect(look.mock.calls.length).toBeLessThanOrEqual(12);
+    expect(look.mock.calls.length).toBeGreaterThan(0);
+  });
+
   it("paused: nothing falls and no loop runs, but the frost and the settled snow stay", () => {
     start();
     run(1500);

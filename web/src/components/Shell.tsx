@@ -79,6 +79,7 @@ import { Notifier } from "./Notifier";
 import { Tour } from "./Tour";
 import { VisualEffects, VisualEffectsMenu } from "./VisualEffects";
 import { useCan, useMe } from "./Session";
+import { useOdoo } from "@/lib/odoo";
 import {
   CustomiseButton,
   LayoutProvider,
@@ -323,6 +324,7 @@ function Favourites({ nav }: { nav: NavState }) {
 function Sidebar() {
   const me = useMe();
   const can = useCan();
+  const odoo = useOdoo().shown; // products and starter data are Odoo modules and Odoo databases
   const { data: projects } = useProjects();
   const signOut = useSignOut();
   const [picture, setPicture] = useState(false);
@@ -357,12 +359,16 @@ function Sidebar() {
             <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
               {t.projects}
             </NavItem>
-            <NavItem to="/products" icon={<Package />}>
-              {t.products}
-            </NavItem>
-            <NavItem to="/starter-data" icon={<Sprout />}>
-              {t.starterData}
-            </NavItem>
+            {odoo && (
+              <NavItem to="/products" icon={<Package />}>
+                {t.products}
+              </NavItem>
+            )}
+            {odoo && (
+              <NavItem to="/starter-data" icon={<Sprout />}>
+                {t.starterData}
+              </NavItem>
+            )}
             {can("instances.create") && (
               <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
                 {t.newInstance}

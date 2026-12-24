@@ -1055,18 +1055,59 @@
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 .plugin-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
   padding: var(--s5);
   text-align: start;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
   min-width: 0;
-  &:focus-visible {
-    outline: none;
+  &:has(.pc-open:focus-visible) {
     box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+  // the name opens the plugin's window: it covers the card, and the card's own button lies above it
+  .pc-open {
+    display: flex;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    outline: none;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+  }
+  .pc-action {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-height: 32px; // the same in every state: the card keeps its height
+    margin-inline-start: auto;
+  }
+  // what others think of it, on a line of its own: the price and the button then share the last one on every card
+  .pc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--s3);
+    margin: 0;
+    font-size: var(--text-12);
+    color: var(--text-3);
+    .row {
+      gap: 4px;
+    }
+    svg {
+      width: 12px;
+      height: 12px;
+    }
   }
   .pc-head {
     display: flex;
@@ -1084,11 +1125,16 @@
     color: var(--text-3);
   }
   .pc-name {
+    margin: 0;
+    min-width: 0;
     font-weight: 500;
     font-size: var(--text-15);
+    line-height: inherit;
+    letter-spacing: normal;
     color: var(--text);
   }
   .pc-text {
+    margin: 0;
     color: var(--text-2);
     font-size: var(--text-13);
     display: -webkit-box;
@@ -1096,13 +1142,16 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-height: calc(2 * 1.5em);
+    &.failed {
+      color: var(--negative);
+    }
   }
   .pc-foot {
     display: flex;
     align-items: center;
-    gap: var(--s3);
+    gap: var(--s2);
     margin-top: auto;
-    svg {
+    > :not(.pc-action) svg {
       width: 12px;
       height: 12px;
     }
@@ -1163,20 +1212,23 @@
     }
   }
 }
+// the suggestions: cards of the usual width in one row, which scrolls when they do not fit. A row that scrolls clips
+// what leaves it, so there is room inside it for a card that leans, its shadow and its focus ring; the margins take
+// the same room back, and the row looks as if it had none.
 .reco-row {
+  --room: 14px;
   display: grid;
-  gap: var(--s3);
+  gap: var(--s4);
   grid-auto-flow: column;
-  grid-auto-columns: minmax(240px, 1fr);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding-bottom: var(--s2);
+  grid-auto-columns: minmax(240px, 320px); // they get narrower before the row has to scroll
+  justify-content: start;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--room);
+  margin: calc(-1 * var(--room));
+  padding: var(--room) var(--room) calc(var(--room) + var(--s2));
   > * {
     scroll-snap-align: start;
-  }
-  .reco-why {
-    font-size: var(--text-12);
-    color: var(--text-3);
   }
 }
 .notices {

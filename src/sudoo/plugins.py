@@ -98,6 +98,13 @@ def load(group: str, name: str, settings: Settings) -> Any:
     raise PluginError(f'No plugin "{name}" for {group}. Installed: {", ".join(available(group)) or "none"}.')
 
 
+def of_the_panel(group: str, name: str) -> bool:
+    """Whether `name` is an engine or a framework the panel itself comes with, and nothing else provides it."""
+    if group not in ENVIRONMENT_ONLY:
+        return False
+    return {_distribution(entry) for entry in _entries(group) if entry.name == name} == {"sudoo"}
+
+
 def _create(entry: EntryPoint, settings: Settings) -> Any:
     """Create the plugin class behind `entry`, once.
 

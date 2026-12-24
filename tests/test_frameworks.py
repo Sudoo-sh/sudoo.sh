@@ -224,3 +224,38 @@ def test_docker_and_odoo_are_used_even_after_they_were_switched_off() -> None:
         assert plugin_guard.disabled(group, name)
     assert type(engines.named("docker")) is DockerEngine
     assert type(frameworks.named("odoo")) is OdooFramework
+
+
+def test_the_pages_about_all_frameworks_go_on_without_one_that_cannot_be_loaded(
+    admin: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A panel that runs only Odoo keeps its Settings when the code of another application is broken."""
+    named = frameworks.named
+
+    def broken(framework_id: str) -> Any:
+        if framework_id == "frappe":
+            raise frameworks.UnknownFramework("the framework 'frappe' cannot be loaded")
+        return named(framework_id)
+
+    monkeypatch.setattr(frameworks, "named", broken)
+    assert "frappe" in frameworks.installed()
+    assert [one.manifest.id for one in frameworks.loaded()] == ["odoo"]
+    for path in ("/api/v1/frameworks", "/api/v1/settings"):
+        answer = admin[0].get(path)
+        assert answer.status_code == 200, (path, answer.json)
+
+
+def test_the_panels_own_are_found_without_opening_the_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every exec and logs command on Kubernetes is a new process that asks for both."""
+    _package(tmp_path / "site", "fw_added", "class Plugin:\n    def __init__(self, settings):\n        pass\n", "added",
+             monkeypatch)  # fmt: skip
+    asked: list[str] = []
+    monkeypatch.setattr(plugin_guard, "_persisted", lambda: asked.append("storage") or {})
+    for group, name in ((plugins.ENGINE_GROUP, "kubernetes"), (plugins.FRAMEWORK_GROUP, "frappe")):
+        assert plugins.of_the_panel(group, name)
+        assert plugin_guard.load_safely(group, name, settings) is not None
+    assert not asked
+    for group in GROUPS:  # one that was added to the panel's environment is no part of it
+        assert not plugins.of_the_panel(group, "added") and not plugin_guard.disabled(group, "added")
+    assert len(asked) == len(GROUPS)
+    assert not plugins.of_the_panel(plugins.MAILER_GROUP, "smtp")

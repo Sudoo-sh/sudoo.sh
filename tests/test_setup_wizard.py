@@ -254,6 +254,7 @@ def test_the_draft_is_saved_validated_and_resumable(first_run: tuple[FlaskClient
         ({"mail": {"enabled": True, "host": "smtp.example.com", "port": 70000}}, "mail.port"),
         ({"account": {"link": True, "link_code": "<script>"}}, "account.link_code"),
         ({"engine": "nomad"}, "engine"),
+        ({"runs": "nothing"}, "runs"),
         ({"admin": {"first_name": "a\nb"}}, "admin.first_name"),
         ({"post_install": "x"}, "Unknown part"),
     ):
@@ -368,6 +369,34 @@ def test_the_final_confirm_creates_the_super_admin_then_applies_the_draft(
             )  # fmt: skip
         )
         storage().delete(accounts.USERS, "noor")
+
+
+@pytest.mark.parametrize(
+    ("runs", "odoo", "erpnext", "changed"),
+    [
+        ("odoo", True, False, set()),  # as every panel is: nothing is written
+        ("erpnext", False, True, {"odoo_enabled", "frappe_enabled"}),
+        ("both", True, True, {"frappe_enabled"}),
+    ],
+)
+def test_what_the_server_runs_is_chosen_with_the_rest(
+    first_run: tuple[FlaskClient, str], runs: str, odoo: bool, erpnext: bool, changed: set[str]
+) -> None:
+    client, code = first_run
+    assert client.get("/api/v1/setup/draft", headers=code_headers(code)).get_json()["data"]["runs"] == "odoo"
+    saved = client.put("/api/v1/setup/draft", json={"runs": runs}, headers=code_headers(code))
+    assert saved.status_code == 200 and saved.get_json()["data"]["runs"] == runs
+    assert (settings.odoo_enabled, settings.frappe_enabled) == (True, False)  # nothing is applied yet
+    draft = setup_wizard.read()
+    changes = setup_wizard.validate(draft)
+    assert set(changes) & {"odoo_enabled", "frappe_enabled"} == changed
+    try:
+        live.change({key: value for key, value in changes.items() if key in changed})
+        assert (settings.odoo_enabled, settings.frappe_enabled) == (odoo, erpnext)
+        assert setup_wizard.defaults()["runs"] == runs  # what the installer wrote is what the page starts with
+    finally:
+        live.change({"odoo_enabled": None, "frappe_enabled": None})
+        setup_wizard.finish()
 
 
 def test_a_draft_the_panel_would_refuse_stops_the_confirm_before_the_account(

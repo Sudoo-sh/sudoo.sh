@@ -123,6 +123,11 @@ const en = {
       title: "Gateway",
       text: "What visitors may send to an instance through the gateway, which every instance shares",
     },
+    odooOffer: { title: "Odoo", text: "Whether new instances can be made with Odoo" },
+    erpnext: {
+      title: "ERPNext (beta)",
+      text: "Business software other than Odoo that this panel can run too, in an early version",
+    },
     accessRules: {
       title: "Production access rules (beta)",
       text: "Let production instances limit who may open them, by country and by address; the rules themselves are in each instance's Settings tab",
@@ -420,6 +425,8 @@ const en = {
     cutover_checklist_steps: "Cutover checklist steps",
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
     engine_move_no_answer: "When Odoo does not answer after a move",
+    frappe_enabled: "Offer ERPNext for new instances",
+    odoo_enabled: "Offer Odoo for new instances",
     build_failed_modules_status: "A build whose modules failed to upgrade",
     failure_log_lines: "Lines kept with a failure",
     install_python_requirements: "Install Python requirements on builds",
@@ -997,6 +1004,7 @@ const en = {
     health_score: "Show the project health score",
     project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
+    marketplace_recommended_above: "Recommended: show with more plugins than",
     mailer: "Mailer",
     second_factors: "Second factors offered",
     update_triggers: "Update triggers",
@@ -1371,6 +1379,10 @@ const en = {
     cutover_checklist_steps:
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
+    frappe_enabled:
+      "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+    odoo_enabled:
+      "Off: New instance offers ERPNext only, no new Odoo project or demo is made, and nothing new is sold. The Odoo instances and projects that exist go on as before, with their updates, new branches, backups, restores and upgrades. Odoo or ERPNext stays on: turn the other one on first.",
     engine_move_no_answer:
       "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one.",
     build_failed_modules_status:
@@ -1585,6 +1597,8 @@ const en = {
       "Show the effect that is turned on to people who have not chosen in My account. Off: only those who turn effects on for themselves see it.",
     visual_effects_strength:
       "How strong an effect is until its own strength is set on the Plugins page. 100: as its author made it.",
+    marketplace_recommended_above:
+      "With only a few plugins in the marketplace, Recommended would repeat the list right below it on the Plugins page. It shows when there are more than this. 0: always.",
     visual_effects_max_particles:
       "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
     visual_effects_frame_ms:
@@ -2463,6 +2477,11 @@ const en = {
     secretNotSet: "Not set",
     pickColour: "Pick a colour",
   },
+  /** the switch of what new instances can be made with, while it is the only one that is on */
+  lastOffer: {
+    odoo_enabled: "Locked: nothing else is offered for new instances. Turn on ERPNext first.",
+    frappe_enabled: "Locked: nothing else is offered for new instances. Turn on Odoo first.",
+  } as Record<string, string>,
   defaultPassword: {
     notice: "New instances still get the well-known Odoo login admin / admin. Change the Odoo admin password.",
     goToField: "Go to the field",
@@ -2732,6 +2751,8 @@ const ar: typeof en = {
       text: "حد العمليات والسجلات لـ Odoo وقاعدة البيانات في كل بيئة، تُطبَّق عند تشغيل البيئة في المرة التالية، وما يحدث حين يغيّرها أحد يدويًا. المعالج والذاكرة: تبويب الموارد",
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
+    odooOffer: { title: "Odoo", text: "إمكان إنشاء بيئات جديدة بـ Odoo" },
+    erpnext: { title: "ERPNext (تجريبي)", text: "برنامج أعمال غير Odoo تستطيع هذه اللوحة تشغيله أيضًا، في إصدار مبكر" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
       text: "تتيح لبيئات الإنتاج تحديد من يمكنه فتحها حسب الدولة والعنوان؛ والقواعد نفسها في تبويب الإعدادات لكل بيئة",
@@ -3002,6 +3023,8 @@ const ar: typeof en = {
     cutover_checklist_steps: "خطوات قائمة الانتقال",
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
     engine_move_no_answer: "عندما لا يستجيب Odoo بعد النقل",
+    frappe_enabled: "عرض ERPNext للبيئات الجديدة",
+    odoo_enabled: "عرض Odoo للبيئات الجديدة",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
     failure_log_lines: "الأسطر المحفوظة مع الفشل",
     install_python_requirements: "تثبيت متطلبات Python عند البناء",
@@ -3579,6 +3602,7 @@ const ar: typeof en = {
     health_score: "إظهار درجة صحة المشروع",
     project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
+    marketplace_recommended_above: "الموصى بها: تظهر عندما يزيد عدد الإضافات على",
     mailer: "مرسل البريد",
     second_factors: "عوامل التحقق الثانية المعروضة",
     update_triggers: "مشغّلات التحديث",
@@ -3926,6 +3950,10 @@ const ar: typeof en = {
     cutover_checklist_steps:
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
+    frappe_enabled:
+      "تسأل صفحة البيئة الجديدة عندئذ أولًا عمّا تشغّله البيئة. إصدار مبكر: جرّبه في التطوير أولًا. عند الإيقاف: لا يمكن إنشاء بيئات جديدة به، وتستمر بيئات ERPNext الموجودة. وبقية إعداداته في ملف ‎.env.",
+    odoo_enabled:
+      "عند الإيقاف: تعرض صفحة البيئة الجديدة ERPNext فقط، ولا يُنشأ مشروع Odoo جديد ولا عرض تجريبي جديد، ولا يُباع شيء جديد. وتستمر بيئات Odoo ومشاريعه الموجودة كما كانت، بتحديثاتها وفروعها الجديدة ونسخها الاحتياطية واستعادتها وترقياتها. يبقى Odoo أو ERPNext مشغّلًا: شغّل الآخر أولًا.",
     engine_move_no_answer:
       "للنقل بين Docker وKubernetes (تجريبي)، عندما لا يستجيب Odoo خلال أربع دقائق. إعادة البيئة تعتمد على النسخة الاحتياطية المأخوذة قبل النقل: ما كتبه الزوار بعد النقل لن يكون في البيئة. لذلك تحفظه اللوحة أولًا في نسخة احتياطية ثانية، ولا تتراجع عن النقل من دونها.",
     build_failed_modules_status:
@@ -4127,6 +4155,8 @@ const ar: typeof en = {
       "السماح بالمؤثرات المرئية (الثلج وأوراق الشجر) في هذه اللوحة. لا يظهر شيء حتى يثبّت مسؤول أعلى مؤثرًا من صفحة الإضافات ويشغّله، ويستطيع كل شخص إيقافه لنفسه. عند الإيقاف لا يظهر أي مؤثر لأحد.",
     visual_effects_default: "يظهر المؤثر المشغّل لمن لم يختر في صفحة حسابي. عند الإيقاف يراه فقط من شغّل المؤثرات لنفسه.",
     visual_effects_strength: "قوة المؤثر حتى تُحدَّد قوته الخاصة في صفحة الإضافات. 100: كما صممه صاحبه.",
+    marketplace_recommended_above:
+      "عندما تكون الإضافات في المتجر قليلة، تكرر «الموصى بها» القائمة التي تحتها في صفحة الإضافات. تظهر عندما يزيد عددها على هذا. 0: دائمًا.",
     visual_effects_max_particles:
       "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
     visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",
@@ -4957,6 +4987,10 @@ const ar: typeof en = {
     secretSet: "معيّن. اكتب لاستبداله",
     secretNotSet: "غير معيّن",
     pickColour: "اختر لونًا",
+  },
+  lastOffer: {
+    odoo_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل ERPNext أولًا.",
+    frappe_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل Odoo أولًا.",
   },
   defaultPassword: {
     notice: "ما زالت البيئات الجديدة تحصل على تسجيل الدخول المعروف admin / admin في Odoo. غيّر كلمة مرور admin في Odoo.",

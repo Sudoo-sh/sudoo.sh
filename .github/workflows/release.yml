@@ -37,7 +37,7 @@ concurrency:
 
 env:
   # Sudoo-sh/sudoo-installer, main with the pinned release key and the audit follow-ups (PR 20)
-  INSTALLER_REF: 5a48c9105dc2c9f9c7f173fce11d44b885f23258
+  INSTALLER_REF: 0af3784a0f48b3d0e776f80c68f38163b795aa5b
 
 jobs:
   version:

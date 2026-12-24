@@ -22,6 +22,12 @@ def _size(value: int) -> str:
     return f"{value / GB:.1f} GB"
 
 
+def _lower(setting: str) -> str:
+    return (
+        f"An administrator can lower what is needed with the setting {setting}; with too little, preparing it can fail."
+    )
+
+
 def problem(settings: Settings) -> ServerProblem | None:
     """The first reason this server cannot build an image now; None when nothing speaks against it."""
     from sudoo.instances import integrity  # late: it uses the frameworks
@@ -63,8 +69,8 @@ def _room(
     if free is not None and free < memory:
         return ServerProblem(
             "memory",
-            f"This server has too little free memory to {doing}: {_size(memory)} are needed "
-            f"(FRAPPE_BUILD_MEMORY), {_size(free)} are free. Pause instances nobody uses, or try again later.",
+            f"This server has too little free memory to {doing}: {_size(memory)} are needed, "
+            f"{_size(free)} are free. Pause instances nobody uses, or try again later. {_lower('FRAPPE_BUILD_MEMORY')}",
             memory,
             free,
         )
@@ -72,9 +78,9 @@ def _room(
     if left < disk:
         return ServerProblem(
             "disk",
-            f"This server has too little free disk to {doing}: {_size(disk)} are needed "
-            f"({disk_setting}), {_size(left)} are free. Delete instances or backups that are no longer needed, or "
-            "give the server more disk.",
+            f"This server has too little free disk to {doing}: {_size(disk)} are needed, "
+            f"{_size(left)} are free. Delete instances or backups that are no longer needed, or give the server more disk. "
+            f"{_lower(disk_setting)}",
             disk,
             left,
         )

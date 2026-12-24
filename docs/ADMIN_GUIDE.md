@@ -1707,7 +1707,7 @@ While an image is built, the code of its apps runs on this server. The panel the
 public addresses on ports 443 and 80, and never this server, its instances or the network the server is in.
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
-tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 3 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 15 GB).
+tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 4 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 30 GB).
 Memory and disk are checked again before new code of an instance is built (`FRAPPE_UPDATE_DISK_GB`); an instance whose
 image is on the server already needs neither. `FRAPPE_CHECK_SERVER=false` lets a build start all the same.
 
@@ -4970,10 +4970,12 @@ until an administrator turns it on: **Settings > Instances > ERPNext**. It appli
 restart (`FRAPPE_ENABLED=true` in the panel's `.env` does the same from the next start). **New instance** then asks first
 what the instance runs. While it is off, nothing of it is shown.
 
-**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28 or
-later, 3 GB of free memory while it is built and about 15 GB of free disk. The first build downloads a lot and can take
-from several minutes to hours on a slow connection; the next ones are faster. Running, an instance takes more memory than
-an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings are the most each of them may take.
+**What the server needs.** An ERPNext instance is built on this server from the apps you choose, so it needs Docker 28
+or later, 4 GB of free memory while it is built and 30 GB of free disk. The system, the panel and the running instances
+use memory and disk too, so the server needs 8 GB of memory and 50 GB of free disk before the installation. The first
+build downloads a lot and can take from several minutes to hours on a slow connection; the next ones are faster.
+Running, an instance takes more memory than an Odoo one, because it has more services: the `FRAPPE_MEMORY_*` settings
+are the most each of them may take.
 
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when

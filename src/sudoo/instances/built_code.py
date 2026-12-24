@@ -315,7 +315,7 @@ def close_copies() -> None:
         if not waiting:
             return
     for name, reason in waiting.items():
-        jobs.start(name, CLOSE_COPY, "restart", _still_open, reason, holds_slot=False)
+        jobs.start(name, CLOSE_COPY, "restart", _still_open, reason)
 
 
 def _still_open(job: Job, reason: str) -> None:

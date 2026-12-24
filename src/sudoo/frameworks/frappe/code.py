@@ -6,9 +6,10 @@ An app chosen from a branch follows it. One chosen from a release (v16.68.0) sta
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -84,45 +85,96 @@ _TAGS: dict[str, tuple[float, list[str]]] = {}  # address: when they were read, 
 TAGS_SECONDS = 600
 
 
+_NETWORK = re.compile(
+    r"could not resolve|name resolution|network is unreachable|failed to connect|couldn't connect|timed out|"
+    r"connection (was )?(refused|reset)|hung up|early EOF|requested URL returned error: 5\d\d|"
+    r"did not answer in time|could not reach the internet",  # the last two: what github.heads says itself
+    re.IGNORECASE,
+)
+_QUICK_SECONDS = 10.0
+
+
+def _again[T](ask: Callable[[], T], tries: int, quick: bool = False) -> T:
+    """What `ask` returns; asked again up to `tries` times while the network fails. `quick`: only after a failure that
+    came at once, for a page that waits for the answer. Raises guarded_git.NotReached."""
+    for left in range(tries, -1, -1):
+        started = time.monotonic()
+        try:
+            return ask()
+        except guarded_git.NotReached:
+            if not left or (quick and time.monotonic() - started > _QUICK_SECONDS):
+                raise
+        time.sleep(images.RETRY_SECONDS)
+    raise AssertionError("unreachable")
+
+
+def _listed(url: str, seconds: float, settings: Settings, *words: str) -> str | None:
+    """What `git ls-remote` says of a repository; None when it does not exist or may not be read."""
+    allowed = guarded_git.options(url, settings.frappe_app_allowed_hosts)
+    try:
+        listed = subprocess.run(
+            ["git", *allowed, "ls-remote", *words],
+            capture_output=True, text=True, errors="replace", timeout=seconds,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired as error:
+        raise guarded_git.NotReached from error
+    if listed.returncode and _NETWORK.search(listed.stderr):
+        raise guarded_git.NotReached
+    return None if listed.returncode else listed.stdout
+
+
 def _tags(url: str, settings: Settings) -> tuple[list[str], str | None]:
     """The tags of a repository, read at most every ten minutes, and why they could not be read."""
     kept = _TAGS.get(url)
     if kept and time.monotonic() - kept[0] < TAGS_SECONDS:
         return kept[1], None
     try:
-        allowed = guarded_git.options(url, settings.frappe_app_allowed_hosts)
+        listed = _again(lambda: _listed(url, 40, settings, "--refs", "--tags", "--", url), 1, quick=True)
+    except guarded_git.NotReached as error:
+        return [], f"The repository could not be reached. {error.hint}"
     except JobError as error:
         return [], f"{str(error)[:1].upper()}{str(error)[1:]}."
-    try:
-        listed = subprocess.run(
-            ["git", *allowed, "ls-remote", "--refs", "--tags", "--", url],
-            capture_output=True, text=True, errors="replace", timeout=40,
-        )  # fmt: skip
-    except subprocess.TimeoutExpired:
-        return [], "The repository did not answer."
-    if listed.returncode:
+    if listed is None:
         return [], "The repository could not be read."
-    tags = [line.rpartition("refs/tags/")[2] for line in listed.stdout.splitlines()]
+    tags = [line.rpartition("refs/tags/")[2] for line in listed.splitlines()]
     _TAGS[url] = (time.monotonic(), tags)
     return tags, None
 
 
+def _head_of(app: App, settings: Settings) -> str:
+    """The commit a branch is at now."""
+
+    def ask() -> tuple[dict[str, str], str | None]:
+        heads, _, error = github.heads(app.url, guarded_git.options(app.url, settings.frappe_app_allowed_hosts))
+        if error and _NETWORK.search(error):
+            raise guarded_git.NotReached
+        return heads, error
+
+    heads, error = _again(ask, settings.frappe_download_retries)
+    if error or app.ref not in heads:
+        raise JobError(f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
+    return heads[app.ref]
+
+
 def _commit_of(app: App, settings: Settings) -> str:
-    allowed = guarded_git.options(app.url, settings.frappe_app_allowed_hosts)
-    if not RELEASE.fullmatch(app.ref):
-        heads, _, error = github.heads(app.url, allowed)
-        if error or app.ref not in heads:
-            raise JobError(f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
-        return heads[app.ref]
-    tag = f"refs/tags/{app.ref}"
+    """The commit an app's branch or release is at now, asked for as often as a download is tried."""
     try:
-        listed = subprocess.run(
-            ["git", *allowed, "ls-remote", "--", app.url, tag, tag + "^{}"],
-            capture_output=True, text=True, errors="replace", timeout=60,
-        )  # fmt: skip
-    except subprocess.TimeoutExpired as error:
-        raise JobError(f"the code of {app.name} could not be read", hint="The repository did not answer.") from error
-    rows = (line.partition("\t") for line in listed.stdout.splitlines())
+        return _release_of(app, settings) if RELEASE.fullmatch(app.ref) else _head_of(app, settings)
+    except guarded_git.NotReached as error:
+        raise JobError(f"the repository of {app.name} could not be reached", hint=error.hint) from error
+
+
+def _release_of(app: App, settings: Settings) -> str:
+    tag, seconds = f"refs/tags/{app.ref}", settings.frappe_download_timeout_seconds
+    listed = _again(
+        lambda: _listed(app.url, seconds, settings, "--", app.url, tag, tag + "^{}"), settings.frappe_download_retries
+    )
+    if listed is None:
+        raise JobError(
+            f"the code of {app.name} could not be read",
+            hint="Its repository does not exist, or the panel has no access to it.",
+        )
+    rows = (line.partition("\t") for line in listed.splitlines())
     found = {name: commit for commit, _, name in rows}
     commit = found.get(tag + "^{}") or found.get(tag)  # an annotated tag is an object of its own: what it points at
     if commit is None:
@@ -148,10 +200,7 @@ def newest(apps: Iterable[App], settings: Settings) -> tuple[App, ...]:
         if RELEASE.fullmatch(app.ref):
             found.append(app)
             continue
-        heads, _, error = github.heads(app.url, guarded_git.options(app.url, settings.frappe_app_allowed_hosts))
-        if error or app.ref not in heads:
-            raise JobError(f"the newest code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
-        found.append(replace(app, commit=heads[app.ref]))
+        found.append(replace(app, commit=_commit_of(app, settings)))
     return tuple(found)
 
 

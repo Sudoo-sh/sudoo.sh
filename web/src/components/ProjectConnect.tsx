@@ -107,7 +107,7 @@ export function PlainInstances({ names }: { names: string[] | undefined }) {
     <span className="row-wrap small" data-testid="plain-instances">
       <span className="muted">{t.plainInstances}</span>
       {names.map((name) => (
-        <Link key={name} to={`/instances/${name}`} viewTransition dir="ltr" className="mono">
+        <Link key={name} to={`/i/${encodeURIComponent(name)}`} viewTransition dir="ltr" className="mono">
           {name}
         </Link>
       ))}

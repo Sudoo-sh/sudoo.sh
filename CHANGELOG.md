@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Links to a page that does not exist:** the instances beside a project's name, the instance of a pull request preview,
+  and the link to the whole audit log on the Overview opened "This page does not exist".
+
 ## [3.15.0] - 2026-12-23
 
 ### Added

@@ -122,7 +122,7 @@ export function PullRequestPreviews({ project }: { project: ProjectDetail }) {
                     </bdi>
                     {p.fork && <Tag tone="caution">{t.fork}</Tag>}
                     {p.instance && p.instance_exists ? (
-                      <Link to={`/instances/${p.instance}`} viewTransition dir="ltr">
+                      <Link to={`/i/${encodeURIComponent(p.instance)}`} viewTransition dir="ltr">
                         {p.instance}
                       </Link>
                     ) : p.instance ? (

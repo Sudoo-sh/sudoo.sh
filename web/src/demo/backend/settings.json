@@ -9711,6 +9711,20 @@
     "description": "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one."
   },
   {
+    "key": "frappe_enabled",
+    "env": "FRAPPE_ENABLED",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "New instance then asks first what the instance runs. An early version: try it in development first. Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env."
+  },
+  {
     "key": "build_failed_modules_status",
     "env": "BUILD_FAILED_MODULES_STATUS",
     "value": "warning",

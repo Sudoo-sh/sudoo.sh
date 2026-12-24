@@ -4,12 +4,23 @@ import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 
 const en = {
-  targets: { shell: "Terminal", "odoo-shell": "odoo shell", psql: "psql" },
+  targets: {
+    shell: "Terminal",
+    "odoo-shell": "odoo shell",
+    psql: "psql",
+    console: "Python console",
+    database: "Database",
+  },
   targetHints: {
     shell: "A terminal in the instance's Odoo.",
     "odoo-shell": "Odoo's Python shell, connected to the instance's database.",
     psql: "SQL on the instance's database, on its database server.",
+    console: "A Python console on the instance's data.",
+    database: "SQL on the instance's database.",
   },
+  /** the terminal's hint in an instance that runs something else than Odoo */
+  terminalOf: (runs: string) => `A terminal in the instance's ${runs}.`,
+  runsAsUser: (user: string) => `Runs as the user ${ltr(user)}`,
   asRoot: "As root",
   asRootHint: "Runs as root inside the instance's Odoo. Its extra system rights stay removed.",
   open: "Open shell",
@@ -93,12 +104,22 @@ const en = {
 };
 
 const ar: typeof en = {
-  targets: { shell: "الطرفية", "odoo-shell": "واجهة odoo shell", psql: "واجهة psql" },
+  targets: {
+    shell: "الطرفية",
+    "odoo-shell": "واجهة odoo shell",
+    psql: "واجهة psql",
+    console: "واجهة Python",
+    database: "قاعدة البيانات",
+  },
   targetHints: {
     shell: "طرفية داخل Odoo الخاص بالبيئة.",
     "odoo-shell": "واجهة Python الخاصة بـ Odoo، متصلة بقاعدة بيانات البيئة.",
     psql: "أوامر SQL على قاعدة بيانات البيئة، على خادم قاعدة البيانات.",
+    console: "واجهة Python على بيانات البيئة.",
+    database: "أوامر SQL على قاعدة بيانات البيئة.",
   },
+  terminalOf: (runs: string) => `طرفية داخل ${ltr(runs)} الخاص بالبيئة.`,
+  runsAsUser: (user: string) => `يعمل باسم المستخدم ${ltr(user)}`,
   asRoot: "بصلاحيات root",
   asRootHint: "تعمل بصلاحيات root داخل Odoo الخاص بالبيئة، وتبقى صلاحيات النظام الإضافية منزوعة.",
   open: "افتح الطرفية",

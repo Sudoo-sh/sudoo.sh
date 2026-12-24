@@ -1,7 +1,7 @@
 """The web shell on the Kubernetes engine: exec with a terminal, over the API's WebSocket (streams.Session).
 
-Exec has no environment, working folder or user of its own: the process starts as the pod's user (Odoo's or
-PostgreSQL's, never root: Pod Security forbids it), and its argv is wrapped so it starts in the plan's folder with the
+Exec has no environment, working folder or user of its own: the process starts as the pod's user (its image's
+own, never root: Pod Security forbids it), and its argv is wrapped so it starts in the plan's folder with the
 plan's environment (SUDOO_SHELL marks every process of the shell, as with Docker, for hang_up).
 """
 
@@ -22,8 +22,10 @@ _WRAP = 'cd "$1" 2>/dev/null || cd /; shift; exec env "$@"'
 
 
 def _target(container: str) -> tuple[str, str]:
-    """(instance, service) of a plan's container name, odoo-<instance>-<service>-1 (store.container)."""
-    inner = container.removeprefix("odoo-").removesuffix("-1")
+    """(instance, service) of a plan's container name (store.container)."""
+    from sudoo.instances import store
+
+    inner = container.removeprefix(store.project("")).removesuffix("-1")
     name, _, service = inner.rpartition("-")
     return name, service
 

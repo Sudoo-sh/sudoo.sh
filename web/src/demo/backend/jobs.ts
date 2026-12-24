@@ -3,7 +3,8 @@
 // on the "server" (never sent, as on a real panel), and the instance
 // changes when the job ends (a new commit, paused, restored...).
 
-import type { Instance, InstanceBackup, Job, JobRef } from "@/api/types";
+import type { InstanceBackup, Job, JobRef } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { publish } from "./bus";
 import { stepLines, type LogContext } from "./logs";
 import { listed, shown } from "./metrics";

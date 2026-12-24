@@ -25,7 +25,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.instances import restore_copy, stages, store
@@ -48,6 +48,12 @@ def _source(name: str) -> tuple[dict[str, str], dict[str, Any] | None, str | Non
     project = projects.get(env.get("PROJECT") or "")
     if not settings.restore_to_new_instance:
         return env, project, OFF
+    if frameworks.id_of(env) != frameworks.DEFAULT:
+        return (
+            env,
+            project,
+            "A backup of this instance can only be restored into it: a new instance cannot start from it yet.",
+        )
     if project is None:
         return env, None, "Only an instance of a project can be restored to a new instance."
     if projects.is_workspace(project):

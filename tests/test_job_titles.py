@@ -66,6 +66,13 @@ EXPANDED_STEPS = {
         "Upgrading the copy to Odoo {} (Odoo's upgrade service)",
         "Upgrading the copy to Odoo {} (OpenUpgrade)",
     ],
+    # the images of a new instance, named by its framework (Framework.images)
+    "Downloading {}, first time on this server": ["Downloading Odoo {}, first time on this server"],
+    "Downloading {}": ["Downloading the database server"],
+    "Using {} already on this server": ["Using Odoo {} already on this server"],
+    "Using {} (each node of the cluster downloads it the first time it runs it)": [
+        "Using Odoo {} (each node of the cluster downloads it the first time it runs it)"
+    ],
 }
 
 

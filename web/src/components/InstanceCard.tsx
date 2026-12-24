@@ -13,6 +13,7 @@ import { QuickActions } from "./QuickActions";
 import { StageTag } from "./StageTag";
 import { Button, Progress, Status, Tag } from "./app/basics";
 import { startHero, useHero } from "./app/motion";
+import { appNames, kindOf, versionOf } from "@/lib/runs";
 
 export function Monogram({ name, large }: { name: string; large?: boolean }) {
   return <span className={`monogram ${large ? "lg" : ""}`}>{monogram(name).letters}</span>;
@@ -70,7 +71,9 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
           </Link>
           <div className="ic-sub">
             {instance.source === "plain" ? <Box /> : <GitBranch />}
-            {instance.source === "plain" ? (
+            {!instance.odoo ? (
+              <span className="truncate">{appNames(instance)}</span>
+            ) : instance.source === "plain" ? (
               <span className="truncate">{t.plain}</span>
             ) : (
               <bdi className="truncate" dir="ltr">
@@ -85,8 +88,8 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
         <div className="row-wrap">
           <StageTag stage={instance.stage} />
           {instance.lock && instance.git.branch && <LockTag lock={instance.lock} branch={instance.git.branch} />}
-          <Tag mono>{instance.odoo.version}</Tag>
-          <Tag>{instance.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
+          <Tag mono>{versionOf(instance)}</Tag>
+          <Tag>{kindOf(instance)}</Tag>
           {instance.git.branch_deleted_on_github && <Tag tone="negative">{t.branchDeleted}</Tag>}
           {instance.drift && <Tag tone="negative">{t.drift}</Tag>}
         </div>
@@ -98,7 +101,9 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
             <bdi className="truncate">{instance.git.commit.subject}</bdi>
           </div>
         ) : (
-          <div className="ic-commit faint">{instance.source === "plain" ? t.noRepository : t.noCode}</div>
+          <div className="ic-commit faint">
+            {!instance.odoo ? "" : instance.source === "plain" ? t.noRepository : t.noCode}
+          </div>
         )}
         {usage && (
           <div className="ic-stats">

@@ -716,8 +716,8 @@ panel, and a change made to them by hand is found, reported and undone.
 These were checked by running the official images: Odoo 16.0, 17.0, 18.0 and 19.0 start, create databases,
 install modules and print PDF reports with read-only system files and no capabilities.
 
-The compose file is rendered by the panel from a fixed list of keys (`odoo.compose_spec`). Before it is written, the
-panel refuses any rendering with another service or key, more capabilities, a port that is not on `127.0.0.1`, the
+The compose file is rendered by the panel from a fixed list of keys (`engines/compose.py`). Before it is written, the
+panel compares it with the fixed rules of what the instance runs (`compose.check`) and refuses any rendering with another service or key, more capabilities, a port that is not on `127.0.0.1`, the
 Docker socket or a system folder, or a writable folder from the server; neither a plugin nor a setting can add one.
 Folders from the server are an allow-list: the instance's own folder, and at the Enterprise mount point only a folder
 of Enterprise add-ons (one `ENTERPRISE_PATH` names, a version folder of the `git` source, or one the Enterprise
@@ -957,7 +957,8 @@ That is as much power over the instance as the panel itself has, so it is guarde
   the database password, so they can also reach its database (`psql` from that container), read and change all its
   data and files. The separate `instances.database_shell` permission keeps `psql` out of the menu for roles that do
   not need it; it is not a wall between the two containers. Give shell access only to people you would give the
-  database to.
+  database to. It is the same for an ERPNext instance: its terminal and its console reach all of the application's
+  data. People who may not open the database do not see its command in the terminal's list; that is all it changes.
 - Commands typed in a shell take effect at once; there is no undo. Back up first (or rely on the daily backup).
 - A program started in a shell can use the instance's resources up to its container's limits and so slow or restart
   that instance (never the others or the panel).

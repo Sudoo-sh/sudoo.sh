@@ -11,7 +11,6 @@ import type {
   Account,
   Backup,
   CatalogPlugin,
-  Instance,
   Invitation,
   Job,
   Permission,
@@ -27,6 +26,7 @@ import type {
   UpgradeRehearsal,
   User,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
 import { cleanName, friendlyName, hasHiddenCharacters, normalName } from "@/lib/naming";
 import { publish } from "./bus";
@@ -6785,7 +6785,7 @@ route("GET", "/projects/:id/health", ({ params }) => {
   needInProject(project, "instances.view");
   if (setting("health_score") === false) throw new Problem(404, "The project health score is off on this panel.");
   const production = membersOf(project.id).filter((i) => i.stage === "production");
-  return ok(projectHealth(production, setting));
+  return ok(projectHealth(production, setting, project.framework));
 });
 
 route("GET", "/projects/:id/status", ({ params }) => {

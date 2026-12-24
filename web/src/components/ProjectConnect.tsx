@@ -100,12 +100,12 @@ export function ProjectConnect({ project }: { project: Pick<Project, "id" | "nam
 
 /** The instances of plain Odoo of a project that has a repository now: they have no branch, so they are listed here,
  *  apart from the branches. */
-export function PlainInstances({ names }: { names: string[] | undefined }) {
+export function PlainInstances({ names, odoo }: { names: string[] | undefined; odoo: boolean }) {
   const t = useT(words);
   if (!names?.length) return null;
   return (
     <span className="row-wrap small" data-testid="plain-instances">
-      <span className="muted">{t.plainInstances}</span>
+      <span className="muted">{odoo ? t.plainInstances : t.instances}</span>
       {names.map((name) => (
         <Link key={name} to={`/i/${encodeURIComponent(name)}`} viewTransition dir="ltr" className="mono">
           {name}

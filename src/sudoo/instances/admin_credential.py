@@ -35,10 +35,11 @@ import time
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core import vault
 from sudoo.core.jobs import Job, JobError
-from sudoo.instances import operations, store
+from sudoo.instances import built_code, operations, store
 
 
 class Pending(Exception):
@@ -160,8 +161,9 @@ def rotate(job: Job, name: str) -> None:
     except vault.VaultError as error:
         raise JobError(str(error)) from error
     env = store.read_env(name)
+    built = bool(frameworks.of(name).built_image)  # it has one database of its own, without a name in .env
     databases = [db for db in env.get("DB_NAME", "").split(",") if db]
-    if not databases:
+    if not databases and not built:
         raise JobError("This instance has no database.")
     pending = env.get(store.ADMIN_PENDING)
     new = None
@@ -186,7 +188,10 @@ def rotate(job: Job, name: str) -> None:
     # the whole promote write below
     store.update_env(name, **{store.ADMIN_ATTEMPT: str(int(time.time()))})
     job.step("Setting the admin password")
-    operations.apply_admin_password(job, name, databases[0], new)
+    if built:
+        built_code.set_admin_password(job, name, new)
+    else:
+        operations.apply_admin_password(job, name, databases[0], new)
 
     def promote(env: dict[str, str]) -> None:
         env[store.ADMIN_SEALED] = key.seal(new, store.admin_password_label(name))
@@ -198,5 +203,7 @@ def rotate(job: Job, name: str) -> None:
             if slot in env:
                 env[slot] = ""
         env["ODOO_ADMIN_PASSWORD"] = ""
+        if built:
+            env[store.ADMIN_CHANGED] = str(int(time.time()))
 
     store.modify_env(name, promote)  # against the panel's other writers of this file, in one step

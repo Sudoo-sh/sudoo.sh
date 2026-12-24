@@ -43,6 +43,16 @@ MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
 
 MIN_CONTAINER_MEMORY = 128 * 1024**2
 
+FRAPPE_SERVICES = (
+    "proxy", "web", "live", "worker", "worker-short", "worker-long", "scheduler", "cache", "queue", "db", "setup",
+)  # fmt: skip
+"""The services of a Frappe instance FRAPPE_MEMORY_* names (frameworks/frappe/layout.py)."""
+
+FRAPPE_KEEPABLE = (
+    "secrets", "email", "notifications", "webhooks", "automations", "payments", "integrations", "sign_ins", "scripts",
+)  # fmt: skip
+"""What FRAPPE_STAGING_KEEP can name (frameworks/frappe/staging.py)."""
+
 
 EXPOSURE_MODES = ("direct", "proxy", "tunnel", "cloudflare-tunnel")
 """The ways the panel and the instances are reached that the Settings page offers (EXPOSURE)."""
@@ -2353,6 +2363,14 @@ class Settings(BaseSettings):
         "",
         pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$",
         description="When development's daily backup runs (HH:MM); empty: DAILY_BACKUP_TIME.",
+    )
+    backup_secrets_keep_days: int = Field(
+        365,
+        ge=0,
+        le=36500,
+        description="Days the secrets of a backup (an encryption key, kept apart from the file people download) stay on "
+        "this server after they were saved when the backup itself is not on it any more, for copies in other storage; "
+        "0: always.",
     )
     backup_keep_hourly: int = Field(
         24,
@@ -4970,7 +4988,7 @@ class Settings(BaseSettings):
             raise ValueError("at most 20 address ranges")
         return ",".join(dict.fromkeys(found))
 
-    @field_validator("notification_allowed_hosts")
+    @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
         import ipaddress
@@ -5389,6 +5407,297 @@ class Settings(BaseSettings):
         pattern=r"^(v\d+\.\d+\.\d+\+k3s\d+)?$",
         description="k3s version new nodes install (for example v1.36.6+k3s1); empty: the server's own.",
     )
+
+    # -- Frappe and ERPNext (frameworks/frappe/, an early version)
+    frappe_enabled: bool = Field(
+        False,
+        description="New instance then asks first what the instance runs. An early version: try it in development first. "
+        "Off: nothing new can be made with it, and the ERPNext instances that exist go on. Its other settings are in .env.",
+    )
+    frappe_check_server: bool = Field(
+        True,
+        description="Refuse a new Frappe instance, with the reason, while this server cannot build its image: Docker older "
+        "than 28, no buildx, less free memory than FRAPPE_BUILD_MEMORY or less free disk than FRAPPE_BUILD_DISK_GB. Off: "
+        "the creation starts all the same.",
+    )
+    frappe_build_disk_gb: int = Field(
+        15, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
+    )
+    frappe_versions: str = Field(
+        "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."
+    )
+    frappe_recipe_repository: str = Field(
+        "https://github.com/frappe/frappe_docker",
+        description="Where the recipe of the Frappe images comes from (the official one, MIT licence).",
+    )
+    frappe_recipe_version: str = Field(
+        "v5.0.0+f{version}",
+        min_length=1,
+        description="The tag or commit of that recipe; {version} stands for the Frappe version (16).",
+    )
+    frappe_releases_only: bool = Field(
+        True, description="Build Frappe and ERPNext from releases only (v16.68.0), never from a branch."
+    )
+    frappe_offered_apps: str = Field(
+        "frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext",
+        description="Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still "
+        "be added there by their address.",
+    )
+    frappe_app_allowed_hosts: str = Field(
+        "",
+        description="Host names or networks (comma-separated, such as git.internal or 10.0.0.0/8) the repositories of "
+        "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
+        "addresses are never asked.",
+    )
+    frappe_password_signs_out: bool = Field(
+        True,
+        description="A new administrator's password for a Frappe instance also signs out whoever is signed in as the "
+        "administrator.",
+    )
+    frappe_releases_shown: int = Field(
+        10, ge=1, le=100, description="Releases of each of those apps the form lists, the newest first."
+    )
+    frappe_apps_max: int = Field(
+        20, ge=1, le=200, description="Most apps a Frappe instance can be created with, Frappe itself included."
+    )
+    frappe_build_network: Literal["filtered", "open"] = Field(
+        "filtered",
+        description="What the code of apps may reach while a Frappe image is built. filtered: public addresses only, "
+        "never this server, its instances or its network (needs Docker 28 or later); open: whatever this server can.",
+    )
+    frappe_build_ports: str = Field("443,80", description="Ports a filtered build may connect to, comma-separated.")
+    frappe_build_allowed_hosts: str = Field(
+        "",
+        description="Host names or networks (comma-separated, such as packages.internal or 10.0.0.0/8) a filtered "
+        "build may reach although they are private. Cloud metadata services and link-local addresses are never reached.",
+    )
+    frappe_build_only_hosts: str = Field(
+        "",
+        description="The only hosts a filtered build may reach, with those below them (comma-separated: github.com "
+        "also means codeload.github.com). Empty: every public host.",
+    )
+    frappe_build_exit_image: str = Field(
+        "",
+        description="Image that runs the exit of a filtered build; empty: the panel's own. Only for a panel that does "
+        "not run from its image.",
+    )
+    frappe_build_memory: str = Field(
+        "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
+    )
+    frappe_build_node_memory_mb: int = Field(
+        0,
+        ge=0,
+        le=65536,
+        description="Memory each step that builds web pages of a Frappe image may take, in MB, out of "
+        "FRAPPE_BUILD_MEMORY; 0: two fifths of it.",
+    )
+    frappe_build_threads: int = Field(
+        1,
+        ge=1,
+        le=64,
+        description="Threads the tools that build a Frappe image use. More is faster and takes more memory.",
+    )
+    frappe_build_timeout_minutes: int = Field(
+        180,
+        ge=5,
+        le=1440,
+        description="Minutes building a Frappe image may take. A slow connection needs more: a build downloads a lot. One "
+        "that does nothing any more is ended sooner (FRAPPE_BUILD_STALL_MINUTES).",
+    )
+    frappe_build_stall_minutes: int = Field(
+        10,
+        ge=0,
+        le=1440,
+        description="Minutes without any work after which building a Frappe image is stopped; 0: never.",
+    )
+    frappe_download_timeout_seconds: int = Field(
+        60, ge=5, le=3600, description="Seconds a download for a Frappe image may stand still before it is tried again."
+    )
+    frappe_download_retries: int = Field(
+        5, ge=0, le=50, description="How often a download for a Frappe image is tried again."
+    )
+    frappe_build_cache_gb: int = Field(
+        10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
+    )
+    frappe_images_keep_unused: int = Field(
+        2, ge=0, le=100, description="Newest Frappe images without an instance that are kept, to go back to."
+    )
+    frappe_images_keep_hours: int = Field(
+        24, ge=1, le=8760, description="Hours a Frappe image without an instance is kept at least."
+    )
+    frappe_database_image: str = Field("mariadb:11.8", min_length=1, description="Database image of a Frappe instance.")
+    frappe_cache_image: str = Field(
+        "valkey/valkey:8.1-alpine",
+        min_length=1,
+        description="Image of the cache and the job queue of a Frappe instance (Valkey or Redis).",
+    )
+    frappe_web_workers_development: int = Field(
+        1, ge=1, le=64, description="Web processes of a Frappe development instance."
+    )
+    frappe_web_workers_staging: int = Field(2, ge=1, le=64, description="Web processes of a Frappe staging instance.")
+    frappe_web_workers_production: int = Field(
+        2, ge=1, le=64, description="Web processes of a Frappe production instance."
+    )
+    frappe_web_threads: int = Field(4, ge=1, le=64, description="Threads of each web process of a Frappe instance.")
+    frappe_web_timeout_seconds: int = Field(
+        120, ge=10, le=3600, description="Seconds one request to a Frappe instance may take."
+    )
+    frappe_upload_max_mb: int = Field(50, ge=1, le=10240, description="Largest upload to a Frappe instance, in MB.")
+    frappe_workers_development: Literal["one", "split"] = Field(
+        "one",
+        description="Background workers of a Frappe development instance: one for all queues, or split into short and long jobs.",
+    )
+    frappe_workers_staging: Literal["one", "split"] = Field(
+        "one",
+        description="Background workers of a Frappe staging instance: one for all queues, or split into short and long jobs.",
+    )
+    frappe_workers_production: Literal["one", "split"] = Field(
+        "split",
+        description="Background workers of a Frappe production instance: one for all queues, or split into short and long jobs.",
+    )
+    frappe_scheduler_development: bool = Field(
+        False, description="Run the timed jobs of a Frappe development instance."
+    )
+    frappe_scheduler_staging: bool = Field(False, description="Run the timed jobs of a Frappe staging instance.")
+    frappe_scheduler_production: bool = Field(True, description="Run the timed jobs of a Frappe production instance.")
+    frappe_database_buffer_mb_development: int = Field(
+        128,
+        ge=32,
+        le=1048576,
+        description="MariaDB buffer pool of a Frappe development instance, in MB. Keep it well below the memory of db.",
+    )
+    frappe_database_buffer_mb_staging: int = Field(
+        256,
+        ge=32,
+        le=1048576,
+        description="MariaDB buffer pool of a Frappe staging instance, in MB. Keep it well below the memory of db.",
+    )
+    frappe_database_buffer_mb_production: int = Field(
+        1024,
+        ge=32,
+        le=1048576,
+        description="MariaDB buffer pool of a Frappe production instance, in MB. Keep it well below the memory of db.",
+    )
+    frappe_cpu_development: float = Field(
+        1, ge=0.1, le=256, description="Processor limit of each service of a Frappe development instance, in cores."
+    )
+    frappe_cpu_staging: float = Field(
+        1, ge=0.1, le=256, description="Processor limit of each service of a Frappe staging instance, in cores."
+    )
+    frappe_cpu_production: float = Field(
+        2, ge=0.1, le=256, description="Processor limit of each service of a Frappe production instance, in cores."
+    )
+    frappe_memory_development: str = Field(
+        "proxy=48m,web=448m,live=160m,worker=288m,worker-short=320m,worker-long=320m,"
+        "scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m",
+        description="Most memory each service of a Frappe development instance may use (service=quantity). A service left "
+        "out keeps its default.",
+    )
+    frappe_memory_staging: str = Field(
+        "proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,"
+        "scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m",
+        description="Most memory each service of a Frappe staging instance may use (service=quantity). A service left "
+        "out keeps its default.",
+    )
+    frappe_memory_production: str = Field(
+        "proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,"
+        "scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m",
+        description="Most memory each service of a Frappe production instance may use (service=quantity). A service left "
+        "out keeps its default.",
+    )
+    frappe_staging_outgoing: bool = Field(
+        False, description="Let Frappe staging instances reach other networks. Off: nothing leaves them."
+    )
+    frappe_staging_keep: str = Field(
+        "",
+        description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "
+        "automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off.",
+    )
+    frappe_staging_mask_personal_data: bool = Field(
+        False, description="Also remove contact details, bank numbers and messages from a Frappe staging copy."
+    )
+
+    @field_validator("frappe_versions")
+    @classmethod
+    def _frappe_versions(cls, value: str) -> str:
+        versions = [part.strip() for part in value.split(",") if part.strip()]
+        if not versions or len(set(versions)) != len(versions) or not set(versions) <= {"15", "16"}:
+            raise ValueError("must be 15, 16 or both, separated by a comma")
+        return ",".join(versions)
+
+    @field_validator("frappe_recipe_repository")
+    @classmethod
+    def _frappe_recipe_repository(cls, value: str) -> str:
+        if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9_./-]+", value.strip()):
+            raise ValueError("must be the https:// address of a repository, without a user or a password")
+        return value.strip().rstrip("/")
+
+    @field_validator("frappe_offered_apps")
+    @classmethod
+    def _frappe_offered_apps(cls, value: str) -> str:
+        apps = {}
+        for part in filter(None, (part.strip() for part in value.split(","))):
+            name, _, address = (piece.strip() for piece in part.partition("="))
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", name) or name in apps:
+                raise ValueError(f"{part[:60]!r} is not name=address with a name of its own")
+            apps[name] = cls._frappe_recipe_repository(address)
+        if next(iter(apps), None) != "frappe":
+            raise ValueError("must start with frappe=, which every instance has")
+        return ",".join(f"{name}={address}" for name, address in apps.items())
+
+    @property
+    def frappe_offered(self) -> dict[str, str]:
+        """The name and address of each app of FRAPPE_OFFERED_APPS."""
+        return dict(pair.split("=", 1) for pair in self.frappe_offered_apps.split(","))
+
+    @field_validator("frappe_memory_development", "frappe_memory_staging", "frappe_memory_production")
+    @classmethod
+    def _frappe_memory(cls, value: str) -> str:
+        pairs = {}
+        for part in filter(None, (part.strip() for part in value.split(","))):
+            name, _, amount = (piece.strip() for piece in part.partition("="))
+            memory = memory_text(amount)
+            if name not in FRAPPE_SERVICES or not memory or memory_bytes(memory) < 16 * 1024**2:
+                raise ValueError(
+                    f"{part[:60]!r} is not service=quantity with at least 16m; the services are "
+                    f"{', '.join(FRAPPE_SERVICES)}"
+                )
+            pairs[name] = memory
+        return ",".join(f"{name}={memory}" for name, memory in pairs.items())
+
+    @field_validator("frappe_build_ports")
+    @classmethod
+    def _frappe_build_ports(cls, value: str) -> str:
+        ports = [part.strip() for part in value.split(",") if part.strip()]
+        if not ports or not all(port.isdecimal() and 0 < int(port) < 65536 for port in ports):
+            raise ValueError("must be port numbers separated by commas, for example 443,80")
+        return ",".join(ports)
+
+    @field_validator("frappe_build_memory")
+    @classmethod
+    def _frappe_build_memory(cls, value: str) -> str:
+        memory = memory_text(value)
+        if not memory or memory_bytes(memory) < 1024**3:
+            raise ValueError("must be an amount of memory of at least 1g, for example 3g")
+        return memory
+
+    @field_validator("frappe_staging_keep")
+    @classmethod
+    def _frappe_staging_keep(cls, value: str) -> str:
+        names = [part.strip() for part in value.split(",") if part.strip()]
+        if not set(names) <= set(FRAPPE_KEEPABLE):
+            raise ValueError(f"can only name {', '.join(FRAPPE_KEEPABLE)}")
+        return ",".join(dict.fromkeys(names))
+
+    @property
+    def frappe_staging_kept(self) -> frozenset[str]:
+        return frozenset(filter(None, self.frappe_staging_keep.split(",")))
+
+    def frappe_memory_limits(self, stage: str) -> dict[str, str]:
+        """The memory limit of every service of a Frappe instance of this stage."""
+        field = f"frappe_memory_{stage}"
+        both = f"{type(self).model_fields[field].default},{getattr(self, field)}"
+        return dict(pair.split("=") for pair in both.split(",") if pair)
 
     pause_check_interval_seconds: int = 120
     integrity_check_interval_seconds: int = 20  # instances/integrity.py
@@ -5980,6 +6289,7 @@ EDITABLE = (
     "engine_k8s_default",
     "kubernetes_mail_egress",
     "engine_move_no_answer",
+    "frappe_enabled",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,

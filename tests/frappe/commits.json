@@ -1,0 +1,700 @@
+[
+ {
+  "app": "erpnext",
+  "commit": "ab2b0d09",
+  "why": "stock checks in Python",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/stock/doctype/serial_and_batch_bundle/serial_and_batch_bundle.py",
+   "erpnext/stock/doctype/stock_reconciliation/stock_reconciliation.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "d23b9197",
+  "why": "report filter in a report script",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/accounts/report/accounts_payable/accounts_payable.js"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "0e6db7f0",
+  "why": "icon in public/",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/public/icons/module-icons.svg"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "58bc96bf",
+  "why": "changed date in two DocTypes",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/accounts/doctype/sales_invoice_item/sales_invoice_item.json",
+   "erpnext/stock/doctype/delivery_note_item/delivery_note_item.json"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "5ff5672b",
+  "why": "new label in a DocType",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/manufacturing/doctype/bom/bom.json",
+   "erpnext/manufacturing/doctype/production_plan/production_plan.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "2109e4cb",
+  "why": "only the body of a patch that has already run",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "erpnext/patches/v16_0/recalculate_returned_qty_of_customer_material_returned_in_parts.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "e6c0234e",
+  "why": "new patch",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/patches.txt",
+   "erpnext/patches/v16_0/disable_add_to_transit_on_standard_stock_entry_types.py",
+   "erpnext/stock/doctype/stock_entry/stock_entry.py",
+   "erpnext/stock/doctype/stock_entry_type/stock_entry_type.py",
+   "erpnext/stock/doctype/stock_entry_type/test_stock_entry_type.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "492581af",
+  "why": "hooks.py: a conflict in document events",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "erpnext/controllers/accounts_controller.py",
+   "erpnext/hooks.py",
+   "erpnext/manufacturing/doctype/blanket_order/blanket_order.py",
+   "erpnext/manufacturing/doctype/blanket_order/test_blanket_order.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "c0bf8604",
+  "why": "hooks.py: document events only",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "erpnext/hooks.py"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "2cf5bd60",
+  "why": "descriptions of nine reports",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/crm/report/campaign_efficiency/campaign_efficiency.json",
+   "erpnext/crm/report/first_response_time_for_opportunity/first_response_time_for_opportunity.json",
+   "erpnext/crm/report/lead_conversion_time/lead_conversion_time.json",
+   "erpnext/crm/report/lead_details/lead_details.json",
+   "erpnext/crm/report/lead_owner_efficiency/lead_owner_efficiency.json",
+   "erpnext/crm/report/lost_opportunity/lost_opportunity.json",
+   "erpnext/crm/report/opportunity_summary_by_sales_stage/opportunity_summary_by_sales_stage.json",
+   "erpnext/crm/report/prospects_engaged_but_not_converted/prospects_engaged_but_not_converted.json",
+   "erpnext/crm/report/sales_pipeline_analytics/sales_pipeline_analytics.json"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "9dec7600",
+  "why": "print format changed without a new date, so migrate skips it",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/accounts/print_format/general_ledger_standard/general_ledger_standard.json"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "d805f4d3",
+  "why": "charts of accounts, read when a company is made",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "erpnext/accounts/doctype/account/chart_of_accounts/unverified/be_l10nbe_chart_template.json",
+   "erpnext/accounts/doctype/account/chart_of_accounts/verified/be_minimum_genormaliseerd_rekeningstelsel_ondernemingen.json",
+   "erpnext/accounts/doctype/account/chart_of_accounts/verified/be_minimum_genormaliseerd_rekeningstelsel_verenigingen_stichtingen.json",
+   "erpnext/accounts/doctype/account/chart_of_accounts/verified/be_plan_comptable_minimum_normalise_associations_fondations.json",
+   "erpnext/accounts/doctype/account/chart_of_accounts/verified/be_plan_comptable_minimum_normalise_entreprises.json"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "d7681ad8",
+  "why": "dashboard of the Insights app: imported if that app is installed",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "erpnext/accounts/insights_workbook/payments/payments.json"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "bf89f45c",
+  "why": "portal templates",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/templates/includes/order/order_taxes.html",
+   "erpnext/templates/pages/order.html"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "83942bc4",
+  "why": "Python package range",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": true,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "pyproject.toml"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "f9fd3bc5",
+  "why": "Node.js packages of the banking page",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": true,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "banking/package.json",
+   "banking/yarn.lock"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "1d4c8fe1",
+  "why": "translation template (.pot), not used at run time",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": false
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/locale/main.pot"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "f697b024",
+  "why": "translations (.po)",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "erpnext/locale/zh.po",
+   "erpnext/locale/zh_TW.po"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "4b407a08",
+  "why": "Vue page outside the Python package (islands/)",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "islands/src/bom_browser/components/ExplodedTable.vue",
+   "islands/src/bom_browser/components/NodeDetail.vue",
+   "islands/src/bom_browser/components/StockCell.vue"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "b2b80aab",
+  "why": "CI file",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": false
+  },
+  "answer": "no",
+  "paths": [
+   ".github/workflows/patch.yml"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "75076169",
+  "why": "dock entries and icons",
+  "needs": {
+   "migration": true,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/dock/erpnext/erpnext.json",
+   "erpnext/public/icons/module-icons.svg"
+  ]
+ },
+ {
+  "app": "erpnext",
+  "commit": "60635fa6",
+  "why": "new after_migrate step and a DocType",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "erpnext/hooks.py",
+   "erpnext/setup/doctype/territory/territory.json",
+   "erpnext/setup/doctype/territory/territory.py",
+   "erpnext/setup/doctype/territory/test_territory.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "05c9e2fd",
+  "why": "e-mail attachment in Python",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "frappe/automation/doctype/auto_repeat/auto_repeat.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "9116c38b",
+  "why": "style sheet",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "frappe/public/scss/common/controls.scss"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "d42bf427",
+  "why": "Vue component outside the Python package (ui/)",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "ui/src/components/Composer/ComposerEditor.vue"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "6dd30979",
+  "why": "new field in a DocType",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/printing/doctype/print_format/print_format.json",
+   "frappe/printing/doctype/print_format/print_format.py",
+   "frappe/utils/pdf_generator/browser.py",
+   "frappe/utils/pdf_generator/page.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "b47e2cbd",
+  "why": "Python package version",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": true,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "pyproject.toml"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "66468c2e",
+  "why": "Python package version",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": true,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "flow/harness/pyproject.toml",
+   "flow/harness/uv.lock",
+   "pyproject.toml"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "4a7fc80c",
+  "why": "hooks.py: permissions of comments",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "frappe/core/doctype/comment/comment.py",
+   "frappe/core/doctype/comment/test_comment.py",
+   "frappe/desk/form/document_follow.py",
+   "frappe/desk/form/load.py",
+   "frappe/hooks.py",
+   "frappe/website/utils.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "b84ffa14",
+  "why": "new patch that adds an index",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/patches.txt",
+   "frappe/patches/v17_0/add_reference_index_to_integration_request.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "d15d414d",
+  "why": "print page templates",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "frappe/templates/print_formats/print_action_banner.html",
+   "frappe/www/printview.html"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "6647a4d4",
+  "why": "Node.js package version",
+  "needs": {
+   "migration": false,
+   "assets": true,
+   "packages": true,
+   "restart": true
+  },
+  "answer": "no",
+  "paths": [
+   "package.json",
+   "yarn.lock"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "18c16d5e",
+  "why": "test only",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": false
+  },
+  "answer": "no",
+  "paths": [
+   "frappe/core/doctype/scheduled_job_type/test_scheduled_job_type.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "7ee69cf1",
+  "why": "language list: two rows that exist everywhere already",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/geo/languages.csv"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "87e385a9",
+  "why": "permission check, in a file migrate also calls",
+  "needs": {
+   "migration": false,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "frappe/desk/doctype/notification_type/notification_type.py",
+   "frappe/desk/doctype/notification_type/test_notification_type.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "b5d98c21",
+  "why": "new field and patch",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/flow/doctype/flow_agent/flow_agent.py",
+   "frappe/flow/doctype/flow_session/flow_session.json",
+   "frappe/flow/doctype/flow_session/flow_session.py",
+   "frappe/flow/lib/session.py",
+   "frappe/flow/permissions.py",
+   "frappe/flow/tests/test_ai_triggers.py",
+   "frappe/flow/triggers/triggers.py",
+   "frappe/patches.txt",
+   "frappe/patches/v17_0/keep_flow_user_trigger_sessions_private.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "b96ad8df",
+  "why": "new DocTypes",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/automation/doctype/automation_event_subscription/automation_event_subscription.json",
+   "frappe/automation/doctype/automation_event_subscription/automation_event_subscription.py",
+   "frappe/automation/doctype/automation_run/__init__.py",
+   "frappe/automation/doctype/automation_run/automation_run.js",
+   "frappe/automation/doctype/automation_run/automation_run.json",
+   "frappe/automation/doctype/automation_run/automation_run.py",
+   "frappe/automation/doctype/automation_run/test_automation_run.py",
+   "frappe/automation/doctype/automation_run_step/__init__.py",
+   "frappe/automation/doctype/automation_run_step/automation_run_step.json",
+   "frappe/automation/doctype/automation_run_step/automation_run_step.py",
+   "frappe/automation/doctype/automation_trigger_queue/automation_trigger_queue.py",
+   "frappe/automation_engine/api.py",
+   "frappe/automation_engine/runner.py",
+   "frappe/automation_engine/scheduler.py",
+   "frappe/automation_engine/schema_relationships.py",
+   "frappe/automation_engine/tests/test_api.py",
+   "frappe/automation_engine/tests/test_runner.py",
+   "frappe/automation_engine/tests/test_scheduler.py",
+   "frappe/automation_engine/tests/test_trial_run.py",
+   "frappe/hooks.py"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "b27af8bd",
+  "why": "DocType and the Studio front end (studio/frontend)",
+  "needs": {
+   "migration": true,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/studio/api.py",
+   "frappe/studio/build.py",
+   "frappe/studio/doctype/studio_app/studio_app.py",
+   "frappe/studio/doctype/studio_component/studio_component.json",
+   "frappe/studio/doctype/studio_component/studio_component.py",
+   "frappe/studio/doctype/studio_component/test_studio_component.py",
+   "frappe/studio/doctype/studio_page/copy_paste_handler.py",
+   "frappe/studio/doctype/studio_page/studio_page.py",
+   "frappe/studio/export.py",
+   "frappe/studio/files.py",
+   "frappe/studio/sync.py",
+   "frappe/studio/sync_json.py",
+   "frappe/studio/utils.py",
+   "studio/frontend/cypress/component/studio-components.cy.ts",
+   "studio/frontend/src/data/studioComponents.ts",
+   "studio/frontend/src/stores/componentEditorStore.ts",
+   "studio/frontend/src/stores/componentStore.ts",
+   "studio/frontend/src/stores/studioStore.ts",
+   "studio/frontend/src/types/Studio/StudioComponent.ts",
+   "studio/frontend/src/utils/blockCopyPaste.ts",
+   "studio/frontend/src/utils/useLiveEditor.ts",
+   "studio/frontend/src/utils/useLivePreview.ts"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "90ed428a",
+  "why": "text of an AI tool, copied to the database by after_migrate",
+  "needs": {
+   "migration": true,
+   "assets": false,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "yes",
+  "paths": [
+   "frappe/flow/tools/builtins.py",
+   "skills/studio-app-building/SKILL.md"
+  ]
+ },
+ {
+  "app": "frappe",
+  "commit": "ea447ec3",
+  "why": "new AI tool, copied to the database by after_migrate, and a chat page",
+  "needs": {
+   "migration": true,
+   "assets": true,
+   "packages": false,
+   "restart": true
+  },
+  "answer": "unsure",
+  "paths": [
+   "flow/frontend/src/chat/toolMeta.js",
+   "frappe/flow/assistant/assistant.py",
+   "frappe/flow/tests/test_ai_builtins.py",
+   "frappe/flow/tools/builtins.py",
+   "frappe/flow/utils/safe_exec.py"
+  ]
+ }
+]

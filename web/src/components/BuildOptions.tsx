@@ -36,6 +36,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useT } from "@/i18n";
 import words from "@/i18n/build-options";
 import { ago } from "@/lib/format";
+import { projectVersion } from "@/lib/runs";
 
 type Key = keyof BuildOptionValues;
 type Errors = Partial<Record<Key | "general", string>>;
@@ -711,7 +712,7 @@ export function BranchSettings({
     stage: data.stage,
     editable: editable,
     errors,
-    version: branch.odoo_version ?? project.odoo.version,
+    version: branch.odoo_version ?? projectVersion(project),
     save,
     pending,
     setPending,
@@ -886,7 +887,7 @@ export function ProjectBuildDefaults({
     stage: "development",
     editable,
     errors,
-    version: project.odoo.version,
+    version: projectVersion(project),
     save,
     pending,
     setPending,

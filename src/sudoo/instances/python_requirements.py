@@ -51,7 +51,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import settings
 from sudoo.core.hints import has_panel_hint, panel_hint
 from sudoo.core.jobs import Job, JobError
@@ -318,9 +318,16 @@ def key_of(text: str, image: str) -> str:
 # --------------------------------------------------------------------------- the instance
 
 
+def supported(name: str) -> bool:
+    """Whether the application of instance `name` has Python libraries of its own at all; nothing here is done else."""
+    return frameworks.of(name).supports("python_requirements")
+
+
 def enabled(name: str) -> bool:
     """Whether builds of instance `name` install its requirements: its project's branch option, else the panel's
     INSTALL_PYTHON_REQUIREMENTS."""
+    if not supported(name):
+        return False
     env = store.read_env(name)
     if env.get("PROJECT"):
         from sudoo import projects  # late: projects/ reads instances' files through this package
@@ -334,7 +341,8 @@ def enabled(name: str) -> bool:
 
 def _image(name: str) -> str:
     env = store.read_env(name)
-    return engines.named(engines.kind_of(env)).odoo_image(env)
+    pinned = env.get("ODOO_IMAGE_REF") if engines.kind_of(env) == engines.DOCKER else ""  # the digest is Docker's
+    return pinned or f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"
 
 
 def _command(name: str, mode: str, key: str) -> list[str]:
@@ -345,7 +353,7 @@ def _command(name: str, mode: str, key: str) -> list[str]:
         str(int(settings.install_python_requirements_max_mb)),
         "1" if settings.requirements_require_hashes else "0",
     ]
-    return command(name, SCRIPT, "sudoo-requirements", mode, key, *flags)
+    return command(name, "odoo", SCRIPT, "sudoo-requirements", mode, key, *flags)
 
 
 def switch_command(name: str, key: str) -> list[str]:
@@ -435,7 +443,7 @@ def _record(name: str, prepared: Prepared) -> None:
 def refuse_move(name: str, kind: str) -> None:
     """Raises JobError when the libraries the code of instance `name` asks for could not be installed after a move to
     the engine `kind`. Asked before anything stops."""
-    if not collect(store.addons_dir(name)) or not enabled(name) or engines.named(kind).can_download():
+    if not enabled(name) or not collect(store.addons_dir(name)) or engines.named(kind).can_download():
         return
     raise JobError(f"The instance was not moved and goes on as it was. {CLOSED}")
 
@@ -451,6 +459,8 @@ def wanted(name: str) -> bool:
 def apply(job: Job, name: str) -> Prepared | None:
     """A build or a code update of instance `name`: install the requirements of its code and make Odoo use them
     from its next start. None when nothing was done (switched off, no requirements and none before)."""
+    if not supported(name):
+        return None
     files = collect(store.addons_dir(name))
     if not enabled(name):
         if files:
@@ -479,6 +489,8 @@ def apply(job: Job, name: str) -> Prepared | None:
 def ensure_site(job: Job, name: str) -> None:
     """Python's user site of the instance exists before its Odoo starts, once per Odoo image (see the module's
     description). Never fails the start: a note says when it could not be made."""
+    if not supported(name):
+        return
     if engines.kind_of(store.read_env(name)) != engines.DOCKER:  # there it is made with the first libraries (apply)
         return
     if STATE.get(name).get("python_site") == _image(name):

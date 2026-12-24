@@ -32,17 +32,19 @@ def shorten(base: str, limit: int = NAME_MAX) -> str:
     return cut.strip("-")
 
 
-def plan_name(repo: str, branch: str, custom_name: str, version: str = "", edition: str = "") -> tuple[str, str]:
-    """Instance name (from the custom name, repository + branch, or for plain Odoo "odoo-<version>-<edition>-<4
+def plan_name(
+    repo: str, branch: str, custom_name: str, version: str = "", edition: str = "", *, plain: str = "odoo"
+) -> tuple[str, str]:
+    """Instance name (from the custom name, repository + branch, or without a repository "<plain>-<version>-<edition>-<4
     random characters>"), made unique, and its database name."""
     if custom_name:
         base = slug(custom_name)
     elif not repo and version:  # plain Odoo
-        base = "-".join(part for part in ("odoo", slug(version), slug(edition), secrets.token_hex(2)) if part)
+        base = "-".join(part for part in (plain, slug(version), slug(edition), secrets.token_hex(2)) if part)
     else:
         repository = (github.repo_name(repo) or "").split("/")[-1]
         base = "-".join(part for part in (slug(repository), slug(branch)) if part)
-    base = shorten(base) or "odoo"
+    base = shorten(base) or plain
     name, counter = base, 2
     while taken(name):
         suffix = f"-{counter}"

@@ -1,15 +1,15 @@
-"""What an instance holds when a change is undone after Odoo ran on the new version.
+"""What an instance holds when a change is undone after the application ran on the new version.
 
 An update that upgrades modules, a production branch switch, a change of products or a rehearsed upgrade may fail after
-Odoo was started on the new version: it did not answer in time, but scheduled actions ran and visitors may have
-written. Putting the backup from before the change back would lose that. So Odoo is stopped first, always, and with
+the application was started on the new version: it did not answer in time, but scheduled actions ran and visitors may
+have written. Putting the backup from before the change back would lose that. So it is stopped first, always, and with
 UPDATE_KEEP_UNDONE_STATE (on by default) what the instance holds is saved in a backup of its own. It is a manual backup
 with a comment, marked as undone (backups.undone): nothing restores it unless someone chooses it, and it is deleted after
 UPDATE_KEEP_UNDONE_DAYS (backup_retention.py). Undoing the change never depends on it: without room on the disk, or when
 it fails, the job warns and goes on.
 
 One backup for each failure: an automatic update does not try a commit again whose update was undone
-(operations.update_code).
+(operations.update_code, built_code.update).
 """
 
 from __future__ import annotations
@@ -18,20 +18,23 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.instances import backups, restore_preview
 
 
 def stop(job: Job, name: str) -> bool:
-    """Stop Odoo as the first thing of an undo. False when that failed: the caller stops it again before the restore,
-    which must not run beside Odoo."""
-    job.step("Stopping Odoo")
+    """Stop the application as the first thing of an undo. False when that failed: the caller stops it again before the
+    restore, which must not run beside it."""
+    title, framework = frameworks.title_of(name), frameworks.of(name)
+    # one built from apps writes from several services, and its backup starts what it needs; others keep their database
+    services = () if framework.built_image else framework.manifest.services[:1]
+    job.step(f"Stopping {title}")
     try:
-        engines.of(name).stop(job, name, "odoo")
+        engines.of(name).stop(job, name, *services)
     except Exception as error:  # noqa: BLE001 - tried again before the restore
-        job.write(f"Odoo could not be stopped yet: {error}\n")
+        job.write(f"{title} could not be stopped yet: {error}\n")
         return False
     return True
 

@@ -64,6 +64,8 @@ const en = {
     follow: "Follow the project",
     noInstance: "No instance",
     openOdoo: "Open Odoo",
+    /** an instance that runs something else than Odoo; its name stands beside the button */
+    openOther: "Open",
     shell: "Shell",
     noShell: "Your provider has not given you a shell in this project.",
     stage: { production: "Production", staging: "Staging", development: "Development" } as Record<string, string>,
@@ -306,6 +308,7 @@ const ar: typeof en = {
     follow: "اتبع المشروع",
     noInstance: "لا نسخة",
     openOdoo: "افتح أودو",
+    openOther: "افتح",
     shell: "الطرفية",
     noShell: "لم يمنحك مزوّد الخدمة طرفية في هذا المشروع.",
     stage: { production: "الإنتاج", staging: "التجهيز", development: "التطوير" },

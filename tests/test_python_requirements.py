@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from sudoo import engines, projects
+from sudoo import projects
 from sudoo.config import live
 from sudoo.core import failure, jobs
 from sudoo.core.hints import specific_hint
@@ -227,9 +227,9 @@ def test_the_docker_command_is_the_same_as_ever(instance: Ran) -> None:
 
 
 def test_the_image_is_the_one_that_runs(instance: Ran) -> None:
-    env = store.read_env(NAME)
-    assert engines.named("docker").odoo_image(env) == "odoo:18.0@sha256:feed"
-    assert engines.named("kubernetes").odoo_image(env) == "odoo:18.0"  # the digest is Docker's
+    assert python_requirements._image(NAME) == "odoo:18.0@sha256:feed"
+    store.update_env(NAME, ENGINE="kubernetes")
+    assert python_requirements._image(NAME) == "odoo:18.0"  # the digest is Docker's
 
 
 def test_code_without_requirements_runs_nothing_until_it_had_some(instance: Ran) -> None:

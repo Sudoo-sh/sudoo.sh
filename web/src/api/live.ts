@@ -136,6 +136,7 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
     }
     case "settings":
       client.invalidateQueries({ queryKey: keys.settings });
+      client.invalidateQueries({ queryKey: ["frameworks"] }); // what new instances can be made with
       // the standing default-admin-password alert depends on a setting: reread the bell after a change
       client.invalidateQueries({ queryKey: keys.alerts });
       client.invalidateQueries({ queryKey: ["account"] });

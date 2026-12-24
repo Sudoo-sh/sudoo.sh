@@ -145,9 +145,13 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
           </Modal>
         )}
       </div>
-      <AccessRulesCard instance={instance} />
-      <ProductionMailCard instance={instance} />
-      <ResourcesCard instance={instance} />
+      {instance.odoo && (
+        <>
+          <AccessRulesCard instance={instance} />
+          <ProductionMailCard instance={instance} />
+          <ResourcesCard instance={instance} />
+        </>
+      )}
     </div>
   );
 }

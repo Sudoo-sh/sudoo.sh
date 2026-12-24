@@ -2,6 +2,9 @@
 import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 
+/** Text in either language, kept apart from the sentence around it. */
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
 const en = {
   title: "New instance",
   text: "Pick a branch, or plain Odoo, and the Odoo apps to install. Sudoo.sh downloads the code, starts Odoo with its own database, installs your modules and gives it a link.",
@@ -76,6 +79,60 @@ const en = {
   creating: (name: string) => `Creating ${name}`,
   creatingText: "It takes a few minutes; follow it live.",
   notCreated: "Not created",
+  runs: "What it runs",
+  runsOdoo: "Your modules from GitHub, or the official Odoo.",
+  runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
+  beta: "Beta",
+  betaTitle: "An early version (beta)",
+  betaText: (name: string) =>
+    `${name} instances are new in this panel. Try one in development first, and keep backups outside this server.`,
+  cannotNow: (name: string) => `This server cannot make a new ${name} instance now.`,
+  /** why, by the server's code; another code: the server's own words */
+  serverProblem: {
+    server_version: () =>
+      "This server's software is too old to keep the building of an instance away from the server's own network. An administrator can update it (the admin guide says to which version).",
+    build_tool: () => "This server cannot build instances now. An administrator finds the reason in the panel's log.",
+    memory: (needed: string, free: string) =>
+      `Too little free memory: ${needed} are needed, ${free} are free. Pause instances nobody uses, or try again later.`,
+    disk: (needed: string, free: string) =>
+      `Too little free disk: ${needed} are needed, ${free} are free. Delete instances or backups that are no longer needed.`,
+  } as Record<string, (needed: string, free: string) => string>,
+  appsText:
+    "Pick a version and the apps to install. Sudoo.sh downloads their code, prepares it, starts the instance with its own database and gives it a link.",
+  appsVersionHint: (name: string) => `The ${name} version. The releases below belong to it.`,
+  apps: "Apps",
+  appsHint: "Installed in this order, each at the release or branch you choose.",
+  appRequired: "Part of every instance.",
+  releaseOf: (name: string) => `Release of ${ltr(name)}`,
+  noReleases: "Its releases could not be read. Try again in a few minutes.",
+  tryAgain: "Try again",
+  addApp: "Add an app from a repository",
+  appAddress: "Repository address",
+  appAddressHint: "The https:// address. The panel must be able to read it.",
+  appName: "App name",
+  appNameHint: "As its code calls it: small letters, digits and underscores.",
+  appTwice: "This app is in the list already.",
+  removeApp: "Remove this app",
+  nameAndProject: "Name and project",
+  nameHint: "Suggested. You can change it.",
+  appsTime:
+    "The first instance with these apps can take half an hour. The next ones with the same apps take a few minutes.",
+  creatingAppsText: "The first time can take half an hour; follow it live.",
+  startWith: "Start with",
+  startEmpty: "A new, empty instance",
+  startEmptyText: "Choose the version and the apps.",
+  startCopy: "A safe copy of production",
+  startCopyText: "Production's data, version and apps.",
+  copyNone: "There is no production instance you can copy.",
+  copySource: "Production instance",
+  copySourceHint: (project: string) =>
+    project
+      ? `It goes on running while it is copied. The copy joins its project, ${isolate(project)}.`
+      : "It goes on running while it is copied.",
+  copySafe: "What reaches out is switched off before the copy starts",
+  copySafeText:
+    "E-mail, notifications, webhooks, payments, integrations, server scripts, sign-ins through other services and API keys, unless an administrator chose to keep one of them on. The copy gets its own administrator password. Your users' names and records are in it, so give access with care.",
+  copyTime: "How long it takes depends on how much data production has.",
   capacity: {
     blocked: (limit: number, running: number) =>
       `This server runs at most ${limit} instances at once, and ${running} are running or starting. Pause one first.`,
@@ -155,6 +212,58 @@ const ar: typeof en = {
   creating: (name) => `جارٍ إنشاء ${ltr(name)}`,
   creatingText: "يستغرق ذلك بضع دقائق؛ تابعه مباشرةً.",
   notCreated: "لم تُنشأ",
+  runs: "ما الذي تشغّله",
+  runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
+  runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
+  beta: "تجريبي",
+  betaTitle: "إصدار مبكر (تجريبي)",
+  betaText: (name) =>
+    `بيئات ${ltr(name)} جديدة في هذه اللوحة. جرّب واحدة في التطوير أولًا، واحتفظ بنسخ احتياطية خارج هذا الخادم.`,
+  cannotNow: (name) => `لا يستطيع هذا الخادم إنشاء بيئة ${ltr(name)} جديدة الآن.`,
+  serverProblem: {
+    server_version: () =>
+      "برمجيات هذا الخادم أقدم من أن تعزل بناء البيئة عن شبكة الخادم نفسه. يستطيع مدير النظام تحديثها (يذكر دليل المدير الإصدار المطلوب).",
+    build_tool: () => "لا يستطيع هذا الخادم بناء البيئات الآن. يجد مدير النظام السبب في سجل اللوحة.",
+    memory: (needed, free) =>
+      `الذاكرة المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. أوقف مؤقتًا بيئات لا يستخدمها أحد، أو حاول لاحقًا.`,
+    disk: (needed, free) =>
+      `مساحة القرص المتاحة قليلة: يلزم ${needed}، والمتاح ${free}. احذف بيئات أو نسخًا احتياطية لم تعد لازمة.`,
+  },
+  appsText:
+    "اختر الإصدار والتطبيقات المطلوب تثبيتها. ينزّل Sudoo.sh شيفرتها ويجهّزها، ويشغّل البيئة بقاعدة بيانات خاصة بها، ويمنحها رابطًا.",
+  appsVersionHint: (name) => `إصدار ${ltr(name)}. الإصدارات الفرعية أدناه تابعة له.`,
+  apps: "التطبيقات",
+  appsHint: "تُثبَّت بهذا الترتيب، كلٌّ منها بالإصدار أو الفرع الذي تختاره.",
+  appRequired: "جزء من كل بيئة.",
+  releaseOf: (name) => `إصدار ${ltr(name)}`,
+  noReleases: "تعذّرت قراءة إصداراته. حاول مجددًا بعد بضع دقائق.",
+  tryAgain: "حاول مجددًا",
+  addApp: "أضف تطبيقًا من مستودع",
+  appAddress: "عنوان المستودع",
+  appAddressHint: "العنوان الذي يبدأ بـ ⁦https://⁩. يجب أن تستطيع اللوحة قراءته.",
+  appName: "اسم التطبيق",
+  appNameHint: "كما تسمّيه شيفرته: أحرف لاتينية صغيرة وأرقام وشرطات سفلية.",
+  appTwice: "هذا التطبيق موجود في القائمة.",
+  removeApp: "أزل هذا التطبيق",
+  nameAndProject: "الاسم والمشروع",
+  nameHint: "اسم مقترح. يمكنك تغييره.",
+  appsTime: "قد تستغرق أول بيئة بهذه التطبيقات نصف ساعة. وتستغرق التالية بالتطبيقات نفسها بضع دقائق.",
+  creatingAppsText: "قد تستغرق المرة الأولى نصف ساعة؛ تابعها مباشرةً.",
+  startWith: "ابدأ بـ",
+  startEmpty: "بيئة جديدة فارغة",
+  startEmptyText: "اختر الإصدار والتطبيقات.",
+  startCopy: "نسخة آمنة من بيئة الإنتاج",
+  startCopyText: "بيانات بيئة الإنتاج وإصدارها وتطبيقاتها.",
+  copyNone: "لا توجد بيئة إنتاج يمكنك نسخها.",
+  copySource: "بيئة الإنتاج",
+  copySourceHint: (project) =>
+    project
+      ? `تستمر في العمل أثناء نسخها. وتنضم النسخة إلى مشروعها ${isolate(project)}.`
+      : "تستمر في العمل أثناء نسخها.",
+  copySafe: "يُوقَف ما يتصل بالخارج قبل أن تبدأ النسخة",
+  copySafeText:
+    "البريد الإلكتروني والإشعارات وخطافات الويب والمدفوعات وعمليات التكامل ونصوص الخادم البرمجية وتسجيل الدخول عبر خدمات أخرى ومفاتيح API، ما لم يختر مسؤول إبقاء شيء منها. وتحصل النسخة على كلمة مرور خاصة بمديرها. وفيها أسماء مستخدميك وسجلاتهم، فامنح الوصول إليها بحذر.",
+  copyTime: "تعتمد المدة على حجم بيانات بيئة الإنتاج.",
   capacity: {
     blocked: (limit, running) =>
       `يشغّل هذا الخادم ${limit} بيئات على الأكثر في وقت واحد، وعدد العاملة أو قيد التشغيل الآن ${running}. أوقف واحدة مؤقتًا أولًا.`,

@@ -3,7 +3,8 @@
 // project's branches of the stages RESTORE_TO_NEW_STAGES names, each with whether its Odoo series fits), and the keep
 // policy the Backups pages show (GET /backups/keep-policy).
 
-import type { Instance, KeepPolicy, RestoreTargets, Stage } from "@/api/types";
+import type { KeepPolicy, RestoreTargets, Stage } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { branchNames, projects, stageOf } from "./projects";
 import { instances, setting } from "./state";
 

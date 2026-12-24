@@ -53,11 +53,19 @@ def due(name: str, now: float | None = None) -> bool:
 def measure(name: str, db_running: bool, odoo_running: bool) -> dict[str, Any]:
     """Measure the instance now (each part only when its container runs; the other keeps its last value), keep and
     return it."""
-    from sudoo import engines
+    from sudoo import engines, frameworks
     from sudoo.instances import odoo
 
     engine = engines.of(name)
     found = measured(name)
+    folders = frameworks.of(name).disk_folders
+    if folders:
+        for part, (service, folder) in folders.items():
+            if db_running if part == "db" else odoo_running:
+                found[part] = parse_du(capture(engine.exec_cmd(name, service, "du", "-sb", folder))) or found[part]
+        found["at"] = time.time()
+        storage().put(COLLECTION, name, found)
+        return found
     database = odoo.databases(name)[0]
     if db_running:
         out = capture(

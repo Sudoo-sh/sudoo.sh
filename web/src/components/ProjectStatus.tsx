@@ -77,7 +77,7 @@ export function ProjectStatus({ project }: { project: ProjectDetail }) {
   return (
     <div className="stack tab-panel project-status">
       <Banner state={data.state} interval={data.interval_seconds} refreshing={isFetching} onRefresh={() => refetch()} />
-      <ProjectHealth project={project.id} />
+      <ProjectHealth project={project.id} odoo={!!project.odoo} />
       {!data.checks && <Callout tone="warning">{t.checksOff}</Callout>}
       {!data.production && <Callout>{t.noProduction}</Callout>}
       <div className="status-grid">

@@ -12,6 +12,7 @@ FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterable, Mapping
 
 from sudoo import plugins
@@ -118,13 +119,23 @@ def for_new(framework_id: str) -> Framework:
     return framework
 
 
+def loaded() -> list[Framework]:
+    """Those installed that can be loaded. One that cannot (the server's log and the administrators' pages say why) must
+    not take a page away that is about all of them."""
+    found = []
+    for framework_id in installed():
+        with contextlib.suppress(UnknownFramework):
+            found.append(named(framework_id))
+    return found
+
+
 def present() -> list[Framework]:
     """What an administrator has to do with: what new instances can be made with, and what those that exist run. One that
     is installed but switched off is not among them."""
     from sudoo.instances import store
 
     used = {id_of(store.read_env(name)) for name in store.names()}
-    return [one for one in map(named, installed()) if one.offered() or one.manifest.id in used]
+    return [one for one in loaded() if one.offered() or one.manifest.id in used]
 
 
 def of(name: str) -> Framework:

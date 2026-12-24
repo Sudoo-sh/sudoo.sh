@@ -70,7 +70,7 @@ def _switched_off() -> dict[str, str]:
     """How the settings of each framework begin that is switched off and that nothing runs, and the one that offers it:
     the others would only be in the way (unless .env has a wrong value for one)."""
     present = {one.manifest.id for one in frameworks.present()}
-    absent = [frameworks.named(one) for one in frameworks.installed() if one not in present]
+    absent = [one for one in frameworks.loaded() if one.manifest.id not in present]
     return {one.settings_prefix: one.switch for one in absent if one.settings_prefix}
 
 

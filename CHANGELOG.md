@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
   keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
   instance's name, at the top of its page, opens its **...** menu.
+- **The images of the code checks and of the profiler** are built with Docker's current build tool, which the panel's
+  image now has. Nothing to do: images that exist are used as they are, and new ones have the same content.
 
 ### Fixed
 

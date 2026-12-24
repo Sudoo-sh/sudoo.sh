@@ -164,6 +164,12 @@ export function weekdays(days: string): string {
 }
 
 /** A short date ("15 Dec"), for the axis of a chart over several days; with the clock time when `withTime`. */
+/** "12-01" (a day of every year) as "1 Dec". */
+export const dayOfYear = (date: string) => {
+  const [month = 1, day = 1] = date.split("-").map(Number);
+  return shortDay(new Date(2024, month - 1, day));
+};
+
 export function shortDay(value: Date, withTime = false): string {
   return value.toLocaleString(tag(), {
     day: "numeric",

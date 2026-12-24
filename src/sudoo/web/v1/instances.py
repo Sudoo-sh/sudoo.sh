@@ -2062,9 +2062,12 @@ def _server_problem(framework: Framework) -> dict[str, Any] | None:
 @blueprint.get("/frameworks")
 @require("instances.view")
 def installed_frameworks() -> Response:
-    """What instances can run on this panel; `offered`: whether new ones can be made with it; `problem`: why this server
-    cannot make one now, for those who may create."""
-    found = [frameworks.named(framework_id) for framework_id in frameworks.installed()]
+    """What instances can run on this panel: what new ones can be made with (`offered`), and what those that exist run;
+    `problem`: why this server cannot make one now, for those who may create. Another one that is installed but switched
+    off is not mentioned."""
+    used = {frameworks.id_of(store.read_env(name)) for name in store.names()}
+    installed = [frameworks.named(framework_id) for framework_id in frameworks.installed()]
+    found = [one for one in installed if one.offered() or one.manifest.id in used]
     may_create = access.refusal(g.user, "instances.create") is None
     return ok(
         [

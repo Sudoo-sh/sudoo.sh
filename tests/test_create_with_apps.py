@@ -334,6 +334,9 @@ def test_switched_off_nothing_of_it_can_be_reached(
     listed = {one["id"]: one for one in client.get("/api/v1/frameworks").json["data"]}
     assert listed["odoo"]["offered"] and not listed["frappe"]["offered"] and listed["frappe"]["problem"] is None
     assert not started and not asked and len(projects.all_projects()) == before
+    store.update_env(production, FRAMEWORK="odoo")
+    assert [one["id"] for one in client.get("/api/v1/frameworks").json["data"]] == ["odoo"]  # nothing runs it
+    store.update_env(production, FRAMEWORK="frappe")
     # not a word about it where an administrator of Odoo looks
     shown = client.get("/api/v1/settings").json["data"]
     assert len(shown) > 100 and not [one["key"] for one in shown if "frappe" in one["key"] or "erpnext" in one["key"]]

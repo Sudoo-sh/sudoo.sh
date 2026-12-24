@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Refresh a safe copy of an ERPNext production instance** in its place (`refresh-copy` in the API): it gets production's
+  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
+  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
+  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+
 ## [3.16.0] - 2026-12-24
 
 ### Added

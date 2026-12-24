@@ -8,6 +8,8 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from sudoo.core.build_reasons import reason
+
 ID = "frappe"
 NAME = "ERPNext"
 """What people choose and read. An instance without the erpnext app is called after the framework (RUNS_ON)."""
@@ -105,34 +107,49 @@ def satisfies(version: str, condition: str) -> bool:
 def problems(apps: Mapping[str, AppInfo]) -> list[str]:
     """Why these apps cannot be built together, as sentences for people; empty when they fit. To be asked before a
     build: Frappe and ERPNext have version numbers of their own, and an app names the range it works with."""
-    found: list[str] = []
+    return [text for text, _ in findings(apps)]
+
+
+def findings(apps: Mapping[str, AppInfo]) -> list[tuple[str, dict[str, str] | None]]:
+    """What problems() says, each with the same as data (core/build_reasons.py) where people can do something about it."""
+    found: list[tuple[str, dict[str, str] | None]] = []
+
+    def add(text: str, code: str = "", **values: object) -> None:
+        found.append((text, reason(code, **values) if code else None))
+
     frappe = apps.get("frappe")
     if frappe is None:
-        found.append("The list of apps has no Frappe.")
+        add("The list of apps has no Frappe.")
     elif frappe.version is None:
-        found.append("The version of Frappe cannot be read from its code.")
+        add("The version of Frappe cannot be read from its code.")
     elif str(_major(frappe.version)) not in VERSIONS:
-        found.append(f"Frappe {frappe.version} is not supported; the supported versions are {', '.join(VERSIONS)}.")
+        add(f"Frappe {frappe.version} is not supported; the supported versions are {', '.join(VERSIONS)}.")
     for name, app in apps.items():
         if app.requires is None:
-            found.append(f"The pyproject.toml of {name} cannot be read.")
+            add(f"The pyproject.toml of {name} cannot be read.")
             continue
         for other, condition in app.requires.items():
             needed = apps.get(other)
             if needed is None:
-                found.append(f"{name} needs {other} ({condition}), which is not in the list of apps.")
+                add(
+                    f"{name} needs {other} ({condition}), which is not in the list of apps.",
+                    "app_needed", app=name, other=f"{other} {condition}",
+                )  # fmt: skip
                 continue
             if needed.version is None:
                 if other != "frappe":
-                    found.append(f"{name} needs {other} {condition}, and the version of {other} cannot be read.")
+                    add(f"{name} needs {other} {condition}, and the version of {other} cannot be read.")
                 continue
             try:
                 fits = satisfies(needed.version, condition)
             except ValueError:
-                found.append(f"{name} names versions of {other} that cannot be read: {condition}.")
+                add(f"{name} names versions of {other} that cannot be read: {condition}.")
                 continue
             if not fits:
-                found.append(f"{name} needs {other} {condition}, but {other} is {needed.version}.")
+                add(
+                    f"{name} needs {other} {condition}, but {other} is {needed.version}.",
+                    "app_version", app=name, other=other, needed=condition, found=needed.version,
+                )  # fmt: skip
     return found
 
 

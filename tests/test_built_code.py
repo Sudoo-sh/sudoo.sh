@@ -20,7 +20,7 @@ from tests.test_framework_lifecycle import world as world
 from sudoo import engines, frameworks
 from sudoo.config import live, settings
 from sudoo.core import vault
-from sudoo.core.jobs import Job, JobError
+from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
 from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
@@ -202,6 +202,24 @@ def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSam
     with pytest.raises(JobError, match="failed at starting Sample; the instance was put back"):
         operations.update_code(world.job(), NAME)
     assert env()[0] == "built:1" and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def _cannot_build(*_: object) -> NewCode:
+    raise CommandFailed("command failed: docker buildx bake ...")
+
+
+def test_code_that_cannot_be_built_changes_nothing_and_says_so(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before, running = store.read_env(NAME), set(world.engine.running.get(NAME, ()))
+    for way, more in (("new_code", {}), ("code_at", {"releases": {"web": "v2"}})):
+        monkeypatch.setattr(BuiltSample, way, _cannot_build)
+        with pytest.raises(JobError) as raised:
+            built_code.update(world.job(), NAME, paused=False, **more)
+        assert "The instance was not changed: it still has the version from before." in str(raised.value.hint)
+        assert (raised.value.info or {})["kept"] == "version"
+    assert store.read_env(NAME) == before and kinds() == []
+    assert set(world.engine.running.get(NAME, ())) == running
 
 
 def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, built: BuiltSample) -> None:
@@ -600,6 +618,16 @@ def test_a_failed_creation_leaves_nothing(world: World, built: BuiltSample) -> N
         operations.create(world.job(OTHER), plan())
     assert not store.folder(OTHER).exists() and OTHER not in world.exposure.exposed
     assert not (world.engine.root / OTHER).exists() and not STATE.get(OTHER)
+
+
+def test_code_that_cannot_be_built_creates_nothing_and_says_so(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(BuiltSample, "first_code", _cannot_build)
+    with pytest.raises(JobError) as raised:
+        operations.create(world.job(OTHER), plan())
+    assert "No instance was created." in str(raised.value.hint)
+    assert not store.folder(OTHER).exists()
 
 
 def test_a_creation_from_a_backup_says_it_cannot_yet(world: World, built: BuiltSample) -> None:

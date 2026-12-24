@@ -1230,7 +1230,12 @@ at most 60, without server paths, addresses or secrets; empty when nothing expla
 does not allow; `private_address`, `host_not_found`, `bad_address` or `too_deep`), `path` (its folder), `address`
 (its url, without a user or password), `repository` (`owner/name` for `other_project`), `host`, `project` (`id` and
 `name` of the other project, or `null`) and `home` (the id of the project whose code it is, or `null`); `reason` then
-says the same in plain words with what to do. When the panel recognised the cause,
+says the same in plain words with what to do. When the code of an instance could not be built (ERPNext),
+`failure.build` says why as data, to everyone who sees the failure: `reasons`, a list of `code` (such as
+`package_missing`, `package_version`, `app_failed`, `branch_missing`, `memory` or `unknown`) with the values it names
+(`app`, `package`, `branch`, ...), and `kept`: `version` (the instance was not changed and has the version from before),
+`nothing` (no instance was created) or `null`; `reason` then says the same in English. When the panel recognised the
+cause,
 `failure.rule` gives it: `id` (for example `python_module_missing`), `title`, `explanation`, `fix`, `captured` (what
 the log named, cleaned: any of `module`, `file`, `line`, `package`, `port`) and `excerpt_line` (the 1-based line of
 `details` where the cause was found, when it is among them). `rule` is missing when nothing was recognised. People who

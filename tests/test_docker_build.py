@@ -43,7 +43,7 @@ class Builder:
         return subprocess.CompletedProcess(args, 0, "", "")
 
 
-def build(stall: float) -> None:
+def build(stall: float, explain: Callable[[str], JobError | None] | None = None) -> None:
     docker_build.build(
         Job("shop", "Build", "build", "x"),
         {},
@@ -54,6 +54,7 @@ def build(stall: float) -> None:
         timeout=60,
         timeout_setting="THE_TIME",
         stall=stall,
+        explain=explain,
     )
 
 
@@ -132,6 +133,36 @@ def test_a_failed_download_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> N
     builder.says = "SyntaxError: invalid syntax\n"
     with pytest.raises(CommandFailed):
         build(stall=60)
+
+
+def test_the_caller_can_explain_what_was_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    builder = Builder(monkeypatch, slowly(), ends_after=0)
+    heard: list[str] = []
+
+    def explain(log: str) -> JobError | None:
+        heard.append(log)
+        return JobError("a package is missing") if "no such package" in log else None
+
+    # a download that was tried again before it is not the reason
+    builder.says = "warning: network timeout, trying again\nno such package\n"
+    with pytest.raises(JobError, match="a package is missing"):
+        build(60, explain)
+    builder.says = "no such package\ncannot allocate memory\n"
+    with pytest.raises(JobError, match="needed more memory"):
+        build(60, explain)
+    builder.says = "SyntaxError: invalid syntax\n"
+    with pytest.raises(CommandFailed):
+        build(60, explain)
+    assert len(heard) == 2
+
+
+def test_the_reasons_of_a_build_that_stopped_are_there_as_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    builder = Builder(monkeypatch, slowly(), ends_after=0)
+    for says, code in (("cannot allocate memory", "memory"), ("Failed to download `x`", "download")):
+        builder.says = says
+        with pytest.raises(JobError) as raised:
+            build(60)
+        assert [one["code"] for one in (raised.value.info or {})["reasons"]] == [code]
 
 
 def test_what_the_builder_did_is_read_from_its_container(monkeypatch: pytest.MonkeyPatch) -> None:

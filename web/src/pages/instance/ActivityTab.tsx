@@ -7,13 +7,12 @@ import { Empty, Progress, Skeleton, Status } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import { jobTitle } from "@/i18n/jobs";
-import failureWords from "@/i18n/failure";
-import { submoduleText } from "@/components/WhyItFailed";
+import { useShortReason } from "@/components/WhyItFailed";
 import { ago, elapsed } from "@/lib/format";
 
 function JobRow({ job, onOpen }: { job: Job; onOpen: (id: string) => void }) {
   const t = useT(words).activity;
-  const fw = useT(failureWords);
+  const shortReason = useShortReason();
   return (
     <button className="job-row" onClick={() => onOpen(job.id)}>
       <Status status={job.status} />
@@ -25,7 +24,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: string) => void }) {
         </div>
         {job.error && (
           <div className="xsmall" style={{ color: "var(--negative)" }}>
-            {job.failure?.submodule ? submoduleText(fw, job.failure.submodule).reason : job.error}
+            {shortReason(job.failure, job.error)}
           </div>
         )}
       </div>

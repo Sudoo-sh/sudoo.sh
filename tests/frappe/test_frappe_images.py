@@ -6,6 +6,7 @@ import ipaddress
 import json
 import subprocess
 from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
-from sudoo.frameworks.frappe import images
+from sudoo.frameworks.frappe import build_errors, images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
 from sudoo.instances import integrity
 from sudoo.repos import guarded_git
@@ -237,6 +238,89 @@ def test_apps_that_do_not_fit_are_refused_before_the_build(server: Server, monke
         ensure(FRAPPE, SHOP)
     assert "shop is not a Frappe app" in str(raised.value.hint)
     assert server.did("bake") == 0
+
+
+# what the installer of the build says, word for word: the first from a real build (its lines are repeated with the time in
+# front), the others from the same program asked for a small app
+_PAYMENTS = """#39 1.139 error: No solution found when resolving dependencies
+1.139 error: No solution found when resolving dependencies
+1.139   cause: Because sudoo-no-such-package was not found in the package registry and payments==16.0.1 depends on sudoo-no-such-package==9.9, we can conclude that payments==16.0.1 cannot be used.
+1.139          And because only payments==16.0.1 is available and you require payments, we can conclude that your requirements are unsatisfiable.
+1.142 Error occured during app install: uv pip install --quiet -e /home/frappe/frappe-bench/apps/payments  --python /home/frappe/frappe-bench/env/bin/python
+"""  # noqa: E501
+_END = "\n         And because only my-shop==1.0 is available and you require my-shop, we can conclude that your requirements are unsatisfiable.\n"  # noqa: E501
+
+
+@pytest.mark.parametrize(
+    ("log", "found"),
+    [
+        (_PAYMENTS, {"code": "package_missing", "app": "payments (develop)", "package": "sudoo-no-such-package 9.9"}),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because there is no version of "
+            "requests==9.9 and my-shop==1.0 depends on requests==9.9, we can conclude that my-shop==1.0 cannot be used."
+            + _END,
+            {"code": "package_version", "app": "my_shop (main)", "package": "requests 9.9"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because only requests<=2.34.2 is available "
+            "and my-shop==1.0 depends on requests>=9.9, we can conclude that my-shop==1.0 cannot be used." + _END,
+            {"code": "package_version", "app": "my_shop (main)", "package": "requests >=9.9"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because the current Python version (3.14.4) "
+            "does not satisfy Python>=3.20 and my-shop==1.0 depends on Python>=3.20, we can conclude that "
+            "my-shop==1.0 cannot be used." + _END,
+            {"code": "python_version", "app": "my_shop (main)", "needed": ">=3.20", "found": "3.14.4"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because requests==2.31.0 depends on "
+            "urllib3>=1.21.1,<3 and my-shop==1.0 depends on requests==2.31.0, we can conclude that my-shop==1.0 "
+            "depends on urllib3>=1.21.1,<3.\n         And because my-shop==1.0 depends on urllib3==1.20, we can "
+            "conclude that my-shop==1.0 cannot be used." + _END,
+            {"code": "package_conflict", "app": "my_shop (main)", "package": "urllib3 1.20"},
+        ),
+        (
+            "error: Failed to parse metadata from built wheel\n1.2 Error occured during app install: uv pip install "
+            "--quiet -e /home/frappe/frappe-bench/apps/my_shop  --python /x\n",
+            {"code": "app_failed", "app": "my_shop (main)"},
+        ),
+    ],
+)
+def test_what_was_missing_is_read_from_the_build(log: str, found: dict[str, str]) -> None:
+    apps = [FRAPPE, replace(SHOP, name="my_shop"), replace(SHOP, name="payments", ref="develop")]
+    error = build_errors.explain(log, apps)
+    assert error is not None and error.info == {"key": "build", "reasons": [found]}
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "SyntaxError: invalid syntax\n",
+        "No solution found when resolving dependencies\n",
+        # an app nobody chose, and names no package has: nothing of them is repeated
+        "Because <b>x</b> was not found in the package registry and other==1 depends on <b>x</b>\n" + _END,
+    ],
+)
+def test_what_is_not_recognised_is_not_guessed(log: str) -> None:
+    assert build_errors.explain(log, [FRAPPE, SHOP]) is None
+
+
+def test_the_reasons_before_a_build_are_there_as_data(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    def reasons() -> list[dict[str, str]]:
+        with pytest.raises(JobError) as raised:
+            ensure(FRAPPE, SHOP)
+        return list((raised.value.info or {})["reasons"])
+
+    monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": 'required_apps = ["frappe/erpnext"]'})
+    assert reasons() == [{"code": "app_needed", "app": "shop (main)", "other": "erpnext"}]
+    monkeypatch.setitem(CODE, "shop", {"README.md": ""})
+    assert reasons() == [{"code": "not_an_app", "app": "shop (main)", "file": "shop/hooks.py"}]
+    needs = '[tool.bench.frappe-dependencies]\nfrappe = ">=99"\n'
+    monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": "", "pyproject.toml": needs})
+    (one,) = reasons()
+    assert (one["code"], one["app"], one["other"], one["needed"]) == ("app_version", "shop (main)", "frappe", ">=99")
+    server.fetches_that_fail = 99
+    assert reasons() == [{"code": "app_download", "app": "frappe"}]
 
 
 def test_an_image_with_other_apps_is_not_kept(server: Server) -> None:

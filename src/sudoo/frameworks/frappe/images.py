@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings, memory_bytes
+from sudoo.core.build_reasons import info, reason
 from sudoo.core.jobs import JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
@@ -29,7 +30,8 @@ from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
-from .manifest import ID, app_info, problems
+from .build_errors import called, explain
+from .manifest import ID, app_info, findings
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
@@ -123,11 +125,13 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
                 f"the code of {folder.name} could not be stored",
                 hint="There is no room for it on the server's disk. Delete instances or backups that are no longer "
                 "needed, then try again.",
+                info=info(reason("disk")),
             )
         if not left:
             raise JobError(
                 f"the code of {folder.name} could not be downloaded",
                 hint="The log says why. Check the server's internet connection and its access to the repository.",
+                info=info(reason("download") if ours else reason("app_download", app=folder.name)),
             )
         time.sleep(RETRY_SECONDS)
 
@@ -160,24 +164,33 @@ def required_apps(hooks: str) -> tuple[str, ...]:
 
 def check_sources(apps: Iterable[App], sources: Path) -> None:
     """Refuse a set of apps that cannot work together, before a long build. Raises JobError with every reason."""
-    names = [app.name for app in app_list(apps)]
-    found, wrong = {}, []
+    chosen = {app.name: called(app) for app in app_list(apps)}
+    names, found = list(chosen), {}
+    wrong: list[tuple[str, dict[str, str] | None]] = []
     for name in names:
         folder = sources / name
         hooks = read_file(folder, f"{name}/hooks.py")
         if hooks is None:
-            wrong.append(f"{name} is not a Frappe app: it has no {name}/hooks.py.")
+            text = f"{name} is not a Frappe app: it has no {name}/hooks.py."
+            wrong.append((text, reason("not_an_app", app=name, file=f"{name}/hooks.py")))
             continue
         # bench would download a missing one by itself, in a version nobody chose
         wrong += [
-            f"{name} needs the app {other}, which is not in the list."
+            (f"{name} needs the app {other}, which is not in the list.", reason("app_needed", app=name, other=other))
             for other in required_apps(hooks) if other not in names
         ]  # fmt: skip
         found[name] = app_info(name, read_file(folder, f"{name}/__init__.py"), read_file(folder, "pyproject.toml"))
     if "frappe" in found:
-        wrong += problems(found)
+        wrong += findings(found)
     if wrong:
-        raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(wrong)))
+        raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(text for text, _ in wrong)),
+                       info=_as_data(wrong, chosen))  # fmt: skip
+
+
+def _as_data(wrong: list[tuple[str, dict[str, str] | None]], chosen: Mapping[str, str]) -> dict[str, Any] | None:
+    """The refusals for the web app, or None when one of them has only its sentence: a part would hide the rest."""
+    reasons = [one | {"app": chosen[one["app"]]} for _, one in wrong if one]
+    return info(*reasons) if len(reasons) == len(wrong) else None
 
 
 # ------------------------------------------------------------------ building
@@ -279,6 +292,7 @@ def ensure(
             timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
             stall=settings.frappe_build_stall_minutes * 60,
             network=reach,
+            explain=lambda log: explain(log, apps),
         )
     _check_image(reference, [app.name for app in apps])
     return reference

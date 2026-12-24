@@ -91,6 +91,24 @@ def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPat
         code.newest([FRAPPE, old], Settings())
 
 
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [
+        (({"other": "c" * 40}, "other", None), {"code": "branch_missing", "app": "shop", "branch": "main"}),
+        (({}, None, "The panel has no access to it."), {"code": "no_access", "app": "shop"}),
+        (({}, None, "Connection timed out"), {"code": "app_download", "app": "shop"}),
+    ],
+)
+def test_why_a_branch_cannot_be_followed_is_there_as_data(
+    monkeypatch: pytest.MonkeyPatch, answer: Any, found: dict[str, str]
+) -> None:
+    monkeypatch.setattr(code.images, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(github, "heads", lambda url, options=(): answer)
+    with pytest.raises(JobError) as raised:
+        code.newest([App("shop", URL, "main", "b" * 40)], Settings())
+    assert raised.value.info == {"key": "build", "reasons": [found]}
+
+
 def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = commit(shop, shop__hooks_dot_py="", README_dot_md="a")
     second = commit(shop, README_dot_md="b")

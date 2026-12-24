@@ -21,6 +21,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
 
+- **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
+  package or version that does not exist, that the instance still has the version from before, and what to do, in English
+  and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
+  people who may read it (`failure.build` in the API).
+
 ### Fixed
 
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel

@@ -21,7 +21,7 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, jobs, vault
+from sudoo.core import audit, build_reasons, jobs, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
@@ -55,6 +55,15 @@ def _secrets_folder() -> Path:
     return settings.manager_dir / "backup-secrets"
 
 
+@contextmanager
+def _said(kept: str) -> Iterator[None]:
+    """Building, before anything of the instance changes: a failure says what was missing, and what is in use now."""
+    try:
+        yield
+    except JobError as error:
+        raise build_reasons.explained(error, kept) from error
+
+
 # ------------------------------------------------------------------ creating
 
 
@@ -76,7 +85,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
         if problem := framework.server_problem():  # it may have waited in the queue since it was accepted
             raise JobError("this server cannot make the instance now", hint=problem.text)
         job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
-        code = framework.first_code(job, plan["apps"], str(plan["version"]))
+        with _said("nothing"):
+            code = framework.first_code(job, plan["apps"], str(plan["version"]))
     engine.prepare_images(job, framework.images(str(plan["version"])))
 
     job.step("Preparing the instance")
@@ -521,10 +531,12 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
     safe = stages.safe_updates(env) or releases is not None
     if releases is None:
         job.step("Building the newest code")
-        new = framework.new_code(job, name, env)
+        with _said("version"):
+            new = framework.new_code(job, name, env)
     else:
         job.step("Building the code")
-        new = framework.code_at(job, env, releases)
+        with _said("version"):
+            new = framework.code_at(job, env, releases)
     if new is None:
         job.note("Already up to date: there is nothing new.")
         STATE.update(name, update_failed=None)

@@ -299,6 +299,8 @@ export interface Failure {
   /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
    *  language with a way to the fix */
   submodule?: SubmoduleFailure;
+  /** code that could not be built (core/build_reasons.py): what was missing and what is in use now */
+  build?: BuildFailure;
   /** the page that solves it (a check before a build or a creation): a panel path or an outside page */
   fix?: { url: string; label: string };
   /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
@@ -326,6 +328,14 @@ export interface AccessProblem {
   repository?: string;
   branch?: string;
   path?: string;
+}
+
+/** Why code could not be built: the words are in i18n/build-reasons.ts, by code */
+export interface BuildFailure {
+  /** "version": the instance has the version from before; "nothing": no instance was created */
+  kept: "version" | "nothing" | null;
+  /** each with the values its sentences name (app, package, branch, ...) */
+  reasons: ({ code: string } & Record<string, string>)[];
 }
 
 /** Why a submodule was not downloaded */

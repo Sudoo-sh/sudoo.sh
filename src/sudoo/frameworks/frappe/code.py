@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings
+from sudoo.core.build_reasons import info, reason
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
 from sudoo.repos import github, guarded_git
@@ -152,7 +153,10 @@ def _head_of(app: App, settings: Settings) -> str:
 
     heads, error = _again(ask, settings.frappe_download_retries)
     if error or app.ref not in heads:
-        raise JobError(f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.")
+        why = reason("no_access", app=app.name) if error else reason("branch_missing", app=app.name, branch=app.ref)
+        raise JobError(
+            f"the code of {app.name} could not be read", hint=error or f"No branch {app.ref}.", info=info(why)
+        )
     return heads[app.ref]
 
 
@@ -161,7 +165,8 @@ def _commit_of(app: App, settings: Settings) -> str:
     try:
         return _release_of(app, settings) if RELEASE.fullmatch(app.ref) else _head_of(app, settings)
     except guarded_git.NotReached as error:
-        raise JobError(f"the repository of {app.name} could not be reached", hint=error.hint) from error
+        raise JobError(f"the repository of {app.name} could not be reached", hint=error.hint,
+                       info=info(reason("app_download", app=app.name))) from error  # fmt: skip
 
 
 def _release_of(app: App, settings: Settings) -> str:
@@ -173,12 +178,14 @@ def _release_of(app: App, settings: Settings) -> str:
         raise JobError(
             f"the code of {app.name} could not be read",
             hint="Its repository does not exist, or the panel has no access to it.",
+            info=info(reason("no_access", app=app.name)),
         )
     rows = (line.partition("\t") for line in listed.splitlines())
     found = {name: commit for commit, _, name in rows}
     commit = found.get(tag + "^{}") or found.get(tag)  # an annotated tag is an object of its own: what it points at
     if commit is None:
-        raise JobError(f"the code of {app.name} could not be read", hint=f"There is no release {app.ref}.")
+        raise JobError(f"the code of {app.name} could not be read", hint=f"There is no release {app.ref}.",
+                       info=info(reason("release_missing", app=app.name, release=app.ref)))  # fmt: skip
     return commit
 
 
@@ -291,7 +298,8 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
         found[0] = needs_of(job, changed, new, sources, settings)
         if found[0].unresolved:
             files = ", ".join(found[0].unresolved[:5])
-            raise JobError("the new code has unresolved merge conflicts", hint=f"Resolve them and push again: {files}")
+            raise JobError("the new code has unresolved merge conflicts", hint=f"Resolve them and push again: {files}",
+                           info=info(reason("conflicts", files=files)))  # fmt: skip
 
     made = recipe(version, settings)
     reference = images.ensure(job, made, new, settings, inspect)

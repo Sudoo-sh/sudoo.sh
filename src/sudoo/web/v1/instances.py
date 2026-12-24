@@ -908,14 +908,18 @@ def _refresh_of(name: str) -> tuple[Callable[..., Any], tuple[Any, ...]]:
 
 def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:
     """The apps a request names. One whose repository is a project's needs the caller's access there, as an instance
-    of that project does: the panel can read repositories the caller cannot."""
+    of that project does: the panel can read repositories the caller cannot. So does one of no project
+    (refuse_repository); only the apps the panel itself offers are everybody's."""
     given = data.get("apps")
     if not isinstance(given, list) or not given or not all(isinstance(one, dict) for one in given):
         abort(400, "Send the apps as a list, each with its name, url and ref (a release or a branch).")
+    offered = {github.repo_id(address) for address in settings.frappe_offered.values()}
     found = []
     for one in given:
         app = {key: check.text(one, key, max_length=length) for key, length in (("name", 60), ("ref", 100))}
         app["url"] = check.repo_address(check.text(one, "url"))
+        if github.repo_id(app["url"]) not in offered:
+            refuse_repository(app["url"])
         owner = projects.by_repository(github.repo_name(app["url"]) or "")
         if owner is not None:
             _refuse_in_branch("instances.create", owner, app["ref"], f"use the code of {owner['id']} {app['ref']}")

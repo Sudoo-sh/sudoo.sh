@@ -841,7 +841,8 @@ in one project is not enough). With `project_managers`, for everyone else:
 * the endpoints that take a repository (`/repositories/*`, `POST /instances`, the actions `connect-repository` and
   `add-submodule`, `POST /projects/<id>/connect-repository`, `/deploy-keys`, `/push-messages`, `/repository-setup`, `/products`)
   answer 404 `This repository does not exist, or you may not use it.` before reading anything. The answer is the same for a
-  repository without a project, one of a project the caller does not see, and one that does not exist;
+  repository without a project, one of a project the caller does not see, and one that does not exist. `POST /instances`
+  checks each of its `apps` too; the apps of `FRAPPE_OFFERED_APPS` are open to everyone who may create such an instance;
 * `repository` of a product made from one is `null`.
 
 When GitHub refuses or cannot be reached, these endpoints answer 502 with GitHub's message (never 401, which would
@@ -905,7 +906,7 @@ installing answer **409**.
 | `PUT /plugins/<id>/projects` | `settings.manage` | `{"all": false, "projects": ["<id>"]}` | 200, the same: where the plugin is on |
 | `PUT /plugins/<id>/hosts/<name>` | `settings.manage` | `{"approved": true, "fingerprint": "<from GET>"}` | 200, the same. Approving asks for "Confirm it's you" |
 | `GET /projects/<id>/ask-ai/<kind>/<target>` | `instances.view` in the branch | | 200, `available`, `reason`, `helper`, `sent_to` and the `latest` question. `kind`: `build` (its id), `check` (`<build>.<check>`) or `instance` (its name) |
-| `POST /projects/<id>/ask-ai/<kind>/<target>` | a signed-in person with `instances.logs` and the level of `ASK_AI_WHO` in the branch; no API token | `{"question"?, "language"?}` | **202**, the question. A refusal has a `code`: `role`, `off`, `no_plugin`, `project_off`, `not_ready`, `not_failed`, `busy`, `person`, `questions`, `budget` |
+| `POST /projects/<id>/ask-ai/<kind>/<target>` | a signed-in person with `instances.logs` and the level of `ASK_AI_WHO` in the branch, and for `instance` with `instances.logs` in that instance; no API token | `{"question"?, "language"?}` | **202**, the question. A refusal has a `code`: `role`, `off`, `no_plugin`, `project_off`, `not_ready`, `not_failed`, `busy`, `person`, `questions`, `budget` |
 | `GET /ask-ai/questions/<id>`, `POST /ask-ai/questions/<id>/cancel` | as asking | | 200, the question: `status`, `reason`, `step`, `answer`, `usage` |
 | `GET /ask-ai/usage` | `settings.manage` | | 200, this month's questions and tokens of each plugin, with the limits |
 | `GET /visual-effects` | `plugins.view` | | 200, the visual effects ([PLUGINS](PLUGINS.md#10-visual-effects)), installed ones first, then those the marketplace offers: `id`, `name` (`en`, `ar`), `version`, `publisher`, `tier`, `installed`, `on`, `status` (`showing`, `off`, `not_allowed`, `refused`, `out_of_season`, `behind`: another effect shows; `available`: `POST /plugins` turns it on; `marketplace`: buy or update it there first), `show` (`dates` or `always`), `strength`, `effect` (its description, or null when it is not known before installing) and `images`; `meta`: `allowed` (`VISUAL_EFFECTS`), `marketplace` (whether it was reached) |

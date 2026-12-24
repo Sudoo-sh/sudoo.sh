@@ -163,6 +163,7 @@ def _copy(job: Job, source: str, framework: Framework) -> Copied:
     env = store.read_env(source) if store.exists(source) else {}
     if not env or frameworks.id_of(env) != framework.manifest.id or not stages.is_production(env):
         raise JobError("the instance to copy is not a production instance of the same application")
+    job.mask_name(source)  # the lines of a failed step are for whoever may read this copy's logs
     file = staging.copy_of_production(job, source, named=False)["file"]
     now = store.read_env(source)
     if now.get(framework.built_image) != env.get(framework.built_image):
@@ -697,6 +698,16 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     _sweep(job)
     job.write(f"Backup written: {target.name} ({target.stat().st_size // 1024} KB)\n")
     return target
+
+
+def rename_backup(name: str, file: str, new: str) -> None:
+    """Give the backup `file` of the instance another name, with its secrets and the code it was made with."""
+    code = _codes(name).get(file)
+    data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+    (settings.backups_dir / file).rename(settings.backups_dir / new)
+    if code:
+        STATE.update(name, code_then={**_codes(name), new: code})
+    data.forget(file, _secrets_folder())
 
 
 def _sweep(job: Job) -> None:

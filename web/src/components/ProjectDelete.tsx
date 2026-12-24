@@ -135,6 +135,7 @@ function DeleteWithInstances({
   const [input, setInput] = useState<DeletionInput>({ name: "", stage: "", productionTicked: false, code: "" });
   const [sentTo, setSentTo] = useState<string | null>(null);
   const production = productionOf(plan);
+  const unfinished = plan.instances.filter((instance) => instance.unfinished).map((instance) => instance.name);
   const remove = useCall(
     () => api.del<Job>(`/projects/${project.id}`, withInstancesBody(plan, project.name, input)),
     [keys.project(project.id)],
@@ -198,6 +199,7 @@ function DeleteWithInstances({
         <Callout>
           {t.backups} {t.order}
         </Callout>
+        {unfinished.length > 0 && <Callout tone="warning">{t.unfinished(unfinished.join(", "))}</Callout>}
         {production.length > 0 && <Callout tone="danger">{t.productionWarning(production.join(", "))}</Callout>}
         <Field label={<>{t.typeName(<code key="n">{project.name}</code>)}</>}>
           <Input

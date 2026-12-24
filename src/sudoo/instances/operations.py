@@ -609,7 +609,8 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     """Back up every database, then remove the instance completely. No backup, no deletion, unless `without_backup`
     (asked for by someone who may manage backups): then a failed backup is noted and audit-logged, and the instance
     is removed anyway. Code running in the instance can make its own backup fail; this keeps it from staying.
-    An unfinished copy of production is never backed up: its data is not safe, and it may not be started for it.
+    An unfinished copy of production is never backed up: its data is not safe, and it may not be started for it. The
+    last state it had before is kept instead, if there is one.
     `no_backup`: no backup is taken at all (a pull request's preview, projects/previews.py: its data is throw-away).
     `expired`: the automatic deletion at the end of its lifetime (the history says so instead of naming a person)."""
     job.expect(3)
@@ -618,10 +619,15 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         # is left to back up or remove, so the deletion is done (not "failed", which would suggest something stayed)
         job.note("Nothing was left to delete: the instance's creation had failed and was already cleaned up.")
         return
-    unfinished = integrity.unfinished(name)
+    unfinished = integrity.unfinished(name) and not no_backup
     job.step("Backing up the database and files" if not (no_backup or unfinished) else "Leaving out the backup")
+    kept: str | None = None
     if unfinished:
-        job.note("No backup: this copy of production was not finished, so nothing of what it holds is kept.")
+        kept = backups.keep_last_state(job, name)
+        job.note(
+            "No backup of what it holds now: this copy of production was not finished."
+            + (f" The last state it had before is kept: {kept}" if kept else "")
+        )
     elif no_backup:
         job.note("No backup: this instance's data is throw-away.")
     else:
@@ -663,7 +669,8 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo.instances import masking
 
     masking.forget(name)  # the report of what was masked in its copy
-    backups.remove_daily(name)  # the backup above is newer
+    if not unfinished or kept:  # the backup above is newer, or the last state that is kept
+        backups.remove_daily(name)
     if framework.built_image:
         built_code.clean_up(job, framework)
 

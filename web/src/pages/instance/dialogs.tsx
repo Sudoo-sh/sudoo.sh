@@ -16,6 +16,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import { dateTime } from "@/lib/format";
 import { repositoryShortName } from "@/lib/naming";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { RepositoryStatus } from "@/components/ConnectRepository";
@@ -284,7 +285,7 @@ export function DeleteDialog({
   name,
   runs,
   production,
-  unfinished = false,
+  copy,
   after = "/",
   onClose,
 }: {
@@ -292,12 +293,13 @@ export function DeleteDialog({
   /** what the instance runs: "Odoo" */
   runs: string;
   production: boolean;
-  /** a copy of production that was not made safe: it is deleted without a backup */
-  unfinished?: boolean;
+  /** a copy of production: while it is unfinished, it is deleted without a backup of what it holds */
+  copy?: Instance["safe_copy"];
   after?: string;
   onClose: () => void;
 }) {
   const typed = useTypedConfirm(name, "delete", production);
+  const unfinished = !!copy?.unfinished;
   const [withoutBackup, setWithoutBackup] = useState(false);
   const can = useCan();
   const navigate = useNavigate();
@@ -342,7 +344,9 @@ export function DeleteDialog({
       <div className="stack">
         <Callout tone="danger">
           <b>{t.removed(runs)}</b>
-          {unfinished ? t.unfinished : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
+          {unfinished
+            ? t.unfinished + (copy?.last_state_at ? t.lastStateKept(dateTime(copy.last_state_at)) : t.noLastState)
+            : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
         </Callout>
         {production && (
           <Callout tone="danger">

@@ -270,7 +270,9 @@ code. From before the data is there until everything was checked, its .env and t
 (`data_services`) runs: the panel refuses to start, update or back it up, also after it was restarted itself. The steps
 of a restore run in containers of their own. What reaches out is switched off in the database, before any code of the
 application sees the data, and is counted again at the end. A failure removes the copy. A backup of production is never
-restored into another instance.
+restored into another instance. Refreshing a copy (`built_code.refresh`) sets the mark first, removes the data of the copy
+and goes through the same steps; its code becomes production's. A failure leaves it off, with the mark. A state kept from
+before a change of code this way is put back together with the code it was made with (STATE `code_then`).
 
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is

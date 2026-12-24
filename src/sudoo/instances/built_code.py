@@ -12,7 +12,7 @@ import secrets
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,7 +28,7 @@ from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
 from sudoo.frameworks.data import Restore
-from sudoo.frameworks.update import NewCode, Step
+from sudoo.frameworks.update import Installation, NewCode, Step
 from sudoo.instances import (
     backups,
     integrity,
@@ -40,6 +40,7 @@ from sudoo.instances import (
     store,
     undone_state,
 )
+from sudoo.mailcatcher import panel as mail_catcher
 
 DATABASE = "site"  # stands in a backup's file name where others have the database's name: there is one
 COPY_OF = "COPY_OF"  # in the .env of a copy: the instance it is a copy of
@@ -106,7 +107,16 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     store.update_env(name, **{store.ADMIN_LOGIN: install.login})
     STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
     engine.apply(job, name)
+    _install(job, name, framework, install, copied, password)
+    STATE.update(name, built_seconds=int(time.time() - job.started))
+    job.note(f"Code: {code.summary}.")
 
+
+def _install(
+    job: Job, name: str, framework: Framework, install: Installation, copied: Copied | None, password: str
+) -> None:
+    """The data of an instance that has none, new or `copied`, and everything running."""
+    title = framework.name_of(store.read_env(name))
     job.step("Starting the database")
     _up(job, name, *install.start, timeout=900, ready=True)
     job.step("Preparing the copy" if copied else f"Installing {title}")
@@ -124,10 +134,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
 
     job.step(f"Starting {title}")
     start(job, name)
-    STATE.update(name, built_seconds=int(time.time() - job.started))
     if copied:  # production's data was restored and works: what the health score calls a restore test
-        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=plan["copy_of"])
-    job.note(f"Code: {code.summary}.")
+        STATE.update(name, rebuilt_at=time.time(), rebuilt_from=copied.name)
     job.result = {"name": name, "url": url, "login": install.login, "password": "", "db": ""}
 
 
@@ -200,15 +208,90 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
     job.note(f"This is a copy of {copied.name}. What reaches out was switched off before it started.")
 
 
+def refresh_problem(name: str) -> str | None:
+    """Why instance `name` cannot be refreshed from production now, as people read it; None: it can."""
+    env = store.read_env(name)
+    source = env.get(COPY_OF, "")
+    if not source:
+        return f"{name} is not a safe copy of a production instance."
+    if stages.is_production(env):
+        return f"{name} is a production instance now: its data is not replaced."
+    if not store.exists(source):
+        return f"{source}, which {name} is a copy of, does not exist any more."
+    found = store.read_env(source)
+    if not stages.is_production(found) or frameworks.id_of(found) != frameworks.id_of(env):
+        return f"{source}, which {name} is a copy of, is not a production instance of the same application any more."
+    return None
+
+
+def refresh(job: Job, name: str) -> None:
+    """Make the safe copy `name` anew in its place: production's data and code of now, through the same steps as a new
+    copy. Its name, address, settings and administrator password stay. A copy whose making failed can be refreshed too;
+    when this fails, it is left stopped and with its mark, so nothing starts it."""
+    if problem := refresh_problem(name):
+        raise JobError(problem)
+    job.expect(10)
+    framework, engine, env = frameworks.of(name), engines.of(name), store.read_env(name)
+    copied = _copy(job, env[COPY_OF], framework)
+    engine.prepare_images(job, framework.images(framework.version_of(copied.env)))
+    if not _marked(name) and settings.copy_refresh_backup:
+        job.step("Saving the current state first")
+        try:
+            saved = _last_state(job, name, "before-restore")
+        except BaseException:
+            _as_it_was(job, name)
+            raise
+        _remember_code(name, saved, _code_of(framework, env))
+        job.note(f"The state before is kept as {', '.join(path.name for path in saved)}")
+    password = store.admin_password(name)
+    job.mask(password)
+
+    job.step("Preparing the instance")
+    job.safe_point(last=True)
+    try:
+        # the mark comes first: from here on nothing starts this instance until it is safe again
+        integrity.set_inputs(job, name, {framework.copying_key: copied.name, framework.built_image: copied.code.image})
+        store.update_env(name, **copied.code.values)
+        mail_catcher.detach(name)
+        engine.remove(job, name)  # its data too: nothing of the earlier copy is left among the new one's
+        engine.apply(job, name)
+        STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
+        _install(job, name, framework, framework.installation(store.read_env(name), password), copied, password)
+    except Exception as error:
+        job.mark_failure()
+        if _marked(name):
+            _stay_off(job, name)
+            raise JobError(
+                f"the copy could not be refreshed: {error}",
+                hint="It stays off, so that it cannot act for production. Refresh it again, or delete it. Production was "
+                "not changed.",
+            ) from error
+        raise
+    job.note(f"Code: {copied.code.summary}.")
+    clean_up(job, framework)
+
+
+def _stay_off(job: Job, name: str) -> None:
+    try:
+        engines.of(name).take_down(job, name)
+    except Exception as error:  # noqa: BLE001 - the mark keeps it from starting; why it failed is what people need
+        job.write(f"The unfinished copy could not be stopped: {error}\n")
+    monitor.mark_stopped(name)
+
+
+def _marked(name: str) -> bool:
+    key = frameworks.of(name).copying_key
+    return bool(key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)))
+
+
 def must_be_finished(name: str) -> None:
     """Raises JobError for a copy of production that was not made safe: starting it could write to production's
     customers."""
-    key = frameworks.of(name).copying_key
-    if key and (store.read_env(name).get(key) or integrity.inputs(name).get(key)):
+    if _marked(name):
         raise JobError(
             "this copy of production was not finished, so it is not started",
-            hint="It may still hold what lets it write e-mails and call other services for production. Delete it and "
-            "create a new copy.",
+            hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "
+            "from production, or delete it.",
         )
 
 
@@ -471,7 +554,10 @@ def _put_back(
 def clean_up(job: Job, framework: Framework) -> None:
     """Remove the images of `framework` that no instance needs. Never fails the job: they only take space."""
     try:
-        removed = framework.clean_up_images([store.read_env(name) for name in store.names()])
+        envs = [store.read_env(name) for name in store.names()]
+        removed = framework.clean_up_images(
+            [*envs, *(code for name in store.names() for code in _codes(name).values())]
+        )
     except Exception as error:  # noqa: BLE001 - tried again after the next update
         job.write(f"Images that are not needed any more could not be removed: {error}\n")
         return
@@ -552,11 +638,31 @@ def rollback(job: Job, name: str) -> None:
     STATE.update(name, rolled_back=snapshot[0]["file"])
 
 
+def _codes(name: str) -> dict[str, dict[str, str]]:
+    """The code each kept state was made with (backup file: the .env values), where it was not the one that came after:
+    a refreshed copy gets production's, which may be older than what it ran."""
+    return {file: code for file, code in (STATE.get(name).get("code_then") or {}).items() if backups.path_of(file)}
+
+
+def _code_of(framework: Framework, env: Mapping[str, str]) -> dict[str, str]:
+    code = framework.same_code(env)
+    return {**code.values, framework.built_image: code.image}
+
+
+def _remember_code(name: str, saved: Iterable[Path], code: dict[str, str]) -> None:
+    STATE.update(name, code_then={**_codes(name), **{path.name: code for path in saved}})
+
+
 def _bring_back(job: Job, name: str, file: str, first: str) -> None:
     title = frameworks.title_of(name)
+    framework, then = frameworks.of(name), _codes(name).get(file)
+    now = _code_of(framework, store.read_env(name)) if then else {}
     job.step("Saving the current state first")
     try:
-        job.note(f"The state before is kept as {', '.join(p.name for p in _last_state(job, name, first))}")
+        saved = _last_state(job, name, first)
+        if then:
+            _remember_code(name, saved, now)
+        job.note(f"The state before is kept as {', '.join(p.name for p in saved)}")
     except Exception as error:
         # a rollback goes on: that is the way back from a restore that failed halfway
         if first != "before-rollback" or not isinstance(error, JobError):
@@ -564,9 +670,12 @@ def _bring_back(job: Job, name: str, file: str, first: str) -> None:
             raise
         job.note(f"The current state could not be saved first ({error}); going on anyway.", "warning")
     job.step(f"Restoring {file}")
+    if then and then != now:
+        _use(job, name, then)
+        job.note(f"The code of that time is back too: {framework.same_code(store.read_env(name)).summary}.")
     _load(job, name, file)
     # the backup may be of older code than the image has now
-    service, step = frameworks.of(name).migration()
+    service, step = framework.migration()
     job.step("Migrating the data to the instance's code")
     _run(job, name, service, step, settings.job_command_max_hours * 3600)
     _password_of_now(job, name, file)

@@ -44,6 +44,7 @@
     "Paused (no visits for {} hours)",
     "Reactivate {}",
     "Rebuild from production",
+    "Refresh from production",
     "Remove paid plugins (logged out of the account)",
     "Remove submodule",
     "Restart",

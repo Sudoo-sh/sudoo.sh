@@ -15,6 +15,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   while an instance is built and about 15 GB of free disk; the panel says so before a creation. Turned off again, nothing new
   is made and the instances that exist go on. What works and what does not yet:
   [Admin guide](docs/ADMIN_GUIDE.md#43-erpnext-instances-beta).
+
+### Changed
+
+- **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
+  keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
+  instance's name, at the top of its page, opens its **...** menu.
+
+## [3.15.1] - 2026-12-24
+
+### Fixed
+
+- **Links to a page that does not exist:** the instances beside a project's name, the instance of a pull request preview,
+  and the link to the whole audit log on the Overview opened "This page does not exist".
+
+## [3.15.0] - 2026-12-23
+
+### Added
+
 - **Right-click menu:** a right click on a project, a branch, an instance, a backup, an account, a repository or a plugin
   opens the same actions as its **...** menu or its buttons, with **Open in new tab**, **Copy link** and **Copy address**
   where they apply. The Menu key and **Shift+F10** open it too. The browser's own menu stays on text fields, selected
@@ -24,12 +42,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
   instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
   `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
-
-### Changed
-
-- **Odoo instances: nothing to do.** The panel's code was rearranged so that it can run more than Odoo. Existing instances
-  keep their names, files, settings and containers, and none is restarted by the update. New for you: a right click on an
-  instance's name, at the top of its page, opens its **...** menu.
 
 ## [3.14.0] - 2026-12-23
 
@@ -3142,7 +3154,9 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...HEAD
+[3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
+[3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0
 [3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0

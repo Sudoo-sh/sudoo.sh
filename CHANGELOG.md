@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   playing in **My account**, **Visual effects**. An effect asks for it with two new optional fields, `settle.deep` and
   `play` ([PLUGINS](docs/PLUGINS.md#10-visual-effects)); effects without them look and behave as before. New settings:
   `VISUAL_EFFECTS_PLAY`, `VISUAL_EFFECTS_MAX_SNOW`, `VISUAL_EFFECTS_MAX_BALLS` and `VISUAL_EFFECTS_MAX_GRAINS`.
+
+## [3.16.0] - 2026-12-24
+
+### Added
+
 - **ERPNext instances (beta), off by default.** The panel can create and manage ERPNext next to Odoo: from releases of
   ERPNext and Frappe 15 and 16 and your own apps, with projects, stages, backups and restores, newer releases that are put
   back when they fail, logs, a terminal, and a safe copy of production. It is an early version, so an administrator turns it
@@ -3196,7 +3201,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...HEAD
+[3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0

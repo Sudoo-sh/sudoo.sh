@@ -638,12 +638,12 @@ Each kind of particle:
 `settle`: `on`; `look`, `layer` (a thin, soft, uneven layer: snow) or `pieces` (the fallen particles themselves:
 leaves); `height`, 1 to 12 pixels; `colours`, from the top of a layer to its foot; `shadow` under it; and `deep`.
 
-`settle.deep` (optional, only with the look `layer`; Sudoo.sh 3.16.0 or later): the layer gets deeper while it snows.
+`settle.deep` (optional, only with the look `layer`; Sudoo.sh 3.17.0 or later): the layer gets deeper while it snows.
 `height` is how high it lies in the end, 4 to 40 pixels and not lower than `settle.height`, where it begins; `minutes`
 is how long that takes, 1 to 240. It lies in soft hills, slides where it is too steep, and never reaches words, controls
 or the card above. `VISUAL_EFFECTS_MAX_SNOW` limits it.
 
-`play` (optional, needs `settle.deep`; Sudoo.sh 3.16.0 or later): what people may do with that snow. Each is `true` or
+`play` (optional, needs `settle.deep`; Sudoo.sh 3.17.0 or later): what people may do with that snow. Each is `true` or
 `false`, and `false` when it is not named:
 
 | Field | Value |
@@ -657,7 +657,7 @@ or the card above. `VISUAL_EFFECTS_MAX_SNOW` limits it.
 "play": { "brush": true, "balls": true, "snowman": true }
 ```
 
-An older panel refuses a description with these fields. Set `min_sudoo_version` to `3.16.0` in the manifest of a package
+An older panel refuses a description with these fields. Set `min_sudoo_version` to `3.17.0` in the manifest of a package
 that uses them: the marketplace then keeps offering older panels the last version that runs there.
 
 `growth`: `on`; `corners`, one or two of `top-start`, `top-end`, `bottom-start`, `bottom-end`, the main one first (they

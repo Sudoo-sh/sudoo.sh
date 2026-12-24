@@ -1,5 +1,5 @@
-"""Frappe: its manifest and versions. Being built (docs/FRAMEWORKS.md): it is installed but not offered, because the
-panel cannot create an instance of it yet."""
+"""Frappe, which ERPNext runs on (docs/FRAMEWORKS.md). An early version: new instances are offered only while
+FRAPPE_ENABLED is on. Those that exist go on being managed when it is turned off."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
-from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet, Shell
+from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import SafeCopy
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
@@ -25,9 +25,6 @@ from .needs import needs
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
-
-CREATABLE = False
-"""Whether the panel can create an instance. Until then FRAPPE_ENABLED changes nothing."""
 
 VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
 
@@ -45,6 +42,7 @@ class FrappeFramework(Framework):
         services=("proxy", "web", "live", "cache", "queue", "db"),
         logs=("web", "worker", "worker-short", "worker-long", "scheduler", "live", "proxy", "db"),
         capabilities=CAPABILITIES,
+        beta=True,
     )
 
     shells = (
@@ -67,6 +65,7 @@ class FrappeFramework(Framework):
     data_services = ("db", "cache", "queue")
     copying_key = COPYING
     port_key = PORT
+    settings_prefix, switch = "frappe_", "frappe_enabled"
     # a safe copy of production proves that its data restores; an instance has no branch whose builds could be checked
     health_signals = Framework.health_signals | {"restore_test"}
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
@@ -76,7 +75,12 @@ class FrappeFramework(Framework):
         return RULES
 
     def offered(self) -> bool:
-        return CREATABLE and self.settings.frappe_enabled
+        return self.settings.frappe_enabled
+
+    def server_problem(self) -> ServerProblem | None:
+        from . import server
+
+        return server.problem(self.settings)
 
     def versions(self) -> list[str]:
         return sorted(self.settings.frappe_versions.split(","), key=VERSIONS.index)

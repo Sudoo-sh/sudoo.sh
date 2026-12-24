@@ -363,11 +363,12 @@ export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: ()
 export const useVersions = () =>
   useQuery({ queryKey: ["versions"], queryFn: () => api.get<Version[]>("/versions"), staleTime: 600_000 });
 /** What instances can run on this panel; with only Odoo offered, no page shows a choice. */
-export const useFrameworks = () =>
+export const useFrameworks = (enabled = true) =>
   useQuery({
     queryKey: ["frameworks"],
     queryFn: () => api.get<FrameworkInfo[]>("/frameworks"),
-    staleTime: 600_000,
+    enabled,
+    staleTime: 30_000, // it says whether the server has the memory and disk for one now
     retry: false,
   });
 /** The apps a new instance of another framework can be made of, with their newest releases. */

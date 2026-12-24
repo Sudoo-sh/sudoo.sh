@@ -5,8 +5,10 @@
 hooks a framework implements, capabilities, the naming and migration rules, who owns which setting, the API and the
 web app, and the order the work is done in.
 
-> This is a **design**. Odoo is the only framework offered, and it stays built in. Nothing here changes what an existing
-> instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which part is built when.
+> Odoo stays the default and built in. **Frappe, with ERPNext, is the second framework**: an early version that
+> administrators turn on with `FRAPPE_ENABLED` ([Admin guide](ADMIN_GUIDE.md#43-erpnext-instances-beta)). Nothing here
+> changes what an existing instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which
+> part is built when.
 
 ---
 
@@ -34,7 +36,7 @@ certificates, backup schedules, alerts. They work for any application that runs 
 What is special to Odoo is how it is installed, updated, backed up and signed in to.
 
 Today the two are mixed. The goal is to separate them, so that Odoo becomes the first **framework** of the panel, and
-another one (Frappe with ERPNext is next) can be added without touching the rest.
+another one (Frappe with ERPNext is the first) can be added without touching the rest.
 
 ---
 
@@ -43,7 +45,7 @@ another one (Frappe with ERPNext is next) can be added without touching the rest
 | | Engine | Framework |
 | :--- | :--- | :--- |
 | Question | **Where** does an instance run? | **What** runs? |
-| Examples | Docker, Kubernetes (beta) | Odoo, later Frappe |
+| Examples | Docker, Kubernetes (beta) | Odoo, Frappe (beta) |
 | Knows | containers, volumes, networks, pods | services, commands, versions, modules, backups |
 | Does not know | what the application is | which platform runs it |
 | Package | `src/sudoo/engines/` | `src/sudoo/frameworks/` |
@@ -130,7 +132,7 @@ manifest that points at today's modules; each phase moves one group of code behi
 A framework implements the groups it supports. A group is an object with a small typed interface; a group a framework
 leaves out is one whose [capabilities](#6-capabilities) it does not list.
 
-| Group | What it covers | Odoo | Frappe (later) |
+| Group | What it covers | Odoo | Frappe |
 | :--- | :--- | :--- | :--- |
 | `manifest` | id, display name (what people choose: ERPNext, whose id is `frappe`; `name_with` says what an instance with other apps is called), editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
 | `layout` | the service set, configuration files, the `.env` keys it owns, its project, container, network and volume names | `odoo` and `db`, `odoo.conf` | web, socketio, workers, scheduler, Redis, MariaDB |

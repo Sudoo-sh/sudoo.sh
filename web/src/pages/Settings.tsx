@@ -532,9 +532,9 @@ export function SettingsPage() {
   // opens by itself, then the change is sent again (api/client.ts)
   const save = useCall(
     (values: Record<string, Value>) => api.patch<Setting[]>("/settings", values),
-    [keys.settings, keys.session],
+    [keys.settings, keys.session, ["frameworks"]],
   );
-  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session]);
+  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session, ["frameworks"]]);
   const pending = (settings ?? []).some((s) => s.pending_restart);
   // a setting the page does not place yet still shows, under Advanced
   const other = (settings ?? []).filter((s) => s.applies !== "env" && !KNOWN.has(s.key)).map((s) => s.key);

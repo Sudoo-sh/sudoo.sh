@@ -30,10 +30,11 @@ project's score is its worst production branch's. Colours: green from HEALTH_GRE
 below, grey without a score. The three things to fix first are the signals that lose the most weighted points.
 
 History: collection "project_health", one document per project {"points": [{"at", "score", "branches": {branch:
-score}, "instances": {instance: {"branch", "score"}}, "disk": {instance: bytes}}]}, a point every HEALTH_RECORD_MINUTES at most (record(), from the background loop
-and when the score is read), HEALTH_HISTORY_DAYS kept. The project list shows the last recorded point. "branches" has the worst score of each branch;
-points from before "instances" was kept have only that. Whoever may not see an instance gets no score it is part of:
-seen() is what everything that shows a point reads it with.
+score}, "instances": {instance: {"branch", "score"}}, "disk": {instance: bytes}}]}, a point every
+HEALTH_RECORD_MINUTES at most (record(), from the background loop and when the score is read), HEALTH_HISTORY_DAYS
+kept. The project list shows the last recorded point. "branches" has the worst score of each branch; points from before
+"instances" was kept have only that. Whoever may not see an instance gets no score it is part of: seen() is what
+everything that shows a point reads it with.
 """
 
 from __future__ import annotations
@@ -373,7 +374,8 @@ def shown_to(user: Mapping[str, Any], project: Mapping[str, Any]) -> Shows:
 
 
 def seen(point: Mapping[str, Any], shows: Shows | None = None) -> tuple[bool, int | None]:
-    """(whether anything of `point` is for the caller, the worst score of the instances they see). None: everything is."""
+    """(whether anything of `point` is for the caller, the worst score of the instances they see). Without `shows`
+    everything is."""
     if point.get("instances") is not None:
         parts = [(name, str(one["branch"]), one["score"]) for name, one in point["instances"].items()]
     else:

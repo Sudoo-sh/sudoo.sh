@@ -635,13 +635,6 @@ function ServerStep({
       <RunsStep runs={runs} check={check} onChange={onRuns} />
       {runs !== "erpnext" && (
         <>
-          {figures && (
-            <p className="faint small setup-minimum">
-              {t.minimum(figures.min_cpus, Math.round(figures.min_memory_mb / 1024))}{" "}
-              {!figures.measured && <Tag tone="caution">{t.toBeMeasured}</Tag>}
-            </p>
-          )}
-
           {advice && !advice.fits ? (
             <div className="setup-why">
               <span className="faint small">{t.cannotRun}</span>
@@ -681,6 +674,12 @@ function ServerStep({
           <div className="setup-section">
             <h2>{t.engine}</h2>
             <p className="muted">{t.engineText}</p>
+            {figures && (
+              <p className="faint small setup-minimum">
+                {t.minimum(figures.min_cpus, Math.round(figures.min_memory_mb / 1024))}{" "}
+                {!figures.measured && <Tag tone="caution">{t.toBeMeasured}</Tag>}
+              </p>
+            )}
             <div className="setup-choices" role="radiogroup" aria-label={t.engine}>
               <SetupChoice
                 name={t.docker}

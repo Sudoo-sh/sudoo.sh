@@ -3549,6 +3549,8 @@ export interface ServerCheck {
 export interface SetupDraft {
   step: SetupStep;
   language: "en" | "ar";
+  /** what new instances can be made with */
+  runs: "odoo" | "erpnext" | "both";
   engine: Engine;
   needs: SetupNeeds;
   exposure: "direct" | "proxy" | "tunnel";

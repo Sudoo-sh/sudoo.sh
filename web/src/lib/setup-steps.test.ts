@@ -5,6 +5,7 @@ import { back, blocker, canOpen, codeFromHash, next, OPTIONAL, resumeAt, STEPS }
 const DRAFT: SetupDraft = {
   step: "welcome",
   language: "en",
+  runs: "odoo",
   engine: "docker",
   needs: { grow: null, separation: null, team: null },
   exposure: "direct",

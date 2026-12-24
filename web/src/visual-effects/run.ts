@@ -8,6 +8,28 @@ export function pageTheme(): Theme {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** The panel's brand colour in the theme that shows (an administrator may have chosen it). */
+export const brandColour = () => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim();
+
+const SNOWED = "sudoo.snowed";
+/** How long it has snowed in this visit: kept in the tab, so a reload goes on where it was. */
+export const snowedHere = {
+  get(): number {
+    try {
+      return Math.max(0, Number(sessionStorage.getItem(SNOWED)) || 0);
+    } catch {
+      return 0;
+    }
+  },
+  set(seconds: number) {
+    try {
+      sessionStorage.setItem(SNOWED, String(Math.round(seconds)));
+    } catch {
+      /* it begins thin again */
+    }
+  },
+};
+
 /** Calls `change` when the page turns light or dark; gives back how to stop. */
 export function followTheme(change: () => void): () => void {
   let theme = pageTheme();

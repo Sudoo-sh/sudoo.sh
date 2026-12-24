@@ -110,7 +110,11 @@ export interface Session extends Profile {
   effects?: { on: boolean };
   /** the visual effect that shows on the panel now (docs/PLUGINS.md section 10), and whether people who never chose
    *  see it (VISUAL_EFFECTS_DEFAULT); null for clients, missing from older panels */
-  visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
+  visual_effects?: {
+    /** `play`: the effect's snow can be played with, and VISUAL_EFFECTS_PLAY allows it; missing from older panels */
+    showing: { id: string; revision: string; play?: boolean } | null;
+    default: boolean;
+  } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is

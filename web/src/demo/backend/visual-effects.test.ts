@@ -43,6 +43,12 @@ afterEach(() => {
 });
 
 describe("visual effects in the demo", () => {
+  test("a person's choice not to play with the snow is kept", async () => {
+    expect((await call("PUT", "/account/preferences", { visual_effects_play: false })).status).toBe(200);
+    expect((await call("GET", "/account/preferences")).data).toMatchObject({ visual_effects_play: false });
+    await call("DELETE", "/account/preferences");
+  });
+
   test("are offered and nothing shows", async () => {
     expect((await items()).map((item) => item.status)).toEqual(["available", "available"]);
     expect(await showing()).toBeNull();

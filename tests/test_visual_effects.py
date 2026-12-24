@@ -25,6 +25,7 @@ from sudoo.visual_effects.format import EffectRefused, Limits, check, check_png,
 from test_marketplace import Client, hub, install  # noqa: F401 - hub is a fixture
 
 PACKS = Path(__file__).resolve().parent.parent / "web/src/demo/backend/effects"
+OLD_WINTER = PACKS.parents[2] / "test/effects/winter-1.0.0.json"  # before snow could get deeper or be played with
 WINTER, AUTUMN = "com.sudoo.effects-winter", "com.sudoo.effects-autumn"
 
 
@@ -92,9 +93,9 @@ def midwinter(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], None]
 # ---------------------------------------------------------------- the format
 
 
-@pytest.mark.parametrize("name", ["winter", "autumn"])
-def test_the_official_packs_are_accepted_as_they_are(name: str) -> None:
-    raw = (PACKS / f"{name}.json").read_bytes()
+@pytest.mark.parametrize("path", [PACKS / "winter.json", PACKS / "autumn.json", OLD_WINTER], ids=lambda p: p.name)
+def test_the_official_packs_are_accepted_as_they_are(path: Path) -> None:
+    raw = path.read_bytes()
     assert parse(raw, Limits()) == json.loads(raw)
 
 
@@ -135,6 +136,19 @@ def _set(path: str, value: Any) -> Callable[[dict[str, Any]], None]:
         (_set("particles.0.colours.dark", []), "1 to 6 colours"),
         (_set("settle.on", 1), "true or false"),
         (_set("settle.height", 40), "from 1 to 12"),
+        (_set("settle.deep", {"height": 24}), "effect.settle.deep lacks minutes"),
+        (_set("settle.deep.height", 41), "from 4 to 40"),
+        (_set("settle.deep.height", True), "must be a number"),
+        (_set("settle.deep.minutes", 0), "from 1 to 240"),
+        (_set("settle.deep.minutes", 241), "from 1 to 240"),
+        (_set("settle.deep.speed", 2), "unknown fields: speed"),
+        (_set("settle.deep.height", 4), "must not be lower than effect.settle.height"),
+        (_set("settle.look", "pieces"), 'goes with the look "layer"'),
+        (_set("settle.on", False), "effect.play needs effect.settle.deep"),
+        (_set("play.brush", 1), "true or false"),
+        (_set("play.fight", True), "unknown fields: fight"),
+        (_set("play", True), "must be an object"),
+        (_set("play.balls", False), "effect.play.snowman needs effect.play.balls"),
         (_set("growth.corners", ["top-end", "top-end"]), "repeat a corner"),
         (_set("growth.corners", ["middle"]), "must be one of"),
         (_set("growth.corners", [["top-end"]]), "1 or 2 corners"),
@@ -173,6 +187,20 @@ def test_particles_of_every_layer_count_together() -> None:
     with pytest.raises(EffectRefused, match="Too many particles: 180"):
         check(effect, Limits(density=160))
     assert check(effect, Limits(density=180))
+
+
+def test_play_needs_deep_snow_and_both_are_optional() -> None:
+    effect = pack("winter")
+    del effect["settle"]["deep"]
+    with pytest.raises(EffectRefused, match="effect.play needs effect.settle.deep"):
+        check(effect, Limits())
+    effect["play"] = {"brush": False}  # nothing is allowed: nothing is needed
+    assert check(effect, Limits())
+    del effect["play"]
+    assert check(effect, Limits())
+    effect = pack("winter")
+    effect["play"] = {"brush": True}
+    assert check(effect, Limits())["play"] == {"brush": True}
 
 
 def test_a_layer_needs_colours_and_a_growth_needs_something_to_draw() -> None:
@@ -281,10 +309,10 @@ def test_turn_on_installs_shows_and_needs_no_restart(
     assert not plugin_manager.restart_pending() and not RESTARTS
     assert plugin_manager.allowed_ids() == set()
     shown = web.get("/api/v1/session").get_json()["data"]["visual_effects"]["showing"]
-    assert shown == {"id": WINTER, "revision": "1.0.0-100"}
+    assert shown == {"id": WINTER, "revision": "1.0.0-100", "play": True}
     now = web.get("/api/v1/visual-effects/current").get_json()["data"]
     assert now["effect"]["name"]["ar"] == "الشتاء"
-    assert now["limits"] == {"particles": 220, "frame_ms": 4}
+    assert now["limits"] == {"particles": 220, "frame_ms": 4, "snow": 34, "balls": 14, "grains": 700}
     listed = web.get("/api/v1/plugins").get_json()["data"]
     assert [(p["id"], p["status"], p["restart_pending"]) for p in listed] == [(WINTER, "active", False)]
 
@@ -434,6 +462,44 @@ def test_the_catalogue_offers_effects_with_a_checked_preview(
     assert found[AUTUMN]["effect"] is None
 
 
+def test_playing_is_the_panels_and_the_effects_to_allow(
+    hub: FakeHub, admin: Client, midwinter: Callable[[str], None]  # noqa: F811
+) -> None:
+    web, _ = admin
+
+    def playable() -> bool:
+        found: bool = web.get("/api/v1/session").get_json()["data"]["visual_effects"]["showing"]["play"]
+        return found
+
+    publish(hub, WINTER, "winter")
+    install(admin, WINTER, turn_on=True)
+    assert playable()
+    changes = {
+        "visual_effects_play": False,
+        "visual_effects_max_snow": 12,
+        "visual_effects_max_balls": 0,
+        "visual_effects_max_grains": 50,
+    }
+    try:
+        live.change(changes)  # at once, without a restart
+        assert not playable()
+        limits = web.get("/api/v1/visual-effects/current").get_json()["data"]["limits"]
+        assert (limits["snow"], limits["balls"], limits["grains"]) == (12, 0, 50)
+    finally:
+        live.change(dict.fromkeys(changes))
+
+
+def test_an_effect_without_play_offers_none(
+    hub: FakeHub, admin: Client, midwinter: Callable[[str], None]  # noqa: F811
+) -> None:
+    old = json.loads(OLD_WINTER.read_text(encoding="utf-8"))
+    hub.publish(Listing(WINTER, "winter", versions={"1.0.0": package(WINTER, old)}))
+    assert install(admin, WINTER, turn_on=True).status == "success"
+    web, _ = admin
+    assert web.get("/api/v1/session").get_json()["data"]["visual_effects"]["showing"]["play"] is False
+    assert web.get("/api/v1/visual-effects/current").get_json()["data"]["effect"] == old
+
+
 # ---------------------------------------------------------------- each person's choice
 
 
@@ -444,6 +510,11 @@ def test_each_person_chooses_for_themselves(admin: Client, operator: Client) -> 
             answer = web.put("/api/v1/account/preferences", json={"visual_effects": value}, headers=headers)
             assert answer.get_json()["data"]["visual_effects"] == value
         assert web.put("/api/v1/account/preferences", json={"visual_effects": True}, headers=headers).status_code == 400
+        for play in (False, True):
+            answer = web.put("/api/v1/account/preferences", json={"visual_effects_play": play}, headers=headers)
+            assert answer.get_json()["data"]["visual_effects_play"] is play
+        answer = web.put("/api/v1/account/preferences", json={"visual_effects_play": "no"}, headers=headers)
+        assert answer.status_code == 400
         assert "visual_effects" not in admin[0].get("/api/v1/account/preferences").get_json()["data"]
     finally:
         for name in storage().all("account_preferences"):

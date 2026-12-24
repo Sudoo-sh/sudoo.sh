@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Winter: play with the snow.** An effect's snow can now get deeper while it snows, and people can brush it with the
+  pointer, roll and throw snowballs, and build a snowman. It takes hold only where there is snow and nothing else under
+  the pointer: links, buttons, fields, text, right clicks and scrolling work as before. Snow, balls and snowmen stay off
+  words and controls, and with reduced motion or a pause the snow only lies there. Everyone can switch off just the
+  playing in **My account**, **Visual effects**. An effect asks for it with two new optional fields, `settle.deep` and
+  `play` ([PLUGINS](docs/PLUGINS.md#10-visual-effects)); effects without them look and behave as before. New settings:
+  `VISUAL_EFFECTS_PLAY`, `VISUAL_EFFECTS_MAX_SNOW`, `VISUAL_EFFECTS_MAX_BALLS` and `VISUAL_EFFECTS_MAX_GRAINS`.
+
 ## [3.16.0] - 2026-12-24
 
 ### Added

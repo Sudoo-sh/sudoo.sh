@@ -23,6 +23,7 @@ CORNERS = ("top-start", "top-end", "bottom-start", "bottom-end")
 THEMES = ("light", "dark")
 MAX_LAYERS = 4
 MAX_COLOURS = 6
+HEIGHT = 5  # of a settled layer that names none (web/src/visual-effects/engine.ts)
 MAX_BYTES = 16 * 1024  # of the description itself
 
 _COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
@@ -190,8 +191,19 @@ def _settle(where: str, value: Any) -> dict[str, Any]:
             "height": _number(1, 12),
             "colours": _both(_colours, THEMES),  # from the top of the layer to its foot
             "shadow": _both(_mark, THEMES),
+            "deep": _deep,
         },
     )
+
+
+def _deep(where: str, value: Any) -> dict[str, Any]:
+    """A layer that gets deeper while it snows: how high in the end, and after how many minutes."""
+    return _object(where, value, {"height": _number(4, 40), "minutes": _number(1, 240)}, {})
+
+
+def _play(where: str, value: Any) -> dict[str, Any]:
+    """What people may do with the deep layer; what is not named is not allowed."""
+    return _object(where, value, {}, dict.fromkeys(("brush", "balls", "snowman"), _bool))
 
 
 def _mark(where: str, value: Any) -> dict[str, Any]:
@@ -261,6 +273,7 @@ def check(value: Any, limits: Limits) -> dict[str, Any]:
             "dates": lambda where, given: _object(where, given, {"from": _day, "to": _day}, {}),
             "settle": _settle,
             "growth": _growth,
+            "play": _play,
         },
     )
     total = sum(layer["density"] for layer in effect["particles"])
@@ -269,6 +282,17 @@ def check(value: Any, limits: Limits) -> dict[str, Any]:
     settle, growth = effect.get("settle"), effect.get("growth")
     if settle and settle["on"] and settle.get("look", "layer") == "layer" and "colours" not in settle:
         raise EffectRefused("effect.settle.colours is needed for a layer.")
+    deep = settle.get("deep") if settle and settle["on"] else None
+    if settle and "deep" in settle:
+        if settle.get("look", "layer") != "layer":
+            raise EffectRefused('effect.settle.deep goes with the look "layer", and only with it.')
+        if settle["deep"]["height"] < settle.get("height", HEIGHT):
+            raise EffectRefused("effect.settle.deep.height must not be lower than effect.settle.height.")
+    play = effect.get("play", {})
+    if any(play.values()) and deep is None:
+        raise EffectRefused("effect.play needs effect.settle.deep, with settle on: it is played with that snow.")
+    if play.get("snowman") and not play.get("balls"):
+        raise EffectRefused("effect.play.snowman needs effect.play.balls.")
     if growth and growth["on"] and not {"sheen", "rim", "cracks", "crystals"} & set(growth):
         raise EffectRefused("effect.growth is on but has no sheen, rim, cracks or crystals.")
     if len(image_names(effect)) > limits.images:

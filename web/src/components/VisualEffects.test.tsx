@@ -57,10 +57,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(element: React.ReactNode, effects: Session["visual_effects"], preference?: string) {
+const PLAYABLE = { showing: { ...SHOWING.showing, play: true }, default: true };
+
+async function show(
+  element: React.ReactNode,
+  effects: Session["visual_effects"],
+  preference?: string,
+  playing?: boolean,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(keys.session, { visual_effects: effects } as Session);
-  client.setQueryData(PREFERENCES_KEY, preference ? { visual_effects: preference } : {});
+  client.setQueryData(PREFERENCES_KEY, {
+    ...(preference && { visual_effects: preference }),
+    ...(playing !== undefined && { visual_effects_play: playing }),
+  });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -123,6 +133,45 @@ describe("My account", () => {
     const off = [...host.querySelectorAll("button")].find((button) => button.textContent === "Off")!;
     await act(async () => off.click());
     expect(sent).toContainEqual({ visual_effects: "off" });
+  });
+});
+
+describe("playing with the snow", () => {
+  const toggle = () => host.querySelector<HTMLButtonElement>("[role=switch]");
+
+  it("is on where the effect and the panel allow it, until the person switches it off", async () => {
+    await show(<VisualEffects />, PLAYABLE);
+    expect(drawing.props.at(-1)).toMatchObject({ still: false, play: true });
+    act(() => root?.unmount());
+    host.remove();
+    await show(<VisualEffects />, PLAYABLE, undefined, false);
+    expect(drawing.props.at(-1)).toMatchObject({ still: false, play: false });
+    act(() => root?.unmount());
+    host.remove();
+    await show(<VisualEffects />, SHOWING, undefined, true); // not allowed, or an older panel
+    expect(drawing.props.at(-1)).toMatchObject({ play: false });
+  });
+
+  it("has its own switch in My account, beside the choice of moving", async () => {
+    await show(<VisualEffectsCard />, PLAYABLE);
+    expect(toggle()!.getAttribute("aria-checked")).toBe("true");
+    await act(async () => toggle()!.click());
+    expect(sent).toContainEqual({ visual_effects_play: false });
+  });
+
+  it("offers no switch where there is nothing to play with, and a disabled one while nothing moves", async () => {
+    await show(<VisualEffectsCard />, SHOWING);
+    expect(toggle()).toBeNull();
+    for (const [preference, reduced] of [
+      ["paused", false],
+      ["on", true],
+    ] as const) {
+      act(() => root?.unmount());
+      host.remove();
+      less = reduced;
+      await show(<VisualEffectsCard />, PLAYABLE, preference);
+      expect(toggle()!.disabled).toBe(true);
+    }
   });
 });
 

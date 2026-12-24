@@ -13,6 +13,7 @@ import secrets
 import subprocess
 import tempfile
 import time
+import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -700,14 +701,32 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     return target
 
 
-def rename_backup(name: str, file: str, new: str) -> None:
-    """Give the backup `file` of the instance another name, with its secrets and the code it was made with."""
-    code = _codes(name).get(file)
-    data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+def is_whole(file: str) -> bool:
+    """Whether every file in the backup `file` is the one that was saved."""
+    try:
+        data.verify(settings.backups_dir / file)
+    except (data.BackupError, OSError, EOFError, zlib.error):
+        return False
+    return True
+
+
+def rename_backup(name: str, file: str, new: str, without_secrets: bool = False) -> bool:
+    """Give the backup `file` of the instance another name, with its secrets and the code it was made with. Secrets
+    that cannot be read stop it, unless `without_secrets`; returns whether they went along."""
+    readable = True
+    try:
+        data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+    except (vault.VaultError, ValueError) as error:
+        if not without_secrets:
+            raise JobError(f"the passwords kept apart for the backup {file} cannot be read") from error
+        readable = False
+    codes = _codes(name)
+    if file in codes:  # before it has the name, too: a panel that stops in between still knows the code
+        STATE.update(name, code_then={**codes, new: codes[file]})
     (settings.backups_dir / file).rename(settings.backups_dir / new)
-    if code:
-        STATE.update(name, code_then={**_codes(name), new: code})
-    data.forget(file, _secrets_folder())
+    if readable:
+        data.forget(file, _secrets_folder())
+    return readable
 
 
 def _sweep(job: Job) -> None:

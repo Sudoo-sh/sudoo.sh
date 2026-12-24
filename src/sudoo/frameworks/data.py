@@ -12,7 +12,7 @@ import json
 import os
 import re
 import zipfile
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -96,23 +96,39 @@ def pack(archive: Path, folder: Path, backup: Backup, about: Mapping[str, Any]) 
 def unpack(archive: Path, folder: Path) -> dict[str, Any]:
     """Write the files of `archive` into `folder` and return its manifest. Only what the manifest lists is written, and
     each file has to be the one that was saved."""
+    return _checked(archive, folder)
+
+
+def verify(archive: Path) -> dict[str, Any]:
+    """As unpack, writing nothing: raises BackupError unless each file is the one that was saved."""
+    return _checked(archive, None)
+
+
+def _read(opened: zipfile.ZipFile, name: str, facts: Mapping[str, Any], take: Callable[[bytes], object]) -> None:
+    digest, left = hashlib.sha256(), int(facts["size"])
+    with opened.open(name) as data:
+        while chunk := data.read(_CHUNK):
+            left -= len(chunk)
+            if left < 0:
+                break
+            digest.update(chunk)
+            take(chunk)
+    if left or digest.hexdigest() != facts["sha256"]:
+        raise BackupError(f"{name} is not the file that was saved")
+
+
+def _checked(archive: Path, folder: Path | None) -> dict[str, Any]:
     try:
         with zipfile.ZipFile(archive) as opened:
             about: dict[str, Any] = json.loads(opened.read(MANIFEST))
             for name, facts in about["files"].items():
                 if not _NAME.fullmatch(name):
                     raise BackupError("the backup names a file it cannot have")
-                digest = hashlib.sha256()
-                with opened.open(name) as data, (folder / name).open("xb") as into:
-                    left = int(facts["size"])
-                    while chunk := data.read(_CHUNK):
-                        left -= len(chunk)
-                        if left < 0:
-                            break
-                        digest.update(chunk)
-                        into.write(chunk)
-                if left or digest.hexdigest() != facts["sha256"]:
-                    raise BackupError(f"{name} is not the file that was saved")
+                if folder is None:
+                    _read(opened, name, facts, lambda chunk: None)
+                else:
+                    with (folder / name).open("xb") as into:
+                        _read(opened, name, facts, into.write)
             return about
     except (zipfile.BadZipFile, KeyError, TypeError, AttributeError, json.JSONDecodeError) as error:
         raise BackupError("this is not a backup of the panel, or it is damaged") from error

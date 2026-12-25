@@ -44,9 +44,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
   `capabilities` of a project's framework.
 - **The health score's card has its margin back**, and its chart stays inside.
-- **A project without a repository speaks of no branches on its Access and Settings tabs either**: no empty Locked branches
-  card, and no branches in the texts of the backup schedule and the handoff pack. One right is "1 right", and staging has
-  the same Arabic name everywhere.
+- **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
+  branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
+  resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
+  staging has the same Arabic name everywhere.
 - **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
 - **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
 

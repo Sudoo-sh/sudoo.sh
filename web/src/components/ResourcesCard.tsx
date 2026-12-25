@@ -397,7 +397,9 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
                       {draft[knob] === ""
                         ? data.computed?.includes(knob)
                           ? t.computed(shown(knob, data.limits[knob]))
-                          : t.stageDefault(shown(knob, (data.inherited ?? data.stage_defaults)[knob] ?? 0))
+                          : (instance.source === "plain" ? t.stageDefaultAlone : t.stageDefault)(
+                              shown(knob, (data.inherited ?? data.stage_defaults)[knob] ?? 0),
+                            )
                         : shown(knob, draft[knob])}
                     </span>
                   )}

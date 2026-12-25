@@ -9,9 +9,11 @@ const { chart } = vi.hoisted(() => ({ chart: () => <div /> }));
 vi.mock("@/components/charts/LiveChart", () => ({ LiveChart: chart }));
 vi.mock("@/components/charts/Sparkline", () => ({ Sparkline: chart }));
 
+import { api } from "@/api/client";
 import { membersOf, projects } from "@/demo/backend/projects";
 import { address } from "@/demo/backend/branch-flows";
 import { renderPage, startDemo } from "@/test/demo-page";
+import { InstancePage } from "./Instance";
 import { ProjectPage } from "./Projects";
 
 beforeAll(startDemo);
@@ -54,12 +56,11 @@ it("has no cards about GitHub in its settings", async () => {
 
 it("speaks of no branches in its settings and access, and still shows a lock that is there", async () => {
   const project = plain();
-  expect((await draw(`/projects/${project.id}/settings`)).textContent).not.toMatch(
-    /its branches|repository and branches/,
-  );
-  expect((await draw(`/projects/${project.id}/access`)).textContent).not.toMatch(
-    /Locked branches|Branches tab|\b1 rights/,
-  );
+  expect((await draw(`/projects/${project.id}/settings`)).textContent).not.toMatch(/branch/i);
+  const access = await draw(`/projects/${project.id}/access`);
+  expect(access.textContent).toContain("See instances, their status and history");
+  // the one sentence left is about what the premium teams package does in general
+  expect(access.textContent!.replace("projects and branches", "")).not.toMatch(/branch|builds|\b1 rights/i);
   project.access.locks["*"] = { locked_by: "sara", locked_at: 0, reason: "Year end", allow: [] };
   try {
     const page = await draw(`/projects/${project.id}/access`);
@@ -70,12 +71,42 @@ it("speaks of no branches in its settings and access, and still shows a lock tha
   }
 });
 
+it("still shows a lock of the Open Odoo confirmation that is on, so it can be taken off", async () => {
+  const project = plain();
+  expect((await draw(`/projects/${project.id}/settings`)).textContent).not.toContain("weaker confirmation");
+  const path = `/projects/${project.id}/open-odoo`;
+  await api.put(path, { production_confirmation: "passkey_only", production_confirmation_locked: true });
+  try {
+    expect((await draw(`/projects/${project.id}/settings`)).textContent).toContain("weaker confirmation");
+  } finally {
+    await api.put(path, { production_confirmation: null, production_confirmation_locked: false });
+  }
+});
+
 it("keeps branches and builds of a project with a repository", async () => {
   const { id } = linked();
   const page = await draw(`/projects/${id}`);
   expect(tabs(page, id).slice(0, 2)).toEqual(["Branches", "Builds"]);
   expect(page.querySelector("[data-testid=project-instances]")).toBeNull();
   expect((await draw(`/projects/${id}/settings`)).textContent).toContain("Branches on GitHub");
+});
+
+it("says nothing of the way back to Odoo.sh on its backups, unlike a project with a repository", async () => {
+  expect((await draw(`/projects/${plain().id}/backups`)).textContent).not.toMatch(/Odoo\.sh|branch/i);
+  expect((await draw(`/projects/${linked().id}/backups`)).querySelector("[data-testid=odoosh-back]")).toBeTruthy();
+});
+
+it("speaks of no branch in the settings of its instance", async () => {
+  const [one] = membersOf(plain().id);
+  const page = document.createElement("div");
+  page.innerHTML = await renderPage(
+    `/i/${one!.name}/settings`,
+    <Routes>
+      <Route path="/i/:name/:tab?" element={<InstancePage />} />
+    </Routes>,
+  );
+  expect(page.textContent).toContain("From the stage or project");
+  expect(page.textContent).not.toMatch(/branch/i);
 });
 
 it("finds production's address without a branch", () => {

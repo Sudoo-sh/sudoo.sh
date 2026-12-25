@@ -341,6 +341,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // is in them, and goes on from where it stopped afterwards
   const timers = useRef(new Map<number, Timer>());
   const held = useRef({ pointer: false, focus: false });
+  // on a phone, the one toast that is shown: the time of those waiting behind it does not run (null: all of them run)
+  const only = useRef<number | null>(null);
   // FLIP: where the toasts are just before a change, so the ones that stay glide to their new place (a new toast
   // pushes the others up smoothly instead of making them jump)
   const before = useRef<Map<string, DOMRect>>(new Map());
@@ -373,7 +375,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     (id: number) => {
       const timer = timers.current.get(id);
-      if (!timer || timer.handle) return;
+      if (!timer || timer.handle || (only.current !== null && only.current !== id)) return;
       timer.since = Date.now();
       timer.handle = setTimeout(() => close(id), timer.left);
     },
@@ -418,6 +420,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const front = waiting.at(-1);
   const more = waiting.length - 1;
   useNoticeRoom(stack, front ? { id: front.id, stays: !!front.stays, more } : null);
+  const frontId = front?.id ?? null;
+  useLayoutEffect(() => {
+    only.current = frontId;
+    // the focus was in a toast that now waits behind (or has gone): it holds no time any more
+    const active = document.activeElement;
+    if (frontId !== null && (!stack.current?.contains(active) || active?.closest("[inert]")))
+      held.current.focus = false;
+    hold();
+    release();
+  }, [frontId, hold, release]);
   const swiping = useSwipe((id) => {
     // the finger that swiped it away was over it: the time of the others goes on
     held.current.pointer = false;

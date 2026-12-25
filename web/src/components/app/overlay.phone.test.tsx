@@ -5,6 +5,7 @@
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import common from "@/i18n/common";
 import { PHONE } from "@/lib/media";
 import { ToastProvider, useToast } from "./overlay";
 
@@ -18,22 +19,29 @@ function Push({ count }: { count: number }) {
   return null;
 }
 
+/** A notice that goes by itself, then one that stays in front of it. */
+let push: ReturnType<typeof useToast>;
+function Timed() {
+  const toast = useToast();
+  push = toast;
+  useEffect(() => {
+    toast("success", "Saved");
+    toast("error", "Failed", undefined, { sticky: true });
+  }, [toast]);
+  return null;
+}
+
 let root: Root;
 let host: HTMLElement;
-function draw(count: number, phone = true) {
+function draw(count: number, phone = true, child = <Push count={count} />) {
   window.matchMedia = ((query: string) => ({
     matches: phone && query === PHONE,
     addEventListener() {},
     removeEventListener() {},
   })) as unknown as typeof window.matchMedia;
-  act(() =>
-    root.render(
-      <ToastProvider>
-        <Push count={count} />
-      </ToastProvider>,
-    ),
-  );
+  act(() => root.render(<ToastProvider>{child}</ToastProvider>));
 }
+const drawTimed = () => draw(0, true, <Timed />);
 beforeEach(() => {
   vi.useFakeTimers();
   host = document.createElement("div");
@@ -49,9 +57,9 @@ afterEach(() => {
 const notices = () => [...document.querySelectorAll<HTMLElement>(".toasts > .toast")];
 const shown = () => notices().filter((one) => !one.inert && !one.hasAttribute("inert"));
 const settle = () => act(() => vi.advanceTimersByTime(1000));
-function swipe(node: HTMLElement, way: number, ms = 400) {
+function swipe(node: HTMLElement, way: number, ms = 400, buttons = 1) {
   const send = (type: string, x: number, at: number) => {
-    const event = new MouseEvent(type, { bubbles: true, clientX: x, button: 0 });
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, button: 0, buttons });
     Object.defineProperties(event, {
       pointerId: { value: 1 },
       isPrimary: { value: true },
@@ -59,10 +67,11 @@ function swipe(node: HTMLElement, way: number, ms = 400) {
     });
     act(() => void node.dispatchEvent(event));
   };
-  send("pointerdown", 200, 0);
-  send("pointermove", 200 + way / 2, ms / 2);
-  send("pointermove", 200 + way, ms);
-  send("pointerup", 200 + way, ms);
+  // from 1000: React reads a time of 0 as no time and puts the clock's there
+  send("pointerdown", 200, 1000);
+  send("pointermove", 200 + way / 2, 1000 + ms / 2);
+  send("pointermove", 200 + way, 1000 + ms);
+  send("pointerup", 200 + way, 1000 + ms);
 }
 
 it("shows the newest and counts the others behind it", () => {
@@ -99,6 +108,52 @@ it("goes back to its place after a short, slow move", () => {
   expect(notices()[0]!.style.transform).toBe("");
 });
 
+it("does not follow a mouse that moves over it with no button held", () => {
+  draw(1);
+  swipe(shown()[0]!, 120, 400, 0);
+  settle();
+  expect(notices()).toHaveLength(1);
+  expect(notices()[0]!.style.transform).toBe("");
+});
+
+it("starts the time of a waiting notice only when it is shown", () => {
+  drawTimed();
+  const texts = () => notices().map((one) => one.textContent);
+  act(() => vi.advanceTimersByTime(60_000)); // the sticky one is in front: the one behind it waits
+  expect(texts()).toEqual(["Saved", "Failed"]);
+  act(() => shown()[0]!.querySelector<HTMLElement>(".toast-close")!.click());
+  settle();
+  expect(shown().map((one) => one.textContent)).toEqual(["Saved"]);
+  act(() => vi.advanceTimersByTime(60_000));
+  settle();
+  expect(notices()).toHaveLength(0);
+});
+
+it("does not stay held when the notice with the focus goes behind a new one", () => {
+  drawTimed();
+  act(() => shown()[0]!.querySelector<HTMLElement>(".toast-close")!.click());
+  settle();
+  act(() => shown()[0]!.querySelector<HTMLElement>(".toast-close")!.focus());
+  act(() => push("success", "Copied"));
+  act(() => vi.advanceTimersByTime(60_000));
+  settle();
+  act(() => vi.advanceTimersByTime(60_000));
+  settle();
+  expect(notices()).toHaveLength(0);
+});
+
+it("says how many wait, in Arabic too", () => {
+  const { moreNotices } = common.ar.common;
+  expect([1, 2, 3].map(moreNotices)).toEqual(["إشعار آخر", "إشعاران آخران", "3 إشعارات أخرى"]);
+});
+
+it("is removed by a short, quick flick", () => {
+  draw(1);
+  swipe(shown()[0]!, 30, 40);
+  settle();
+  expect(notices()).toHaveLength(0);
+});
+
 it("leaves room on the page only while a notice is there", () => {
   draw(1);
   const { style } = document.documentElement;
@@ -107,6 +162,38 @@ it("leaves room on the page only while a notice is there", () => {
   settle();
   expect(style.getPropertyValue("--notice-room")).toBe("");
   expect(style.getPropertyValue("--notice-end")).toBe("");
+});
+
+it("keeps what is read in place when a scrolled page starts lower, and back", () => {
+  const sheet = document.head.appendChild(document.createElement("style"));
+  sheet.textContent = ".page { padding-top: 24px } [data-notice-room] .page { padding-top: 104px }";
+  const page = document.body.appendChild(document.createElement("main"));
+  page.className = "page";
+  const scrolls = document.documentElement;
+  Object.defineProperty(document, "scrollingElement", { configurable: true, value: scrolls });
+  scrolls.scrollTop = 500;
+  draw(1);
+  expect(scrolls.scrollTop).toBe(580);
+  swipe(shown()[0]!, 120);
+  settle();
+  expect(scrolls.scrollTop).toBe(500);
+  scrolls.scrollTop = 0;
+  page.remove();
+  sheet.remove();
+});
+
+it("shows below the head of a side panel, also one that opens later", async () => {
+  draw(1);
+  const column = document.querySelector<HTMLElement>(".toasts")!;
+  const panel = document.createElement("div");
+  panel.className = "drawer";
+  const head = panel.appendChild(document.createElement("div"));
+  head.className = "drawer-head";
+  head.getBoundingClientRect = () => ({ bottom: 104 }) as DOMRect;
+  await act(async () => void document.body.append(panel));
+  expect(column.style.top).toBe("112px");
+  await act(async () => panel.remove());
+  expect(column.style.top).toBe("");
 });
 
 it("changes nothing on a wider screen", () => {

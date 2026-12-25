@@ -27,34 +27,63 @@ export function useNoticeRoom(
     const column = stack.current;
     const node = column?.querySelector<HTMLElement>(`[data-id="${id}"]`);
     if (!column || !node) {
+      column?.style.removeProperty("top");
       setRoom(0, 0);
       return;
     }
     const write = () => {
+      // under the head of an open side panel: it has buttons, and can be taller than the top bar
+      const head = document.querySelector(".drawer .drawer-head");
+      if (head) column.style.top = `${head.getBoundingClientRect().bottom + GAP}px`;
+      else column.style.removeProperty("top");
       const height = column.offsetHeight + GAP;
       setRoom(column.offsetTop + height, stays ? height : 0);
     };
-    write();
-    if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(write); // the phone is turned, or the text wraps differently
-    watch.observe(column);
-    return () => watch.disconnect();
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
+    const follow = () => {
+      write();
+      sizes?.disconnect();
+      sizes?.observe(column); // the phone is turned, or the text wraps differently
+      const head = document.querySelector(".drawer .drawer-head");
+      if (head) sizes?.observe(head); // its second line arrives with its data
+    };
+    follow();
+    const panels = new MutationObserver(follow); // a side panel opens or closes: it is drawn straight in <body>
+    panels.observe(document.body, { childList: true });
+    return () => {
+      sizes?.disconnect();
+      panels.disconnect();
+    };
   }, [stack, id, stays, more]);
   useLayoutEffect(() => () => setRoom(0, 0), []);
 }
 
-let room = 0;
+/** What starts lower while a notice stays (its top padding grows), and what scrolls it. */
+const MOVED = [
+  { inside: ".page", scroller: () => document.scrollingElement },
+  { inside: ".drawer .drawer-body", scroller: (body: Element) => body },
+];
+const padding = (box: Element) => parseFloat(getComputedStyle(box).paddingTop) || 0;
+
 function setRoom(end: number, next: number) {
   const { style } = document.documentElement;
+  // what is being read stays where it is. A browser does not see to this itself (a change of padding switches its
+  // scroll anchoring off), so the scroll follows the padding
+  const read = MOVED.flatMap(({ inside, scroller }) =>
+    [...document.querySelectorAll(inside)].flatMap((box) => {
+      const scrolls = scroller(box);
+      return scrolls && scrolls.scrollTop > 0 ? [{ box, scrolls, was: padding(box) }] : [];
+    }),
+  );
   document.documentElement.toggleAttribute("data-notice-room", next > 0);
   if (end) style.setProperty("--notice-end", `${end}px`);
   if (next) style.setProperty("--notice-room", `${next}px`);
   if (!end) style.removeProperty(VARS[0]);
   if (!next) style.removeProperty(VARS[1]);
-  const moved = next - room;
-  room = next;
-  // what is being read stays where it is: the browser sees to it (scroll anchoring), except where it cannot
-  if (moved && window.scrollY > 0 && !globalThis.CSS?.supports?.("overflow-anchor", "auto")) window.scrollBy(0, moved);
+  for (const { box, scrolls, was } of read) {
+    const moved = padding(box) - was;
+    if (moved) scrolls.scrollTop += moved;
+  }
 }
 
 /** Swiping a notice to either side removes it; a tap on it, and moving the page up and down over it, work as always. */
@@ -68,6 +97,11 @@ export function useSwipe(remove: (id: number) => void) {
     onPointerMove(event: PointerEvent<HTMLElement>) {
       const now = swipe.current;
       if (!now || now.pointer !== event.pointerId) return;
+      // a mouse (a narrow window) let go outside the notice before it was a swipe: moving back over it is none
+      if (!now.moving && event.buttons === 0) {
+        swipe.current = null;
+        return;
+      }
       const way = event.clientX - now.x;
       if (!now.moving) {
         if (Math.abs(way) < STARTS) return;

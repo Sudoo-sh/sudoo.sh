@@ -832,7 +832,7 @@
   }
 }
 
-// notices on a phone (components/app/phone-notices.ts): at the top below the header, where they cover no main button
+// notices on a phone (components/app/phone-notices.ts): at the top below the header (below the head of an open side panel), where they cover no main button
 // (those of a dialog, a save bar and the create menu are at the bottom); the newest in full, the others counted on
 // the strip that shows below it. --top-inset: a line above the top bar, the demo's.
 @media (max-width: 639px) {

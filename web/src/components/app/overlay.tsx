@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { FieldNamesProvider } from "./setting-row";
 import { Button } from "./basics";
 import { SuccessCheck } from "./motion";
+import { useNoticeRoom, useSwipe } from "./phone-notices";
 import { effectsOn } from "@/lib/effects";
 import { DEFAULT_NOTIFY, toastShownFor, type ToastTime } from "@/lib/notify";
 
@@ -329,7 +330,8 @@ interface Timer {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const closeLabel = useT(common).common.close;
+  const words = useT(common).common;
+  const phone = useMedia(PHONE);
   const stack = useRef<HTMLDivElement>(null);
   const time = useRef<ToastTime>(DEFAULT_NOTIFY.toastTime);
   const setTime = useCallback((next: ToastTime) => {
@@ -339,6 +341,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // is in them, and goes on from where it stopped afterwards
   const timers = useRef(new Map<number, Timer>());
   const held = useRef({ pointer: false, focus: false });
+  // on a phone, the one toast that is shown: the time of those waiting behind it does not run (null: all of them run)
+  const only = useRef<number | null>(null);
   // FLIP: where the toasts are just before a change, so the ones that stay glide to their new place (a new toast
   // pushes the others up smoothly instead of making them jump)
   const before = useRef<Map<string, DOMRect>>(new Map());
@@ -349,12 +353,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     // with the extra effects on, the toasts pile up behind the newest one (styles/_effects.scss) and move by their
     // own transitions; otherwise they stand in a column and glide (FLIP)
-    const piled = stack.current ? pile(stack.current, effectsOn()) : false;
-    if (!piled && stack.current && before.current.size) glide(toastNodes(stack.current), before.current, toastKey);
+    // (on a phone neither: one is shown and the others wait behind it)
+    const piled = stack.current ? pile(stack.current, effectsOn() && !phone) : false;
+    if (!piled && !phone && stack.current && before.current.size)
+      glide(toastNodes(stack.current), before.current, toastKey);
     before.current = new Map();
     // nothing left to point at or focus: the next toast's time runs
     if (toasts.length === 0) held.current = { pointer: false, focus: false };
-  }, [toasts]);
+  }, [toasts, phone]);
   const close = useCallback(
     (id: number) => {
       const timer = timers.current.get(id);
@@ -369,7 +375,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     (id: number) => {
       const timer = timers.current.get(id);
-      if (!timer || timer.handle) return;
+      if (!timer || timer.handle || (only.current !== null && only.current !== id)) return;
       timer.since = Date.now();
       timer.handle = setTimeout(() => close(id), timer.left);
     },
@@ -409,6 +415,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [change, start],
   );
+  // on a phone the newest is shown in full, the others are counted behind it (components/app/phone-notices.ts)
+  const waiting = phone ? toasts.filter((toast) => !toast.closing) : [];
+  const front = waiting.at(-1);
+  const more = waiting.length - 1;
+  useNoticeRoom(stack, front ? { id: front.id, stays: !!front.stays, more } : null);
+  const frontId = front?.id ?? null;
+  useLayoutEffect(() => {
+    only.current = frontId;
+    // the focus was in a toast that now waits behind (or has gone): it holds no time any more
+    const active = document.activeElement;
+    if (frontId !== null && (!stack.current?.contains(active) || active?.closest("[inert]")))
+      held.current.focus = false;
+    hold();
+    release();
+  }, [frontId, hold, release]);
+  const swiping = useSwipe((id) => {
+    // the finger that swiped it away was over it: the time of the others goes on
+    held.current.pointer = false;
+    close(id);
+    release();
+  });
   const icon = { success: <SuccessCheck />, error: <CircleAlert />, info: <Info />, warning: <TriangleAlert /> };
   return (
     <ToastContext.Provider value={push}>
@@ -444,6 +471,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               className={`toast ${toast.tone}`}
               role={toast.tone === "error" ? "alert" : undefined}
               data-closing={toast.closing || undefined}
+              data-more={toast === front && more > 0 ? words.moreNotices(more) : undefined}
+              inert={(phone && !toast.closing && toast !== front) || undefined}
+              {...(phone ? swiping(toast.id) : undefined)}
             >
               {icon[toast.tone]}
               <div className="toast-body">
@@ -462,13 +492,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   </button>
                 )}
               </div>
-              {toast.stays && (
+              {(toast.stays || phone) && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="toast-close"
                   icon={<X />}
-                  aria-label={closeLabel}
+                  aria-label={words.close}
                   onClick={() => close(toast.id)}
                 />
               )}

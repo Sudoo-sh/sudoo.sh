@@ -1,6 +1,6 @@
 /** A project's Access tab and locked branches (the Teams page comes with the premium teams package). A team is "فريق", access "الوصول", a grant "صلاحية ممنوحة",
  *  a locked branch "فرع مقفل". The levels follow the roles' names in common.ts. */
-import { iso, ltr } from "./plural.ts";
+import { countIn, iso, ltr } from "./plural.ts";
 
 const en = {
   levels: {
@@ -102,7 +102,7 @@ const en = {
       role: "Their panel role",
       none: "No access",
     } as Record<string, string>,
-    count: (n: number) => `${n} rights`,
+    count: (n: number) => countIn("en", n, { one: "# right", other: "# rights" }),
   },
   requests: {
     title: "Temporary access",
@@ -248,14 +248,14 @@ const ar: typeof en = {
   levelHints: {
     none: "مخفي: لا يظهر المشروع أو الفرع.",
     view: "يرى الفروع وحالتها وسجلها وعمليات بنائها.",
-    tester: "يفتح بيئات الاختبار والتطوير لتجربتها؛ ولا شيء في الإنتاج.",
+    tester: "يفتح بيئات التجهيز والتطوير لتجربتها؛ ولا شيء في الإنتاج.",
     developer: "ويجلب الشيفرة الجديدة ويعيد التشغيل ويقرأ الرسائل الملتقطة ويفتح الطرفية.",
     maintainer: "وينشئ النسخ ويديرها ويستعيدها ويغيّر إعدادات المشروع ومراحله.",
     admin: "كل ما يسمح به الدور في هذا المشروع، بما في ذلك الوصول والأقفال.",
   },
   roles: {
     title: "ما يستطيعه كل دور",
-    text: "لكل دور في المشروع صلاحياته الخاصة في الإنتاج والاختبار والتطوير. يستطيع مديرو المشروع تفعيل أي صلاحية أدناه أو إلغاءها؛ وللمسؤول كل شيء دائمًا.",
+    text: "لكل دور في المشروع صلاحياته الخاصة في الإنتاج والتجهيز والتطوير. يستطيع مديرو المشروع تفعيل أي صلاحية أدناه أو إلغاءها؛ وللمسؤول كل شيء دائمًا.",
     legacyTitle: "يستخدم هذا المشروع نموذج الوصول السابق",
     legacyText:
       "هنا يقرّر دور الشخص في اللوحة، محدودًا بمستواه، والأمر نفسه في كل مرحلة. انتقل إلى أدوار المشروع لتمنح صلاحيات لكل مرحلة ومختبِرين ووصولًا مؤقتًا.",
@@ -272,7 +272,7 @@ const ar: typeof en = {
     kept: "ممنوح له",
     loses: (rights) => `لن يستطيع بعد الآن: ${rights}`,
     nothingChanges: "لا يتغيّر دور أحد.",
-    stages: { production: "الإنتاج", staging: "الاختبار", development: "التطوير", project: "المشروع" },
+    stages: { production: "الإنتاج", staging: "التجهيز", development: "التطوير", project: "المشروع" },
     right: "الصلاحية",
     reset: "العودة إلى الافتراضي",
     saved: "حُفظت الأدوار",
@@ -330,7 +330,8 @@ const ar: typeof en = {
       role: "دوره في اللوحة",
       none: "بلا وصول",
     },
-    count: (n) => `${n} صلاحيات`,
+    count: (n) =>
+      countIn("ar", n, { one: "صلاحية واحدة", two: "صلاحيتان", few: "# صلاحيات", many: "# صلاحية", other: "# صلاحية" }),
   },
   requests: {
     title: "الوصول المؤقت",

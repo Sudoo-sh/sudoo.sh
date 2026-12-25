@@ -21,7 +21,7 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, jobs, slots, vault
+from sudoo.core import audit, build_reasons, jobs, slots, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
@@ -55,6 +55,23 @@ def _secrets_folder() -> Path:
     return settings.manager_dir / "backup-secrets"
 
 
+@contextmanager
+def _said(kept: str, project_id: str | None) -> Iterator[None]:
+    """Building, before anything of the instance changes: a failure says what was missing, and what is in use now.
+    Nothing about an app of another project than `project_id`, the instance's."""
+    try:
+        yield
+    except JobError as error:
+        from sudoo import projects  # late: projects/ uses this package
+        from sudoo.repos import github
+
+        def elsewhere(url: str) -> bool:
+            owner = projects.by_repository(github.repo_name(url) or "")
+            return owner is not None and str(owner["id"]) != (project_id or "")
+
+        raise build_reasons.explained(error, kept, elsewhere) from error
+
+
 # ------------------------------------------------------------------ creating
 
 
@@ -76,7 +93,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
         if problem := framework.server_problem():  # it may have waited in the queue since it was accepted
             raise JobError("this server cannot make the instance now", hint=problem.text)
         job.step("Building the code")  # first: what is most likely to fail, before anything of the instance is there
-        code = framework.first_code(job, plan["apps"], str(plan["version"]))
+        with _said("nothing", plan.get("project")):
+            code = framework.first_code(job, plan["apps"], str(plan["version"]))
     engine.prepare_images(job, framework.images(str(plan["version"])))
 
     job.step("Preparing the instance")
@@ -546,10 +564,12 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
     safe = stages.safe_updates(env) or releases is not None
     if releases is None:
         job.step("Building the newest code")
-        new = framework.new_code(job, name, env)
+        with _said("version", env.get("PROJECT")):
+            new = framework.new_code(job, name, env)
     else:
         job.step("Building the code")
-        new = framework.code_at(job, env, releases)
+        with _said("version", env.get("PROJECT")):
+            new = framework.code_at(job, env, releases)
     if new is None:
         job.note("Already up to date: there is nothing new.")
         STATE.update(name, update_failed=None)
@@ -668,13 +688,28 @@ def clean_up(job: Job, framework: Framework) -> None:
     try:
         envs = [store.read_env(name) for name in store.names()]
         removed = framework.clean_up_images(
-            [*envs, *(code for name in store.names() for code in _codes(name).values())]
+            [*envs, *(code for name in store.names() for code in _codes(name).values())],
+            lambda: _others_at_work(job, framework),
         )
     except Exception as error:  # noqa: BLE001 - tried again after the next update
         job.write(f"Images that are not needed any more could not be removed: {error}\n")
         return
     if removed:
         job.write(f"Removed images that are not needed any more: {', '.join(removed)}\n")
+
+
+def _others_at_work(job: Job, framework: Framework) -> bool:
+    """Whether another job of an instance of `framework` waits or runs: it may have built an image, or need the one from
+    before when it fails, and only that job knows. The images are looked at again after the next update."""
+
+    def its(other: Job) -> bool:
+        if other.kind == "create":
+            return (other.details.get("framework") or frameworks.DEFAULT) == framework.manifest.id
+        return (
+            store.exists(other.instance) and frameworks.id_of(store.read_env(other.instance)) == framework.manifest.id
+        )
+
+    return any(other.id != job.id and its(other) for other in jobs.live() if not jobs.is_panel_job(other.instance))
 
 
 # ------------------------------------------------------------------ backups

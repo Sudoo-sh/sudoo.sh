@@ -1384,6 +1384,71 @@ class Settings(BaseSettings):
         description="Share of the memory of staging and development instances counted as reserved (they pause "
         "when unused); production always counts fully.",
     )
+    # Right-size advice (instances/right_size.py): what an instance's limits could be, from its measured peaks.
+    right_size_advice: bool = Field(
+        True,
+        description="Say in an instance's Resources card when a memory or processor limit is far above its measured "
+        "peak or nearly reached, and which value would fit. Advice only: nothing is changed until a person applies it. "
+        "Off: nothing is said, and no peaks are kept for it.",
+    )
+    right_size_period_days: int = Field(
+        30,
+        ge=1,
+        le=90,
+        description="How many days of hourly peaks are kept and looked at for the right-size advice; older ones are "
+        "removed. The days it needs before advising are never more than these.",
+    )
+    right_size_min_days: int = Field(
+        7,
+        ge=1,
+        le=90,
+        description="Days a staging or development instance is measured with the same limits before anything is "
+        "advised; a change of its limits starts them again.",
+    )
+    right_size_min_days_production: int = Field(
+        14, ge=1, le=90, description="The same days for a production instance, which is advised more carefully."
+    )
+    right_size_measured_percent: float = Field(
+        80,
+        ge=1,
+        le=95,
+        description="Share of that time the instance must have run and been measured, in percent. An instance that "
+        "sleeps, or was off, for more than the rest gets no advice.",
+    )
+    right_size_margin_percent: float = Field(
+        25,
+        ge=0,
+        le=400,
+        description="Room added above the measured peak in the value advised for staging and development, in percent.",
+    )
+    right_size_margin_percent_production: float = Field(
+        50,
+        ge=0,
+        le=400,
+        description="Room added above the measured peak in the value advised for production, in percent.",
+    )
+    right_size_nearly_full_percent: float = Field(
+        90,
+        ge=50,
+        le=100,
+        description="Share of its limit from which a peak counts as nearly reached and a higher limit is advised, in "
+        "percent.",
+    )
+    right_size_saving_percent: float = Field(
+        30,
+        ge=1,
+        le=95,
+        description="A lower limit is advised only when it is at least this much below the one set, in percent.",
+    )
+    right_size_min_db_memory_mb: int = Field(
+        256, ge=128, le=65536, description="The least memory ever advised for an instance's database, in MB."
+    )
+    right_size_min_odoo_cores: float = Field(
+        1, ge=0.1, le=64, description="The fewest processor cores ever advised for an instance's Odoo."
+    )
+    right_size_min_db_cores: float = Field(
+        0.5, ge=0.1, le=64, description="The fewest processor cores ever advised for an instance's database."
+    )
     # Storage of each instance (instances/disk_use.py): measured, never enforced.
     storage_measure_minutes: int = Field(
         60, ge=5, le=1440, description="Minutes between two measurements of an instance's database and files."
@@ -5583,6 +5648,14 @@ class Settings(BaseSettings):
     frappe_images_keep_hours: int = Field(
         24, ge=1, le=8760, description="Hours a Frappe image without an instance is kept at least."
     )
+    frappe_images_max_gb: int = Field(
+        0,
+        ge=0,
+        le=10000,
+        description="Disk space, in GB, the Frappe images may take together, what they share counted once; 0: no limit. Above "
+        "it the oldest images without an instance go first, whatever the two settings before say. One that an instance, or "
+        "a backup that is kept with its code, needs is never removed.",
+    )
     frappe_database_image: str = Field("mariadb:11.8", min_length=1, description="Database image of a Frappe instance.")
     frappe_cache_image: str = Field(
         "valkey/valkey:8.1-alpine",
@@ -5597,6 +5670,14 @@ class Settings(BaseSettings):
         2, ge=1, le=64, description="Web processes of a Frappe production instance."
     )
     frappe_web_threads: int = Field(4, ge=1, le=64, description="Threads of each web process of a Frappe instance.")
+    frappe_ready_check_seconds: int = Field(
+        1,
+        ge=0,
+        le=60,
+        description="Seconds between two checks whether a service of a Frappe instance that starts is ready. The next "
+        "service waits for it, so a shorter time shortens a start. 0: as Docker does by itself (5), and Docker before 25 "
+        "always does.",
+    )
     frappe_web_timeout_seconds: int = Field(
         120, ge=10, le=3600, description="Seconds one request to a Frappe instance may take."
     )
@@ -5860,7 +5941,7 @@ RESOURCE_KNOBS = (
 RESOURCE_SETTINGS = tuple(
     name
     for name in Settings.model_fields
-    if name.startswith(("priority_", "resources_", "resource_sizes", "storage_", "capacity_overcommit"))
+    if name.startswith(("priority_", "resources_", "resource_sizes", "right_size_", "storage_", "capacity_overcommit"))
     or any(name == f"{stage}_{knob}" for stage in STAGES for knob in RESOURCE_KNOBS)
 )
 """Priority weights and default limits of each stage (instances/resources.py)."""

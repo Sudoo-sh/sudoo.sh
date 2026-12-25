@@ -19,6 +19,7 @@ const EN_UNITS = {
   minute: p({ one: "# minute", other: "# minutes" }),
   hour: p({ one: "# hour", other: "# hours" }),
   day: p({ one: "# day", other: "# days" }),
+  core: p({ one: "# core", other: "# cores" }),
   time: p({ one: "# time", other: "# times" }),
   code: p({ one: "# code", other: "# codes" }),
   plugin: p({ one: "# plugin", other: "# plugins" }),
@@ -54,6 +55,7 @@ const AR_UNITS: typeof EN_UNITS = {
   minute: p({ zero: "# دقيقة", one: "دقيقة واحدة", two: "دقيقتين", few: "# دقائق", many: "# دقيقة", other: "# دقيقة" }),
   hour: p({ zero: "# ساعة", one: "ساعة واحدة", two: "ساعتين", few: "# ساعات", many: "# ساعة", other: "# ساعة" }),
   day: p({ zero: "# يوم", one: "يوم واحد", two: "يومين", few: "# أيام", many: "# يومًا", other: "# يوم" }),
+  core: p({ zero: "# نواة", one: "نواة واحدة", two: "نواتين", few: "# أنوية", many: "# نواة", other: "# نواة" }),
   time: p({ zero: "# مرة", one: "مرة واحدة", two: "مرتين", few: "# مرات", many: "# مرة", other: "# مرة" }),
   code: p({ zero: "# رمز", one: "رمز واحد", two: "رمزان", few: "# رموز", many: "# رمزًا", other: "# رمز" }),
   plugin: p({
@@ -82,6 +84,7 @@ const en = {
     saved: "Saved",
     saveChanges: "Save changes",
     close: "Close",
+    moreNotices: (n: number) => countIn("en", n, { one: "# more notice", other: "# more notices" }),
     copy: "Copy",
     copied: "Copied",
     copyLink: "Copy link",
@@ -271,6 +274,8 @@ const ar: Common = {
     saved: "حُفظ",
     saveChanges: "احفظ التغييرات",
     close: "إغلاق",
+    moreNotices: (n) =>
+      countIn("ar", n, { one: "إشعار آخر", two: "إشعاران آخران", few: "# إشعارات أخرى", other: "# إشعارًا آخر" }),
     copy: "نسخ",
     copied: "نُسخ",
     copyLink: "نسخ الرابط",

@@ -29,7 +29,7 @@ const drawWith = async (odoo: boolean, erpnext: boolean) => {
     return page;
   } finally {
     settings.find((one) => one.key === "odoo_enabled")!.value = true;
-    settings.find((one) => one.key === "frappe_enabled")!.value = false;
+    settings.find((one) => one.key === "frappe_enabled")!.value = true; // as the demo has them
   }
 };
 const row = (page: HTMLElement, key: string) => page.querySelector<HTMLElement>(`#setting-${key}`)!;

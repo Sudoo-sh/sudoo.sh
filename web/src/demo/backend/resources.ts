@@ -4,14 +4,16 @@
 
 import {
   RESOURCE_KNOBS,
+  type Instance,
   type InstanceResources,
   type ResourceKnob,
   type ResourceLimits,
   type ResourcePlan,
   type Stage,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
 import { memoryBytes, memoryText } from "@/lib/memory";
+import { runsOdoo } from "@/lib/runs";
+import { memoryOf } from "./erpnext";
 import { instances, setting } from "./state";
 import { Problem } from "./util";
 import { storageOf } from "./project-resources";
@@ -119,6 +121,7 @@ export function creationRefusal(stage: Stage): string | null {
 
 /** The Odoo container's memory limit in bytes, or the server's memory when there is none (what Docker reports). */
 export function memoryLimit(instance: Instance): number {
+  if (!runsOdoo(instance)) return memoryOf(instance.stage);
   seed();
   const value = own.get(instance.name)?.odoo_memory_limit ?? stageDefaults(instance.stage).odoo_memory_limit;
   return memoryBytes(value) || MEMORY_TOTAL;

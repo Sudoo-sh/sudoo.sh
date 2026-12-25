@@ -2,12 +2,27 @@
 // tickets, and a simulated shell behind a fake WebSocket. No process runs anywhere: a fake prompt answers a few
 // commands (ls, odoo --version, psql -c "select 1", ...) with canned output; anything else gets a short note.
 
-import type { Permission, ShellOptions, ShellRecording, ShellSession, ShellTarget, ShellTicket } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
-import { ASLEEP, ME, record, roleInfo, session, setting, shellPermissions } from "./state";
+import type {
+  Instance,
+  Permission,
+  ShellOptions,
+  ShellRecording,
+  ShellSession,
+  ShellTarget,
+  ShellTicket,
+} from "@/api/types";
+import { runsOdoo } from "@/lib/runs";
+import { OTHER_TARGETS, otherAnswers } from "./erpnext-shell";
+import { ASLEEP, ME, odooOf, record, roleInfo, session, setting, shellPermissions } from "./state";
 import { iso, MINUTE, OPENED, Problem } from "./util";
 
 const TARGETS: ShellTarget[] = ["shell", "odoo-shell", "psql"];
+const targetsOf = (instance: Instance) => (runsOdoo(instance) ? TARGETS : OTHER_TARGETS);
+/** Where a shell opens, and who it is there: another framework's all open in its web service, as its own user. */
+const placeOf = (instance: Instance, target: ShellTarget, asRoot: boolean) => ({
+  container: `odoo-${instance.name}-${runsOdoo(instance) ? (target === "psql" ? "db" : "odoo") : "web"}-1`,
+  user: asRoot ? "root" : runsOdoo(instance) ? USER[target] : "frappe",
+});
 const PERMISSION: Record<ShellTarget, Permission> = {
   shell: "instances.shell",
   "odoo-shell": "instances.shell",
@@ -37,10 +52,18 @@ function refusal(instance: Instance, target: ShellTarget, asRoot: boolean): Refu
     if (rule === "super_admins" && role !== "super_admin")
       return { code: "production-super-admins", reason: "Only super admins open shells in production instances." };
     const administrator = role === "super_admin" || role === "admin";
-    if (target === "psql" && !administrator && !shellPermissions(role, true).includes("instances.database_shell"))
-      return { code: "production-psql", reason: "Your role does not open psql in production instances." };
+    if (
+      ["psql", "database"].includes(target) &&
+      !administrator &&
+      !shellPermissions(role, true).includes("instances.database_shell")
+    )
+      return {
+        code: "production-psql",
+        reason: `Your role does not open ${target === "psql" ? "psql" : "the database"} in production instances.`,
+      };
   }
   if (asRoot) {
+    if (!runsOdoo(instance)) return { code: "root-off", reason: "This instance has no shell as root." };
     if (target !== "shell")
       return { code: "root-target", reason: "Only the Odoo container's terminal can run as root." };
     if (setting("shell_root") !== true)
@@ -60,7 +83,7 @@ export function shellOptions(instance: Instance): ShellOptions {
     const refused = refusal(instance, target, asRoot);
     return refused
       ? { allowed: false as const, ...refused }
-      : { allowed: true as const, user: asRoot ? "root" : USER[target], recorded: recorded(instance, asRoot) };
+      : { allowed: true as const, user: placeOf(instance, target, asRoot).user, recorded: recorded(instance, asRoot) };
   };
   const root = choice("shell", true);
   return {
@@ -68,7 +91,7 @@ export function shellOptions(instance: Instance): ShellOptions {
     production: instance.stage === "production",
     running: !ASLEEP.includes(instance.status),
     status: instance.status,
-    targets: Object.fromEntries(TARGETS.map((t) => [t, choice(t)])) as ShellOptions["targets"],
+    targets: Object.fromEntries(targetsOf(instance).map((t) => [t, choice(t)])) as ShellOptions["targets"],
     root: root.allowed ? { allowed: true, recorded: root.recorded } : root,
     limits: {
       idle_minutes: Number(setting("shell_idle_minutes") ?? 15),
@@ -93,7 +116,8 @@ const tickets = new Map<string, Waiting>();
 
 export function issueTicket(instance: Instance, body: Record<string, unknown>): ShellTicket {
   const target = (body.target ?? "shell") as ShellTarget;
-  if (!TARGETS.includes(target)) throw new Problem(400, 'Choose "shell", "odoo-shell" or "psql".');
+  const [first, second, third] = targetsOf(instance);
+  if (![first, second, third].includes(target)) throw new Problem(400, `Choose "${first}", "${second}" or "${third}".`);
   const asRoot = body.as_root === true;
   const refused = refusal(instance, target, asRoot);
   if (refused) throw new Problem(refused.code === "root-target" ? 400 : 403, refused.reason);
@@ -117,8 +141,8 @@ export function issueTicket(instance: Instance, body: Record<string, unknown>): 
     socket: `/api/v1/instances/${instance.name}/shell/socket`,
     protocol: "sudoo.shell.v1",
     target,
-    container: `odoo-${instance.name}-${target === "psql" ? "db" : "odoo"}-1`,
-    container_user: asRoot ? "root" : USER[target],
+    container: placeOf(instance, target, asRoot).container,
+    container_user: placeOf(instance, target, asRoot).user,
     root: asRoot,
     production: instance.stage === "production",
     recorded: recorded(instance, asRoot),
@@ -134,7 +158,7 @@ const recordings = new Map<string, ShellRecording>();
 /** A past shell in the sample data, with its recording: someone looked at a production database last week. */
 function seedPast(found: Instance) {
   const instance = found.name;
-  if (found.stage !== "production" || past.some((s) => s.instance === instance)) return;
+  if (found.stage !== "production" || !runsOdoo(found) || past.some((s) => s.instance === instance)) return;
   const started = OPENED - 6 * 24 * 60 * MINUTE + 9 * 60 * MINUTE;
   const id = `demo${instance.replace(/[^a-z0-9]/g, "")}`.slice(0, 24);
   const item: ShellSession = {
@@ -155,7 +179,7 @@ function seedPast(found: Instance) {
     open: false,
   };
   past.push(item);
-  const db = found.odoo.database;
+  const db = odooOf(found).database;
   const prompt = `${db}=# `;
   recordings.set(id, {
     session: item,
@@ -209,8 +233,9 @@ function answers(
   target: ShellTarget,
   user: string,
 ): { banner: string; prompt: () => string; run: (line: string) => string | null } {
-  const db = instance.odoo.database;
-  const version = instance.odoo.version;
+  if (!runsOdoo(instance)) return otherAnswers(instance, target);
+  const db = odooOf(instance).database;
+  const version = odooOf(instance).version;
   const note = `${DIM}This is the demo: a simulated shell with a few answers. Try ls, odoo --version, pip install -r requirements.txt, psql -c "select 1", exit.${RESET}\r\n`;
   if (target === "psql") {
     return {
@@ -384,7 +409,7 @@ export class DemoShellSocket extends EventTarget {
     }
     const { instance, target, asRoot } = waiting;
     this.target = target;
-    const user = asRoot ? "root" : USER[target];
+    const { container, user } = placeOf(instance, target, asRoot);
     this.id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
     this.readyState = 1;
     this.protocol = "sudoo.shell.v1";
@@ -417,7 +442,7 @@ export class DemoShellSocket extends EventTarget {
       session: this.id,
       instance: instance.name,
       target,
-      container: `odoo-${instance.name}-${target === "psql" ? "db" : "odoo"}-1`,
+      container,
       container_user: user,
       user: ME,
       root: asRoot,

@@ -27,6 +27,8 @@ const en = {
     "Each instance gets its usual deletion backup before it is deleted. These backups are kept, as for any deleted instance.",
   order:
     "The instances are deleted one by one, then the project. If one cannot be deleted, the deletion stops there and the project is kept.",
+  unfinished: (names: string) =>
+    `Unfinished copies of production (${names}): no backup is taken of what they hold now. The last state each had before is kept, if there is one.`,
   productionWarning: (names: string) =>
     `Production instances are in this project (${names}). Their users lose access when they are deleted.`,
   typeName: (name: ReactNode) => ["Type the project's name ", name, " to confirm"],
@@ -69,6 +71,8 @@ const ar: typeof en = {
   noBranch: "Odoo بلا مستودع",
   backups: "تحصل كل بيئة على نسخة الحذف الاحتياطية المعتادة قبل حذفها. وتُحفظ هذه النسخ كما لأي بيئة محذوفة.",
   order: "تُحذف البيئات واحدة تلو الأخرى، ثم المشروع. وإن تعذّر حذف إحداها توقف الحذف عندها وبقي المشروع.",
+  unfinished: (names) =>
+    `نسخ غير مكتملة من الإنتاج (${names}): لا تُؤخذ نسخة احتياطية مما فيها الآن. وتُحفظ آخر حالة كانت لكل منها قبل ذلك، إن وُجدت.`,
   productionWarning: (names) => `في هذا المشروع بيئات إنتاج (${names}). يفقد مستخدموها الوصول إليها حين تُحذف.`,
   typeName: (name) => ["اكتب اسم المشروع ", name, " للتأكيد"],
   typeProduction: (word) => ["واكتب ", word, " أيضًا"],

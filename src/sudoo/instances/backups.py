@@ -151,12 +151,16 @@ def create(
         for older in of_instance(name, (kind,)):
             if older["file"] not in kept:
                 _delete_automatically(job, name, older, f"replaced by the newer {kind} backup")
+    _tell_created(job, name, kind, saved)
+    return saved
+
+
+def _tell_created(job: Job, name: str, kind: str, saved: list[Path]) -> None:
     for listener in list(_CREATED):
         try:
             listener(name, kind, saved)
         except Exception as error:  # noqa: BLE001 - the backup itself is done; the listener reports its own trouble
             job.write(f"Could not queue the off-site copy: {error!r}\n")
-    return saved
 
 
 def _delete_automatically(job: Job | None, name: str, backup: dict[str, Any], reason: str) -> None:
@@ -385,6 +389,39 @@ def remove_daily(name: str) -> None:
     staging-copy) backups (when it is deleted)."""
     for backup in of_instance(name, (*_KEEP_ONE, "hourly")):
         (settings.backups_dir / backup["file"]).unlink(missing_ok=True)
+
+
+def last_state(name: str) -> dict[str, Any] | None:
+    """The newest readable backup of the instance `name` that exists now, of whatever kind; never the kept state of an
+    update that was undone. For an unfinished copy, which takes no backup: the last state it had when it was finished.
+    """
+    return next(
+        (
+            backup
+            for backup in own_backups(name)
+            if not undone(backup["file"]) and zipfile.is_zipfile(settings.backups_dir / backup["file"])
+        ),
+        None,
+    )
+
+
+def keep_last_state(job: Job, name: str) -> str | None:
+    """Before the instance is deleted without a new backup: its last state, as a "deletion" backup, which stays when
+    remove_daily removes the safety copies. Returns the file's name; None when it has none."""
+    from sudoo.instances import built_code
+
+    found = last_state(name)
+    if found is None:
+        return None
+    file = str(found["file"])
+    if found["kind"] not in (*_KEEP_ONE, "hourly"):
+        return file  # by hand, or by an earlier try to delete it: it stays as it is
+    new = settings.backups_dir / f"{name}__{found['db']}__{found['stamp']}__deletion.zip"
+    if new.exists():
+        raise JobError(f"{new.name} exists already, so the last state of {name} could not be kept")
+    built_code.rename_backup(name, file, new.name)
+    _tell_created(job, name, "deletion", [new])
+    return new.name
 
 
 def prune_hourly(name: str) -> list[str]:

@@ -8,6 +8,7 @@
 import type { Backup, OffsiteCopy, OffsiteProvider, OffsiteState } from "@/api/types";
 import { publish } from "./bus";
 import { startJob } from "./jobs";
+import { SITE } from "./erpnext";
 import { backups, instances, record, session, setting } from "./state";
 import { DAY, hash, HOUR, MINUTE, OPENED, SECOND } from "./util";
 
@@ -72,11 +73,12 @@ function copy(
   values: Partial<OffsiteCopy> = {},
 ): OffsiteCopy {
   const stamp = stampOf(at);
-  const database = instances.get(instance)?.odoo.database ?? instance.replace(/-/g, "_");
-  const found: OffsiteCopy = {
+  const found = instances.get(instance);
+  const database = found && !found.odoo ? SITE : (found?.odoo?.database ?? instance.replace(/-/g, "_"));
+  const made: OffsiteCopy = {
     id: `${instance}__${stamp}__${kind}`,
     instance,
-    stage: instances.get(instance)?.stage ?? "production",
+    stage: found?.stage ?? "production",
     kind,
     stamp,
     created: at / 1000,
@@ -93,8 +95,8 @@ function copy(
     found_in_bucket: false,
     ...values,
   };
-  copies.push(found);
-  return found;
+  copies.push(made);
+  return made;
 }
 
 function seed() {

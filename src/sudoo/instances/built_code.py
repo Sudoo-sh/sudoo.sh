@@ -21,7 +21,7 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
-from sudoo.core import audit, jobs, vault
+from sudoo.core import audit, jobs, slots, vault
 from sudoo.core.hints import panel_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
@@ -162,11 +162,12 @@ def _copy(job: Job, source: str, framework: Framework) -> Copied:
 
     env = store.read_env(source) if store.exists(source) else {}
     if not env or frameworks.id_of(env) != framework.manifest.id or not stages.is_production(env):
-        raise JobError(f"{source} is not a production instance that can be copied")
-    file = staging.copy_of_production(job, source)["file"]
+        raise JobError("the instance to copy is not a production instance of the same application")
+    job.mask_name(source)  # the lines of a failed step are for whoever may read this copy's logs
+    file = staging.copy_of_production(job, source, named=False)["file"]
     now = store.read_env(source)
     if now.get(framework.built_image) != env.get(framework.built_image):
-        raise JobError(f"{source} got new code while it was copied", hint="Create the copy again.")
+        raise JobError("production got new code while it was copied", hint="Create the copy again.")
     return Copied(source, now, framework.same_code(now), file)
 
 
@@ -210,11 +211,12 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
     integrity.set_inputs(job, name, {framework.copying_key: ""})
     for note in copy.notes:
         job.note(note, "warning")
-    job.note(f"This is a copy of {copied.name}. What reaches out was switched off before it started.")
+    job.note("This is a copy of production. What reaches out was switched off before it started.")
 
 
 def refresh_problem(name: str) -> str | None:
-    """Why instance `name` cannot be refreshed from production now, as people read it; None: it can."""
+    """Why instance `name` cannot be refreshed from production now, as people read it; None: it can. Which instance it
+    is a copy of is not for everybody who sees the copy, so it is not named."""
     env = store.read_env(name)
     source = env.get(COPY_OF, "")
     if not source:
@@ -222,10 +224,10 @@ def refresh_problem(name: str) -> str | None:
     if stages.is_production(env):
         return f"{name} is a production instance now: its data is not replaced."
     if not store.exists(source):
-        return f"{source}, which {name} is a copy of, does not exist any more."
+        return f"The production instance {name} is a copy of does not exist any more."
     found = store.read_env(source)
     if not stages.is_production(found) or frameworks.id_of(found) != frameworks.id_of(env):
-        return f"{source}, which {name} is a copy of, is not a production instance of the same application any more."
+        return f"What {name} is a copy of is not a production instance of the same application any more."
     return None
 
 
@@ -253,9 +255,18 @@ def refresh(job: Job, name: str) -> None:
 
     job.step("Preparing the instance")
     job.safe_point(last=True)
+    marked = False
     try:
-        # the mark comes first: from here on nothing starts this instance until it is safe again
-        integrity.set_inputs(job, name, {framework.copying_key: copied.name, framework.built_image: copied.code.image})
+        # Copying may have waited for half an hour: looked at again, together with the mark. A change of the stage holds
+        # the same lock, so it is either seen here or refused because of the mark.
+        with slots.ADMISSION:
+            if problem := refresh_problem(name):
+                raise JobError(problem)
+            # the mark comes first: from here on nothing starts this instance until it is safe again
+            integrity.set_inputs(
+                job, name, {framework.copying_key: copied.name, framework.built_image: copied.code.image}
+            )
+            marked = True
         store.update_env(name, **copied.code.values)
         mail_catcher.detach(name)
         engine.remove(job, name)  # its data too: nothing of the earlier copy is left among the new one's
@@ -272,6 +283,8 @@ def refresh(job: Job, name: str) -> None:
                 hint="It stays off, so that it cannot act for production. Refresh it again, or delete it. Production was "
                 "not changed.",
             ) from error
+        if not marked:
+            _as_it_was(job, name)
         raise
     job.note(f"Code: {copied.code.summary}.")
     clean_up(job, framework)
@@ -712,6 +725,16 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     _sweep(job)
     job.write(f"Backup written: {target.name} ({target.stat().st_size // 1024} KB)\n")
     return target
+
+
+def rename_backup(name: str, file: str, new: str) -> None:
+    """Give the backup `file` of the instance another name, with its secrets and the code it was made with."""
+    code = _codes(name).get(file)
+    data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+    (settings.backups_dir / file).rename(settings.backups_dir / new)
+    if code:
+        STATE.update(name, code_then={**_codes(name), new: code})
+    data.forget(file, _secrets_folder())
 
 
 def _sweep(job: Job) -> None:

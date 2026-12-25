@@ -17,6 +17,13 @@ describe("a refused sub-addressed e-mail address", () => {
     expect(errorText(new ApiError(422, "x", undefined, undefined, "sub_address_shared"))).toContain("صندوق البريد");
   });
 
+  it("says in the reader's language why an unfinished copy does not become a production instance", () => {
+    const refused = new ApiError(409, "server text", undefined, undefined, "copy_unfinished");
+    expect(errorText(refused)).toContain("cannot become a production instance");
+    setLocale("ar", false);
+    expect(errorText(refused)).toContain("لا يمكن أن تصبح بيئة إنتاج");
+  });
+
   it("leaves other refusals as the server wrote them", () => {
     expect(errorText(new ApiError(400, "Enter a valid e-mail address."))).toBe("Enter a valid e-mail address.");
   });

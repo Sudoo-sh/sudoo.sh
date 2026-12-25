@@ -93,6 +93,7 @@ from sudoo.instances import (
     capacity,
     cutover,
     deploy_queue,
+    integrity,
     logs,
     naming,
     odoo,
@@ -130,6 +131,7 @@ from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
 from .resources import instance_resource, job_for, job_resource
 from .responses import PREFIX, no_content, ok, page
+from .responses import problem as problem_response
 
 if TYPE_CHECKING:
     from sudoo.frameworks import Framework
@@ -906,14 +908,18 @@ def _refresh_of(name: str) -> tuple[Callable[..., Any], tuple[Any, ...]]:
 
 def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:
     """The apps a request names. One whose repository is a project's needs the caller's access there, as an instance
-    of that project does: the panel can read repositories the caller cannot."""
+    of that project does: the panel can read repositories the caller cannot. So does one of no project
+    (refuse_repository); only the apps the panel itself offers are everybody's."""
     given = data.get("apps")
     if not isinstance(given, list) or not given or not all(isinstance(one, dict) for one in given):
         abort(400, "Send the apps as a list, each with its name, url and ref (a release or a branch).")
+    offered = {github.repo_id(address) for address in settings.frappe_offered.values()}
     found = []
     for one in given:
         app = {key: check.text(one, key, max_length=length) for key, length in (("name", 60), ("ref", 100))}
         app["url"] = check.repo_address(check.text(one, "url"))
+        if github.repo_id(app["url"]) not in offered:
+            refuse_repository(app["url"])
         owner = projects.by_repository(github.repo_name(app["url"]) or "")
         if owner is not None:
             _refuse_in_branch("instances.create", owner, app["ref"], f"use the code of {owner['id']} {app['ref']}")
@@ -1320,9 +1326,23 @@ def refuse_unlinked(what: str, logged: str) -> None:
         abort(403, refused)
 
 
+def refuse_unfinished_copy(name: str) -> None:
+    """409 for a copy of production that was not made safe: as a production instance it would lose its warning, and
+    could not be refreshed any more. The code is for the web app's own words (web/src/api/client.ts)."""
+    if integrity.unfinished(name):
+        log(f"stage change of {name} refused (unfinished copy)", ok=False)
+        detail = (
+            f"{name} is a copy of production that is not finished, so it cannot become a production instance. "
+            "Refresh it from production first, or delete it."
+        )
+        abort(problem_response(409, detail, {"code": "copy_unfinished"}))
+
+
 def _check_stage_change(name: str, before: str, after: str, data: Mapping[str, Any]) -> None:
     """Into production: within the limits (the server's, and the project's for its branch), and not while the panel
     waits for its link (link_deadline.py). Out of production: only when confirmed, and with instances.delete."""
+    if after == stages.PRODUCTION:
+        refuse_unfinished_copy(name)
     if after == stages.PRODUCTION and before != stages.PRODUCTION:
         refuse_unlinked("moving instances into production", f"stage change of {name} refused (panel not linked)")
     if after == stages.PRODUCTION:

@@ -3,6 +3,7 @@ sample framework and commands that really run."""
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -16,10 +17,12 @@ from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
 from sudoo import frameworks
-from sudoo.config import live
+from sudoo.config import live, settings
+from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.docker import DockerEngine
+from sudoo.frameworks import data
 from sudoo.frameworks.copies import Ask, SafeCopy
 from sudoo.frameworks.update import Installation, Needs, NewCode, Step
 from sudoo.instances import backups, built_code, integrity, operations, store
@@ -344,6 +347,155 @@ def test_what_cannot_be_refreshed(
     with pytest.raises(JobError, match=why):
         refreshed(world, copies)
     assert copies.events == [] and world.running(OTHER)
+
+
+def test_a_copy_moved_to_production_while_production_is_copied_keeps_its_data(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copying may wait half an hour for production, and a busy instance can get another stage meanwhile."""
+    make(world)
+    data = world.engine.inside(OTHER, "web", "/data.txt")
+    data.write_text("somebody's work\n")
+    copy = built_code._copy
+
+    def meanwhile(job: Job, source: str, framework: Any) -> Any:
+        found = copy(job, source, framework)
+        store.update_env(OTHER, STAGE="production")
+        return found
+
+    monkeypatch.setattr(built_code, "_copy", meanwhile)
+    with pytest.raises(JobError, match="is a production instance now"):
+        refreshed(world, copies)
+    assert copies.events == [] and world.running(OTHER) and store.read_env(OTHER)[MARK] == ""
+    assert world.engine.inside(OTHER, "web", "/data.txt").read_text() == "somebody's work\n"
+
+
+def test_the_job_of_a_copy_does_not_say_whose_copy_it_is(world: World, copies: CopiedSample) -> None:
+    """Its steps and notes are for everybody who sees the copy."""
+
+    def said(job: Job) -> str:
+        return str([[step["title"] for step in job.steps], job.notes, job.expected_steps])
+
+    assert NAME not in said(make(world)).replace(OTHER, "")
+    job = refreshed(world, copies)
+    assert NAME not in said(job).replace(OTHER, "") and "production" in said(job)
+
+
+def notes_of(job: Job) -> str:
+    return " ".join(str(note) for note in job.notes)
+
+
+@pytest.mark.parametrize("without_backup", [False, True])
+def test_deleting_an_unfinished_copy_keeps_the_last_state_it_had(
+    world: World, copies: CopiedSample, without_backup: bool
+) -> None:
+    """The refresh saved people's work first; what it left behind is not safe, so it is not kept."""
+    make(world)
+    world.engine.inside(OTHER, "web", "/data.txt").write_text("somebody's work\n")
+    operations.backup(world.job(OTHER), OTHER, "daily")
+    refreshed(world, copies)
+    [kept] = backups.of_instance(OTHER, ("before-restore",))
+    held = (settings.backups_dir / kept["file"]).read_bytes()
+    secrets_folder = built_code._secrets_folder()
+    secret = data.unseal(kept["file"], secrets_folder)
+    assert secret
+    store.update_env(OTHER, **{MARK: NAME})
+    told: list[tuple[str, str, list[str]]] = []
+    backups.on_created(listener := lambda name, kind, paths: told.append((name, kind, [p.name for p in paths])))
+    job = world.job(OTHER)
+    try:
+        operations.delete(job, OTHER, without_backup)
+    finally:
+        backups._CREATED.remove(listener)
+    [left] = backups.of_instance(OTHER)  # the daily one goes, as for any deleted instance
+    assert (left["kind"], left["created"]) == ("deletion", kept["created"])
+    assert (settings.backups_dir / left["file"]).read_bytes() == held
+    assert data.unseal(left["file"], secrets_folder) == secret and data.unseal(kept["file"], secrets_folder) == {}
+    assert left["file"] in notes_of(job) and told == [(OTHER, "deletion", [left["file"]])]
+    assert not store.exists(OTHER)
+
+
+def test_the_newest_state_is_the_one_that_is_kept(world: World, copies: CopiedSample) -> None:
+    """Nothing has to be made of a backup taken by hand after the last refresh: it stays anyway."""
+    make(world)
+    refreshed(world, copies)
+    time.sleep(1.1)  # the names of backups count seconds
+    operations.backup(world.job(OTHER), OTHER)
+    [by_hand] = backups.of_instance(OTHER, ("manual",))
+    store.update_env(OTHER, **{MARK: NAME})
+    job = world.job(OTHER)
+    operations.delete(job, OTHER)
+    assert [found["file"] for found in backups.of_instance(OTHER)] == [by_hand["file"]]
+    assert by_hand["file"] in notes_of(job)
+
+
+def test_an_unfinished_copy_that_never_was_finished_leaves_nothing(world: World, copies: CopiedSample) -> None:
+    """Neither started for a backup, nor is anything removed or said to be kept."""
+    make(world)
+    earlier = settings.backups_dir / f"{OTHER}__data__20260101-000000__daily.zip"  # of a deleted one of the same name
+    earlier.write_bytes(b"")
+    os.utime(earlier, (1_700_000_000, 1_700_000_000))
+    before = {found["file"] for found in backups.all_backups()}
+    store.update_env(OTHER, **{MARK: NAME})
+    job = world.job(OTHER)
+    try:
+        operations.delete(job, OTHER)
+        assert not store.exists(OTHER) and {found["file"] for found in backups.all_backups()} == before
+    finally:
+        earlier.unlink()
+    assert "not finished" in notes_of(job) and "kept" not in notes_of(job)
+
+
+def test_the_log_of_a_copys_job_does_not_name_production(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lines of a failed step are shown to people who may read the copy's logs."""
+
+    def fails(job: Job, name: str, *more: Any, **options: Any) -> None:
+        job.write(f"$ docker compose -p odoo-{name}\n{name}__data__1.zip: no space left\n")
+        raise JobError(f"the disk of {name} is full")
+
+    make(world)
+    monkeypatch.setattr(backups, "create", fails)
+    job = Job(OTHER, "Refresh", "restore", "tests")
+    jobs._run_locked(job, built_code.refresh, (OTHER,))
+    assert job.status == "failed" and "no space left" in "".join(job.log)
+    assert NAME not in "".join(job.log) and NAME not in str((job.failure, job.hint, job.steps, job.notes))
+
+
+def test_a_masked_name_is_hidden_only_where_it_stands_alone() -> None:
+    job = Job(OTHER, "Test", "test", "tests")
+    job.mask_name("live")
+    job.write("odoo-live-db-1 live__data.zip deliver alive /live/ live")
+    assert "".join(job.log) == "odoo-********-db-1 ********__data.zip deliver alive /********/ ********"
+
+
+def test_a_finished_copy_is_still_backed_up_before_it_is_deleted(world: World, copies: CopiedSample) -> None:
+    make(world)
+    operations.delete(world.job(OTHER), OTHER)
+    assert [found["kind"] for found in backups.of_instance(OTHER)] == ["deletion"]
+
+
+def test_one_instance_never_stops_the_check_of_the_others(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One of a framework this panel does not have, and one whose check fails for another reason."""
+    make(world)
+    monkeypatch.setattr(store, "names", lambda: ["broken", NAME, OTHER])
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    checked: list[str] = []
+
+    def findings(name: str, containers: Any = None) -> list[integrity.Finding]:
+        if name == "broken":
+            raise RuntimeError("its record cannot be read")
+        return []
+
+    monkeypatch.setattr(integrity, "findings", findings)
+    monkeypatch.setattr(integrity, "handle", lambda name, found: checked.append(name))
+    store.update_env(NAME, FRAMEWORK="elsewhere")
+    assert integrity.unfinished(NAME) is False
+    integrity.check_all(force=True)
+    assert checked == [NAME, OTHER]
 
 
 def test_docker_removes_the_networks_and_keeps_the_data(monkeypatch: pytest.MonkeyPatch) -> None:

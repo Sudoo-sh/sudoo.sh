@@ -50,7 +50,7 @@ def safe_copy(apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str,
     def cleaning(ask: Ask, older: bool = False) -> tuple[str, Cleaning]:
         found = [row[0] for row in sql(ask, _SITES)]
         if len(found) != 1 or not _DATABASE.fullmatch(found[0]):
-            raise JobError("the copy could not be made safe", hint="Its database was not found.")
+            raise JobError("the data could not be made safe", hint="Its database was not found.")
         try:
             return found[0], Cleaning(((row[0], row[1]) for row in sql(ask, FIELDS_QUERY, found[0])), older)
         except (CannotClean, IndexError) as error:
@@ -73,7 +73,7 @@ def safe_copy(apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str,
                 continue
             rows = sql(ask, "".join(f"{written(one)};\n" for one in counts), database)
             if rows != [["0"]] * len(counts):
-                raise JobError("the copy could not be made safe", hint=f"This is still on: {step.title}.")
+                raise JobError("the data could not be made safe", hint=f"This is still on: {step.title}.")
 
     def check(ask: Ask) -> None:
         database, found = cleaning(ask)
@@ -101,7 +101,7 @@ def _empty_queue(ask: Ask) -> None:
     data that was there before."""
     for service in ("queue", "cache"):
         if ask(service, ("redis-cli", "flushall"), "").strip() != "OK":
-            raise JobError("the copy could not be made safe", hint="Its queue of background jobs is not empty.")
+            raise JobError("the data could not be made safe", hint="Its queue of background jobs is not empty.")
 
 
 # ------------------------------------------------------------------ data in the place of what an instance has
@@ -136,7 +136,7 @@ def site_import(
     config = f"{BENCH}/sites/{SITE}/site_config.json"
     kept = {key: value for key, value in json.loads(secrets[CONFIG]).items() if key != "encryption_key"}
     write = Step((f"{BENCH}/env/bin/python", "-c", SET_KEYS, config), stdin=json.dumps(kept))
-    return SafeCopy((("web", write),), restore(stamp, secrets), lambda ask: [], _empty_queue)
+    return SafeCopy((("web", write),), restore(stamp, secrets), lambda ask: [], _empty_queue, cleans=False)
 
 
 def put_back(stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
@@ -144,7 +144,7 @@ def put_back(stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
     back = restore(stamp, secrets)
     if CONFIG in secrets:
         back = replace(back, steps=(*back.steps, *reset(secrets)))
-    return in_place(SafeCopy((), back, lambda ask: [], _empty_queue))
+    return in_place(SafeCopy((), back, lambda ask: [], _empty_queue, cleans=False))
 
 
 def reset(secrets: Mapping[str, str]) -> tuple[Step, ...]:
@@ -157,7 +157,7 @@ def reset(secrets: Mapping[str, str]) -> tuple[Step, ...]:
 
 def _unknown(error: Exception) -> JobError:
     return JobError(
-        "the copy could not be made safe: the panel does not know this version of an app",
+        "the data could not be made safe: the panel does not know this version of an app",
         hint=f"{error} Update the panel, or create a new, empty instance instead.",
     )
 

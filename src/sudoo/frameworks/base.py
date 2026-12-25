@@ -377,7 +377,10 @@ class Framework(ABC):
         raise NotImplementedError(f"the framework {self.manifest.id} does not describe its backups yet")
 
     # Data made elsewhere, from the files of the application's own backup (importing.py): instances/site_import.py runs
-    # these. A framework without them (`import_part` knows no file) has an import of its own, or none.
+    # these. A framework without them (`import_files` is empty) has an import of its own, or none.
+
+    import_files: ClassVar[str] = ""
+    """Which files are imported, in a sentence for whoever chose another."""
 
     def import_part(self, file_name: str) -> str | None:
         """Which part of a backup a file is, by its name; None when it is none."""

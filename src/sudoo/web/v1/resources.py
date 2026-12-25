@@ -15,6 +15,7 @@ from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
+from sudoo.frameworks.importing import IMPORTED
 from sudoo.instances import (
     backup_schedule,
     backups,
@@ -404,7 +405,7 @@ def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> d
     not for everybody who sees the copy, so it is not said."""
     from sudoo.instances import built_code
 
-    if not env.get(built_code.COPY_OF) or stages.is_production(env):
+    if env.get(built_code.COPY_OF, "") in ("", IMPORTED) or stages.is_production(env):
         return None
     key = frameworks.copying_key(env)
     unfinished = bool(key and env.get(key))
@@ -415,6 +416,12 @@ def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> d
         "last_state_at": iso(last["created"]) if last else None,
         "keeps_state": bool(settings.copy_refresh_backup),
     }
+
+
+def _importable(name: str, env: Mapping[str, str]) -> bool:
+    from sudoo.instances import site_import
+
+    return frameworks.id_of(env) == frameworks.DEFAULT or site_import.possible(name)
 
 
 def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
@@ -474,6 +481,9 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
         "safe_copy": _safe_copy(name, env, state),
+        "importable": _importable(name, env),  # whether Import database is offered
+        # an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again
+        "import_unfinished": env.get(frameworks.copying_key(env) or "-") == IMPORTED,
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),

@@ -700,7 +700,7 @@ def deleted_unfinished(panel: Panel) -> None:
     last = backups.last_state(DEV)
     assert last and last["kind"] == "before-restore", last
     content = hashlib.sha256((settings.backups_dir / last["file"]).read_bytes()).hexdigest()
-    folder = built_code._secrets_folder()
+    folder = built_code.secrets_folder()
     held = unseal(last["file"], folder)
     expect("the last state has secrets", bool(held))
     by_hand = {found["file"] for found in backups.of_instance(DEV, ("manual", "deletion"))}

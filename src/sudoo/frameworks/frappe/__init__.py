@@ -70,6 +70,11 @@ class FrappeFramework(Framework):
     health_signals = Framework.health_signals | {"restore_test"}
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
+    import_files = (
+        "Upload the files that bench backup --with-files makes: the database (.sql.gz), the public and the private files "
+        "(.tar or .tgz) and the site_config backup (.json)."
+    )
+
     @property
     def rules(self) -> tuple[ServiceRules, ...]:
         return RULES

@@ -582,7 +582,16 @@ def test_no_image_is_removed_while_another_job_may_need_it(
     monkeypatch.setattr(jobs, "live", lambda: [own, world.job()])  # another job of an instance that exists
     built_code.clean_up(own, built)
     assert built.busy
-    monkeypatch.setattr(jobs, "live", lambda: [own])
+    # its own job, one of the panel itself, and one of an instance that is gone need no image
+    monkeypatch.setattr(
+        jobs,
+        "live",
+        lambda: [own, Job("panel:images", "Look", "plugin", "admin1"), Job("gone", "Stop", "stop", "admin1")],
+    )
+    built_code.clean_up(own, built)
+    assert not built.busy
+    store.update_env(NAME, FRAMEWORK="odoo")  # the instance of the other job runs another framework
+    monkeypatch.setattr(jobs, "live", lambda: [own, world.job()])
     built_code.clean_up(own, built)
     assert not built.busy
 

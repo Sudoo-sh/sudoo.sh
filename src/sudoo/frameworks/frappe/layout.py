@@ -70,6 +70,9 @@ def layout(
         closed = stage == "staging" or (stage != "production" and bool(values.get(COPY_OF)))
         outgoing = not closed or settings.frappe_staging_outgoing
 
+    def health(*command: str, start_seconds: int = 30) -> Health:
+        return Health(command, start_seconds, settings.frappe_ready_check_seconds)
+
     def cache(name: str, evict: str, keep: bool) -> Service:
         most = memory_bytes(memory[name]) * 3 // 4
         return Service(
@@ -81,7 +84,7 @@ def layout(
             mounts=(Mount("queue-data", "/data"),) if keep else (),
             memory_folders=() if keep else ("/data",),
             capabilities=("CHOWN", "SETGID", "SETUID"),
-            health=Health(("redis-cli", "ping")),
+            health=health("redis-cli", "ping"),
             limits=limits(name),
         )  # fmt: skip
 
@@ -115,7 +118,7 @@ def layout(
             ),
             memory_folders=("/tmp", "/run/mysqld"),
             capabilities=("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"),
-            health=Health(("healthcheck.sh", "--connect", "--innodb_initialized"), start_seconds=120),
+            health=health("healthcheck.sh", "--connect", "--innodb_initialized", start_seconds=120),
             stop_seconds=60,
             limits=limits("db"),
         ),
@@ -130,7 +133,7 @@ def layout(
                 "GUNICORN_TIMEOUT": str(settings.frappe_web_timeout_seconds),
                 "FORWARDED_ALLOW_IPS": "*",  # only `proxy` and the instance's own services reach it
             },
-            health=Health(_answers(8000), start_seconds=120),
+            health=health(*_answers(8000), start_seconds=120),
             stop_seconds=30,
         ),
         bench("live", ("node", f"{BENCH}/apps/frappe/socketio.js"), entrypoint=START_LIVE,
@@ -161,7 +164,7 @@ def layout(
             networks=(INSIDE,) if outgoing else (INSIDE, VISITORS),
             ports=(Port(values[PORT], 8080),),
             memory_folders=(*BENCH_FOLDERS, "/run", "/etc/nginx/conf.d", "/var/lib/nginx"),
-            health=Health(_answers(8080)),
+            health=health(*_answers(8080)),
             stop_signal="SIGQUIT",  # nginx then ends the requests it has
             stop_seconds=15,
         )
@@ -186,17 +189,24 @@ START_LIVE = ("bash", "-ec", f'umask 0002; {_CHECK_LIVE}; exec "$@"', "-")
 _SETUP = """\
 [ "$(readlink sites/assets)" = "$PWD/assets" ] || { rm -rf sites/assets; ln -s "$PWD/assets" sites/assets; }
 ls -1 apps > sites/apps.txt
-bench set-config -g db_host db
-bench set-config -gp db_port 3306
-bench set-config -g redis_cache redis://cache:6379
-bench set-config -g redis_queue redis://queue:6379
-bench set-config -g redis_socketio redis://queue:6379
-bench set-config -gp socketio_port 9000
-bench set-config -g webserver_host web
-bench set-config -gp webserver_port 8000
-bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
+python3 -I - <<'END'
+import json, os
+path = "sites/common_site_config.json"
+found = json.load(open(path)) if os.path.exists(path) else {}
+wanted = found | {
+    "db_host": "db", "db_port": 3306,
+    "redis_cache": "redis://cache:6379", "redis_queue": "redis://queue:6379", "redis_socketio": "redis://queue:6379",
+    "socketio_port": 9000, "webserver_host": "web", "webserver_port": 8000,
+    "chromium_path": "/usr/lib/chromium/chromium-headless-shell",
+}
+if wanted != found:
+    with open(path + ".new", "w") as file:
+        json.dump(wanted, file, indent=1, sort_keys=True)
+    os.replace(path + ".new", path)
+END
 """
-"""Writes where the services are into the configuration shared by the sites. It runs before every start."""
+"""Writes where the services are into the configuration shared by the sites, and leaves the rest of it alone. It runs
+before every start, while nobody can use the instance: bench's own command for one value takes half a second, nine times."""
 
 # ------------------------------------------------------------------ the most a service may be given
 

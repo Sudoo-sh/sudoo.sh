@@ -35,6 +35,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
   people who may read it (`failure.build` in the API).
 
+- **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
+  service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
+  preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+
 ### Fixed
 
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel

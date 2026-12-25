@@ -48,7 +48,7 @@ CAPABILITIES = frozenset({"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID",
 """The Linux capabilities a framework's rules can allow at all: what an image's entry point needs to prepare its
 folders and become another user. None reaches beyond the container."""
 
-_HEALTH_KEYS = frozenset({"test", "interval", "timeout", "retries", "start_period"})
+_HEALTH_KEYS = frozenset({"test", "interval", "timeout", "retries", "start_period", "start_interval"})
 
 _FORBIDDEN_SOURCES = ("/", "/etc", "/proc", "/sys", "/dev", "/run", "/var/run", "/boot", "/root", "/var/lib/docker")
 
@@ -137,19 +137,20 @@ def _check_volume(name: str, service: str, volume: str, folder_allowed: Callable
         raise UnsafeCompose(f"{service}: {source} is not a folder this instance may have")
 
 
-def document(name: str, wanted: ServiceSet, *, isolated_network: bool) -> dict[str, Any]:
+def document(name: str, wanted: ServiceSet, *, isolated_network: bool, start_interval: bool = False) -> dict[str, Any]:
     """The Compose document (a dict) of instance `name`, without the labels of its hash (stamp).
 
-    `isolated_network`: Docker can keep the server itself off an internal network (Docker 28 and later)."""
+    `isolated_network`: Docker can keep the server itself off an internal network (Docker 28 and later).
+    `start_interval`: Docker knows how often to ask a service that starts (25 and later; an older one refuses it)."""
     return {
         "name": store.project(name),
-        "services": {service.name: _service(name, service, wanted) for service in wanted.services},
+        "services": {service.name: _service(name, service, wanted, start_interval) for service in wanted.services},
         "networks": {network.name: _network(network, isolated_network) for network in wanted.networks},
         "volumes": {volume: {} for volume in wanted.volumes},
     }
 
 
-def _service(name: str, service: Service, wanted: ServiceSet) -> dict[str, Any]:
+def _service(name: str, service: Service, wanted: ServiceSet, start_interval: bool) -> dict[str, Any]:
     refused = set(service.limits) - LIMIT_KEYS
     if refused:
         raise UnsafeCompose(f"{service.name}: not a limit: {', '.join(sorted(refused))}")
@@ -189,6 +190,8 @@ def _service(name: str, service: Service, wanted: ServiceSet) -> dict[str, Any]:
             "retries": 5,
             "start_period": f"{service.health.start_seconds}s",
         }
+        if service.health.starting_every and start_interval:
+            found["healthcheck"]["start_interval"] = f"{service.health.starting_every}s"
     if service.stop_seconds:
         found["stop_grace_period"] = f"{service.stop_seconds}s"
     if service.stop_signal:

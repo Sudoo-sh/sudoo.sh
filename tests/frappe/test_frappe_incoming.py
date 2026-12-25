@@ -71,7 +71,7 @@ def read(given: dict[str, Path], tmp_path: Path, stage: str = "production", ours
 
 
 def missing(given: dict[str, Path], stage: str = "production", **more: Any) -> list[str]:
-    return FrappeFramework(Settings(**more)).import_missing(given, stage)
+    return [one.text for one in FrappeFramework(Settings(**more)).import_missing(given, stage)]
 
 
 def test_a_whole_backup_misses_nothing(given: dict[str, Path]) -> None:

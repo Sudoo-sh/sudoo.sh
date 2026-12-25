@@ -119,6 +119,8 @@ async function send<T>(
       ...(typeof json.login === "string" ? { login: json.login } : {}),
       // a refused sub-addressed e-mail address: the address without its tag
       ...(typeof json.base === "string" ? { base: json.base } : {}),
+      // a site's backup without its key or a part of its files (components/ImportSite.tsx)
+      ...(Array.isArray(json.missing) ? { missing: json.missing } : {}),
       // a merge refused because the source moved since its review; an address whose checks failed
       ...(json.moved === true ? { moved: true } : {}),
       ...(Array.isArray(json.checks) ? { checks: json.checks } : {}),

@@ -1061,6 +1061,38 @@ click **Upload and import**.
 
 A `.dump` or `.sql` file has no filestore: attachments stored as files are not part of it.
 
+### Importing an ERPNext site
+
+**Import a site**, on the Backups card of an ERPNext instance, brings in a site from another server. It is there while an
+administrator has ERPNext turned on, for everybody who may restore backups in the instance.
+
+1. On the old server, make a backup with its files: `bench --site <site> backup --with-files`. It writes four files into
+   `sites/<site>/private/backups`: the database (`-database.sql.gz`), the public files (`-files.tar`), the private files
+   (`-private-files.tar`) and the configuration (`-site_config_backup.json`).
+2. Create an instance here with the same apps, each in the same or a newer version, if there is none yet.
+3. Click **Import a site**, drop the four files on the dialog and click **Upload and import**.
+
+* **The files are checked first**, while the instance goes on running. An app the instance does not have, a newer version
+  than the instance's, a damaged file or one that holds something else than a backup is refused, with the reason and what
+  to do. Nothing has changed then.
+* **The configuration holds the encryption key.** Without it, passwords saved in the site, such as those of e-mail accounts,
+  cannot be read any more. When the key or one of the archives is missing, the dialog says so and asks before anything
+  begins. Of the other settings in that file only the largest upload size is taken over.
+* **What the instance holds is backed up first.** When a step fails, it is put back. Afterwards **Rollback** is offered for a
+  while, as after a restore.
+* **Outside production the imported site is made safe** exactly as a safe copy of production: e-mail, webhooks, payments,
+  timed jobs, keys and saved passwords of other services are switched off or removed, and the instance cannot reach other
+  networks. This is no choice in the dialog.
+* **Production asks you to type `production`.** There the site goes on as it was: it sends e-mail and runs its timed jobs from
+  here. Switch the old one off first, so that nothing is done twice.
+* A site that is one major version older is migrated to the instance's version. People keep their passwords; the
+  administrator gets the one on the instance's **Access** tab.
+* An instance whose import was cut off, for example by a restart of the panel, stays off, because its data is not whole. Its
+  page says so: roll back, restore a backup, or import again.
+
+A backup with views, triggers or stored procedures in its database is refused. Encrypted and partial backups, and those of a
+PostgreSQL site, cannot be imported.
+
 ### Managed address
 
 When your Sudoo.sh account offers managed subdomains, every instance also gets a name under Sudoo.sh's domain, made

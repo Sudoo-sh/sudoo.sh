@@ -1453,6 +1453,26 @@ filestore leaves it empty), neutralises the data unless `"neutralize": false`, a
 passwords from the dump. An upload belongs to the person who started it and is removed after the import, when
 cancelled, or after 24 hours without a new piece.
 
+##### The files of an ERPNext site
+
+An ERPNext instance takes the files of `bench backup --with-files` instead, while ERPNext is offered (`importable` of the
+instance is true; **404** otherwise). Each file is an upload of its own, announced and sent as above, and `format` says
+which part of the backup its name makes it: `database.sql.gz`, `files.tar`, `private-files.tar` or `site_config.json`.
+The import is asked of the database's upload, with the ids of the others:
+
+```json
+POST /instances/shop/imports/<id of the database>/restore
+{"uploads": ["<id>", "<id>", "<id>"], "accept_missing": false}
+```
+
+**202** is the job. **409** with `"code": "incomplete_backup"` and `"missing": [{"code", "text"}]` says what the backup is
+without (`config`, `key`, `damaged_key`, `config_only`, `public_files`, `private_files`); the same request with
+`"accept_missing": true` goes on without it. A production instance needs `confirm_production` and `confirm_stage` as above.
+`neutralize` is refused (**400**): outside production the data is always made safe as a copy of production. The job checks
+the whole of the files, the apps and their versions before it changes anything, backs up what the instance holds, and puts it
+back when a step fails. When that fails too, or the panel was stopped in the middle, `import_unfinished` of the instance is
+true: nothing starts it until `rollback`, `restore` or another import.
+
 #### Stages
 
 Every instance has a `stage`: `production`, `staging` or `development`. Instances made before stages existed are

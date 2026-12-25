@@ -18,7 +18,7 @@ from sudoo.config import Settings
 
 from .copies import SafeCopy
 from .data import Backup, Restore
-from .importing import Incoming, Versions
+from .importing import Incoming, Missing, Versions
 from .update import Installation, Needs, NewCode, Read, Step
 
 if TYPE_CHECKING:
@@ -386,8 +386,8 @@ class Framework(ABC):
         """Which part of a backup a file is, by its name; None when it is none."""
         return None
 
-    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[str]:
-        """Look at the files of a backup (by their parts) without reading all of them, and say in sentences what it is
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[Missing]:
+        """Look at the files of a backup (by their parts) without reading all of them, and say what it is
         without, for an instance of `stage`: people are asked whether to go on. Raises ImportProblem."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not import files")
 

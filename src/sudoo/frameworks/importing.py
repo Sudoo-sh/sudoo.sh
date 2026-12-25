@@ -22,6 +22,14 @@ class ImportProblem(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class Missing:
+    """Something a backup is without, though it can be imported. People are told before the import begins."""
+
+    code: str  # the web app has its own words for it
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class Incoming:
     """Files that were checked and written anew, in the folder the framework was given."""
 

@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
   on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
+- **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
+  public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
+  replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
+  instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
+  passwords stay readable; the dialog says so first when it is missing. In staging and development the site is made safe as a
+  copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
+  instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
 - **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
   its menu (`refresh-copy` in the API): it gets production's
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator

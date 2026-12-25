@@ -16,7 +16,7 @@ from sudoo.core.jobs import JobError
 from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
-from ..importing import Incoming, Versions
+from ..importing import Incoming, Missing, Versions
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, admin_password, installation
@@ -201,7 +201,7 @@ class FrappeFramework(Framework):
 
         return incoming.part(file_name)
 
-    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[str]:
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[Missing]:
         from . import incoming
 
         return incoming.missing(files, stage == "production", self.settings)

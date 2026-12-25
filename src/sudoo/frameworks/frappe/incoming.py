@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any, cast
 
 from sudoo.config import Settings
-from sudoo.frameworks.importing import ImportProblem, Incoming, Versions
+from sudoo.frameworks.importing import ImportProblem, Incoming, Missing, Versions
 from sudoo.frameworks.update import Step
 
 from . import dump
@@ -60,6 +60,7 @@ class Kept:
     encryption_key: str | None = field(repr=False)  # with it the passwords saved in the database can be read
     max_file_size: int | None = None  # harmless, and without it people could not upload what they could before
     problem: str = ""  # why there is no key
+    code: str = ""  # the same for the web app (Missing.code)
 
     def text(self) -> str:
         return json.dumps(
@@ -70,7 +71,7 @@ class Kept:
 def config(source: Path | None, settings: Settings) -> Kept:
     """The configuration of the site. Raises ImportProblem when the file is not one; its text is never in a message."""
     if source is None:
-        return Kept(None, problem="The site_config backup was not given.")
+        return Kept(None, problem="The site_config backup was not given.", code="config")
     if source.stat().st_size > settings.frappe_import_config_max_kb * 1024:
         raise ImportProblem("The site_config backup is too large to be one. Choose the file bench backup made.")
     try:
@@ -87,9 +88,9 @@ def config(source: Path | None, settings: Settings) -> Kept:
         size = None
     key = found.get("encryption_key")
     if not key:
-        return Kept(None, size, "The site_config backup has no encryption key.")
+        return Kept(None, size, "The site_config backup has no encryption key.", "key")
     if not _is_key(key):
-        return Kept(None, size, "The encryption key in the site_config backup is damaged.")
+        return Kept(None, size, "The encryption key in the site_config backup is damaged.", "damaged_key")
     return Kept(key, size)
 
 
@@ -103,8 +104,8 @@ def _is_key(key: object) -> bool:
 # ------------------------------------------------------------------ the checks that take no time
 
 
-def missing(files: Mapping[str, Path], production: bool, settings: Settings) -> list[str]:
-    """Look at the beginning of every file, and say what the backup is without, as people read it. Raises
+def missing(files: Mapping[str, Path], production: bool, settings: Settings) -> list[Missing]:
+    """Look at the beginning of every file, and say what the backup is without. Raises
     ImportProblem for a file that is not what its name says."""
     if DATABASE not in files:
         raise ImportProblem("The database is missing. Add the file that ends in -database.sql.gz.")
@@ -128,11 +129,18 @@ def missing(files: Mapping[str, Path], production: bool, settings: Settings) -> 
             "again. People's own passwords are not affected."
         )
         if production or "secrets" in settings.frappe_staging_kept:
-            found.append(f"{kept.problem} Without the key, {lost}")
+            found.append(Missing(kept.code, f"{kept.problem} Without the key, {lost}"))
         elif CONFIG not in files:
-            found.append(f"{kept.problem} Saved passwords of other services are deleted here in any case.")
+            found.append(
+                Missing(
+                    "config_only", f"{kept.problem} Saved passwords of other services are deleted here in any case."
+                )
+            )
     found += [
-        f"The archive of the {_KIND[name]} files was not given: attachments and pictures kept there will be missing."
+        Missing(
+            f"{_KIND[name]}_files",
+            f"The archive of the {_KIND[name]} files was not given: attachments and pictures kept there will be missing.",
+        )
         for name in (FILES, PRIVATE_FILES)
         if name not in files
     ]

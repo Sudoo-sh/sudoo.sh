@@ -17,7 +17,7 @@ export interface DumpUpload {
 
 export const ACCEPTED_DUMP = /\.(zip|dump|sql|sql\.gz)$/i;
 const TRIES = 8;
-const storeKey = (instance: string) => `sudoo.import.${instance}`;
+const storeKey = (instance: string, slot?: string) => `sudoo.import.${instance}${slot ? `.${slot}` : ""}`;
 
 interface Remembered {
   id: string;
@@ -26,18 +26,18 @@ interface Remembered {
   modified: number;
 }
 
-function remembered(instance: string): Remembered | null {
+function remembered(instance: string, slot?: string): Remembered | null {
   try {
-    return JSON.parse(localStorage.getItem(storeKey(instance)) ?? "null") as Remembered | null;
+    return JSON.parse(localStorage.getItem(storeKey(instance, slot)) ?? "null") as Remembered | null;
   } catch {
     return null;
   }
 }
 
-function remember(instance: string, value: Remembered | null) {
+function remember(instance: string, value: Remembered | null, slot?: string) {
   try {
-    if (value) localStorage.setItem(storeKey(instance), JSON.stringify(value));
-    else localStorage.removeItem(storeKey(instance));
+    if (value) localStorage.setItem(storeKey(instance, slot), JSON.stringify(value));
+    else localStorage.removeItem(storeKey(instance, slot));
   } catch {
     // a private window: an interrupted upload starts again from the beginning
   }
@@ -84,17 +84,18 @@ export interface UploadHooks {
   onRetry: (retrying: boolean) => void;
 }
 
-/** Upload `file` into `instance`; resolves with the finished upload. Rejects on a refusal or when aborted. */
-export async function uploadDump(instance: string, file: File, hooks: UploadHooks): Promise<DumpUpload> {
+/** Upload `file` into `instance`; resolves with the finished upload. Rejects on a refusal or when aborted. `slot`: one of
+ *  several files that belong together, remembered apart, also when it is finished: until forgetUpload. */
+export async function uploadDump(instance: string, file: File, hooks: UploadHooks, slot?: string): Promise<DumpUpload> {
   let upload: DumpUpload | null = null;
-  const earlier = remembered(instance);
+  const earlier = remembered(instance, slot);
   if (earlier && earlier.name === file.name && earlier.size === file.size && earlier.modified === file.lastModified) {
     upload = await api.get<DumpUpload>(`/instances/${instance}/imports/${earlier.id}`).catch(() => null);
     if (upload?.received) hooks.onResume(upload.received);
   }
   if (!upload) {
     upload = await api.post<DumpUpload>(`/instances/${instance}/imports`, { file_name: file.name, size: file.size });
-    remember(instance, { id: upload.id, name: file.name, size: file.size, modified: file.lastModified });
+    remember(instance, { id: upload.id, name: file.name, size: file.size, modified: file.lastModified }, slot);
   }
   let failures = 0;
   hooks.onProgress(upload.received, file.size);
@@ -114,6 +115,8 @@ export async function uploadDump(instance: string, file: File, hooks: UploadHook
     }
     hooks.onProgress(upload.received, file.size);
   }
-  remember(instance, null);
+  if (!slot) remember(instance, null);
   return upload;
 }
+
+export const forgetUpload = (instance: string, slot: string) => remember(instance, null, slot);

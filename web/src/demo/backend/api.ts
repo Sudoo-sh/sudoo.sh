@@ -2,6 +2,7 @@
 // same envelopes ({"data", "meta"}), 202 + the job for background work, 204 for deletions, RFC 9457 problem details
 // for errors, and the same permission checks per role. It changes the in-memory state and starts simulated jobs.
 
+import { SITE_PARTS, sitePart, type SitePart } from "@/lib/site-files";
 import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
   AccessLevel,
@@ -1255,9 +1256,17 @@ route("POST", "/instances/:name/imports", ({ params, body }) => {
   needOn(params.name!, "instances.restore");
   const instance = instanceOf(params.name!);
   const fileName = String(body.file_name ?? "");
-  const format = /\.sql\.gz$/i.test(fileName)
-    ? "sql.gz"
-    : (/\.(zip|dump|sql)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "");
+  const site = !instance.odoo; // the files of a backup, each a part of it (lib/site-files.ts)
+  const format = site
+    ? (sitePart(fileName) ?? "")
+    : /\.sql\.gz$/i.test(fileName)
+      ? "sql.gz"
+      : (/\.(zip|dump|sql)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "");
+  if (!format && site)
+    throw new Problem(
+      400,
+      "Upload the files that bench backup --with-files makes: the database (.sql.gz), the public and the private files (.tar or .tgz) and the site_config backup (.json).",
+    );
   if (!format) throw new Problem(400, "Upload a .zip (Odoo backup with its filestore), .dump, .sql or .sql.gz file.");
   const size = Number(body.size);
   if (!(size > 0)) throw new Problem(400, "The file is empty.");
@@ -1286,6 +1295,60 @@ route("DELETE", "/instances/:name/imports/:id", ({ params }) => {
   uploads.delete(uploadOf(params.name!, params.id!).id);
   return none();
 });
+/** Something a site's backup is without, as the panel says it (frameworks/frappe/incoming.py). */
+const LACKING: Partial<Record<SitePart, [code: string, text: string]>> = {
+  "site_config.json": [
+    "config",
+    "The site_config backup was not given. Without the key, passwords saved in the site (of e-mail accounts and other services) cannot be read and have to be entered again. People's own passwords are not affected.",
+  ],
+  "files.tar": [
+    "public_files",
+    "The archive of the public files was not given: attachments and pictures kept there will be missing.",
+  ],
+  "private-files.tar": [
+    "private_files",
+    "The archive of the private files was not given: attachments and pictures kept there will be missing.",
+  ],
+};
+function importSite(instance: Instance, upload: DemoUpload, body: Record<string, unknown>, production: boolean) {
+  const given = [upload, ...((body.uploads as string[] | undefined) ?? []).map((id) => uploadOf(instance.name, id))];
+  const parts = given.map((one) => one.format);
+  if (!parts.includes("database.sql.gz"))
+    throw new Problem(400, "The database is missing. Add the file that ends in -database.sql.gz.");
+  const missing = SITE_PARTS.filter((part) => !parts.includes(part)).map((part) => {
+    const [code, text] = LACKING[part]!;
+    return { code: code === "config" && !production ? "config_only" : code, text };
+  });
+  if (missing.length && body.accept_missing !== true)
+    throw new ProblemWith(409, missing.map((one) => one.text).join(" "), { code: "incomplete_backup", missing });
+  given.forEach((one) => uploads.delete(one.id));
+  record(ME, "import started" + (production ? " (production)" : ""), {
+    instance: instance.name,
+    detail: `${upload.file_name} with ${given.length - 1} more`,
+  });
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: "Import a database",
+      kind: "restore",
+      steps: erpnext.STEPS.importing(production),
+      seconds: 2.2,
+      status: "busy",
+      notes: [
+        {
+          text: production
+            ? "Nothing in the imported data was switched off: it sends e-mail and runs its timed jobs from here."
+            : "What reaches out was switched off before the instance started, as in a copy of production.",
+          level: "info",
+        },
+      ],
+      onDone: () => {
+        keepBefore(instance);
+        wake(instance);
+      },
+    }),
+  );
+}
 route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   needOn(params.name!, "instances.restore");
   const instance = instanceOf(params.name!);
@@ -1294,6 +1357,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   if (production && (body.confirm_production !== true || body.confirm_stage !== "production"))
     throw new Problem(400, 'This is a production instance: confirm, and type "production", to replace its database.');
   if (upload.received !== upload.size) throw new Problem(400, "The upload is not complete yet.");
+  if (!instance.odoo) return importSite(instance, upload, body, production);
   if (/odoo-?1[0-6]/i.test(upload.file_name))
     throw new Problem(
       400,

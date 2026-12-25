@@ -177,7 +177,10 @@ def _restore_site(name: str, meta: Mapping[str, Any], data: Mapping[str, Any], p
         abort(400, str(problem))
     if missing and check.flag(data, "accept_missing") is not True:
         # the code is for the web app, which shows what is missing and asks whether to go on
-        abort(problem_response(409, " ".join(missing), {"code": "incomplete_backup", "missing": missing}))
+        said = [{"code": one.code, "text": one.text} for one in missing]
+        abort(
+            problem_response(409, " ".join(one.text for one in missing), {"code": "incomplete_backup", "missing": said})
+        )
     with quotas.LOCK:  # as above
         admit_start(name, f"import into {name} refused (running instances)")
         job = jobs.start(

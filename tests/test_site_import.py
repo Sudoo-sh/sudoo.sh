@@ -25,7 +25,7 @@ from sudoo import frameworks
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.copies import COPY_OF, SafeCopy
-from sudoo.frameworks.importing import IMPORTED, ImportProblem, Incoming, Versions
+from sudoo.frameworks.importing import IMPORTED, ImportProblem, Incoming, Missing, Versions
 from sudoo.frameworks.update import Step
 from sudoo.instances import backups, built_code, imports, integrity, operations, site_import, store
 from sudoo.web.v1.resources import instance_resource
@@ -51,10 +51,10 @@ class ImportedSample(CopiedSample):
     def import_part(self, file_name: str) -> str | None:
         return file_name if file_name in ("data.txt", "key.json") else None
 
-    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[str]:
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[Missing]:
         if "data.txt" not in files:
             raise ImportProblem("The data is missing.")
-        return [] if "key.json" in files else ["There is no key."]
+        return [] if "key.json" in files else [Missing("key", "There is no key.")]
 
     def code_versions(self) -> tuple[str, Step, Callable[[str], dict[str, str | None]]]:
         return "web", Step(("echo", '{"web": "2"}')), json.loads
@@ -350,7 +350,7 @@ def test_what_is_missing_is_said_first(admin: Client, world: World, site: Import
     upload = send(admin, "data.txt")
     answer = ask(admin, upload)
     assert answer.status_code == 409 and answer.json["code"] == "incomplete_backup"
-    assert answer.json["missing"] == ["There is no key."] and not started
+    assert answer.json["missing"] == [{"code": "key", "text": "There is no key."}] and not started
     assert ask(admin, upload, accept_missing=True).status_code == 202
 
 

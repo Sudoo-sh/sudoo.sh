@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
 
 ### Changed
 

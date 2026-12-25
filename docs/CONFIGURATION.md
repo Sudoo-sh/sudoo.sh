@@ -1272,6 +1272,7 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |
 | `FRAPPE_DOWNLOAD_RETRIES` | int | `5` | `.env` only | How often a download for a Frappe image is tried again. |
 | `FRAPPE_BUILD_CACHE_GB` | int | `10` | `.env` only | Disk space, in GB, kept to make the next build of a Frappe image faster. |
+| `FRAPPE_BUILD_IN_PARTS` | bool | `false` | `.env` only | Build a Frappe image in two parts: the apps at a release, then those that follow a branch. A new commit of a branch then builds the second part only, while `FRAPPE_BUILD_CACHE_GB` has room for the first. Off: every build makes all apps anew. |
 | `FRAPPE_IMAGES_KEEP_UNUSED` | int | `2` | `.env` only | Newest Frappe images without an instance that are kept, to go back to. |
 | `FRAPPE_IMAGES_KEEP_HOURS` | int | `24` | `.env` only | Hours a Frappe image without an instance is kept at least. |
 | `FRAPPE_DATABASE_IMAGE` | text | `mariadb:11.8` | `.env` only | Database image of a Frappe instance. |

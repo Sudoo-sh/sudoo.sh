@@ -6,6 +6,10 @@ clones into a log file of the image, and with it a token that is part of the add
 
 The official recipe is used as it is. It clones what it is told to; here that is a folder which one more stage, before
 its first, puts beside the tools it starts from.
+
+In two parts (FRAPPE_BUILD_IN_PARTS): the recipe makes an image of the apps that are at a release, and a second one adds
+the apps that follow a branch. A new commit of a branch then changes the second part only. The first comes from the
+builder's cache, as long as FRAPPE_BUILD_CACHE_GB has room for it, and both images share its layers.
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import ast
 import json
 import logging
 import re
+import shlex
 import shutil
 import tempfile
 import time
@@ -28,7 +33,9 @@ from sudoo.engines.docker_build import BuiltImage
 from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
+from . import difference
 from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
+from .layout import BENCH
 from .manifest import ID, app_info, problems
 
 if TYPE_CHECKING:
@@ -47,6 +54,41 @@ FROM {base}
 ENV {limits}
 COPY --chown=frappe:frappe . {folder}
 """
+
+_ADDED = "/home/frappe/sudoo-added"
+_SCRIPT = "sudoo-difference.py"  # beside the copies of the apps; no app can be called that
+
+_SOME = """\
+FROM {base}{stage}
+ENV {limits}
+USER frappe
+{copies}
+"""
+"""Like _STAGE, with some of the apps. What git keeps about a download differs from one to the next, so it stays outside
+(.dockerignore) and the copies are made repositories again here, for bench to clone: otherwise nothing after this would
+ever come from the cache."""
+
+_SECOND = """\
+COPY {script} /opt/{script}
+RUN --mount=type=bind,from=releases,source={bench},target=/opt/sudoo-before \\
+    --mount=type=bind,from=releases,source={bench},target={bench},rw \\
+    cd {bench} && touch /tmp/before && cp -a assets sites/assets && \\
+    {install} && \\
+    find apps -mindepth 2 -name .git -prune -exec rm -rf {{}} + && \\
+    find . ! -type l -cnewer /tmp/before -exec chmod g=u {{}} + && \\
+    rm -rf assets && cp -r sites/assets assets && rm -rf sites/assets && \\
+    python3 /opt/{script} /opt/sudoo-before {bench} {added}
+
+FROM releases
+USER root
+RUN --mount=type=bind,from=added,source={added},target=/opt/sudoo-added \\
+    cd {bench} && xargs -0 -r rm -rf -- < /opt/sudoo-added/removed
+COPY --from=added --chown=frappe:0 {added}/files/ {bench}/
+USER frappe
+"""
+"""The apps of the second part, installed into the bench of the first as the recipe installs its own. Writing to that
+bench changes nothing of the first image: only what differs afterwards is added to it (difference.py). The files get
+their rights in the order of the recipe: the group may write to the bench, and not to the copy of the assets."""
 
 
 def _node_memory(settings: Settings) -> int:
@@ -211,13 +253,11 @@ def definition(
 ) -> dict[str, Any]:
     """What to build, for engines/docker_build.py."""
     apps = app_list(apps)
+    if settings.frappe_build_in_parts and (added := second_part(apps)):
+        return _in_parts(recipe, apps, added, recipe_folder, sources, secret, settings)
     args = build_args(recipe, apps) | {"FRAPPE_PATH": f"{SOURCES}/frappe"}
     base = f"frappe/build:{args['FRAPPE_BRANCH']}"  # the first stage of the recipe starts from it
-    limits = " ".join(f"{key}={value}" for key, value in build_limits(settings).items())
-    labels = {
-        docker_build.LABEL_FRAMEWORK: ID,
-        "sh.sudoo.frappe.apps": json.dumps({app.name: app.commit for app in apps}, sort_keys=True),
-    }
+    limits = _limits(settings)
     return {
         "group": {"default": {"targets": ["image"]}},
         "target": {
@@ -230,8 +270,90 @@ def definition(
                 "dockerfile": RECIPE,
                 "contexts": {base: "target:sources"},
                 "args": args,
-                "labels": labels,
+                "labels": _labels(apps),
                 "secret": [f"type=file,id={SECRET},src={secret}"],
+                "tags": [image_ref(recipe, apps)],
+            },
+        },
+    }
+
+
+def _limits(settings: Settings) -> str:
+    return " ".join(f"{key}={value}" for key, value in build_limits(settings).items())
+
+
+def _labels(apps: Iterable[App]) -> dict[str, str]:
+    return {
+        docker_build.LABEL_FRAMEWORK: ID,
+        "sh.sudoo.frappe.apps": json.dumps({app.name: app.commit for app in apps}, sort_keys=True),
+    }
+
+
+def second_part(apps: Iterable[App]) -> tuple[App, ...]:
+    """The apps added to an image of the others: those that follow a branch. Empty when Frappe itself does,
+    since everything else is built on it."""
+    apps = app_list(apps)
+    if not RELEASE.fullmatch(apps[0].ref):
+        return ()
+    return tuple(app for app in apps if not RELEASE.fullmatch(app.ref))
+
+
+def _word(text: str) -> str:
+    return shlex.quote(text)
+
+
+def _copies(apps: Iterable[App]) -> str:
+    """The lines that put these apps into a stage, each a repository with one commit on its branch or release."""
+    found = []
+    for app in apps:
+        folder = f"{SOURCES}/{app.name}"
+        found.append(f"COPY --chown=frappe:frappe {app.name} {folder}")
+        found.append(
+            f"RUN cd {folder} && git init -q && git checkout -q -b {_word(app.ref)} && git add -A -f . && "
+            "git config user.name Sudoo && git config user.email sudoo@localhost && "
+            "GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_DATE=2000-01-01T00:00:00Z git commit -q -m copy"
+        )
+    return "\n".join(found)
+
+
+def _in_parts(
+    recipe: Recipe,
+    apps: tuple[App, ...],
+    added: tuple[App, ...],
+    recipe_folder: Path,
+    sources: Path,
+    secret: Path,
+    settings: Settings,
+) -> dict[str, Any]:
+    first = tuple(app for app in apps if app not in added)
+    (sources / ".dockerignore").write_text("**/.git\n")
+    shutil.copyfile(difference.__file__, sources / _SCRIPT)
+    secret.write_text(apps_json(first, SOURCES))
+    args = build_args(recipe, first) | {"FRAPPE_PATH": f"{SOURCES}/frappe"}
+    base, limits = f"frappe/build:{args['FRAPPE_BRANCH']}", _limits(settings)
+    install = " && ".join(f"bench get-app --branch {_word(app.ref)} {SOURCES}/{app.name}" for app in added)
+    second = _SOME.format(base=base, stage=" AS added", limits=limits, copies=_copies(added)) + _SECOND.format(
+        script=_SCRIPT, bench=BENCH, install=install, added=_ADDED
+    )
+    return {
+        "group": {"default": {"targets": ["image"]}},
+        "target": {
+            "sources": {
+                "context": str(sources),
+                "dockerfile-inline": _SOME.format(base=base, stage="", limits=limits, copies=_copies(first)),
+            },
+            "releases": {
+                "context": str(recipe_folder),
+                "dockerfile": RECIPE,
+                "contexts": {base: "target:sources"},
+                "args": args,
+                "secret": [f"type=file,id={SECRET},src={secret}"],
+            },
+            "image": {
+                "context": str(sources),
+                "dockerfile-inline": second,
+                "contexts": {"releases": "target:releases"},
+                "labels": _labels(apps),
                 "tags": [image_ref(recipe, apps)],
             },
         },

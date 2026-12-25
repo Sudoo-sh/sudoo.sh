@@ -533,8 +533,8 @@ A plugin of the group `sudoo.failure_helpers` answers when a person presses **As
 instance (`src/sudoo/ask_ai/`). It is off until `ASK_AI_ENABLED` is on, the plugin is set up and its addresses are approved,
 and it is on for the project.
 
-* **Who may ask.** A signed-in person who may read the branch's logs and has the level `ASK_AI_WHO` names. API tokens and
-  viewers may not.
+* **Who may ask.** A signed-in person who may read the branch's logs and has the level `ASK_AI_WHO` names; for
+  an instance, one who may read that instance's logs too. API tokens and viewers may not.
 * **What the plugin gets.** The reason, the last log lines with secrets hidden, the commit without its author, and,
   with the permission `code.read`, read-only access to the files of that commit. Files that usually hold secrets (`.env`,
   keys, `odoo.conf`...) do not exist for it, and text that looks like a key is hidden in the others.

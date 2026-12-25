@@ -3753,7 +3753,7 @@
   {
     "key": "max_production_instances",
     "env": "MAX_PRODUCTION_INSTANCES",
-    "value": 3,
+    "value": 4,
     "env_value": 1,
     "changed_in_panel": true,
     "editable": true,
@@ -9783,9 +9783,9 @@
   {
     "key": "frappe_enabled",
     "env": "FRAPPE_ENABLED",
-    "value": false,
+    "value": true,
     "env_value": false,
-    "changed_in_panel": false,
+    "changed_in_panel": true,
     "editable": true,
     "applies": "now",
     "pending_restart": false,

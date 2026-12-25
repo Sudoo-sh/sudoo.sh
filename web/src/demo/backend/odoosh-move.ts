@@ -5,7 +5,7 @@
 
 import type { OdooshMove, OdooshStep, Stage } from "@/api/types";
 import { membersOf, stageOf, type DemoProject } from "./projects";
-import { ME, record } from "./state";
+import { ME, odooOf, record } from "./state";
 import { iso, Problem } from "./util";
 
 export const CHECKLIST = ["users", "mail", "scheduled", "payments", "address", "backups", "old_side"];
@@ -48,7 +48,7 @@ export function plan(project: DemoProject): OdooshMove {
       branch,
       instance: instance.name,
       stage: stageOf(project, branch),
-      version: instance.odoo.version,
+      version: odooOf(instance).version,
       file: null,
       state: "waiting",
       error: null,

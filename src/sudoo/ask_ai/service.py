@@ -102,11 +102,20 @@ def helper(project_id: str) -> tuple[str, Any]:
     raise Refused("not_ready")
 
 
-def may_ask(user: Mapping[str, Any], project: Mapping[str, Any], branch: str) -> bool:
-    """A signed-in person who may read the branch's logs and has the level ASK_AI_WHO names there. API tokens and
-    plugins may not: a question spends the panel's money and sends its code out."""
+def may_ask(user: Mapping[str, Any], project: Mapping[str, Any], branch: str, instance: str | None = None) -> bool:
+    """A signed-in person who may read the branch's logs and has the level ASK_AI_WHO names there; about an `instance`,
+    one who may read its logs too (its stage can differ from its branch's). API tokens and plugins may not: a question
+    spends the panel's money and sends its code out."""
     if user.get("token_id") or access.CEILING in user or accounts.get(str(user["name"])) is None:
         return False
+    if instance is not None:
+        owner, _branch = access.scope_of_instance(instance)
+        if (
+            owner is None
+            or owner["id"] != project["id"]
+            or not access.allowed_instance(user, "instances.logs", instance)
+        ):
+            return False
     wanted = ("instances.logs", RIGHTS[settings.ask_ai_who])
     return all(access.allowed(user, right, project, branch) for right in wanted)
 
@@ -119,7 +128,7 @@ def sent_to(plugin_id: str) -> list[str]:
 def state(user: Mapping[str, Any], target: evidence.Target) -> dict[str, Any]:
     """Whether this person can ask about `target` now, else why not (`reason`), and the latest question about it."""
     reason, plugin_id, label = None, None, None
-    if not may_ask(user, target.project, target.branch):
+    if not may_ask(user, target.project, target.branch, target.instance):
         return {"available": False, "reason": "role", "helper": None, "sent_to": [], "latest": None}
     try:
         plugin_id, made = helper(str(target.project["id"]))
@@ -194,7 +203,7 @@ def prune() -> None:
 
 def ask(user: Mapping[str, Any], ip: str | None, target: evidence.Target, question: str, language: str) -> str:
     """Start a question; returns its id. Refused with a code when it cannot be asked now."""
-    if not may_ask(user, target.project, target.branch):
+    if not may_ask(user, target.project, target.branch, target.instance):
         raise Refused("role", 403)
     plugin_id, made = helper(str(target.project["id"]))
     if target.evidence is None:
@@ -249,7 +258,7 @@ def _stopped(question_id: str, plugin_id: str, user: Mapping[str, Any], target: 
     if rec is None or not plugin_manager.allowed(rec)[0] or not plugin_settings.on_for(plugin_id, str(project["id"])):
         return "off"
     current = {**user, "role": account.get("role") or user.get("role")}
-    return None if may_ask(current, project, target.branch) else "off"
+    return None if may_ask(current, project, target.branch, target.instance) else "off"
 
 
 def _answer(

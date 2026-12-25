@@ -19,7 +19,7 @@ import type {
 import { effective, projectById } from "./build-options";
 import { buildSummary } from "./checks";
 import { publish, subscribe } from "./bus";
-import { instances, jobs } from "./state";
+import { instances, jobs, odooOf } from "./state";
 import { hash, iso, DAY, HOUR, MINUTE } from "./util";
 
 const STAGE_MEANING: Record<Stage, string> = {
@@ -209,7 +209,7 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
       }
       live = true;
     }
-    let messages = warned ? warningLines(instance.odoo.database, started + 40_000) : [];
+    let messages = warned ? warningLines(odooOf(instance).database, started + 40_000) : [];
     // the tests of the build: one build of a tested branch failed a test, the others passed
     let tests: BuildTests | null = null;
     let testResult = "";
@@ -222,7 +222,7 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
         droppedAt = null;
         testResult = `At least one test failed when loading the modules (acme_${module}). 1 failed, 0 with errors, of ${total} tests.`;
         messages = [
-          `ERROR ${instance.odoo.database} odoo.addons.acme_${module}.tests.test_flow: FAIL: TestFlow.test_totals | AssertionError: 118.0 != 120.0`,
+          `ERROR ${odooOf(instance).database} odoo.addons.acme_${module}.tests.test_flow: FAIL: TestFlow.test_totals | AssertionError: 118.0 != 120.0`,
         ];
       } else {
         tests = {

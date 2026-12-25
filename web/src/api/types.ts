@@ -888,7 +888,12 @@ export interface Instance {
   from_backup?: { file: string; instance: string | null; taken_at: string | null } | null;
   /** a safe copy of a production instance (missing from older panels): when its data was taken, whether its making
    * failed (it stays off until it is refreshed) and whether a refresh keeps what it holds for a rollback */
-  safe_copy?: { refreshed_at: string | null; unfinished: boolean; keeps_state: boolean } | null;
+  safe_copy?: {
+    refreshed_at: string | null;
+    unfinished: boolean;
+    keeps_state: boolean;
+    last_state_at?: string | null;
+  } | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */

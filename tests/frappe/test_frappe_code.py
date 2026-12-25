@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from sudoo.config import Settings
+from sudoo.core import build_reasons
 from sudoo.core.hints import friendly_hint
 from sudoo.core.jobs import Job, JobError
-from sudoo.frameworks.frappe import FrappeFramework, code, images
+from sudoo.frameworks.frappe import FrappeFramework, build_errors, code, images
 from sudoo.frameworks.frappe.apps import App
 from sudoo.frameworks.frappe.manifest import SITE
 from sudoo.frameworks.update import Answer
@@ -91,6 +92,32 @@ def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPat
         code.newest([FRAPPE, old], Settings())
 
 
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [
+        (({"other": "c" * 40}, "other", None), {"code": "branch_missing", "app": "shop (main)", "branch": "main"}),
+        (({}, None, "The panel has no access to it."), {"code": "no_access", "app": "shop (main)"}),
+        (({}, None, "Connection timed out"), {"code": "app_download", "app": "shop (main)"}),
+    ],
+)
+def test_why_a_branch_cannot_be_followed_is_there_as_data(
+    monkeypatch: pytest.MonkeyPatch, answer: Any, found: dict[str, str]
+) -> None:
+    monkeypatch.setattr(code.images, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(github, "heads", lambda url, options=(): answer)
+    with pytest.raises(JobError) as raised:
+        code.newest([App("shop", URL, "main", "b" * 40)], Settings())
+    assert raised.value.info == {"key": "build", "reasons": [found | {"urls": URL}]}
+
+
+def test_a_refused_address_is_not_repeated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("10.0.0.5")])
+    with pytest.raises(JobError) as raised:
+        code.newest([App("shop", URL, "main", "b" * 40)], Settings())
+    (one,) = (raised.value.info or {})["reasons"]
+    assert (one["code"], one["app"]) == ("address", "shop (main)")
+
+
 def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = commit(shop, shop__hooks_dot_py="", README_dot_md="a")
     second = commit(shop, README_dot_md="b")
@@ -166,6 +193,15 @@ def test_an_image_that_is_there_is_used_when_the_code_cannot_be_downloaded(
     found = update(monkeypatch, first, second, job)
     assert found.needs.migration is Answer.UNSURE and found.needs.assets and found.needs.restart  # as if all changed
     assert "its data is migrated to be safe" in "".join(job.log)
+
+
+def test_a_download_that_fails_still_says_which_app_it_was(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It stays what `images` knows as a failed download, with the app and its branch as data."""
+    app = App("shop", URL, "main", "c" * 40)
+    with pytest.raises(images.NotDownloaded) as raised, build_errors.code_of(app):
+        raise images.NotDownloaded("x", info=build_reasons.info(build_reasons.reason("app_download", app="shop")))
+    (one,) = (raised.value.info or {})["reasons"]
+    assert (one["code"], one["app"]) == ("app_download", "shop (main)")
 
 
 def test_a_ready_image_does_not_hide_a_merge_conflict(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
 
+- **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
+  package or version that does not exist, that the instance still has the version from before, and what to do, in English
+  and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
+  people who may read it (`failure.build` in the API).
+
 ### Fixed
 
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel

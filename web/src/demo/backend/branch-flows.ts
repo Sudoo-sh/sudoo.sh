@@ -58,6 +58,7 @@ export function mergeReview(project: DemoProject, source: string, target: string
     files_changed: found.files_changed,
     modules: found.modules,
     migrations: found.migrations,
+    ...(found.app ? { app: found.app } : {}),
     mergeable: found.ahead === 0 ? { state: "up_to_date", conflicts: [] } : { state: "clean", conflicts: [] },
     target_build: build,
     production: stage === "production",

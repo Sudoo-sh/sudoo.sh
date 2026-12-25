@@ -536,6 +536,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const [name, setName] = useState(project.name);
   const nameState = useProjectNameCheck(name, project.id, project.name);
   const updatesWords = useT(odooUpdateWords);
+  const appSettings = useT(appWords).settings;
   const nameHint = useT(words).names;
   const editable = can("projects.manage");
   const save = useCall(
@@ -556,8 +557,12 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <Switch checked={Boolean(value(key))} disabled={!editable} onChange={(v) => setOption(key, v)} label="" />
     </OptionRow>
   );
-  const choice = (key: "staging_on_push" | "branch_deleted" | "branch_create_start_instance", options: string[]) => (
-    <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
+  const choice = (
+    key: "staging_on_push" | "branch_deleted" | "branch_create_start_instance",
+    options: string[],
+    hint?: string,
+  ) => (
+    <OptionRow label={s[key]} hint={hint ?? s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <SelectBox
         value={String(value(key))}
         disabled={!editable}
@@ -682,7 +687,11 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                   )}
                   {project.odoo && choice("staging_on_push", ["rebuild", "keep_data"])}
                   {choice("branch_deleted", ["keep", "archive", "delete"])}
-                  {choice("branch_create_start_instance", ["true", "development_only", "false"])}
+                  {choice(
+                    "branch_create_start_instance",
+                    ["true", "development_only", "false"],
+                    project.code && appSettings.newBranch,
+                  )}
                   {project.odoo && flag("upgrade_test_on_push")}
                   {project.odoo && flag("email_pusher")}
                 </div>
@@ -742,7 +751,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <div className="settings-list card-flush">
                   {days("development_lifetime_days")}
                   {days("staging_lifetime_days")}
-                  {days("restore_test_every_days")}
+                  {project.odoo && days("restore_test_every_days")}
                 </div>
               </div>
             </section>

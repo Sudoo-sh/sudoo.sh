@@ -54,14 +54,15 @@ def due(last_at: float | None, days: int, now: float) -> bool:
 
 
 def _production_instances() -> list[tuple[str, Mapping[str, Any]]]:
-    from sudoo import projects
+    """Those whose restored copy can be checked: the checks read its installed modules."""
+    from sudoo import frameworks, projects
     from sudoo.instances import stages, store
 
     found: list[tuple[str, Mapping[str, Any]]] = []
     for name in store.names():
         env = store.read_env(name)
         project = projects.get(env.get("PROJECT") or "") if env.get("PROJECT") else None
-        if stages.is_production(env) and project is not None:
+        if stages.is_production(env) and project is not None and frameworks.of(name).supports("modules"):
             found.append((name, project))
     return found
 

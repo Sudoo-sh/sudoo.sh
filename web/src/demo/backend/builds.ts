@@ -19,7 +19,8 @@ import type {
 import { effective, projectById } from "./build-options";
 import { buildSummary } from "./checks";
 import { publish, subscribe } from "./bus";
-import { instances, jobs, odooOf } from "./state";
+import { isAppProject } from "./app-branches";
+import { commitsOf, instances, jobs, odooOf } from "./state";
 import { hash, iso, DAY, HOUR, MINUTE } from "./util";
 
 const STAGE_MEANING: Record<Stage, string> = {
@@ -138,8 +139,9 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
   const commits = instance.recent_commits ?? [];
   const entries: HistoryEntry[] = [];
   const project = projectById(projectId);
+  const app = isAppProject(project ?? undefined); // no module warnings, tests or code checks there
   const testing =
-    project && instance.stage !== "production" ? effective(project, branch).values.test_suite !== "off" : false;
+    project && !app && instance.stage !== "production" ? effective(project, branch).values.test_suite !== "off" : false;
   let builds = 0;
   let live = false;
   let merged = false; // the demo's one run of several pushes: this instance's newest build of a push
@@ -176,10 +178,12 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
     let commit = commitOf.get(job.id) ?? null;
     if (!commit && !running) {
       // the newest build has the instance's commit; older ones the branch's earlier commits, in an order of its own
-      const found =
-        builds === 0 || commits.length < 2
-          ? commits[0]
-          : commits[1 + ((builds - 1 + hash(name)) % (commits.length - 1))];
+      const found: NonNullable<typeof instance.recent_commits>[number] | undefined =
+        app && job.status === "failed" && project?.repo
+          ? commitsOf(project.repo, branch)[0] // what it tried; the instance has another
+          : builds === 0 || commits.length < 2
+            ? commits[0]
+            : commits[1 + ((builds - 1 + hash(name)) % (commits.length - 1))];
       commit = found
         ? {
             sha: found.sha.slice(0, 7),
@@ -191,9 +195,9 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
         : null;
       if (commit) commitOf.set(job.id, commit);
     }
-    builds += 1;
+    if (!app || job.status !== "failed") builds += 1;
     // one warning now and then, on a build that is not the instance's first
-    const warned = job.status === "success" && why !== "create" && (hash(name) + builds) % 4 === 1;
+    const warned = !app && job.status === "success" && why !== "create" && (hash(name) + builds) % 4 === 1;
     let status: Build["status"] = running
       ? "building"
       : job.status === "failed"
@@ -266,7 +270,7 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
       switch: job.switch ?? null,
       merged: covers ? mergedOf(name, commit!, started) : null,
       // the code checks of a finished, successful job (checks/): the same results on every visit
-      checks: buildSummary(`b${job.id}`, !running && job.status === "success"),
+      checks: app ? null : buildSummary(`b${job.id}`, !running && job.status === "success"),
       messages,
       // "Why it failed", as a job's (with the recognised cause when the panel knew it)
       failure: !running && job.status === "failed" ? (job.failure ?? null) : null,

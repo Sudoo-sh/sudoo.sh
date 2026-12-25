@@ -23,6 +23,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   say whether the data has to be migrated, and because of which files. The checklist before production looks at the last build, the
   backup, the versions, locks and capacity. **Use this branch for production** builds the branch's code first, makes
   a backup, and puts the code, the data and the branch back when something fails.
+- **The public demo shows ERPNext branches.** Orchard Foods has a made-up repository with four branches: production, staging and
+  two in development, one of them with a build that failed and says why.
+
+### Fixed
+
+- Automatic restore tests (`RESTORE_TEST_EVERY_DAYS`) leave ERPNext instances out. Their checks are made for Odoo, so the test of an
+  ERPNext production instance could only fail. The project's setting for it is hidden there.
 
 ## [3.18.0] - 2026-12-25
 

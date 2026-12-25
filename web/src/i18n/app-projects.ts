@@ -118,6 +118,11 @@ const en = {
     branch_version: (v: Values) =>
       `The app on this branch works with version ${v.supports}, and the instance would have ${v.version}.`,
   },
+  settings: {
+    newBranch:
+      "Staging starts from a safe copy of production's data, when production has an instance and you may copy it; otherwise nothing starts. Development starts empty, with the project's version and apps.",
+    check: "Checks every part of this project's link to GitHub. Nothing is changed.",
+  },
   wizard: {
     text: "A project is one GitHub repository with your app; each of its branches can run as an instance.",
     repository: "Repository",
@@ -183,7 +188,7 @@ const ar: typeof en = {
     production: "تبدأ فارغة وبقواعد الإنتاج: تُحفظ، وتُنسخ احتياطيًا كل يوم، وترسل بريدًا حقيقيًا.",
     staging: (production) =>
       `تبدأ بنسخة آمنة من بيانات ${production}، وبإصدارات التطبيقات الأخرى التي في الإنتاج. يُوقَف أولًا كل ما يصل إلى أشخاص أو خدمات أخرى، ثم تحصل على شيفرة هذا الفرع.`,
-    without: "ينسخ الاختبار بيانات الإنتاج، وليس لهذا المشروع بيئة إنتاج بعد. أنشئها أولًا.",
+    without: "ينسخ التجهيز بيانات الإنتاج، وليس لهذا المشروع بيئة إنتاج بعد. أنشئها أولًا.",
     time: "قد يستغرق بناء الشيفرة وقتًا في المرة الأولى.",
     name: "الاسم",
     nameHint: "مقترح من المستودع والفرع، ويمكنك تغييره.",
@@ -232,6 +237,11 @@ const ar: typeof en = {
       "لا يمكن لهذا الفرع أن يعمل كبيئة بسبب اسمه: يُسمح فقط بالحروف اللاتينية والأرقام و . _ / + - ولا يجوز أن يشبه اسم إصدار.",
     branch_other_app: (v) => `يحتوي هذا الفرع على التطبيق ${v.app}، لا ${v.wanted} كما في المشروع.`,
     branch_version: (v) => `يعمل التطبيق في هذا الفرع مع النسخة ${v.supports}، وستكون نسخة البيئة ${v.version}.`,
+  },
+  settings: {
+    newBranch:
+      "يبدأ التجهيز بنسخة آمنة من بيانات الإنتاج حين يكون للإنتاج بيئة ويحق لك نسخها، وإلا لا يبدأ شيء. ويبدأ التطوير فارغًا، بنسخة المشروع وتطبيقاته.",
+    check: "يفحص كل جزء من ربط هذا المشروع بـ GitHub، دون تغيير أي شيء.",
   },
   wizard: {
     text: "المشروع مستودع GitHub واحد فيه تطبيقك، ويمكن لكل فرع منه أن يعمل كبيئة.",

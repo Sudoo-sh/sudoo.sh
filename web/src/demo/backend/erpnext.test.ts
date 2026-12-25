@@ -50,23 +50,24 @@ afterEach(() => {
 });
 
 describe("the sample project that runs ERPNext", () => {
-  test("has a production and a staging instance on ERPNext 16, with an app of its own", async () => {
+  test("has an instance of ERPNext 16 on three of its branches, with an app of its own", async () => {
     const list = (await get<Instance[]>("/instances", "limit=500")).filter((i) => !runsOdoo(i));
     expect(list.map((i) => [i.name, i.stage, i.status, i.runtime?.name, i.runtime?.version])).toEqual([
       [LIVE, "production", "online", "ERPNext", "16"],
       [COPY, "staging", "online", "ERPNext", "16"],
+      ["orchard-packing-pallet-labels", "development", "online", "ERPNext", "16"],
     ]);
     for (const instance of list) expect(instance.apps?.map((a) => a.name)).toContain("orchard_packing");
     const project = await get<Project>(`/projects/${LIVE}`);
-    expect(project).toMatchObject({ kind: "plain", framework: "frappe", framework_name: "ERPNext", odoo: null });
+    expect(project).toMatchObject({ kind: "repository", framework: "frappe", framework_name: "ERPNext", odoo: null });
     expect(project.odoo_updates).toBeUndefined();
     expect(project.health?.score).toBeGreaterThan(0);
     expect(project.images?.icon).toBeTruthy();
   });
 
-  test("its page names both instances, and its status watches production", async () => {
+  test("every instance is one of a branch, and its status watches production", async () => {
     const page = await get<{ plain_instances: string[] }>(`/projects/${LIVE}`);
-    expect(page.plain_instances).toEqual([LIVE, COPY]);
+    expect(page.plain_instances).toEqual([]);
     const status = await get<{ production: boolean; targets: { name: string; state: string }[] }>(
       `/projects/${LIVE}/status`,
     );
@@ -194,7 +195,7 @@ describe("work on an ERPNext instance", () => {
     expect(job.notes.map((n) => n.text)).toEqual(["New code: erpnext v16.63.0 to v16.64.0."]);
     expect(backups.filter((b) => b.kind === "before-update" && b.instance === LIVE)).toHaveLength(before + 1);
     const refs = (await get<Instance>(`/instances/${LIVE}`)).apps!.map((a) => a.ref);
-    expect(refs).toEqual(["v16.66.0", "v16.64.0", "v1.4.0"]);
+    expect(refs).toEqual(["v16.66.0", "v16.64.0", "main"]);
   });
 
   test("a backup, a restore of its own only, and the way back", async () => {
@@ -218,11 +219,13 @@ describe("work on an ERPNext instance", () => {
     await act(COPY, "refresh-copy");
     const copy = await get<Instance>(`/instances/${COPY}`);
     expect(copy.safe_copy!.refreshed_at! > before.refreshed_at!).toBe(true);
-    expect(copy.apps).toEqual((await get<Instance>(`/instances/${LIVE}`)).apps);
+    const others = (instance: Instance) => instance.apps!.filter((a) => a.name !== "orchard_packing");
+    expect(others(copy)).toEqual(others(await get<Instance>(`/instances/${LIVE}`)));
+    expect(copy.apps!.find((a) => a.name === "orchard_packing")!.ref).toBe("staging"); // the code of its branch
     expect(copy.rollback?.backups).toHaveLength(1);
   });
 
-  test("a project without a branch has production's address and says what it can do", async () => {
+  test("the project has production's address and says what it can do", async () => {
     expect(await get(`/projects/orchard-foods/address`)).toMatchObject({ instance: LIVE });
     const project = await get<{ capabilities: string[] }>(`/projects/orchard-foods`);
     expect(project.capabilities).toContain("mail_catcher");

@@ -17,7 +17,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
 from sudoo.frameworks.frappe import FrappeFramework, code
-from sudoo.instances import app_updates, capacity, monitor, operations, resources, stages, store
+from sudoo.instances import app_updates, capacity, monitor, operations, resources, restore_test, stages, store
 from sudoo.projects import (
     access,
     app_instances,
@@ -426,3 +426,10 @@ def test_the_new_branch_dialog_starts_an_instance(
     assert started[0].details["branch"] == "asked"
     branches.forget(project)
     assert stages.DEFAULT == stages.DEVELOPMENT
+
+
+def test_no_restore_test_by_itself(admin: Client, project: str, started: list[Job]) -> None:
+    """Its checks read the modules of the restored copy, which an instance of apps does not have."""
+    on(PROD, project, "production", "main")
+    live.change({"restore_test_every_days": 7})
+    assert PROD not in restore_test.due_instances()

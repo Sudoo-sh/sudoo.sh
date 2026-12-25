@@ -33,7 +33,7 @@ from pathlib import Path
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import slots
-from sudoo.core.jobs import Job, JobError
+from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework
@@ -90,7 +90,7 @@ def import_site(job: Job, name: str, uploads: Mapping[str, str], user: str, prod
     instance was when somebody confirmed it. The uploads are removed, however this ends."""
     try:
         if refused := problem(name):
-            raise JobError(refused)
+            raise JobError(refused, hint=refused)
         framework, env = frameworks.of(name), store.read_env(name)
         job.expect(9 if production else 11)
         job.step("Checking the files")
@@ -104,7 +104,7 @@ def import_site(job: Job, name: str, uploads: Mapping[str, str], user: str, prod
                 )
                 _room_for(ready.unpacked, folder)
             except ImportProblem as refusal:
-                raise JobError(str(refusal), hint="Nothing was changed in the instance.") from refusal
+                raise JobError(str(refusal), hint=f"{refusal} Nothing was changed in the instance.") from refusal
             for secret in ready.masked:
                 job.mask(secret)
             for note in ready.notes:
@@ -135,7 +135,8 @@ def _versions(job: Job, name: str, framework: Framework) -> Versions:
         return read(done.stdout)
     except (ValueError, IndexError) as error:
         job.write(done.stderr[-2000:])
-        raise JobError("the versions of this instance's apps could not be read") from error
+        text = "The versions of this instance's apps could not be read, so nothing was changed. Try again."
+        raise JobError(text, hint=text) from error
 
 
 def _room_for(unpacked: int, folder: Path) -> None:
@@ -150,6 +151,7 @@ def _room_for(unpacked: int, folder: Path) -> None:
 
 
 def _replace(job: Job, name: str, framework: Framework, copy: SafeCopy, folder: Path, production: bool) -> None:
+    job.safe_point(last=True)  # from here on the instance is stopped, so ending the job would leave it so
     env = store.read_env(name)
     origin = env.get(COPY_OF, "")
     if cut_off(name):  # what it held before the import that was cut off is what comes back
@@ -162,13 +164,13 @@ def _replace(job: Job, name: str, framework: Framework, copy: SafeCopy, folder: 
     password = store.admin_password(name)
     job.mask(password)
     job.step("Preparing the instance")
-    job.safe_point(last=True)
     marked = cut_off(name)
     try:
         # the stage decides whether the data is made safe: looked at together with the mark, which a change of it heeds
         with slots.ADMISSION:
             if stages.is_production(store.read_env(name)) != production:
-                raise JobError("the stage of the instance was changed after the import was confirmed")
+                text = "The stage of the instance was changed after the import was confirmed. Start the import again."
+                raise JobError(text, hint=text)
             _mark(job, name, saved)
             marked = True
         _fill(job, name, framework, copy, folder, password=password, migrate=True)
@@ -179,7 +181,7 @@ def _replace(job: Job, name: str, framework: Framework, copy: SafeCopy, folder: 
         if not marked:
             built_code.as_it_was(job, name)
             raise
-        why = " ".join(filter(None, (f"{error}.", getattr(error, "hint", ""))))
+        why = _why(job, error)
         job.write(f"\nThe import failed ({error}); putting the instance back.\n")
         _undo(job, name, saved, why, error)
 
@@ -192,13 +194,25 @@ def _undo(job: Job, name: str, saved: str, why: str, error: Exception) -> None:
     except Exception as again:  # noqa: BLE001 - said in the message
         job.write(f"Putting the instance back failed: {again}\n")
         _stay_off(job, name)
-        kept = f"What it held before is kept in the backup {saved}: " if saved else ""
-        raise JobError(
-            f"the import failed, and the instance could not be put back: {why}",
-            hint=f"It stays off, so that nothing runs on data that is not whole. {kept}roll back to try again, or restore "
-            "another of its backups.",
-        ) from error
-    raise JobError(f"the import failed: {why}", hint="The instance was put back to what it held before.") from error
+        kept = f"What it held before is kept in the backup {saved}. " if saved else ""
+        text = (
+            f"The import failed, and the instance could not be put back. {why} It stays off, so that nothing runs on data "
+            f"that is not whole. {kept}Roll back to try again, or restore another of its backups."
+        )
+        raise JobError(text, hint=text) from error
+    text = f"The import failed. {why} The instance was put back to what it held before."
+    raise JobError(text, hint=text) from error
+
+
+def _why(job: Job, error: Exception) -> str:
+    """What failed, for people: they see the hint of a failure only, and a command's own message is not for them."""
+    step = job.failed_step()
+    where = f"This step did not succeed: {step}." if step else ""
+    if not isinstance(error, JobError) or isinstance(error, CommandFailed):
+        return where
+    said = f"{str(error)[:1].upper()}{str(error)[1:]}".rstrip(".") + "."
+    hint = error.hint or ""
+    return " ".join(filter(None, (where, said, hint if hint not in said else "")))
 
 
 def _save(job: Job, name: str, kind: str) -> str:
@@ -306,9 +320,9 @@ def bring_back(job: Job, name: str, file: str, first: str) -> None:
     except Exception as error:
         job.mark_failure()
         _stay_off(job, name)
-        raise JobError(
-            f"the backup could not be put back: {error}",
-            hint="The instance stays off, so that nothing runs on data that is not whole. Try again, or restore another "
-            "of its backups.",
-        ) from error
+        text = (
+            f"The backup could not be put back. {_why(job, error)} The instance stays off, so that nothing runs on data that "
+            "is not whole. Try again, or restore another of its backups."
+        )
+        raise JobError(text, hint=text) from error
     job.note(f"Restored {file}")

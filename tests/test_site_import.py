@@ -22,7 +22,7 @@ from tests.test_safe_copy import MARK, CopiedSample
 from tests.test_safe_copy import copies as copies
 
 from sudoo import frameworks
-from sudoo.core.jobs import Job, JobError
+from sudoo.core.jobs import Job, JobError, Superseded
 from sudoo.core.state import STATE
 from sudoo.frameworks.copies import COPY_OF, SafeCopy
 from sudoo.frameworks.importing import IMPORTED, ImportProblem, Incoming, Missing, Versions
@@ -166,7 +166,7 @@ def test_a_refused_file_changes_nothing(world: World, site: ImportedSample) -> N
     with pytest.raises(JobError, match="app this instance does not have") as raised:
         bring(world)
     assert site.order == ["check"] and world.running() and rows(world) == "rows\n"
-    assert "Nothing was changed" in raised.value.hint
+    assert raised.value.hint == f"{site.refuses} Nothing was changed in the instance."
     assert not backups.of_instance(NAME) and not list(imports.folder().iterdir())
 
 
@@ -202,9 +202,11 @@ def test_what_was_there_comes_back_when_a_step_fails(
     if what == "ready":  # the imported data does not answer; what was there does
         store.update_env(NAME, **{KEY: "built:9"})
         monkeypatch.setattr(ImportedSample, "answers", lambda self, env: "put back" in self.order)
-    with pytest.raises(JobError, match="the import failed") as raised:
+    with pytest.raises(JobError, match="The import failed") as raised:
         bring(world, production=stage == "production")
-    assert raised.value.hint == "The instance was put back to what it held before."
+    said = raised.value.hint  # what people read, and nothing of the server's in it
+    assert said.endswith("The instance was put back to what it held before.") and "This step did not succeed: " in said
+    assert "command failed" not in said and "/" not in said
     assert rows(world) == "rows\n" and inside(world, "key.txt").read_text() == "K3Y" and world.running()
     assert store.read_env(NAME)[MARK] == "" and origin() == ""
     before = site.order.index("put back")
@@ -242,7 +244,7 @@ def test_after_an_import_that_was_cut_off_another_one_works(world: World, site: 
             bring(world)
     assert site_import.cut_off(NAME)
     site.on = True
-    with pytest.raises(JobError, match="the import failed"):
+    with pytest.raises(JobError, match="The import failed"):
         bring(world)
     assert rows(world) == "rows\n" and origin() == ""  # what it held before the first one
 
@@ -298,7 +300,7 @@ def test_an_open_network_that_is_left_stops_the_import(
 ) -> None:
     left = iter([False, True, True])
     monkeypatch.setattr(world.engine, "networks_differ", lambda name: next(left, False), raising=False)
-    with pytest.raises(JobError, match="the import failed"):
+    with pytest.raises(JobError, match="The import failed"):
         bring(world)
     assert "settle" not in site.order and rows(world) == "rows\n"
 
@@ -394,3 +396,15 @@ def test_it_is_offered_only_with_its_framework(admin: Client, world: World, site
     path = f"/api/v1/instances/{NAME}/imports"
     assert client.post(path, json={"file_name": "data.txt", "size": 5}, headers=headers).status_code == 404
     assert instance_resource(NAME)["importable"] is False
+
+
+def test_a_job_that_is_asked_to_stop_does_so_before_the_instance_is_stopped(
+    world: World, site: ImportedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stop(job: Job, last: bool = False) -> None:
+        raise Superseded
+
+    monkeypatch.setattr(Job, "safe_point", stop)
+    with pytest.raises(Superseded):
+        bring(world)
+    assert site.order == ["check"] and world.running() and not backups.of_instance(NAME)

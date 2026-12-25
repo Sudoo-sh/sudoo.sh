@@ -342,7 +342,7 @@ def containers(name: str) -> list[str]:
 
 def reaches(name: str, wanted: bool, when: str) -> None:
     for how, address in (("by name", "https://github.com"), ("by IP", "https://1.1.1.1")):
-        ran = docker("exec", web(name), "curl", "-sS", "-m", "15", "-o", "/dev/null", address)
+        ran = docker("exec", web(name), "curl", "-ksS", "-m", "15", "-o", "/dev/null", address)
         what = f"{when}: {name} {'reaches' if wanted else 'does not reach'} outside {how}"
         expect(what, (ran.returncode == 0) is wanted, ran.stderr.strip())
 

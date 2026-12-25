@@ -179,10 +179,11 @@ class HistoryFile:
         db.execute("BEGIN IMMEDIATE")
         try:
             yield db
+            db.execute("COMMIT")
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:  # a COMMIT that failed too: left open, no later write could begin
+                db.execute("ROLLBACK")
             raise
-        db.execute("COMMIT")
 
     def close(self) -> None:
         for db in self._connections:
@@ -249,8 +250,13 @@ class HistoryFile:
         self._write_peaks(peaks, now)
 
     def _write_peaks(self, peaks: dict[tuple[str, str, int, str], _Peak], now: float) -> None:
-        """Write the waiting peaks and remove those older than RIGHT_SIZE_PERIOD_DAYS. After the points and in a
-        transaction of its own: an error is logged, and costs these peaks but never a point."""
+        """Write the waiting peaks and remove those older than RIGHT_SIZE_PERIOD_DAYS, or all of them while
+        RIGHT_SIZE_ADVICE is off. After the points and in a transaction of its own: an error is logged, and costs
+        these peaks but never a point."""
+        if not settings.right_size_advice:
+            with self._lock:
+                self._five.clear()
+            peaks = {}
         try:
             with self._transaction() as db:
                 db.executemany(
@@ -263,7 +269,10 @@ class HistoryFile:
                     "excluded.cpu_busy_cores)",
                     [(*key, peak.minutes, peak.memory, peak.cpu, peak.busy) for key, peak in peaks.items()],
                 )
-                db.execute("DELETE FROM peaks WHERE t + ? <= ?", (HOUR, now - peaks_kept_seconds()))
+                if settings.right_size_advice:
+                    db.execute("DELETE FROM peaks WHERE t + ? <= ?", (HOUR, now - peaks_kept_seconds()))
+                else:
+                    db.execute("DELETE FROM peaks")
         except sqlite3.Error as exc:
             print("right-size peaks error:", repr(exc), flush=True)
 

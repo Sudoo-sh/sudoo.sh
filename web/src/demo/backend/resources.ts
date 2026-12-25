@@ -191,6 +191,7 @@ export function rightSizeOf(instance: Instance): RightSize | null {
   });
   const limits = { ...stageDefaults(instance.stage), ...own.get(instance.name) };
   const limit = memoryBytes(limits.odoo_memory_limit);
+  if (!runsOdoo(instance)) return none("not_adjustable", 0);
   if (instance.status !== "online") return none("not_running", 0);
   if (pending.has(instance.name)) return none("pending", 0);
   if (!limit) return none("no_limit", 0);

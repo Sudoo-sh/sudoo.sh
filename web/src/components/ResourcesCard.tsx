@@ -75,7 +75,8 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const [asking, setAsking] = useState(false);
-  const [advised, setAdvised] = useState(false); // the question came from the right-size advice
+  // the advice the open question was filled from: kept as it was then, so what it lists is what is sent
+  const [advised, setAdvised] = useState<RightSize["advice"] | null>(null);
   const dirty = RESOURCE_KNOBS.some((k) => draft[k] !== initial[k]);
   const production = data.stage === "production";
   const apply = useCall(
@@ -146,12 +147,12 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
         onSuccess: () => {
           toast("success", t.started, t.startedText);
           setAsking(false);
-          setAdvised(false);
+          setAdvised(null);
         },
         onError: (error) => {
           // a refused change closes the question: the reason is said, and the form keeps the values to correct
           setAsking(false);
-          setAdvised(false);
+          setAdvised(null);
           toast("error", t.notApplied, errorText(error));
         },
       },
@@ -188,20 +189,18 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   };
   const fit = data.right_size;
   const amount = (knob: ResourceKnob, value: number | string) =>
-    CORES.has(knob)
-      ? count(Number(value), "core")
-      : bytes(typeof value === "number" ? value : memoryBytes(value));
+    CORES.has(knob) ? count(Number(value), "core") : bytes(typeof value === "number" ? value : memoryBytes(value));
   // the existing question, with the advised values filled in: nothing is sent before the person confirms it
   const review = () => {
     if (!fit) return;
     setDraft({ ...initial, ...Object.fromEntries(fit.advice.map((a) => [a.knob, String(a.value)])) });
-    setAdvised(true);
+    setAdvised(fit.advice);
     setAsking(true);
   };
   const closeQuestion = () => {
     setAsking(false);
     if (advised) setDraft(initial);
-    setAdvised(false);
+    setAdvised(null);
   };
   const sizes = data.sizes ?? [];
   // the size whose cores and memory the form holds, or null: Custom
@@ -464,9 +463,9 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
             </>
           }
         >
-          {advised && fit ? (
+          {advised ? (
             <ul className="resources-warnings">
-              {fit.advice.map((a) => (
+              {advised.map((a) => (
                 <li key={a.knob}>
                   {t.rightSize.change(t.rightSize.names[a.knob], amount(a.knob, a.limit), amount(a.knob, a.value))}
                 </li>

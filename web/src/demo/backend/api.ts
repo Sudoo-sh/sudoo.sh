@@ -1057,7 +1057,8 @@ route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");
   const instance = instanceOf(params.name!);
   const advised = can("instances.resources") && mayShowFigures();
-  return ok({ ...resourcesOf(instance), right_size: advised ? rightSizeOf(instance) : null });
+  const right_size = advised ? rightSizeOf(instance) : null;
+  return ok(runsOdoo(instance) ? { ...resourcesOf(instance), right_size } : { right_size });
 });
 route("PUT", "/instances/:name/resources", ({ params, body }) => {
   needOn(params.name!, "instances.resources", `/api/v1/instances/${params.name}/resources`);

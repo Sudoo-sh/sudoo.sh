@@ -1958,14 +1958,18 @@ const en = {
       "Refuse a change of resources, or a new instance, that raises the memory reserved by all instances above what the server can spare for them. Lowering is always allowed.",
     capacity_overcommit:
       "Staging and development pause when unused, so only this share (0 to 1) of their memory counts as reserved; production counts fully.",
-    right_size_advice: "An instance's Resources card says when a memory or processor limit is far above its measured peak or nearly reached, and which value would fit. Nothing is changed until a person applies it. Off: nothing is said and no peaks are kept.",
-    right_size_period_days: "How many days of hourly peaks are kept and looked at (1 to 90); older ones are removed. The advice never needs more days than these.",
-    right_size_min_days: "Days a staging or development instance is measured with the same limits first. A change of its limits starts them again.",
+    right_size_advice:
+      "An instance's Resources card says when a memory or processor limit is far above its measured peak or nearly reached, and which value would fit. Nothing is changed until a person applies it. Off: nothing is said and no peaks are kept.",
+    right_size_period_days:
+      "How many days of hourly peaks are kept and looked at (1 to 90); older ones are removed. The advice never needs more days than these.",
+    right_size_min_days:
+      "Days a staging or development instance is measured with the same limits first. A change of its limits starts them again.",
     right_size_min_days_production: "The same for a production instance, which is advised more carefully.",
     right_size_measured_percent: "An instance that slept or was off for more than the rest of the time gets no advice.",
     right_size_margin_percent: "Added to the measured peak in the value advised for staging and development.",
     right_size_margin_percent_production: "Added to the measured peak in the value advised for production.",
-    right_size_nearly_full_percent: "The share of its limit at which a peak counts as nearly reached, and a higher limit is advised.",
+    right_size_nearly_full_percent:
+      "The share of its limit at which a peak counts as nearly reached, and a higher limit is advised.",
     right_size_saving_percent: "A lower limit is advised only when it is at least this much below the one set.",
     right_size_min_db_memory_mb: "The least memory ever advised for an instance's database.",
     right_size_min_odoo_cores: "The fewest processor cores ever advised for an instance's Odoo.",
@@ -4530,9 +4534,12 @@ const ar: typeof en = {
       "رفض تغيير الموارد، أو بيئة جديدة، يرفع الذاكرة المحجوزة لكل البيئات فوق ما يستطيع الخادم توفيره لها. الإنقاص مسموح دائمًا.",
     capacity_overcommit:
       "تتوقف بيئات الاختبار والتطوير مؤقتًا حين لا تُستخدم، فلا تُحتسب من ذاكرتها محجوزةً إلا هذه النسبة (من 0 إلى 1)؛ ويُحتسب الإنتاج كاملًا.",
-    right_size_advice: "تقول بطاقة موارد البيئة متى يكون حد الذاكرة أو المعالج أعلى بكثير من الذروة المقيسة أو يكاد يُبلغ، وأي قيمة تناسب. لا يتغير شيء حتى يطبّقه شخص. عند الإيقاف: لا يُقال شيء ولا تُحفظ الذروات.",
-    right_size_period_days: "عدد أيام الذروات المحفوظة لكل ساعة والمنظور إليها (من 1 إلى 90)؛ يُحذف الأقدم. ولا تحتاج النصيحة أبدًا إلى أيام أكثر منها.",
-    right_size_min_days: "الأيام التي تُقاس فيها بيئة الاختبار أو التطوير بالحدود نفسها أولًا. تغيير حدودها يبدؤها من جديد.",
+    right_size_advice:
+      "تقول بطاقة موارد البيئة متى يكون حد الذاكرة أو المعالج أعلى بكثير من الذروة المقيسة أو يكاد يُبلغ، وأي قيمة تناسب. لا يتغير شيء حتى يطبّقه شخص. عند الإيقاف: لا يُقال شيء ولا تُحفظ الذروات.",
+    right_size_period_days:
+      "عدد أيام الذروات المحفوظة لكل ساعة والمنظور إليها (من 1 إلى 90)؛ يُحذف الأقدم. ولا تحتاج النصيحة أبدًا إلى أيام أكثر منها.",
+    right_size_min_days:
+      "الأيام التي تُقاس فيها بيئة الاختبار أو التطوير بالحدود نفسها أولًا. تغيير حدودها يبدؤها من جديد.",
     right_size_min_days_production: "الأمر نفسه لبيئة الإنتاج، والنصح فيها أكثر حذرًا.",
     right_size_measured_percent: "البيئة التي نامت أو توقفت أكثر من باقي المدة لا تُعطى نصيحة.",
     right_size_margin_percent: "يُضاف إلى الذروة المقيسة في القيمة المنصوح بها للاختبار والتطوير.",

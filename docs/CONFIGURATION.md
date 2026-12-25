@@ -277,7 +277,7 @@ nearly reached, and which value would fit
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `RIGHT_SIZE_ADVICE` | bool | `true` | **live** | The advice as a whole. Off: nothing is said, and no peaks are kept, so turning it on again starts measuring from then. |
+| `RIGHT_SIZE_ADVICE` | bool | `true` | **live** | The advice as a whole. Off: nothing is said, no peaks are kept and those there are get removed, so turning it on again starts measuring from then. |
 | `RIGHT_SIZE_PERIOD_DAYS` | int | `30` | **live** | Days of hourly peaks kept and looked at (1 to 90); older ones are removed. With fewer days here than one of the two settings below asks for, these count. |
 | `RIGHT_SIZE_MIN_DAYS` | int | `7` | **live** | Days a staging or development instance is measured with the same limits before anything is advised (1 to 90). A change of any of its limits starts them again. |
 | `RIGHT_SIZE_MIN_DAYS_PRODUCTION` | int | `14` | **live** | The same for a production instance (1 to 90). |

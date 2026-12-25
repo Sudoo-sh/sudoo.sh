@@ -4,6 +4,7 @@ them and when nothing is, and who gets it. Docker is never run here."""
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -150,9 +151,7 @@ def test_a_few_measurements_are_not_five_measured_minutes(history: HistoryFile) 
     assert row["minutes"] == 0 and row["cpu_busy_cores"] is None and row["cpu_cores"] == 4.0
 
 
-def test_peaks_go_with_the_instance_and_after_the_period(
-    history: HistoryFile, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_peaks_go_with_the_instance_and_after_the_period(history: HistoryFile, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "right_size_period_days", 15)
     for name in ("shop", "gone"):
         history.add_peak(name, "odoo", "k", T0, 1, 0.1)
@@ -167,9 +166,7 @@ def test_peaks_go_with_the_instance_and_after_the_period(
     assert history.peaks("shop", T0) == []
 
 
-def test_a_failure_of_the_peaks_never_costs_a_point(
-    history: HistoryFile, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_failure_of_the_peaks_never_costs_a_point(history: HistoryFile, capsys: pytest.CaptureFixture[str]) -> None:
     from tests.test_metrics_history import _point
 
     history._db().execute("DROP TABLE peaks")
@@ -181,6 +178,77 @@ def test_a_failure_of_the_peaks_never_costs_a_point(
     history.forget_all_but(["shop"])
     assert history.count("gone", step=0) == 0 and history.count("shop", step=0) == 1
     assert "right-size peaks error" in capsys.readouterr().out
+
+
+def test_an_existing_history_keeps_its_figures_and_gets_the_new_table(tmp_path: Path) -> None:
+    """An installation from before the advice: many points and no table of peaks."""
+    path = tmp_path / "metrics.db"
+    old = sqlite3.connect(path, isolation_level=None)
+    old.execute(metrics_history._SCHEMA)
+    old.execute(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 199999) "
+        "INSERT INTO points (instance, step, t, samples) SELECT 'shop' || (i % 50), 0, ? + i, 1 FROM n",
+        (T0,),
+    )
+    before = old.execute("SELECT * FROM points ORDER BY instance, step, t").fetchall()
+    old.close()
+    opened = HistoryFile(path)
+    try:
+        assert opened._db().execute("SELECT * FROM points ORDER BY instance, step, t").fetchall() == before
+        opened.add_peak("shop0", "odoo", "k", T0, 1, 0.1)
+        opened.flush(T0 + 60)
+        assert len(opened.peaks("shop0", T0)) == 1
+    finally:
+        opened.close()
+
+
+def test_a_table_of_peaks_that_cannot_be_made_leaves_the_points(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.test_metrics_history import _point
+
+    path = tmp_path / "metrics.db"
+    other = sqlite3.connect(path, isolation_level=None)
+    other.execute("CREATE TABLE x (y)")
+    other.execute("CREATE INDEX peaks ON x (y)")  # its name is taken
+    other.close()
+    opened = HistoryFile(path)
+    try:
+        opened.add("shop", T0, _point(1.0))
+        opened.flush(T0 + 60)
+        assert opened.count("shop", step=0) == 1
+        assert "right-size peaks error" in capsys.readouterr().out
+    finally:
+        opened.close()
+
+
+def test_peaks_that_cannot_be_committed_never_block_the_points_after_them(history: HistoryFile) -> None:
+    from tests.test_metrics_history import _point
+
+    db = history._db()
+    db.execute("PRAGMA foreign_keys=ON")  # a reference checked at COMMIT: SQLite then leaves the transaction open
+    db.execute("CREATE TABLE owner (id INTEGER PRIMARY KEY)")
+    db.execute("CREATE TABLE owned (id REFERENCES owner (id) DEFERRABLE INITIALLY DEFERRED)")
+    db.execute("CREATE TRIGGER broken AFTER INSERT ON peaks BEGIN INSERT INTO owned VALUES (1); END")
+    for t in (T0, T0 + 60):
+        history.add("shop", t, _point(1.0))
+        history.add_peak("shop", "odoo", "k", t, 1, 0.1)
+        history.flush(t + 5)
+    assert history.count("shop", step=0) == 2 and not db.in_transaction
+
+
+def test_switching_the_advice_off_removes_the_peaks(history: HistoryFile) -> None:
+    history.add_peak("shop", "odoo", "k", T0, 1, 0.1)
+    history.flush(T0 + 60)
+    for t in range(T0 + 100, T0 + 400, 50):  # five minutes still being measured when it is switched off
+        history.add_peak("shop", "odoo", "k", t, 1, 0.1)
+    live.change({"right_size_advice": False})
+    history.flush(T0 + 400)
+    assert history.peaks("shop", T0) == []
+    live.change({"right_size_advice": True})
+    history.add_peak("shop", "odoo", "k", T0 + 2 * HOUR, 1, 0.1)
+    history.flush(T0 + 2 * HOUR + 60)
+    assert [row["t"] for row in history.peaks("shop", T0)] == [T0 + 2 * HOUR]  # measured from then
 
 
 def _seen(memory: int = GB, memory_limit: int = 4 * GB, cpu: float = 150.0) -> dict[str, tuple[float, int, int]]:
@@ -303,6 +371,25 @@ def test_processor_is_lowered_by_its_peak_and_raised_by_its_busiest_five_minutes
 def test_no_more_cores_or_memory_than_the_server_has() -> None:
     measured(limit(odoo_cpu_limit=8, odoo_memory_limit="32g"), 8, odoo_memory=31 * GB, odoo_cpu=8, odoo_busy=8)
     assert advice()["reason"] == "no_more" and advice()["advice"] == []
+
+
+def test_without_a_margin_a_nearly_reached_limit_is_still_advised_higher() -> None:
+    live.change({"right_size_margin_percent": 0})
+    measured(limit(odoo_memory_limit="2g", odoo_cpu_limit=2), 8, odoo_memory=1.9 * GB, odoo_cpu=2, odoo_busy=1.9)
+    found = {k: v["value"] for k, v in by_knob(advice()).items()}
+    assert found == {"odoo_memory_limit": "2304m", "odoo_cpu_limit": 2.5}
+
+
+def test_a_process_that_does_not_measure_still_advises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With PANEL_WORKERS above 1 only one process runs the monitor; any of them answers the card."""
+    measured(limit(odoo_memory_limit="2g"), 8, odoo_memory=1.9 * GB)
+    del metrics.INSTANCES[NAME]
+    monkeypatch.setattr(resources, "_server_memory", lambda: (0, 0))
+    seen = right_size.slots.Snapshot(observed={NAME: {"seq": 1, "running": True}})
+    monkeypatch.setattr(right_size.slots, "snapshot", lambda: seen)
+    assert by_knob(advice())["odoo_memory_limit"]["value"] == "2560m"
+    seen.observed[NAME]["running"] = False
+    assert advice()["reason"] == "not_running"
 
 
 def test_never_below_what_odoo_needs() -> None:

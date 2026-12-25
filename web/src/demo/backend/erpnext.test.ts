@@ -2,7 +2,16 @@
 // copy, a newer release, backups, logs, the terminal, and what is refused as the panel refuses it. Run with `npm test`.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type { AppReleases, FrameworkInfo, Instance, Job, OfferedApp, Project, ShellOptions } from "@/api/types";
+import type {
+  InstanceResources,
+  AppReleases,
+  FrameworkInfo,
+  Instance,
+  Job,
+  OfferedApp,
+  Project,
+  ShellOptions,
+} from "@/api/types";
 import { runsOdoo } from "@/lib/runs";
 import { answer } from "./api";
 import { seedTeams } from "./access";
@@ -92,8 +101,14 @@ describe("the sample project that runs ERPNext", () => {
 });
 
 describe("what ERPNext does not have is refused as the panel refuses it", () => {
+  test("its resources answer only that there is no right-size advice", async () => {
+    const found = await get<InstanceResources>(`/instances/${LIVE}/resources`);
+    expect(Object.keys(found)).toEqual(["right_size"]);
+    expect(found.right_size?.reason).toBe("not_adjustable");
+  });
+
   test.each([
-    ["GET", "/resources"],
+    ["PUT", "/resources"],
     ["GET", "/odoo-users"],
     ["GET", "/restore-preview"],
     ["POST", "/actions/upgrade"],

@@ -2,9 +2,9 @@
 value would. It is advice only: nothing here writes a setting, applies a limit or restarts anything. The Resources
 card shows it, and a person applies it with the card's own form.
 
-What it is based on: the peaks of every hour, kept for Odoo and its database apart (metrics_history.py `peaks`,
+What it is based on: the peaks of every hour, kept for the application and its database apart (metrics_history.py `peaks`,
 written by the monitor through `record`), under the limits the instance ran with. The chart's figures cannot serve:
-beyond two days they are hourly averages, and they count Odoo and its database together.
+beyond two days they are hourly averages, and they count both together.
 
     too high         the highest measurement and the margin, rounded up, is still RIGHT_SIZE_SAVING_PERCENT below
                      the limit
@@ -25,13 +25,15 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import sqlite3
 import time
 from collections.abc import Mapping
 from typing import Any
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import memory_bytes, settings
+from sudoo.core import slots
 from sudoo.instances import integrity, metrics, metrics_history, resources, stages, store
 
 SERVICES = ("odoo", "db")
@@ -95,7 +97,7 @@ def record(name: str, usage: Mapping[str, tuple[float, int, int]], now: float) -
 
 
 def least(stage: str, limits: Mapping[str, Any]) -> dict[str, float]:
-    """The least ever advised for each limit: Odoo's base memory and half of what its workers may take (below it the
+    """The least ever advised for each limit: the base memory and half of what its workers may take (below it the
     panel warns), the stage's reservations, and the RIGHT_SIZE_MIN_* settings."""
     weights = resources.priority(stage)
     count = resources.workers(limits)
@@ -182,13 +184,14 @@ def advice(name: str) -> dict[str, Any] | None:
 
 def _not_now(name: str, stage: str, limits: Mapping[str, Any]) -> str | None:
     """Why nothing can be advised for the instance now, whatever was measured."""
-    if resources._framework_memory(name, stage) is not None:
+    other = frameworks.id_of(store.read_env(name)) != frameworks.DEFAULT
+    if other or resources._framework_memory(name, stage) is not None:
         return "not_adjustable"
     if engines.kind_of(store.read_env(name)) != engines.DOCKER:
         return "not_measured"  # its engine gives the figures of all its parts together
     if integrity.unfinished(name):
         return "unfinished_copy"
-    if not (metrics.INSTANCES.get(name) or {}).get("running"):
+    if not _running(name):
         return "not_running"
     if resources.pending(name):
         return "pending"
@@ -197,13 +200,27 @@ def _not_now(name: str, stage: str, limits: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _running(name: str) -> bool:
+    figures = metrics.INSTANCES.get(name)
+    if figures is not None:
+        return bool(figures.get("running"))
+    # this process does not measure (PANEL_WORKERS): what the one that does published
+    seen = slots.snapshot()
+    return seen is not None and name in seen.running()
+
+
+def _total_memory() -> int:
+    """The server's memory, also in a process that does not measure it."""
+    return resources._server_memory()[0] or os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+
+
 def _limit(knob: str, limits: Mapping[str, Any]) -> float:
     """The limit in force, in cores or bytes, never more than the server has; 0 for none."""
     value = limits.get(knob) or 0
     if knob.endswith("cpu_limit"):
         return min(float(value), resources.cores())
     size = memory_bytes(str(value))
-    return min(size, resources._server_memory()[0] or size)
+    return min(size, _total_memory())
 
 
 def _minutes(rows: list[dict[str, Any]], service: str) -> int:
@@ -214,7 +231,7 @@ def _fitting(
     stage: str, limits: Mapping[str, Any], rows: list[dict[str, Any]], margin: float
 ) -> tuple[list[dict[str, Any]], bool]:
     """(the advice for each limit that does not fit, whether one is nearly reached with nothing more to give)."""
-    total = resources._server_memory()[0]
+    total = _total_memory()
     found: list[dict[str, Any]] = []
     capped = False
     for knob, floor in least(stage, limits).items():
@@ -228,11 +245,12 @@ def _fitting(
             peak = max(row["cpu_cores"] for row in hours)
             near = max(row["cpu_busy_cores"] or 0 for row in hours)
         else:
-            step, top = float(MEMORY_STEP), float(total or limit)
+            step, top = float(MEMORY_STEP), float(total)
             peak = max(row["memory_bytes"] for row in hours)
             near = peak if service == "odoo" else 0  # a full database is ordinary
         if near >= limit * settings.right_size_nearly_full_percent / 100:
-            direction, measured, value = "raise", near, min(_up(max(limit, near) * margin, step), top)
+            above = _up(limit + step / 2, step)  # a margin of 0 still advises more than the limit
+            direction, measured, value = "raise", near, min(max(_up(max(limit, near) * margin, step), above), top)
             if value <= limit:
                 capped = True
                 continue

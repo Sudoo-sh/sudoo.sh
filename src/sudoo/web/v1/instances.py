@@ -1977,10 +1977,14 @@ def apply_upgrade(name: str) -> Response:
 @blueprint.get("/instances/<name>/resources")
 @require("instances.view")
 def read_resources(name: str) -> Response:
-    """The instance's resources, with the right-size advice for those who may change them and see its figures."""
-    found = resources.resource(existing(name))
+    """The instance's resources, with the right-size advice for those who may change them and see its figures. For
+    another framework than the default one, whose limits are not the instance's own, the advice field alone."""
+    env = store.read_env(existing(name))
     allowed = can("instances.resources") and access.figures_allowed(g.user)
-    return ok(found | {"right_size": right_size.advice(name) if allowed else None})
+    advised = {"right_size": right_size.advice(name) if allowed else None}
+    if frameworks.id_of(env) != frameworks.DEFAULT:
+        return ok(advised)
+    return ok(resources.resource(name) | advised)
 
 
 @blueprint.put("/instances/<name>/resources")

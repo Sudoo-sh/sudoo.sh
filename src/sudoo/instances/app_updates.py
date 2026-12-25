@@ -8,8 +8,8 @@ pushes, deploy windows, locks, the queue. What differs is decided here, so that 
     the switch          OPEN. While it is closed nothing is started, held or read for any of them, whatever an .env says
     production          never by itself, whatever its .env says
     an unfinished copy  never: it may not start
-    what is said        never which app: its repository can be another project's, which not everyone who sees the
-                        instance may see. Only the job's log says what changed
+    what is said        that its apps have new code, and never whose repository it was: that can be another project's,
+                        which not everyone who sees the instance may see
 
 An instance of another framework passes through here untouched.
 """

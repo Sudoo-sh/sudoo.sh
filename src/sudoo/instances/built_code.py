@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
@@ -27,12 +27,14 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
-from sudoo.frameworks.base import Framework
+from sudoo.frameworks.base import Framework, NoRoom
 from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import Installation, NewCode, Step
 from sudoo.instances import (
+    app_updates,
     backups,
+    deploy_queue,
     integrity,
     log_lines,
     monitor,
@@ -41,6 +43,7 @@ from sudoo.instances import (
     stages,
     store,
     undone_state,
+    update_retries,
 )
 from sudoo.mailcatcher import panel as mail_catcher
 
@@ -562,7 +565,14 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
     must_be_finished(name)
     framework, env = frameworks.of(name), store.read_env(name)
     safe = stages.safe_updates(env) or releases is not None
-    if releases is None:
+    pushed = releases is None and job.details.get("build") == "push"  # the followed apps only (app_updates.py)
+    if pushed:
+        job.step("Building the newest code")
+        try:
+            new = _pushed(job, name, framework, env)
+        except _LeftAlone:
+            return
+    elif releases is None:
         job.step("Building the newest code")
         with _said("version", env.get("PROJECT")):
             new = framework.new_code(job, name, env)
@@ -575,7 +585,7 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
         STATE.update(name, update_failed=None)
         return
     failed = STATE.get(name).get("update_failed") or {}
-    if job.user == "system" and failed.get("target") == new.target:
+    if not pushed and job.user == "system" and failed.get("target") == new.target:
         job.note(
             "The update to this code failed before and the instance was put back, so it is not tried again "
             "automatically. Push a fix, or use Get latest code to try it again."
@@ -587,16 +597,79 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
         job.write(f"Migration, {reason.migration.value}: {reason.path}: {reason.why}\n")
     job.safe_point(last=True)
     with sleeping.after_work(job, name, paused):
-        _exchange(job, name, framework, new, migrate, safe)
+        _exchange(job, name, framework, new, migrate, safe, pushed)
     STATE.update(name, update_failed=None)
     clean_up(job, framework)
 
 
-def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: bool, safe: bool) -> None:
+class _LeftAlone(Exception):
+    """An update nobody asked for ends without doing anything; the job says why."""
+
+
+def _pushed(job: Job, name: str, framework: Framework, env: Mapping[str, str]) -> NewCode | None:
+    """The newest code of the followed apps, for an update after a push. What failed is kept (update_retries.py), so that
+    the regular check does not ask for the same code again and again. Raises _LeftAlone when there is nothing to do."""
+    by_itself, target = job.user == "system", ""
+
+    def leave(why: str) -> NoReturn:
+        job.note(why)
+        raise _LeftAlone
+
+    def wanted(found: str) -> bool:
+        nonlocal target
+        target = found
+        if by_itself and update_retries.settled(name, found):
+            again = "yet" if update_retries.will_try(name) else "automatically"
+            leave(
+                f"The update to this code failed before, so it is not tried again {again}. Push a fix, or use Get latest "
+                "code to try it again."
+            )
+        job.safe_point()
+        return True
+
+    if by_itself and app_updates.refused(name):
+        leave("This instance is not updated by itself now, so nothing was changed.")
+    stage = "building the new code"
+    try:
+        with _said("version", env.get("PROJECT")):
+            try:
+                return framework.pushed_code(job, name, env, wanted)
+            except NoRoom as error:
+                if by_itself and deploy_queue.wait_for_room(job, error.problem):
+                    leave("The server has no room to build the new code now. The update waits until it has.")
+                raise
+            except JobError as error:
+                if build_reasons.connection(error):
+                    stage = update_retries.DOWNLOAD
+                raise
+    except JobError as error:
+        if not target:  # the branches could not be read: the next check reads them again
+            raise
+        raise _kept(job, name, target, stage, error.hint or str(error), error, changed=False) from error
+
+
+def _kept(job: Job, name: str, target: str, stage: str, said: str, error: Exception, changed: bool) -> JobError:
+    """Keep that the update to `target` failed at `stage`, and whether it is tried again; the error to raise."""
+    retry, again = update_retries.after_failure(name, target, stage)
+    message = f"{said} {again}".strip()
+    STATE.update(
+        name,
+        update_failed={
+            "target": target, "message": message, "at": time.time(), "job": job.id, "rolled_back": not changed, **retry,
+        },
+    )  # fmt: skip
+    audit.record(job.user, None, "update failed" if changed else "update failed, instance not changed", name, ok=False,
+                 detail=message)  # fmt: skip
+    return JobError(str(error), hint=message, info=error.info if isinstance(error, JobError) else None)
+
+
+def _exchange(
+    job: Job, name: str, framework: Framework, new: NewCode, migrate: bool, safe: bool, pushed: bool = False
+) -> None:
     env, title = store.read_env(name), framework.name_of(store.read_env(name))
     before = {key: env.get(key, "") for key in (framework.built_image, *new.values)}
     saved: list[Path] = []
-    stage, touched, started = "backing up the data", False, False
+    stage, touched, started = app_updates.BACKUP, False, False
     try:
         if safe:
             job.step("Backing up the data before the update")
@@ -617,8 +690,12 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
     except Exception as error:
         if safe and not saved and migrate:
             _as_it_was(job, name)
-        if not safe or not saved:
-            raise  # nothing was changed yet, or there is nothing to put back
+        if not safe or not saved:  # nothing was changed yet, or there is nothing to put back
+            if not pushed:
+                raise
+            changed = stage != app_updates.BACKUP
+            said = f"The update failed at {stage}" + ("." if changed else "; the instance was not changed.")
+            raise _kept(job, name, new.target, stage, said, error, changed) from error
         _put_back(job, name, before, saved if touched else [], saved, new.target, stage, error, started)
 
 

@@ -502,6 +502,30 @@ def carry(job: jobs.Job) -> None:
     events.publish("deploy", job.instance, {"instance": job.instance})
 
 
+def wait_for_room(job: jobs.Job, problem: ServerProblem) -> bool:
+    """The build of `job` found too little memory or disk when its turn came, and nothing was changed: its pushes wait
+    again. False when they waited for room as long as they may: then it fails with the reason."""
+    at = now()
+    since = float((job.details.get("queued") or {}).get("short_since") or at)
+    if at - since >= problem.wait:
+        return False
+    carry(job)
+
+    def change(doc: Document | None) -> Document | None:
+        return doc and {
+            **doc,
+            "reason": problem.code,
+            "short_since": since,
+            "needed": problem.needed,
+            "free": problem.free,
+        }
+
+    with _LOCK:
+        storage().change(COLLECTION, job.instance, change)
+    _WAKE.set()
+    return True
+
+
 @contextmanager
 def taken(name: str, details: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
     """Around the start of an update of `name`: what waits for it leaves the queue, since the update takes the newest

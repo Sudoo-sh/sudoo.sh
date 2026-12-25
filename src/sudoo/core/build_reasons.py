@@ -150,6 +150,16 @@ def info(*reasons: dict[str, str]) -> dict[str, Any]:
     return {"key": KEY, "reasons": list(reasons)}
 
 
+CONNECTION = frozenset({"app_download", "download", "stalled"})
+"""The codes that say nothing about the code itself: the same may work the next time."""
+
+
+def connection(error: JobError) -> bool:
+    """Whether an error (before explained()) is only about downloading."""
+    codes = {one.get("code") for one in (error.info or {}).get("reasons") or []}
+    return bool(codes) and codes <= CONNECTION
+
+
 def known(found: object) -> list[dict[str, str]]:
     """The reasons in a failure's data that can be said, each with the values its sentences name and no others."""
     listed = found.get("reasons") if isinstance(found, dict) else None

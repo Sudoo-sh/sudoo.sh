@@ -1281,6 +1281,7 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `FRAPPE_WEB_WORKERS_STAGING` | int | `2` | `.env` only | Web processes of a Frappe staging instance. |
 | `FRAPPE_WEB_WORKERS_PRODUCTION` | int | `2` | `.env` only | Web processes of a Frappe production instance. |
 | `FRAPPE_WEB_THREADS` | int | `4` | `.env` only | Threads of each web process of a Frappe instance. |
+| `FRAPPE_READY_CHECK_SECONDS` | int | `1` | `.env` only | Seconds between two checks whether a service of a Frappe instance that starts is ready. The next service waits for it, so a shorter time shortens a start. 0: as Docker does by itself (5), and Docker before 25 always does. |
 | `FRAPPE_WEB_TIMEOUT_SECONDS` | int | `120` | `.env` only | Seconds one request to a Frappe instance may take. |
 | `FRAPPE_UPLOAD_MAX_MB` | int | `50` | `.env` only | Largest upload to a Frappe instance, in MB. |
 | `FRAPPE_WORKERS_DEVELOPMENT` | choice | `one` | `.env` only | Background workers of a Frappe development instance: `one` for all queues, or `split` into short and long jobs. |

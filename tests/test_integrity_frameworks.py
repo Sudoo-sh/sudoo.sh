@@ -17,7 +17,7 @@ from tests.sample_framework import SampleFramework, sample
 from sudoo import frameworks
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import compose
-from sudoo.frameworks.base import Mount, Service, ServiceRules, ServiceSet
+from sudoo.frameworks.base import Health, Mount, Service, ServiceRules, ServiceSet
 from sudoo.instances import built_code, integrity, operations, store
 
 NAME = "plainweb"
@@ -84,6 +84,27 @@ def test_a_framework_this_panel_lost_does_not_stop_the_checks(monkeypatch: pytes
     with pytest.raises(frameworks.UnknownFramework):
         frameworks.of(NAME)
     assert [finding.text for finding in integrity.findings(NAME, {})] == ["web was removed"]
+
+
+def test_docker_is_asked_what_it_can_do_only_for_a_service_that_wants_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """How often a service is asked while it starts reaches the file of an instance; one without it, as Odoo's
+    services, keeps the file it had, and with it its containers."""
+    asked, services = [], SampleFramework.services
+    rules = SampleFramework.rules.fget(sample())  # type: ignore[attr-defined]
+    monkeypatch.setattr(integrity, "start_intervals", lambda: not asked.append(NAME))
+    before = _apply()
+    assert not asked and "healthcheck" not in before["spec"]["services"]["web"]
+
+    def with_health(self: SampleFramework, name: str, values: Any) -> ServiceSet:
+        found = services(self, name, values)
+        health = Health(("ask",), starting_every=1)
+        return ServiceSet((dataclasses.replace(found.services[0], health=health),), found.networks)
+
+    monkeypatch.setattr(SampleFramework, "services", with_health)
+    monkeypatch.setattr(SampleFramework, "rules", (dataclasses.replace(rules[0], health=("ask",)),))
+    found = _apply()
+    assert asked and found["spec"]["services"]["web"]["healthcheck"]["start_interval"] == "1s"
+    assert found["hash"] != before["hash"]
 
 
 @pytest.mark.parametrize(

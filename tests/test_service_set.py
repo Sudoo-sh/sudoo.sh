@@ -13,7 +13,7 @@ import yaml
 from sudoo.config import settings
 from sudoo.engines import compose
 from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceRules, ServiceSet
-from sudoo.instances import store
+from sudoo.instances import integrity, store
 
 WEB = Service(
     "web", "sample:1.0@sha256:1", networks=("inside", "outside"), environment={"MODE": "live"},
@@ -90,6 +90,14 @@ def test_a_service_that_asks_for_nothing_more_gets_nothing_more() -> None:
     for service in rendered(CACHE, WEB).values():
         assert not {"entrypoint", "command", "healthcheck", "stop_grace_period", "stop_signal"} & set(service)
         assert service["restart"] == "unless-stopped"
+
+
+def test_a_service_that_starts_is_asked_as_often_as_wanted_when_docker_can() -> None:
+    for every, can, found in ((2, True, "2s"), (2, False, None), (0, True, None)):
+        cache = replace(CACHE, health=Health(("ping",), starting_every=every))
+        spec = compose.document("one", ServiceSet((cache,), SET.networks), isolated_network=True, start_interval=can)
+        assert spec["services"]["cache"]["healthcheck"].get("start_interval") == found
+        assert spec["services"]["cache"]["healthcheck"]["interval"] == "15s"  # once it is ready
 
 
 def test_a_service_waits_for_what_the_others_need() -> None:
@@ -175,3 +183,11 @@ def test_the_file_is_the_same_document() -> None:
         replace(WEB, command=("--save", "")),
     ), SET.networks), isolated_network=True)  # fmt: skip
     assert yaml.safe_load(compose.compose_text(spec).replace("$$", "$")) == spec
+
+
+@pytest.mark.parametrize(("version", "isolated", "often"), [(24, False, False), (25, False, True), (28, True, True)])
+def test_what_docker_can_do_follows_from_its_version(
+    monkeypatch: pytest.MonkeyPatch, version: int, isolated: bool, often: bool
+) -> None:
+    monkeypatch.setattr(integrity, "_DOCKER_VERSION", [version, 0])
+    assert (integrity.isolated_networks(), integrity.start_intervals()) == (isolated, often)

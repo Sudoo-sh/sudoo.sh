@@ -5605,6 +5605,14 @@ class Settings(BaseSettings):
         2, ge=1, le=64, description="Web processes of a Frappe production instance."
     )
     frappe_web_threads: int = Field(4, ge=1, le=64, description="Threads of each web process of a Frappe instance.")
+    frappe_ready_check_seconds: int = Field(
+        1,
+        ge=0,
+        le=60,
+        description="Seconds between two checks whether a service of a Frappe instance that starts is ready. The next "
+        "service waits for it, so a shorter time shortens a start. 0: as Docker does by itself (5), and Docker before 25 "
+        "always does.",
+    )
     frappe_web_timeout_seconds: int = Field(
         120, ge=10, le=3600, description="Seconds one request to a Frappe instance may take."
     )

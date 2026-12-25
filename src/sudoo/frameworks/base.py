@@ -89,10 +89,13 @@ class Network:
 
 @dataclass(frozen=True, slots=True)
 class Health:
-    """How a service says it is ready: `command` succeeds in it. Failures in the first `start_seconds` do not count."""
+    """How a service says it is ready: `command` succeeds in it. Failures in the first `start_seconds` do not count;
+    during them it is asked every `starting_every` seconds until it succeeds, 0: as often as the engine does by itself.
+    """
 
     command: tuple[str, ...]
     start_seconds: int = 30
+    starting_every: int = 0
 
 
 @dataclass(frozen=True, slots=True)

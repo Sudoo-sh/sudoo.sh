@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import errno
 import io
+import json
 import os
 import shutil
 import time
@@ -713,3 +714,42 @@ def test_restoring_never_loads_another_instances_copy_unless_it_was_allowed_as_o
     with pytest.raises(JobError, match="no such copy"):
         backup_storage.restore_from(Job("bst-shop", "Restore", "restore", "t"), "bst-shop", "local", OLD)
     assert not (settings.backups_dir / OLD).exists()
+
+
+def test_a_deleted_production_instances_copy_stays_productions(
+    app: Flask, nas: Path, two_projects: tuple[dict[str, Any], dict[str, Any]]
+) -> None:
+    """Its branch is deleted too: a developer, who may use backups of development, does not get production's data."""
+    from conftest import sign_in
+
+    project, _ = two_projects
+    settings.backups_dir.mkdir(parents=True, exist_ok=True)
+    names = {}
+    for day, stage in enumerate(("production", "development", None), start=1):
+        name = names[stage] = f"bst-gone__bst_gone__2026010{day}-000000__deletion.zip"
+        about = {"version": "18.0", "instance": "bst-gone", "instance_id": "id-gone", "project": project["id"],
+                 "branch": "gone", **({"stage": stage} if stage else {})}  # fmt: skip
+        with zipfile.ZipFile(settings.backups_dir / name, "w") as archive:
+            archive.writestr("dump.sql", "-- data\n")
+            archive.writestr("manifest.json", json.dumps(about))
+        backup_storage.put("local", settings.backups_dir / name)
+        assert backup_storage.origin("local", name)["stage"] == stage
+    user = _person("member")
+    _grant(project, user["name"], "developer")
+    client, _ = sign_in(app, user["name"], PASSWORD)
+
+    def shown(url: str) -> set[str]:
+        return {b["file"] for b in client.get(url).get_json()["data"] if b["instance"] == "bst-gone"}
+
+    def usable() -> tuple[set[str], set[str]]:
+        return shown("/api/v1/backups"), shown("/api/v1/backup-storage/local/copies")
+
+    try:
+        assert usable() == ({names["development"]}, {names["development"]})
+        for stage in ("production", None):  # nobody knows what an older backup of a deleted branch holds
+            assert client.get(f"/api/v1/backups/{names[stage]}").status_code in (403, 404)
+        _grant(project, user["name"], "admin")
+        assert usable() == (set(names.values()), set(names.values()))
+    finally:
+        for name in names.values():
+            (settings.backups_dir / name).unlink(missing_ok=True)

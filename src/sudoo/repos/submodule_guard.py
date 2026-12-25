@@ -24,9 +24,10 @@ import ipaddress
 import re
 import socket
 import subprocess
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from sudoo.core.jobs import JobError
 from sudoo.notifications.guard import public
@@ -138,27 +139,67 @@ def check_address(url: str, path: str | None = None) -> None:
         )
 
 
-def check_scope(url: str, home: str | None, path: str | None = None) -> None:
+def absolute(url: str, parent: str) -> str:
+    """The address git makes of a submodule's: a relative one starts at its repository's own (`parent`)."""
+    url = url.strip()
+    if not url.startswith(("./", "../")):
+        return url
+    base = parent.strip().rstrip("/")
+    while url.startswith(("./", "../")):
+        up, _, url = url.partition("/")
+        if up == ".." and ("/" in base or ":" in base):
+            cut = max(base.rfind("/"), base.rfind(":"))
+            base = base[: cut + 1].rstrip("/") if base[cut] == ":" else base[:cut]
+    return f"{base}{'' if base.endswith(':') else '/'}{url}"
+
+
+_GITHUB_HOSTS = ("github.com", "www.github.com", "ssh.github.com")
+
+
+def repository_of(url: str) -> str | None:
+    """'Owner/Repo' of any address that leads to a GitHub repository, however it is written (https, ssh:// or git@, a
+    user, a port, capital letters in the host, extra slashes), else None."""
+    from sudoo.repos import github
+
+    try:
+        if host_of(url) not in _GITHUB_HOSTS:
+            return github.repo_name(url)
+    except JobError:
+        return github.repo_name(url)
+    url = url.strip()
+    path = urlsplit(url).path if "://" in url else url.partition(":")[2]
+    parts: list[str] = []
+    for part in unquote(path).split("/"):
+        if part == "..":
+            parts = parts[:-1]
+        elif part not in ("", "."):
+            parts.append(part)
+    if len(parts) < 2:
+        return None
+    return github.repo_name(f"{parts[0]}/{re.sub(r'(?i)[.]git$', '', parts[1])}")
+
+
+def check_scope(url: str, home: str | None, path: str | None = None, parent: str = "") -> None:
     """Raise SubmoduleRefused when the address is the repository of another project of this panel (`home`: the
     project the code belongs to), unless that project lists it under Projects allowed as submodules
     (projects/submodule_projects.py) or SUBMODULES_OF_OTHER_PROJECTS allows it everywhere: the installation's token
     reads every repository of its owner, so the panel does not fetch a project's code for someone who was not given
-    that project."""
+    that project. `parent`: the address of the repository that names the submodule, for a relative one."""
     from sudoo import projects
     from sudoo.config import settings
     from sudoo.projects import submodule_projects
-    from sudoo.repos import github
 
-    if settings.submodules_of_other_projects or url.strip().startswith(("./", "../")):
+    if settings.submodules_of_other_projects:
         return
-    repository = github.repo_id(url)
+    named = repository_of(absolute(url, parent))
+    repository = named.lower() if named else None
     other = projects.by_repository(repository) if repository else None
     if other is None or str(other["id"]) == (home or ""):
         return
     if home and submodule_projects.allows(home, str(other["id"])):
         return
     name = str(other.get("name") or other["id"])
-    shown = github.repo_name(url) or str(other.get("repository") or repository)
+    shown = named or str(other.get("repository") or repository)
     what = f"The submodule {path} ({shown})" if path else f"A submodule ({shown})"
     if home:
         todo = (
@@ -187,8 +228,7 @@ def home_of(folder: Path) -> str | None:
     from sudoo import projects
     from sudoo.repos import github
 
-    done = subprocess.run(["git", "-C", str(folder), "remote", "get-url", "origin"], capture_output=True, text=True)
-    repository = github.repo_id(done.stdout.strip()) if done.returncode == 0 else None
+    repository = github.repo_id(_origin(folder))
     found = projects.by_repository(repository) if repository else None
     return str(found["id"]) if found else None
 
@@ -197,53 +237,146 @@ def check_folder(folder: Path) -> None:
     """check_scope for every submodule `folder`'s .gitmodules declares (before they are updated)."""
     subs = declared(folder)
     if subs:
-        home = home_of(folder)
+        home, parent = home_of(folder), _origin(folder)
         for path, url in subs:
-            check_scope(url, home, path)
+            check_scope(url, home, path, parent)
 
 
-def _config(folder: Path, *args: str) -> list[str]:
-    done = subprocess.run(
-        ["git", "-C", str(folder), "config", "-f", ".gitmodules", *args], capture_output=True, text=True
-    )
-    return done.stdout.splitlines() if done.returncode == 0 else []
+def _git(folder: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, errors="replace")
+    return done.stdout if done.returncode == 0 else ""
+
+
+def _entries(out: str) -> list[tuple[str, str, str]]:
+    """[(submodule's name, field, value)] of `git config -z --get-regexp`: a name may hold spaces, a value may not be
+    cut at one."""
+    found = []
+    for entry in out.split("\0"):
+        key, _, value = entry.partition("\n")
+        name, _, field = key[len("submodule.") :].rpartition(".")
+        if key.startswith("submodule.") and name:
+            found.append((name, field, value))
+    return found
+
+
+FIELDS = r"^submodule\..*\.(path|url)$"
+
+
+def parse_declared(out: str) -> list[tuple[str, str]]:
+    """[(path, address)] of the submodules in `git config -z --get-regexp FIELDS` output. Of several
+    addresses for one path each is listed, so each is checked; git never fetches one that has no path."""
+    entries = _entries(out)
+    paths = {name: value for name, field, value in entries if field == "path"}
+    return [(paths[name], value) for name, field, value in entries if field == "url" and name in paths]
 
 
 def declared(folder: Path) -> list[tuple[str, str]]:
     """[(path, address)] of the submodules `folder`'s .gitmodules declares."""
-    result = []
-    for line in _config(folder, "--get-regexp", r"^submodule\..*\.url$"):
-        key, _, url = line.partition(" ")
-        name = key[len("submodule.") : -len(".url")]
-        paths = _config(folder, "--get", f"submodule.{name}.path")
-        if paths:
-            result.append((paths[0], url))
-    return result
+    return parse_declared(_git(folder, "config", "-z", "-f", ".gitmodules", "--get-regexp", FIELDS))
 
 
-def fetch_submodules(job: Any, folder: Path, depth: int = 0, home: str | None = None, prefix: str = "") -> None:
+def _pinned(folder: Path) -> dict[str, str]:
+    """{path: commit} of the submodules in `folder`'s index: the only folders git fetches one into."""
+    found = {}
+    for entry in _git(folder, "ls-files", "-s", "-z").split("\0"):
+        meta, _, path = entry.partition("\t")
+        if meta.startswith("160000 "):
+            found[path] = meta.split()[1]
+    return found
+
+
+def _origin(folder: Path) -> str:
+    return _git(folder, "remote", "get-url", "origin").strip()
+
+
+def check_declared(folder: Path, home: str | None, prefix: str = "", only: Collection[str] | None = None) -> None:
+    """check_address and check_scope for the submodules `folder`'s .gitmodules declares (`only`: at these paths)."""
+    subs = [(path, url) for path, url in declared(folder) if only is None or path in only]
+    parent = _origin(folder) if subs else ""
+    for path, url in subs:
+        check_address(url, prefix + path)
+        check_scope(url, home, prefix + path, parent)
+
+
+def _check_registered(folder: Path, home: str | None, prefix: str) -> None:
+    """The same for the addresses git wrote into the clone's own configuration, which are the ones it fetches."""
+    listed = _entries(_git(folder, "config", "-z", "-f", ".gitmodules", "--get-regexp", FIELDS))
+    names = {name for name, _, _ in listed}
+    beside = {name for name, field, url in listed if field == "url" and url.strip().startswith(("./", "../"))}
+    parent = _origin(folder)
+    local = _git(folder, "config", "-z", "--local", "--get-regexp", r"^submodule\..*\.url$")
+    for name, _, url in _entries(local):
+        if name not in names:
+            continue
+        if name not in beside:
+            check_address(url, prefix + name)
+        check_scope(url, home, prefix + name, parent)
+
+
+def _present(folder: Path, path: str, commit: str) -> bool:
+    """Whether the submodule is there already with this commit, so nothing has to be fetched for it."""
+    where = folder / path
+    if where.is_symlink() or not (where / ".git").exists():
+        return False
+    done = subprocess.run(["git", "-C", str(where), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True)
+    return done.returncode == 0
+
+
+def fetch_submodules(
+    job: Any,
+    folder: Path,
+    depth: int = 0,
+    home: str | None = None,
+    prefix: str = "",
+    *,
+    only: str | None = None,
+    remote: bool = False,
+    force: bool = False,
+    kept: bool = False,
+) -> None:
     """The submodules of the clone in `folder`, level by level, each address checked before it is fetched (`prefix`:
-    where `folder` is in the top clone, so a message names a nested submodule by its whole path)."""
-    subs = declared(folder)
-    if not subs:
+    where `folder` is in the top clone, so a message names a nested submodule by its whole path).
+
+    `only`: just the submodule at this path, with its own. `remote`: to the latest commit of its branch. `force`: files
+    that were changed are put back. `kept`: going back to code this clone had before: what is still here is used as it
+    is, without asking its repository again, so going back does not depend on what may be fetched today."""
+    if not declared(folder):
         return
-    if depth >= MAX_DEPTH:
+    pinned = _pinned(folder)
+    paths = [path for path in pinned if only is None or path == only]
+    here = [path for path in paths if kept and _present(folder, path, pinned[path])]
+    asked = [path for path in paths if path not in here]
+    if depth >= MAX_DEPTH and asked:
         raise SubmoduleRefused(
             "too_deep",
             f"The submodules are nested more than {MAX_DEPTH} levels deep, so the deeper ones were not downloaded.",
             "Flatten the submodules (add the deep ones to the repository directly), push the change and try again.",
             path=prefix.rstrip("/") or None,
         )
-    for path, url in subs:
-        check_address(url, prefix + path)
-        check_scope(url, home, prefix + path)
-    job.run(["git", "-C", str(folder), *PROTOCOLS, "submodule", "update", "--init"], timeout=1800)
-    for path, _ in subs:
-        if (folder / path).is_dir():
-            fetch_submodules(job, folder / path, depth + 1, home, f"{prefix}{path}/")
+    base = ["git", "-C", str(folder), *PROTOCOLS, "submodule"]
+    options = ["--init", *(["--force"] if force else [])]
+    if asked or not here:  # everything the code names, also what git would not fetch
+        check_declared(folder, home, prefix, asked if here or only is not None else None)
+    if here:
+        job.run([*base, "update", *options, "--no-fetch", "--", *here], timeout=1800)
+    if asked:
+        job.run([*base, "init", "--", *asked])
+        job.run([*base, "sync", "--", *asked])  # the address of the code as it is now, not one from before
+        _check_registered(folder, home, prefix)
+        job.run([*base, "update", *options, *(["--remote"] if remote else []), "--", *asked], timeout=1800)
+    for path in paths:
+        if (folder / path).is_dir() and not (folder / path).is_symlink():
+            fetch_submodules(job, folder / path, depth + 1, home, f"{prefix}{path}/", remote=remote, force=force,
+                             kept=kept)  # fmt: skip
+
+
+def update(job: Any, folder: Path, **how: Any) -> None:
+    """Bring the submodules of a project's clone to what its code asks for now (fetch_submodules, whose options `how`
+    are). Every place that moves an instance's code uses this, never `git submodule update` itself."""
+    fetch_submodules(job, folder, home=home_of(folder), **how)
 
 
 def clone(job: Any, repo: str, branch: str, target: Path) -> None:
     """`git clone --recurse-submodules -b branch repo target`, with the limits above."""
     job.run(["git", *PROTOCOLS, "clone", "-b", branch, "--", repo, str(target)], timeout=1800)
-    fetch_submodules(job, target, home=home_of(target))
+    update(job, target)

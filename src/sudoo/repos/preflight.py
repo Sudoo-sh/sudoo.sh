@@ -76,19 +76,6 @@ def _name(address: str) -> str:
     return repository_name(address)
 
 
-def parse_gitmodules(out: str) -> list[tuple[str, str]]:
-    """[(path, address)] from `git config --get-regexp ^submodule\\..*\\.(path|url)$` output."""
-    paths: dict[str, str] = {}
-    urls: dict[str, str] = {}
-    for line in out.splitlines():
-        key, _, value = line.strip().partition(" ")
-        if not key.startswith("submodule.") or not value:
-            continue
-        name, _, field = key[len("submodule.") :].rpartition(".")
-        (paths if field == "path" else urls if field == "url" else {})[name] = value
-    return [(paths[name], urls[name]) for name in sorted(paths) if name in urls]
-
-
 def parse_pinned(out: str) -> dict[str, str]:
     """{path: commit} from `git ls-tree <sha> -- <paths>` output (submodules are entries of type "commit")."""
     found = {}
@@ -132,14 +119,14 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
         path = mirror.refresh(address)
     except mirror.GitError:
         return []  # the copy cannot be made now: the clone checks the submodules itself
-    ok, out, _ = _git(["config", "--blob", f"{head}:.gitmodules", "--get-regexp", r"^submodule\..*\.(path|url)$"],
+    ok, out, _ = _git(["config", "--blob", f"{head}:.gitmodules", "-z", "--get-regexp", submodule_guard.FIELDS],
                       cwd=path)  # fmt: skip
-    subs = parse_gitmodules(out) if ok else []
+    subs = submodule_guard.parse_declared(out) if ok else []
     found = []
     for sub_path, url in subs:
         try:
             submodule_guard.check_address(url, sub_path)
-            submodule_guard.check_scope(url, home, sub_path)
+            submodule_guard.check_scope(url, home, sub_path, address)
         except submodule_guard.SubmoduleRefused as refused:
             found.append(problem("submodule", str(refused), refused.hint or str(refused)))
     if found or not subs:

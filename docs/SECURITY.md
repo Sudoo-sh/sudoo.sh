@@ -348,7 +348,9 @@ created). A deleted instance's backups therefore need `backups.manage` even when
 picked by "Restore the latest backup", and are neutralised when they are put back. The manifest also records the
 instance's project and branch, so their access keeps applying to its backups once it is deleted (listing,
 download, deletion, restore); a deleted instance's backup taken by an earlier version, which does not record them,
-is only for those from whom no project is hidden.
+is only for those from whom no project is hidden. The instance's stage is recorded too: a deleted instance's backup
+needs the rights of the higher of that stage and the one its branch has now, and a backup without a recorded stage
+whose branch no longer exists counts as one of production.
 Putting another instance's backup into an instance, or starting a new instance from a backup, copies one instance's
 data into another, so it also needs `backups.manage`, the permission that already lets a role see and download every
 backup (super admins and administrators): a maintainer cannot use it to read an instance's data through another one.

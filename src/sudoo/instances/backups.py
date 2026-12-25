@@ -71,7 +71,7 @@ from sudoo.core.cache import FileMemo
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import odoo, store
+from sudoo.instances import odoo, stages, store
 
 FILE_RE = re.compile(
     r"^(?P<instance>[a-z0-9][a-z0-9-]{0,30})__(?P<db>[a-z0-9_]{1,63})__(?P<stamp>\d{8}-\d{6})"
@@ -134,6 +134,7 @@ def create(
         # whose backup it is once the instance is gone: its project's and branch's access keep applying to it
         "project": env.get("PROJECT", ""),
         "branch": env.get("GIT_BRANCH", "") if env.get("PROJECT") else "",
+        "stage": stages.of(env),  # a deleted branch has none any more
         "revision": _revision(name) if revision is None else revision,
         "comment": comment.strip()[:COMMENT_MAX],
         "undone": "yes" if undone else "",
@@ -272,6 +273,7 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
                         **({"instance_id": facts["instance_id"]} if facts.get("instance_id") else {}),
                         "project": facts.get("project", ""),
                         "branch": facts.get("branch", ""),
+                        **({"stage": facts["stage"]} if facts.get("stage") else {}),
                         **({"revision": facts["revision"]} if facts.get("revision") else {}),
                         **({"comment": facts["comment"]} if facts.get("comment") else {}),
                         **({"undone": facts["undone"]} if facts.get("undone") else {}),
@@ -470,6 +472,11 @@ def scope(file_name: str) -> tuple[str, str] | None:
     return None if project is None else (project, branch or "")
 
 
+def stage(file_name: str) -> str | None:
+    """The stage its instance had when the backup was taken; None for backups taken before it was recorded."""
+    return _manifest(file_name).get("stage")
+
+
 def _manifest(file_name: str) -> dict[str, str | None]:
     path = path_of(file_name)
     if path is None:
@@ -481,6 +488,7 @@ def _manifest(file_name: str) -> dict[str, str | None]:
                 "instance_id",
                 "project",
                 "branch",
+                "stage",
                 "revision",
                 "comment",
                 "framework",
@@ -506,6 +514,7 @@ def _manifest(file_name: str) -> dict[str, str | None]:
             "instance_id": manifest["instance_id"] if isinstance(manifest.get("instance_id"), str) else None,
             "project": manifest["project"] if isinstance(manifest.get("project"), str) else None,
             "branch": manifest["branch"] if isinstance(manifest.get("branch"), str) else None,
+            "stage": manifest["stage"] if manifest.get("stage") in stages.STAGES else None,
             "revision": _short_text(manifest.get("revision"), 64),
             "comment": _short_text(manifest.get("comment"), COMMENT_MAX),
             "framework": _short_text(manifest.get("framework"), 40),

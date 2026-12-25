@@ -9,7 +9,7 @@ import json
 import re
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sudoo.config import Settings
 from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
+from sudoo.frameworks.base import Heads
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
 from sudoo.repos import github, guarded_git
 
@@ -227,11 +228,37 @@ def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings)
     return _between(job, old, newest(old, settings), version, settings)
 
 
-def pushed_code(job: Job, env: Mapping[str, str], version: str, settings: Settings) -> NewCode | None:
+def pushed_code(
+    job: Job,
+    env: Mapping[str, str],
+    version: str,
+    settings: Settings,
+    wanted: Callable[[str], bool] = lambda target: True,
+) -> NewCode | None:
     old = from_env(env)
     names = {app.name for app in followed(old, env, settings)}
     new = tuple(replace(app, commit=_commit_of(app, settings)) if app.name in names else app for app in old)
-    return _between(job, old, new, version, settings) if names else None
+    if new == old or not wanted(image_key(recipe(version, settings), new)):
+        return None
+    return _between(job, old, new, version, settings)
+
+
+def pushed_target(
+    env: Mapping[str, str], version: str, settings: Settings, heads: Callable[[str, Sequence[str]], Heads]
+) -> str | None:
+    old, new = from_env(env), []
+    names = {app.name for app in followed(old, env, settings)}
+    for app in old:
+        if app.name in names:
+            try:
+                found, _, error = heads(app.url, guarded_git.options(app.url, settings.frappe_app_allowed_hosts))
+            except JobError:  # the address may not be asked, or its name could not be looked up
+                return None
+            if error or app.ref not in found:
+                return None  # an update would fail, and be asked for again at every look
+            app = replace(app, commit=found[app.ref])
+        new.append(app)
+    return None if tuple(new) == old else image_key(recipe(version, settings), new)
 
 
 def _number(release: str) -> tuple[int, ...]:

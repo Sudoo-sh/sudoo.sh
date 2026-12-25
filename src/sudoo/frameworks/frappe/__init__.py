@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
-from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
+from ..base import Framework, Heads, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
@@ -163,10 +163,17 @@ class FrappeFramework(Framework):
 
         return [_app(app) for app in follow.followed(code.from_env(env), env, self.settings)]
 
-    def pushed_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+    def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
         from . import code
 
-        return code.pushed_code(job, env, self.version_of(env), self.settings)
+        return code.pushed_target(env, self.version_of(env), self.settings, heads)
+
+    def pushed_code(
+        self, job: Job, name: str, env: Mapping[str, str], wanted: Callable[[str], bool] = lambda target: True
+    ) -> NewCode | None:
+        from . import code
+
+        return code.pushed_code(job, env, self.version_of(env), self.settings, wanted)
 
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
         from . import code

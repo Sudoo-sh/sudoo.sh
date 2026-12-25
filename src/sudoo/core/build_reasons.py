@@ -76,6 +76,14 @@ TEXT: dict[str, tuple[str, str]] = {
         "The server's disk has no room for the new code.",
         "Delete instances or backups that are no longer needed.",
     ),
+    "memory_short": (
+        "The server has too little free memory for the new code: {needed} are needed, {free} are free.",
+        "Pause instances nobody uses. An administrator can ask for less with the setting {setting}.",
+    ),
+    "disk_short": (
+        "The server has too little free disk for the new code: {needed} are needed, {free} are free.",
+        "Delete instances or backups that are no longer needed. An administrator can ask for less with the setting {setting}.",
+    ),
     "download": (
         "Not everything the apps need could be downloaded.",
         "Check the server's internet connection. What was downloaded so far is kept where possible.",

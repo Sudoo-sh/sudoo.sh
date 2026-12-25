@@ -31,6 +31,7 @@ from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
+from sudoo.frameworks.base import NoRoom
 from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
@@ -408,22 +409,25 @@ def ensure(
         fetch(job, settings.frappe_recipe_repository, recipe.version, recipe_folder, "recipe", settings)
         shutil.rmtree(recipe_folder / ".git")
         secret.write_text(apps_json(apps, SOURCES))
-        docker_build.build(
-            job,
-            definition(recipe, apps, recipe_folder, sources, secret, settings),
-            [work],
-            memory=settings.frappe_build_memory,
-            # with a limit of its own, Node takes no more however much the build may take
-            memory_setting="FRAPPE_BUILD_MEMORY"
-            + (", and FRAPPE_BUILD_NODE_MEMORY_MB with it" if settings.frappe_build_node_memory_mb else ""),
-            cache_gb=settings.frappe_build_cache_gb,
-            timeout=settings.frappe_build_timeout_minutes * 60,
-            timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
-            stall=settings.frappe_build_stall_minutes * 60,
-            network=reach,
-            ready=lambda: _check_room(settings),
-            explain=lambda log: explain(log, apps),
-        )
+        try:
+            docker_build.build(
+                job,
+                definition(recipe, apps, recipe_folder, sources, secret, settings),
+                [work],
+                memory=settings.frappe_build_memory,
+                # with a limit of its own, Node takes no more however much the build may take
+                memory_setting="FRAPPE_BUILD_MEMORY"
+                + (", and FRAPPE_BUILD_NODE_MEMORY_MB with it" if settings.frappe_build_node_memory_mb else ""),
+                cache_gb=settings.frappe_build_cache_gb,
+                timeout=settings.frappe_build_timeout_minutes * 60,
+                timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
+                stall=settings.frappe_build_stall_minutes * 60,
+                network=reach,
+                ready=lambda: _still_needed(reference, settings),
+                explain=lambda log: explain(log, apps),
+            )
+        except _BuiltMeanwhile:
+            job.write(f"The image with these apps was built meanwhile, for another instance: {reference}\n")
     _check_image(reference, [app.name for app in apps])
     return reference
 
@@ -444,11 +448,18 @@ def _look(job: Job, apps: Iterable[App], settings: Settings, inspect: Callable[[
             job.write(f"What changed could not be looked at ({error}), so its data is migrated to be safe.\n")
 
 
-def _check_room(settings: Settings) -> None:
+class _BuiltMeanwhile(Exception):
+    """Another instance needed the same image, and its build came first."""
+
+
+def _still_needed(reference: str, settings: Settings) -> None:
+    """Asked when it is a build's turn: whether there is something to build, and room for it."""
     from . import server
 
+    if docker_build.present(reference):
+        raise _BuiltMeanwhile
     if problem := server.update_problem(settings):
-        raise JobError("the new code cannot be built now", hint=problem.text)
+        raise NoRoom(problem)
 
 
 def _check_image(reference: str, wanted: list[str]) -> None:

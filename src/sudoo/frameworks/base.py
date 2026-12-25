@@ -9,12 +9,14 @@ method here has a caller and a test.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
+from sudoo.core.build_reasons import info, reason
+from sudoo.core.jobs import JobError
 
 from .copies import SafeCopy
 from .data import Backup, Restore
@@ -56,6 +58,24 @@ class ServerProblem:
     needed: int = 0  # in bytes, for "memory" and "disk"
     free: int = 0
     wait: float = 0  # the seconds an update that nobody asked for waits until this is over, before it fails with it
+    setting: str = ""  # the one that says how much is needed, for "memory" and "disk"
+
+
+GB = 1024**3
+
+
+class NoRoom(JobError):
+    """New code cannot be built now, for a `problem` of the server ("memory" or "disk") and not of the code."""
+
+    def __init__(self, problem: ServerProblem) -> None:
+        sizes = {"needed": f"{problem.needed / GB:.1f} GB", "free": f"{problem.free / GB:.1f} GB"}
+        said = reason(f"{problem.code}_short", **sizes, setting=problem.setting)
+        super().__init__("the new code cannot be built now", hint=problem.text, info=info(said))
+        self.problem = problem
+
+
+Heads = tuple[dict[str, str], str | None, str | None]
+"""What reading a repository's branches says: each with its commit, the default branch, and why it could not be read."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,8 +377,17 @@ class Framework(ABC):
         """The apps a push updates, as in `apps_of`; with the capability `push_updates` only."""
         return []
 
-    def pushed_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
-        """As `new_code`, with the newest code of the `followed` apps only."""
+    def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
+        """Which code a push would bring now (`target` of `pushed_code`), without building or downloading any; None when
+        that is what the instance runs, or while a branch it follows cannot be read. `heads`: reads the branches of the
+        repository at an address, with options for git that have to be passed on."""
+        return None
+
+    def pushed_code(
+        self, job: Job, name: str, env: Mapping[str, str], wanted: Callable[[str], bool] = lambda target: True
+    ) -> NewCode | None:
+        """As `new_code`, with the newest code of the `followed` apps only. `wanted`: asked with its `target` before
+        anything is built; when it says no, nothing is, and the answer is None."""
         raise NotImplementedError(f"the framework {self.manifest.id} is not updated by a push")
 
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:

@@ -21,6 +21,7 @@ from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
+from sudoo.frameworks.base import NoRoom
 from sudoo.frameworks.frappe import build_errors, difference, images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
 from sudoo.instances import integrity, restore_preview
@@ -675,6 +676,43 @@ def test_nothing_is_built_without_room(server: Server, missing: str) -> None:
     assert server.did("bake") == 0 and server.did("create") == 0
     ensure(FRAPPE, SHOP, frappe_check_server=False)
     assert server.did("bake") == 1
+
+
+def test_too_little_room_is_told_apart_from_code_that_is_wrong(server: Server) -> None:
+    server.free["memory"] = 1024**3
+    with pytest.raises(NoRoom) as refused:
+        ensure(FRAPPE, SHOP)
+    assert refused.value.problem.code == "memory" and refused.value.problem.wait == 6 * 3600
+    (one,) = (refused.value.info or {})["reasons"]
+    assert one == {"code": "memory_short", "needed": "4.0 GB", "free": "1.0 GB", "setting": "FRAPPE_BUILD_MEMORY"}
+    server.free.update(memory=8 * 1024**3, disk=0)
+    with pytest.raises(NoRoom) as refused:
+        ensure(FRAPPE, SHOP, frappe_update_disk_gb=5)
+    (one,) = (refused.value.info or {})["reasons"]
+    assert one == {"code": "disk_short", "needed": "5.0 GB", "free": "0.0 GB", "setting": "FRAPPE_UPDATE_DISK_GB"}
+
+
+def test_instances_that_need_the_same_image_at_once_build_it_once(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second waited for the first one's build: the image is there when its turn comes, without room for another."""
+    reference = image_ref(RECIPE, [FRAPPE, SHOP])
+
+    class Lock:
+        def acquire(self, blocking: bool = True) -> bool:
+            server.images.add(reference)
+            server.free.update(memory=0, disk=0)
+            return blocking
+
+        def release(self) -> None: ...
+
+    monkeypatch.setattr(docker_build, "_ONE_AT_A_TIME", Lock())
+    looked: list[Path] = []
+    job = Job("shop-main", "Build", "build", "system")
+    assert images.ensure(job, RECIPE, [FRAPPE, SHOP], Settings(), looked.append) == reference
+    assert server.did("bake") == 0 and server.did("create") == 0
+    assert len(looked) == 1  # what changed is looked at for each instance: they may come from different commits
+    assert "built meanwhile" in "".join(job.log)
 
 
 def test_an_image_that_is_there_needs_no_room(server: Server) -> None:

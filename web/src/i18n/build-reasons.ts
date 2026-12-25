@@ -67,6 +67,14 @@ const en: Words = {
       what: "The server's disk has no room for the new code.",
       todo: "Delete instances or backups that are no longer needed.",
     },
+    memory_short: {
+      what: "The server has too little free memory for the new code: {needed} are needed, {free} are free.",
+      todo: "Pause instances nobody uses. An administrator can ask for less with the setting {setting}.",
+    },
+    disk_short: {
+      what: "The server has too little free disk for the new code: {needed} are needed, {free} are free.",
+      todo: "Delete instances or backups that are no longer needed. An administrator can ask for less with the setting {setting}.",
+    },
     download: {
       what: "Not everything the apps need could be downloaded.",
       todo: "Check the server's internet connection. What was downloaded so far is kept where possible.",
@@ -172,6 +180,14 @@ const ar: typeof en = {
     disk: {
       what: "لا مكان للشيفرة الجديدة على قرص الخادم.",
       todo: "احذف بيئات أو نسخًا احتياطية لم تعد مطلوبة.",
+    },
+    memory_short: {
+      what: "ذاكرة الخادم الحرة لا تكفي للشيفرة الجديدة: المطلوب {needed} والمتاح {free}.",
+      todo: "أوقف مؤقتًا بيئات لا يستخدمها أحد. ويستطيع المدير تقليل المطلوب بالإعداد {setting}.",
+    },
+    disk_short: {
+      what: "مساحة قرص الخادم الحرة لا تكفي للشيفرة الجديدة: المطلوب {needed} والمتاح {free}.",
+      todo: "احذف بيئات أو نسخًا احتياطية لم تعد مطلوبة. ويستطيع المدير تقليل المطلوب بالإعداد {setting}.",
     },
     download: {
       what: "تعذّر تنزيل كل ما تحتاجه التطبيقات.",

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
 
 from sudoo import frameworks
 from sudoo.config import Settings
-from sudoo.core.jobs import Job
+from sudoo.core.jobs import Job, JobError
 from sudoo.frameworks.frappe import FrappeFramework, code, follow
 from sudoo.frameworks.frappe.apps import App
-from sudoo.repos import github
+from sudoo.repos import github, guarded_git
 
 FRAPPE = App("frappe", "https://github.com/frappe/frappe", "version-16", "a" * 40)
 ERPNEXT = App("erpnext", "https://github.com/frappe/erpnext", "version-16", "b" * 40)
@@ -77,6 +78,76 @@ def test_a_push_brings_nothing_when_no_app_is_followed(monkeypatch: pytest.Monke
     monkeypatch.setattr(code, "_commit_of", lambda app, settings: pytest.fail("asked for"))
     env = {code.APPS: code.to_env(APPS), follow.FOLLOW: "shop=off", "FRAPPE_VERSION": "16"}
     assert FrappeFramework(Settings()).pushed_code(Job("t", "t", "t", "t"), "one", env) is None
+
+
+ENV = {code.APPS: code.to_env(APPS), "FRAPPE_VERSION": "16"}
+
+
+class Repositories:
+    """What the repositories' branches are at, for a look that builds nothing."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.at = {SHOP.url: {"main": SHOP.commit}, PAYMENTS.url: {"version-16": "9" * 40}}
+        self.asked: list[tuple[str, Sequence[str]]] = []
+        monkeypatch.setattr(guarded_git, "options", lambda url, listed="": ("guarded", listed))
+
+    def heads(self, url: str, options: Sequence[str]) -> tuple[dict[str, str], str | None, str | None]:
+        self.asked.append((url, options))
+        return (self.at[url], None, None) if url in self.at else ({}, None, "not reached")
+
+    def target(self, env: dict[str, str] | None = None) -> str | None:
+        return FrappeFramework(Settings(frappe_app_allowed_hosts="git.lan")).pushed_target(
+            {**ENV, **(env or {})}, self.heads
+        )
+
+
+def test_a_look_says_which_code_a_push_brings_without_building(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = Repositories(monkeypatch)
+    assert found.target() is None  # what it runs already; payments, which is not followed, has a new commit
+    assert found.asked == [(SHOP.url, ("guarded", "git.lan"))]  # never without the rules for addresses people typed
+    found.at[SHOP.url] = {"main": "f" * 40}
+    first = found.target()
+    assert first and first == found.target()
+    found.at[SHOP.url] = {"main": "8" * 40}
+    assert found.target() not in (None, first)
+
+
+def test_nothing_is_brought_while_a_followed_branch_cannot_be_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Else the check would start an update every few minutes that has to fail."""
+    found = Repositories(monkeypatch)
+    marks = {follow.FOLLOW: "payments=on"}
+    assert found.target(marks)
+    found.at[SHOP.url] = {"other": "f" * 40}
+    assert found.target(marks) is None
+    del found.at[SHOP.url]
+    assert found.target(marks) is None
+
+    def refused(url: str, listed: str = "") -> tuple[str, ...]:
+        raise JobError("the address may not be asked")
+
+    monkeypatch.setattr(guarded_git, "options", refused)
+    assert found.target(marks) is None
+
+
+def test_the_look_and_the_update_name_the_same_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = Repositories(monkeypatch)
+    found.at[SHOP.url] = {"main": "f" * 40}
+    monkeypatch.setattr(code, "_commit_of", lambda app, settings: "f" * 40)
+    monkeypatch.setattr(code.images, "ensure", lambda *args: "image:1")
+    named: list[str] = []
+
+    def wanted(target: str, go: bool = True) -> bool:
+        named.append(target)
+        return go
+
+    framework, job = FrappeFramework(Settings()), Job("t", "t", "t", "t")
+    new = framework.pushed_code(job, "one", ENV, wanted)
+    assert new is not None and [new.target] == named == [found.target()]
+    # a code that is not wanted is never built
+    monkeypatch.setattr(code.images, "ensure", lambda *args: pytest.fail("built"))
+    assert framework.pushed_code(job, "one", ENV, lambda target: wanted(target, go=False)) is None
+    monkeypatch.setattr(code, "_commit_of", lambda app, settings: SHOP.commit)
+    assert framework.pushed_code(job, "one", ENV, lambda target: pytest.fail("nothing is new")) is None
 
 
 def test_a_copy_keeps_the_marks() -> None:

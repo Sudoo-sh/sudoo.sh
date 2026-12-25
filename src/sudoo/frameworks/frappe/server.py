@@ -73,6 +73,7 @@ def _room(
             f"{_size(free)} are free. Pause instances nobody uses, or try again later. {_lower('FRAPPE_BUILD_MEMORY')}",
             memory,
             free,
+            setting="FRAPPE_BUILD_MEMORY",
         )
     disk, left = disk_gb * GB, restore_preview.free_disk()
     if left < disk:
@@ -83,6 +84,7 @@ def _room(
             f"{_lower(disk_setting)}",
             disk,
             left,
+            setting=disk_setting,
         )
     return None
 

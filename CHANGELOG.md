@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
   after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
   `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
+  Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
+  shows it once automatic updates can be turned on.
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.

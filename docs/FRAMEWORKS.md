@@ -289,7 +289,8 @@ when that is not refused, nothing is built. `FRAPPE_BUILD_NETWORK` turns this of
 **New code after a push** (`instances/app_updates.py`). An instance whose code is a folder follows one branch of one
 repository. One whose code is a set of apps follows a branch for each app its framework names (`Framework.followed`):
 for Frappe those on a branch of a repository the panel has its own access to (`FRAPPE_FOLLOW_DEFAULT`), never Frappe or
-ERPNext. **The switch is closed** (`app_updates.OPEN`): nothing starts for any such instance, whatever its `.env` says,
+ERPNext. People can choose otherwise for each app on a branch (`Framework.choose_followed`; `follow` in the API).
+**The switch is closed** (`app_updates.OPEN`): nothing starts for any such instance, whatever its `.env` says,
 and the API refuses to turn it on. The change that opens it comes after a real build and a real push were tried.
 
 * Messages of the GitHub App, the shared webhook and Instant updates ask for an update of each instance that follows
@@ -308,7 +309,9 @@ and the API refuses to turn it on. The change that opens it comes after a real b
 * Several instances that need the same image build it once: each looks again when its turn to build comes.
 * What failed is kept with the code it was (`update_retries.py`). The same code is not tried again by itself, except
   after a failed download or backup, with the pauses and limits every instance has.
-* Nobody is told whose repository was pushed, and who pushed gets no e-mail: an app can be another project's.
+* Nobody is told whose repository was pushed, and who pushed gets no e-mail: an app can be another project's. Those who
+  see the project of the instance find a failure in the bell, once for the same code.
+* The web app shows the choices once `settings.auto_update_possible` is true, so opening `OPEN` is all that is left to do.
 
 **On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
 Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are

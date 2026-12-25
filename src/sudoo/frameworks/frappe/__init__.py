@@ -163,6 +163,16 @@ class FrappeFramework(Framework):
 
         return [_app(app) for app in follow.followed(code.from_env(env), env, self.settings)]
 
+    def followable(self, env: Mapping[str, str]) -> list[str]:
+        from . import code, follow
+
+        return [app.name for app in code.from_env(env) if follow.why_not(app) is None]
+
+    def choose_followed(self, env: Mapping[str, str], chosen: Mapping[str, bool]) -> dict[str, str]:
+        from . import code, follow
+
+        return {follow.FOLLOW: follow.choose(code.from_env(env), env, chosen)}
+
     def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
         from . import code
 

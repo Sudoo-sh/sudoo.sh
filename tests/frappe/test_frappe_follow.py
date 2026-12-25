@@ -150,6 +150,17 @@ def test_the_look_and_the_update_name_the_same_code(monkeypatch: pytest.MonkeyPa
     assert framework.pushed_code(job, "one", ENV, lambda target: pytest.fail("nothing is new")) is None
 
 
+def test_somebody_chooses_which_apps_are_followed() -> None:
+    framework = FrappeFramework(Settings())
+    assert framework.followable(ENV) == ["payments", "shop"]  # not Frappe, ERPNext or one at a release
+    chosen = framework.choose_followed({**ENV, follow.FOLLOW: "shop=off"}, {"payments": True})
+    assert chosen == {follow.FOLLOW: "payments=on,shop=off"}
+    assert names(framework.choose_followed(ENV, {"shop": False})) == []
+    for app, why in (("erpnext", "never"), ("tax", "release"), ("gone", "no app gone")):
+        with pytest.raises(JobError, match=why):
+            framework.choose_followed(ENV, {app: True})
+
+
 def test_a_copy_keeps_the_marks() -> None:
     env = {code.APPS: code.to_env(APPS), "FRAPPE_VERSION": "16", "FRAPPE_IMAGE": "x:1"}
     framework = FrappeFramework(Settings())

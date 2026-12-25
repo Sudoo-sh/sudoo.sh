@@ -660,6 +660,7 @@ def _kept(job: Job, name: str, target: str, stage: str, said: str, error: Except
     )  # fmt: skip
     audit.record(job.user, None, "update failed" if changed else "update failed, instance not changed", name, ok=False,
                  detail=message)  # fmt: skip
+    app_updates.tell(job, name, target, message)
     return JobError(str(error), hint=message, info=error.info if isinstance(error, JobError) else None)
 
 
@@ -753,6 +754,8 @@ def _put_back(
     )  # fmt: skip
     audit.record(job.user, None, "update failed, instance put back" if not problem else "update failed, rollback failed",
                  name, ok=False, detail=message)  # fmt: skip
+    if job.details.get("build") == "push":
+        app_updates.tell(job, name, target, message)
     job.write(panel_hint(message))
     raise JobError(message) from error
 

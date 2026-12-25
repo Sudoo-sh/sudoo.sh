@@ -85,9 +85,11 @@ from sudoo import accounts, addons, auth, engines, entitlements, frameworks, lin
 from sudoo.auth import email_code, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
+from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
 from sudoo.instances import (
     admin_credential,
+    app_updates,
     backups,
     built_code,
     capacity,
@@ -1189,11 +1191,17 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
             abort(409, PRODUCTION_PAUSE)
         if "delete_after_days" in data and check.days(data, "delete_after_days") != 0:
             abort(409, PRODUCTION_LIFETIME)
+    if _built(name):
+        _refuse_auto_update(name, stage, values)
+    if "follow" in data:
+        values |= _follow(name, data["follow"])
     if stage != stage_before:
         _check_stage_change(name, stage_before, stage, data)
         values["STAGE"] = stage
         if stage == stages.PRODUCTION:
             values |= {"AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": 0}
+            if _built(name):  # production is never updated by itself (instances/app_updates.py)
+                values["AUTO_UPDATE"] = "false"
     if "delete_after_days" in data and stage != stages.PRODUCTION:
         values["DELETE_AFTER_DAYS"] = check.days(data, "delete_after_days")
     # the expiry with every change of the request applied (a stage leaving production and a lifetime together too)
@@ -1205,12 +1213,10 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     if extended:
         _check_extension(name, env, current, proposed)
     if not values and not {"delete_after_days", "stage"} & set(data):
-        abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage.")
+        abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage, follow.")
     if not values:  # the stage it has already, or a production instance's lifetime "keep": nothing changes
         return ok(figures_for_caller(instance_resource(name, full=True)))
-    if values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true":
-        if _built(name):  # updates after a push are not open yet (instances/app_updates.py)
-            abort(409, f"{frameworks.title_of(name)} instances do not update by themselves yet.")
+    if (values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true") and not _built(name):
         refuse_plain(name)
     store.update_env(name, **values)
     if "DELETE_AFTER_DAYS" in values:  # a new lifetime: automatic deletion starts counting its attempts again
@@ -1238,6 +1244,29 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     return ok(
         figures_for_caller(instance_resource(name, full=True)), meta={"restart": restart_note} if restart_note else None
     )
+
+
+def _refuse_auto_update(name: str, stage: str, values: Mapping[str, object]) -> None:
+    """409 when automatic updates are turned on for an instance whose code is a set of apps and they cannot be."""
+    title = frameworks.title_of(name)
+    if values.get("AUTO_UPGRADE") == "true":
+        abort(409, f"{title} instances do not have modules that are upgraded one by one.")
+    if values.get("AUTO_UPDATE") != "true":
+        return
+    if not app_updates.OPEN:
+        abort(409, f"{title} instances do not update by themselves yet.")
+    if stage == stages.PRODUCTION:
+        abort(409, f"{title} production instances do not update by themselves: get the newest code when it suits you.")
+
+
+def _follow(name: str, chosen: object) -> dict[str, str]:
+    """What .env gets for the apps a push updates: {"follow": {app: true or false}}."""
+    if not isinstance(chosen, dict) or not chosen or not all(isinstance(on, bool) for on in chosen.values()):
+        abort(400, 'Send the apps a push updates as "follow": {"<app>": true or false}.')
+    try:
+        return app_updates.choose(name, chosen)
+    except JobError as error:
+        abort(409, f"{str(error)[:1].upper()}{str(error)[1:]}.")
 
 
 def _extends(current: float | None, proposed: float | None) -> bool:

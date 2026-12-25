@@ -40,6 +40,7 @@ from sudoo.instances import (
     store,
     update_retries,
 )
+from sudoo.notifications import centre
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -354,6 +355,28 @@ def test_an_instance_that_became_production_meanwhile_is_not_touched(world: Worl
     job = pushed(world)
     assert job.status == "success" and followed.builds == 0 and env()[0] == "built:1"
     assert "not updated by itself" in " ".join(note["text"] for note in job.notes)
+
+
+@pytest.mark.parametrize("why", ["build", "migration"])
+def test_the_people_of_the_project_are_told_once_for_the_same_code(
+    world: World, followed: BuiltSample, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    project = projects.create_plain(name=f"Told {why}", odoo_version="", edition="", framework="sample", user="t")
+    store.update_env(NAME, PROJECT=project["id"])
+    if why == "build":
+        followed.unbuilt = because("app_download", app="shop (main)")  # tried again, and fails again
+    else:
+        followed.fails = "false"
+    first = pushed(world)
+    pushed(world)
+    told = [one for one in centre.activity_for({"name": "admin1", "role": "admin"}) if one["project"] == project["id"]]
+    assert len(told) == 1 and told[0]["kind"] == "build_failed" and told[0]["text"] == failure_of(first)
+    assert told[0]["title"] == f"New code of {NAME} failed" and told[0]["link"] == f"/i/{NAME}/activity?job={first.id}"
+    projects.remove(project["id"])
+
+
+def failure_of(job: Job) -> str:
+    return str(job.hint)
 
 
 def test_a_newer_push_replaces_an_update_that_changed_nothing_yet(

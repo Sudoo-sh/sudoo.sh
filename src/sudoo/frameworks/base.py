@@ -377,6 +377,15 @@ class Framework(ABC):
         """The apps a push updates, as in `apps_of`; with the capability `push_updates` only."""
         return []
 
+    def followable(self, env: Mapping[str, str]) -> list[str]:
+        """The names of the apps people may choose to have updated by a push."""
+        return []
+
+    def choose_followed(self, env: Mapping[str, str], chosen: Mapping[str, bool]) -> dict[str, str]:
+        """What .env gets for these choices (app: whether a push updates it); the other apps stay as they are. Raises
+        JobError for an app that cannot be chosen."""
+        raise JobError(f"no app of an instance of {self.manifest.name} is updated by a push")
+
     def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
         """Which code a push would bring now (`target` of `pushed_code`), without building or downloading any; None when
         that is what the instance runs, or while a branch it follows cannot be read. `heads`: reads the branches of the

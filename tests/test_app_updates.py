@@ -447,13 +447,13 @@ def test_update_retries_know_the_backup_of_such_an_instance(world: World) -> Non
 # ---------------------------------------------------------------- the API
 
 
-def test_the_api_does_not_turn_it_on(admin: Any, world: World) -> None:
+def test_the_api_does_not_turn_it_on(admin: Any, closed: World) -> None:
     store.update_env(DEV, AUTO_UPDATE="false")
     client, headers = admin
     for body in ({"auto_update": True}, {"auto_upgrade": True}, {"auto_update": True, "stage": "staging"}):
         refused = client.patch(f"/api/v1/instances/{DEV}", json=body, headers=headers)
         assert refused.status_code == 409, refused.json
-        assert "ERPNext instances do not update by themselves yet" in refused.json["detail"]
+        assert "ERPNext instances do not" in refused.json["detail"]
     assert store.read_env(DEV)["AUTO_UPDATE"] == "false" and store.read_env(DEV)["STAGE"] == "development"
     assert client.patch(f"/api/v1/instances/{DEV}", json={"auto_update": False}, headers=headers).status_code == 200
 
@@ -476,3 +476,44 @@ def test_people_see_what_waits_and_can_take_it_out(admin: Any, world: World) -> 
     assert shown[DEV]["reason"] == "settling" and shown[DEV]["can_restart"] is False
     assert client.delete(f"/api/v1/instances/{DEV}/deploy/queue", headers=headers).status_code == 204
     assert [item["instance"] for item in deploy_queue.items()] == [STAGE]
+
+
+def test_people_choose_the_apps_a_push_updates(admin: Any, closed: World) -> None:
+    client, headers = admin
+
+    def change(name: str, body: dict[str, Any]) -> Any:
+        return client.patch(f"/api/v1/instances/{name}", json=body, headers=headers)
+
+    answer = change(DEV, {"follow": {"payments": True, "shop": False}})
+    assert answer.status_code == 200, answer.json
+    shown = {app["name"]: (app["can_follow"], app["followed"]) for app in answer.json["data"]["apps"]}
+    assert shown == {"frappe": (False, False), "erpnext": (False, False), "payments": (True, True),
+                     "shop": (True, False), "tax": (True, True)}  # fmt: skip
+    assert change(DEV, {"follow": {"erpnext": True}}).status_code == 409
+    for wrong in ({"shop": "yes"}, ["shop"], {}):
+        assert change(DEV, {"follow": wrong}).status_code == 400
+    assert closed.started == [] and closed.settle() == []
+
+
+def test_updates_by_themselves_can_be_turned_on_once_the_switch_is_open(
+    admin: Any, closed: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, headers = admin
+    for name in (DEV, PROD):
+        store.update_env(name, AUTO_UPDATE="false")
+
+    def change(name: str, **body: Any) -> Any:
+        return client.patch(f"/api/v1/instances/{name}", json=body, headers=headers)
+
+    assert change(DEV, auto_pause=False).json["data"]["settings"]["auto_update_possible"] is False
+    monkeypatch.setattr(app_updates, "OPEN", True)
+    answer = change(DEV, auto_update=True)
+    assert answer.status_code == 200 and answer.json["data"]["settings"]["auto_update_possible"] is True
+    assert store.read_env(DEV)["AUTO_UPDATE"] == "true" and app_updates.allowed(DEV)
+    assert change(DEV, auto_upgrade=True).status_code == 409  # it has no modules to upgrade one by one
+    refused = change(PROD, auto_update=True)
+    assert refused.status_code == 409 and "production" in refused.json["detail"]
+    assert change(DEV, stage="production", auto_update=True).status_code == 409
+    store.update_env(PROD, STAGE="staging")  # one production instance is allowed here
+    assert change(DEV, stage="production").status_code == 200  # production is never updated by itself
+    assert store.read_env(DEV)["AUTO_UPDATE"] == "false"

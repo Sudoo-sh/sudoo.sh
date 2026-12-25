@@ -863,7 +863,15 @@ export interface Instance {
     database: string | null;
   };
   /** the apps it is built from, for a framework whose code is a set of apps */
-  apps?: { name: string; url: string; ref: string; commit: string }[];
+  apps?: {
+    name: string;
+    url: string;
+    ref: string;
+    commit: string;
+    /** whether a push updates it, and whether people may choose that; on the instance's own page only */
+    followed?: boolean;
+    can_follow?: boolean;
+  }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
   capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
@@ -877,7 +885,14 @@ export interface Instance {
     branch_archived?: { at: number | null; backup: string | null } | null;
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
-  settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
+  settings: {
+    auto_update: boolean;
+    /** whether auto_update may be turned on; missing from an older panel */
+    auto_update_possible?: boolean;
+    auto_upgrade: boolean;
+    auto_pause: boolean;
+    delete_after_days: number;
+  };
   usage: Usage | null;
   uptime: string | null;
   gateway_error: string | null;

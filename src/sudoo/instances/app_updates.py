@@ -18,9 +18,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 from sudoo import frameworks
-from sudoo.core.jobs import JobError
+from sudoo.core.jobs import Job, JobError
 from sudoo.frameworks.base import Framework, Heads
 from sudoo.instances import integrity, stages, store, update_retries
 from sudoo.repos import github
@@ -46,6 +47,45 @@ def _framework(env: Mapping[str, str]) -> Framework | None:
 
 def has_apps(name: str) -> bool:
     return _framework(store.read_env(name)) is not None
+
+
+def possible(name: str) -> bool:
+    """Whether people may turn automatic updates on for `name`; always for an instance whose code is a folder."""
+    env = store.read_env(name)
+    return _framework(env) is None or (OPEN and not stages.is_production(env))
+
+
+def shown_apps(env: Mapping[str, str], apps: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """The apps of an instance for its page: whether a push updates each, and whether people may choose that."""
+    framework = _framework(env)
+    if framework is None or not apps:
+        return list(apps)
+    followed, can = {app["name"] for app in framework.followed(env)}, framework.followable(env)
+    return [{**app, "followed": app["name"] in followed, "can_follow": app["name"] in can} for app in apps]
+
+
+def choose(name: str, chosen: Mapping[str, bool]) -> dict[str, str]:
+    """What the .env of `name` gets for these choices. Raises JobError."""
+    env = store.read_env(name)
+    framework = _framework(env)
+    if framework is None:
+        raise JobError("this instance follows one branch, not several apps")
+    return framework.choose_followed(env, chosen)
+
+
+def tell(job: Job, name: str, target: str, message: str) -> None:
+    """An update after a push failed: the bell of those who see the project, once for the same code. Who pushed gets no
+    e-mail, because the app can be another project's. Never in the way of what the job does."""
+    try:
+        from sudoo import projects  # late: they use this package
+        from sudoo.notifications import centre
+
+        project = projects.get(store.read_env(name).get("PROJECT") or "")
+        if project is not None:
+            centre.record(f"apps-{project['id']}-{name}-{target[:32]}", "build_failed", project, "", instance=name, job=job.id,
+                          title=f"New code of {name} failed", text=message[:500])  # fmt: skip
+    except Exception as error:  # noqa: BLE001 - only the notification is missing
+        log.warning("Nobody was told that new code of %s failed: %r", name, error)
 
 
 def allowed(name: str) -> bool:

@@ -4,12 +4,12 @@ import that fails, after which everything must be as it was; and going back.
 
 Not a test file: started by hand, with an empty ODOO_ROOT and Docker:
 
-    ODOO_ROOT=<empty folder> FRAPPE_ENABLED=true uv run python tests/erpnext_import.py <image with ERPNext> [<folder>]
+    ODOO_ROOT=<empty folder> FRAPPE_ENABLED=true uv run python -m tests.erpnext_import <image with ERPNext> [<folder>]
 
 The image is one with Frappe v16.68.0 and ERPNext v16.64.0. <folder>: a backup of an older site, made with `bench backup
 --with-files`, which is imported and migrated at the end; its user "Administrator" is the only one asked for.
 
-Everything goes through the panel's own operations and its API's checks. Only the build of the image is replaced, by the
+Everything goes through the panel's own operations. Only the build of the image is replaced, by the
 one given, and what is made to fail. The secrets in it are invented on every run. The helpers are those of
 erpnext_refresh.py.
 """
@@ -211,6 +211,8 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     expect("its configuration is back", config(DEV) == had, set(config(DEV)) ^ set(had))
     real.reaches(DEV, True, "after a failed import")
 
+    cut_off(files, held, had)
+
     bring("import into development", DEV, files)
     real.find_database(DEV)
     expect("it has the data of the old site, to the character", "from the old server /* ' \\\\ ; */ ﷽" in real.notes(DEV),
@@ -240,6 +242,38 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     expect("its own data, files and configuration are back", real.notes(DEV) == held
            and reads(DEV, "/files/own.txt") == "own" and config(DEV) == had)  # fmt: skip
     real.reaches(DEV, True, "after the rollback")
+
+
+def cut_off(files: dict[str, Path], held: str, had: dict[str, Any]) -> None:
+    """The panel is stopped when the data was replaced and not yet migrated."""
+    framework = frappe.FrappeFramework
+    migration = framework.migration
+
+    def stopped(self: Any) -> Any:
+        raise KeyboardInterrupt
+
+    framework.migration = stopped  # type: ignore[method-assign]
+    try:
+        bring("an import that is cut off", DEV, files)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        framework.migration = migration  # type: ignore[method-assign]
+    for what, work in (("start", operations.wake), ("restart", operations.restart), ("backup", operations.backup)):
+        try:
+            work(real.job_on(DEV, what), DEV)
+        except site_import.JobError as error:
+            expect(f"after an import that was cut off: no {what}", "not finished" in str(error), error)
+        else:
+            expect(f"after an import that was cut off: no {what}", False, "it was done")
+    services = docker(
+        "ps", "--filter", f"label=com.docker.compose.project={real.PROJECTS[DEV]}", "--format", "{{.Names}}"
+    )
+    ran = {name.removeprefix(f"{real.PROJECTS[DEV]}-").rpartition("-")[0] for name in services.stdout.split()}
+    expect("only what holds the data runs", ran <= {"db", "cache", "queue"}, ran)
+    do("roll back what was cut off", operations.rollback, DEV, DEV)
+    real.find_database(DEV)
+    expect("it is as it was before", real.notes(DEV) == held and config(DEV) == had)
 
 
 def into_production(files: dict[str, Path], key: str) -> None:

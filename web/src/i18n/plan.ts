@@ -147,7 +147,7 @@ const ar: typeof en = {
   renewal: "التجديد",
   trialLabel: "فترة تجريبية ممددة",
   instancesByStage: "النسخ حسب المرحلة",
-  stages: { production: "الإنتاج", staging: "الاختبار", development: "التطوير" },
+  stages: { production: "الإنتاج", staging: "التجهيز", development: "التطوير" },
   branchNames: "فروع الإنتاج المحسوبة",
   noProduction: "لا يوجد فرع إنتاج بعد.",
   withheld: "فروع الإنتاج الجديدة موقوفة",

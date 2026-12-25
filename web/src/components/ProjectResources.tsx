@@ -495,7 +495,7 @@ export function ProjectResources({ project, meta }: { project: ProjectDetail; me
     <section className="stack project-resources" aria-labelledby="project-resources-title">
       <div className="section-head">
         <h2 id="project-resources-title">{t.title}</h2>
-        <p className="small muted">{t.text}</p>
+        <p className="small muted">{project.repository ? t.text : t.aloneText}</p>
         <p className="small faint">{t.sizing}</p>
         {!editable && <p className="small faint">{t.readOnly}</p>}
       </div>

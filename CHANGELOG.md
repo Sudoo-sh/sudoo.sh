@@ -6,6 +6,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
+  highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
+  opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
+  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
+  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
+  setting (`RIGHT_SIZE_*`).
+- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
+  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
+  a deletion. An image that an instance runs or that a kept backup needs is never removed.
+
+### Changed
+
+- **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
+  package or version that does not exist, that the instance still has the version from before, and what to do, in English
+  and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
+  people who may read it (`failure.build` in the API).
+- **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
+  service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
+  preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
+  newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
+  Wider screens are unchanged.
+
+### Fixed
+
+- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
+  update that may have to be put back. The images are looked at again after the next update.
+- **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
+  branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
+  resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
+  staging has the same Arabic name everywhere.
+
 ## [3.18.0] - 2026-12-25
 
 ### Added

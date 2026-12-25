@@ -17,6 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
 - **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
   first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
+  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
+  a deletion. An image that an instance runs or that a kept backup needs is never removed.
 
 ### Changed
 
@@ -27,7 +30,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
-
 - **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
@@ -59,6 +61,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
   the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
   code cannot be downloaded for that, it migrates as before.
+- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
+  update that may have to be put back. The images are looked at again after the next update.
 
 ## [3.17.1] - 2026-12-24
 

@@ -260,6 +260,27 @@ def built(framework_id: str) -> list[BuiltImage]:
     return found
 
 
+def layers(reference: str) -> tuple[tuple[str, int], ...] | None:
+    """What an image is made of, the lowest layer first: how each was made, and its size in bytes. None when Docker does
+    not say."""
+    listed = docker("history", "--no-trunc", "--human=false", "--format", "{{json .}}", reference)
+    try:
+        rows = [json.loads(line) for line in listed.stdout.splitlines()]
+        found = tuple((f"{row['CreatedAt']} {row['CreatedBy']}", int(row["Size"])) for row in reversed(rows))
+    except (ValueError, KeyError, TypeError):
+        return None
+    return found if listed.returncode == 0 and found else None
+
+
+def disk_space(images: Iterable[tuple[tuple[str, int], ...]]) -> int:
+    """The bytes that images (their `layers`) take together: what several start with is on the disk once."""
+    sizes: dict[tuple[tuple[str, int], ...], int] = {}
+    for image in images:
+        for end in range(1, len(image) + 1):
+            sizes[image[:end]] = image[end - 1][1]
+    return sum(sizes.values())
+
+
 def remove(reference: str) -> bool:
     """Remove an image. Never forced: Docker refuses while a container, running or stopped, still uses it."""
     return docker("image", "rm", reference, timeout=300).returncode == 0

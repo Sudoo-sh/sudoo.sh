@@ -47,11 +47,11 @@ def linked_root(name: str) -> Path:
 
 
 def own_folder(folder: Path) -> None:
-    """The folder of linked products is the panel's own: JobError when the repository put a link in its place, which
-    would lead the panel out of the instance's code."""
-    if folder.is_symlink():
+    """The folder of linked products is the panel's own: JobError when the repository put a file or a link in its place, which
+    could lead the panel out of the instance's code."""
+    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
         raise JobError(
-            f"The code repository has a link named {products.LINKED_FOLDER}, a name the panel keeps for the products "
+            f"The code repository has a file or link named {products.LINKED_FOLDER}, a name the panel keeps for the products "
             "of an instance.",
             hint=f"Remove {products.LINKED_FOLDER} from the repository, push the change and try again.",
         )
@@ -170,8 +170,10 @@ def _add_submodule(job: Job, name: str, entry: dict[str, Any]) -> None:
         if _has_submodule(addons, path):
             submodule_guard.update(job, addons, only=path)
         else:
+            home = submodule_guard.home_of(addons)  # refused now rather than at the next update
+            submodule_guard.check_scope(entry["address"], home, path)
             job.run(git(addons, "submodule", "add", "-b", entry["branch"], "--", entry["address"], path), timeout=1800)
-            submodule_guard.fetch_submodules(job, addons / path, 1, submodule_guard.home_of(addons), f"{path}/")
+            submodule_guard.fetch_submodules(job, addons / path, 1, home, f"{path}/")
             job.run(git(addons, "commit", "-m", f"Add product {entry['name']} ({path})"))
             _push(job, addons, f"the submodule of {entry['name']}")
     _require_modules(addons / path / (entry.get("path") or ""), entry)

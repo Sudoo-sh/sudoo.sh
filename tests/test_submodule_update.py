@@ -102,6 +102,11 @@ def _instance(tmp_path: Path, job: Job, repository: str = "acme/mine") -> Path:
         "ssh://git@ssh.github.com:443/acme/theirs.git",
         "github.com:acme/theirs.git",
         "git@github.com:/acme/theirs.GIT",
+        "https://github.com./acme/theirs.git",
+        "HTTPS://github.com/acme/theirs.git",
+        "ssh://git@github.com:22/acme/theirs.git",
+        "git+ssh://git@github.com/acme/theirs.git",
+        "../../../github.com/acme/theirs.git",
     ],
 )
 def test_another_projects_repository_is_known_however_it_is_written(ids: tuple[str, str], address: str) -> None:
@@ -118,6 +123,7 @@ def test_another_projects_repository_is_known_however_it_is_written(ids: tuple[s
     [
         ("../other.git", "https://github.com/acme/other.git"),
         ("../../b/c", "https://github.com/b/c"),
+        ("../../../example.org/x/y.git", "https://example.org/x/y.git"),
         ("./inside", "https://github.com/acme/mine.git/inside"),
         ("https://gitlab.example/a/b", "https://gitlab.example/a/b"),
     ],
@@ -133,6 +139,43 @@ def test_a_relative_address_becomes_what_git_makes_of_it(tmp_path: Path, address
     _git(folder, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},s")
     _git(folder, "submodule", "init")
     assert _git(folder, "config", "submodule.s.url") == expected
+
+
+def test_a_relative_address_that_leaves_its_host_is_checked_as_an_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    parent = "https://github.com/acme/mine.git"
+    checked: list[str] = []
+    monkeypatch.setattr(guard, "check_address", lambda url, path=None: checked.append(url))
+    guard.check_from("../other.git", parent)
+    assert checked == []  # beside its repository
+    guard.check_from("../../../10.0.0.5/x/y.git", parent)
+    guard.check_from("https://gitlab.example/a/b", parent)
+    assert checked == ["https://10.0.0.5/x/y.git", "https://gitlab.example/a/b"]
+
+
+def test_an_update_refuses_a_relative_address_to_a_private_host(
+    ids: tuple[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hosted = tmp_path / "hosted"
+    free = _repository(hosted, "acme/free")
+    _repository(hosted, "acme/mine", {"s": ("lib", "../../../10.0.0.5/x/y.git", free)})
+    job = Job(hosted)
+    addons = _instance(tmp_path, job)
+    with pytest.raises(guard.SubmoduleRefused):
+        guard.update(job, addons)
+    assert job.commands == []
+
+
+def test_going_back_with_one_here_and_one_missing(ids: tuple[str, str], hosted: Path, tmp_path: Path) -> None:
+    """Only what is fetched is checked: the one that is here may be of a project that is not allowed any more."""
+    theirs, free = _repository(hosted, "acme/theirs"), _repository(hosted, "acme/free")
+    _repository(hosted, "acme/mine", {"t": ("lib", "../theirs.git", theirs), "f": ("free", "../free.git", free)})
+    job = Job(hosted)
+    addons = _instance(tmp_path, job)
+    submodule_projects.change(ids[0], [ids[1]])
+    guard.update(job, addons, only="lib")
+    submodule_projects.change(ids[0], [])
+    guard.update(job, addons, force=True, kept=True)
+    assert (addons / "free" / "file.txt").read_text() == "acme/free"
 
 
 def test_a_sibling_that_is_no_project_is_fetched(ids: tuple[str, str], hosted: Path, tmp_path: Path) -> None:

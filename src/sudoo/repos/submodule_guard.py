@@ -153,6 +153,26 @@ def absolute(url: str, parent: str) -> str:
     return f"{base}{'' if base.endswith(':') else '/'}{url}"
 
 
+def _is_relative(url: str) -> bool:
+    return url.strip().startswith(("./", "../"))
+
+
+def _host(url: str) -> str | None:
+    """The host of an address; None for one without (a folder of a plain project's own server)."""
+    try:
+        return host_of(url)
+    except JobError:
+        return None
+
+
+def check_from(url: str, parent: str, path: str | None = None) -> None:
+    """check_address for a submodule of the repository at `parent`. A relative address may stay where its repository
+    is, whatever that is; with enough "../" it leads to another host, which is checked like any other."""
+    full = absolute(url, parent)
+    if not _is_relative(url) or (parent and _host(full) != _host(parent)):
+        check_address(full, path)
+
+
 _GITHUB_HOSTS = ("github.com", "www.github.com", "ssh.github.com")
 
 
@@ -294,23 +314,22 @@ def check_declared(folder: Path, home: str | None, prefix: str = "", only: Colle
     subs = [(path, url) for path, url in declared(folder) if only is None or path in only]
     parent = _origin(folder) if subs else ""
     for path, url in subs:
-        check_address(url, prefix + path)
+        check_from(url, parent, prefix + path)
         check_scope(url, home, prefix + path, parent)
 
 
-def _check_registered(folder: Path, home: str | None, prefix: str) -> None:
-    """The same for the addresses git wrote into the clone's own configuration, which are the ones it fetches."""
+def _check_registered(folder: Path, home: str | None, prefix: str, paths: Collection[str]) -> None:
+    """The same for the addresses git wrote into the clone's own configuration for the submodules at `paths`, which are
+    the ones it fetches."""
     listed = _entries(_git(folder, "config", "-z", "-f", ".gitmodules", "--get-regexp", FIELDS))
-    names = {name for name, _, _ in listed}
-    beside = {name for name, field, url in listed if field == "url" and url.strip().startswith(("./", "../"))}
+    where = {name: value for name, field, value in listed if field == "path" and value in paths}
+    beside = {name for name, field, url in listed if field == "url" and _is_relative(url)}
     parent = _origin(folder)
-    local = _git(folder, "config", "-z", "--local", "--get-regexp", r"^submodule\..*\.url$")
-    for name, _, url in _entries(local):
-        if name not in names:
-            continue
-        if name not in beside:
-            check_address(url, prefix + name)
-        check_scope(url, home, prefix + name, parent)
+    for name, _, url in _entries(_git(folder, "config", "-z", "--local", "--get-regexp", r"^submodule\..*\.url$")):
+        if name in where:
+            if name not in beside or _host(url) != _host(parent):
+                check_address(url, prefix + where[name])
+            check_scope(url, home, prefix + where[name], parent)
 
 
 def _present(folder: Path, path: str, commit: str) -> bool:
@@ -362,7 +381,7 @@ def fetch_submodules(
     if asked:
         job.run([*base, "init", "--", *asked])
         job.run([*base, "sync", "--", *asked])  # the address of the code as it is now, not one from before
-        _check_registered(folder, home, prefix)
+        _check_registered(folder, home, prefix, asked)
         job.run([*base, "update", *options, *(["--remote"] if remote else []), "--", *asked], timeout=1800)
     for path in paths:
         if (folder / path).is_dir() and not (folder / path).is_symlink():

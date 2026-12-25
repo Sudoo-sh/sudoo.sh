@@ -1913,7 +1913,8 @@ One installation token reads every repository the GitHub App is installed on. So
 submodule that is the repository of **another project** of this panel: otherwise anyone who may work in project A
 could get the code of a project B they were never given, by naming B's repository in A's `.gitmodules`. The job stops
 at **Downloading the code from GitHub** and says which submodule (its path and repository), which project it belongs
-to and what to do, with a button to the setting.
+to and what to do, with a button to the setting. This holds for a relative address (`../other`) and for the submodules of
+a submodule too. Putting back the code an instance had before an update uses what is on the server and is not refused.
 
 When project A really uses project B's repository as a submodule (a shared module repository that is also deployed on
 its own), allow it on A:

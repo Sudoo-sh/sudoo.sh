@@ -1575,8 +1575,9 @@ def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) 
     addons = store.addons_dir(name)
     job.step(f"Adding submodule {path}")
     home = submodule_guard.home_of(addons)
-    submodule_guard.check_scope(url, home, path, capture(git(addons, "remote", "get-url", "origin")).strip())
-    submodule_guard.check_address(url, path)
+    parent = capture(git(addons, "remote", "get-url", "origin")).strip()
+    submodule_guard.check_scope(url, home, path, parent)
+    submodule_guard.check_from(url, parent, path)
     add = ["submodule", "add", *(["-b", branch] if branch else []), "--", url, path]
     job.run(git(addons, *submodule_guard.PROTOCOLS, *add), timeout=1800)
     try:

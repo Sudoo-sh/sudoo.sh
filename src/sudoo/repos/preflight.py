@@ -125,7 +125,7 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
     found = []
     for sub_path, url in subs:
         try:
-            submodule_guard.check_address(url, sub_path)
+            submodule_guard.check_from(url, address, sub_path)
             submodule_guard.check_scope(url, home, sub_path, address)
         except submodule_guard.SubmoduleRefused as refused:
             found.append(problem("submodule", str(refused), refused.hint or str(refused)))

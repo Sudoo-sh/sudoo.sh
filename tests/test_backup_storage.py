@@ -736,7 +736,10 @@ def test_a_deleted_production_instances_copy_stays_productions(
         assert backup_storage.origin("local", name)["stage"] == stage
     user = _person("member")
     _grant(project, user["name"], "developer")
-    client, _ = sign_in(app, user["name"], PASSWORD)
+    _instance_in(project, "bst-dev")
+    store.update_env("bst-dev", STAGE="development", GIT_BRANCH="dev")
+    projects.change(project["id"], lambda p: {**p, "branches": {**p["branches"], "dev": {"stage": "development"}}})
+    client, headers = sign_in(app, user["name"], PASSWORD)
 
     def shown(url: str) -> set[str]:
         return {b["file"] for b in client.get(url).get_json()["data"] if b["instance"] == "bst-gone"}
@@ -747,9 +750,25 @@ def test_a_deleted_production_instances_copy_stays_productions(
     try:
         assert usable() == ({names["development"]}, {names["development"]})
         for stage in ("production", None):  # nobody knows what an older backup of a deleted branch holds
-            assert client.get(f"/api/v1/backups/{names[stage]}").status_code in (403, 404)
+            file = names[stage]
+            copy = f"/api/v1/backup-storage/local/copies/{file}"
+            answers = {
+                "download": client.get(f"/api/v1/backups/{file}"),
+                "delete": client.delete(f"/api/v1/backups/{file}", json={}, headers=headers),
+                "delete copy": client.delete(copy, json={}, headers=headers),
+                "verify copy": client.post(f"{copy}/verify", headers=headers),
+                "restore": client.post("/api/v1/instances/bst-dev/actions/restore", json={"backup": file, "file": file},
+                                       headers=headers),
+                "restore copy": client.post("/api/v1/instances/bst-dev/actions/restore-from-storage",
+                                            json={"destination": "local", "file": file}, headers=headers),
+            }  # fmt: skip
+            assert {k: a.status_code for k, a in answers.items() if a.status_code not in (403, 404)} == {}
+            assert (settings.backups_dir / file).exists() and file in {
+                c["file"] for c in backup_storage.copies("local", "bst-gone")
+            }
         _grant(project, user["name"], "admin")
         assert usable() == (set(names.values()), set(names.values()))
     finally:
+        shutil.rmtree(store.folder("bst-dev"), ignore_errors=True)
         for name in names.values():
             (settings.backups_dir / name).unlink(missing_ok=True)

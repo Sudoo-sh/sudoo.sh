@@ -980,19 +980,23 @@ def test_a_link_in_place_of_the_products_folder_is_never_followed(admin: Client,
     shutil.rmtree(root, ignore_errors=True)
     root.symlink_to(beside)
     try:
-        with pytest.raises(jobs.JobError, match="has a link named"):
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
             seamless._carry_products("pr-main", new)
         assert not (new / ".sudoo-products").exists()
-        with pytest.raises(jobs.JobError, match="has a link named"):
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
             apply._download(_Quiet(), "pr-main", entry)  # type: ignore[arg-type]
         apply._drop_linked("pr-main", entry)
         assert (beside / "crm-plus" / "private").is_dir()  # not removed through the link either
         root.unlink()
         _module(root / "crm-plus", "crm_plus")
         (new / ".sudoo-products").symlink_to(beside)  # the link comes with the new code
-        with pytest.raises(jobs.JobError, match="has a link named"):
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
             seamless._carry_products("pr-main", new)
         assert not (beside / "crm-plus" / "crm_plus").exists()
+        (new / ".sudoo-products").unlink()
+        (new / ".sudoo-products").write_text("a file")
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
+            seamless._carry_products("pr-main", new)
     finally:
         root.unlink() if root.is_symlink() else None
 

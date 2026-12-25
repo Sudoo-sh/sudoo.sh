@@ -442,3 +442,37 @@ def test_update_retries_know_the_backup_of_such_an_instance(world: World) -> Non
     live.change({"update_triggers": "polling"})
     kept, said = update_retries.after_failure(DEV, "one", app_updates.BACKUP)
     assert kept["counts"] == {"backup": 1} and kept["next_try"] > time.time() and "tried again" in said
+
+
+# ---------------------------------------------------------------- the API
+
+
+def test_the_api_does_not_turn_it_on(admin: Any, world: World) -> None:
+    store.update_env(DEV, AUTO_UPDATE="false")
+    client, headers = admin
+    for body in ({"auto_update": True}, {"auto_upgrade": True}, {"auto_update": True, "stage": "staging"}):
+        refused = client.patch(f"/api/v1/instances/{DEV}", json=body, headers=headers)
+        assert refused.status_code == 409, refused.json
+        assert "ERPNext instances do not update by themselves yet" in refused.json["detail"]
+    assert store.read_env(DEV)["AUTO_UPDATE"] == "false" and store.read_env(DEV)["STAGE"] == "development"
+    assert client.patch(f"/api/v1/instances/{DEV}", json={"auto_update": False}, headers=headers).status_code == 200
+
+
+def test_a_person_gets_the_newest_code_whatever_the_window(
+    admin: Any, world: World, project: str, clock: dict[str, Any]
+) -> None:
+    """As before: there is no branch where "Apply now" could be chosen instead."""
+    deploy_windows.change_project(project, {"policy": NIGHTLY}, "admin1")
+    client, headers = admin
+    asked = client.post(f"/api/v1/instances/{DEV}/actions/update", json={}, headers=headers)
+    assert asked.status_code == 202, asked.json
+    assert world.started[-1].user == "admin1" and world.started[-1].details["build"] == "manual"
+
+
+def test_people_see_what_waits_and_can_take_it_out(admin: Any, world: World) -> None:
+    push()
+    client, headers = admin
+    shown = {item["instance"]: item for item in client.get("/api/v1/deploy-queue").json["data"]}
+    assert shown[DEV]["reason"] == "settling" and shown[DEV]["can_restart"] is False
+    assert client.delete(f"/api/v1/instances/{DEV}/deploy/queue", headers=headers).status_code == 204
+    assert [item["instance"] for item in deploy_queue.items()] == [STAGE]

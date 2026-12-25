@@ -533,7 +533,8 @@ export interface InstanceDeploy {
 }
 
 /** Why an update waits in the deploy queue (instances/deploy_queue.py) */
-export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit";
+export type QueueReason =
+  "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit" | "memory" | "disk";
 
 /** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
 export interface QueuedDeploy {
@@ -557,6 +558,9 @@ export interface QueuedDeploy {
   settles_at?: string | null;
   when_full: "wait" | "wait_then_restart" | "restart";
   when_full_source: "branch" | "project" | "server";
+  /** false: its code is prepared on this server first, so "Update now with a restart" is not offered (missing from
+   *  older panels) */
+  can_restart?: boolean;
   /** wait_then_restart: when it falls back to a restart */
   restart_at: string | null;
   restart_now: boolean;

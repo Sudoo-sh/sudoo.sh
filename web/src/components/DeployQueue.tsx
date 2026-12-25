@@ -33,6 +33,10 @@ function Reason({ item }: { item: QueuedDeploy }) {
       </>
     );
   if (item.reason === "room") return <>{t.parallel}</>;
+  if (item.reason === "memory" || item.reason === "disk")
+    return <>{t[item.reason](bytes(item.needed_bytes ?? 0), bytes(Math.max(0, item.free_bytes ?? 0)))}</>;
+  if (item.can_restart === false && item.reason === "window") return <>{t.windowNoBranch}</>;
+  if (item.can_restart === false && item.reason === "locked") return <>{t.lockedNoBranch}</>;
   return <>{t[item.reason]}</>;
 }
 
@@ -83,10 +87,11 @@ function Buttons({ item, small, labelled }: { item: QueuedDeploy; small?: boolea
   const { restart, cancel, update } = useActions(item);
   const [asking, setAsking] = useState(false);
   const size = small ? "sm" : undefined;
-  const settling = item.reason === "settling"; // nothing is short: a person's update simply starts now
+  // nothing is short, or there is no other way to update: a person's update simply starts now
+  const plain = item.reason === "settling" || item.can_restart === false;
   return (
     <>
-      {settling ? (
+      {plain ? (
         <Button
           size={size}
           variant={small ? "soft" : "primary"}

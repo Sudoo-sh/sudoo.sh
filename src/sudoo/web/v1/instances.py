@@ -1209,6 +1209,8 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     if not values:  # the stage it has already, or a production instance's lifetime "keep": nothing changes
         return ok(figures_for_caller(instance_resource(name, full=True)))
     if values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true":
+        if _built(name):  # updates after a push are not open yet (instances/app_updates.py)
+            abort(409, f"{frameworks.title_of(name)} instances do not update by themselves yet.")
         refuse_plain(name)
     store.update_env(name, **values)
     if "DELETE_AFTER_DAYS" in values:  # a new lifetime: automatic deletion starts counting its attempts again
@@ -1768,9 +1770,12 @@ class _WindowClosed(Conflict):
 def _refuse_closed_window(name: str, action: str) -> None:
     """New code waits for the deploy window like a push (projects/deploy_windows.py): while it is closed, Get latest
     code, Update submodules and adding or removing a submodule (CODE_ACTIONS) are refused; "Apply now" on the branch
-    (deploys.force) or "Apply at" are the ways."""
+    (deploys.force) or "Apply at" are the ways. An instance whose code is a set of apps has no branch where people could
+    choose those, so there the window holds back only what nobody asked for."""
     from sudoo.projects import deploy_windows
 
+    if _built(name):
+        return
     closed = deploy_windows.closed_now(name)
     if closed is None:
         return

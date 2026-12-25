@@ -1,4 +1,4 @@
-import { safeNext } from "@/lib/safe-path";
+import { safeNext, webAddress } from "@/lib/safe-path";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
@@ -228,7 +228,7 @@ export function LoginPage() {
   const github = () =>
     run("github", async () => {
       const { url } = await api.post<{ url: string }>("/session/github", {});
-      window.location.assign(url);
+      window.location.assign(webAddress(url));
     });
 
   // a passkey on its own (no e-mail address), or as the second step: the browser's prompt, then the panel checks it

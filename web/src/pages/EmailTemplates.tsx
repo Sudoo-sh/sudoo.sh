@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { TEMPLATES_TOUR } from "@/lib/tour";
 import { useT } from "@/i18n";
 import words from "@/i18n/admin";
@@ -47,7 +48,7 @@ function Preview({ template, text }: { template: MailTemplate; text: Text }) {
   const key = template.key;
   const { data, isPending } = useQuery({
     queryKey: ["mail-preview", key, settled],
-    queryFn: ({ signal }) => api.post<MailPreview>(`/mail-templates/${key}/preview`, settled, signal),
+    queryFn: ({ signal }) => api.post<MailPreview>(`/mail-templates/${pathPart(key)}/preview`, settled, signal),
     // while typing, the last preview of this template stays until the next one arrives (never another template's)
     placeholderData: (previous, query) => (query?.queryKey[1] === key ? keepPreviousData(previous) : undefined),
     staleTime: Infinity,
@@ -150,7 +151,7 @@ function Editor({
   const save = async () => {
     setBusy("save");
     try {
-      await api.put(`/mail-templates/${template.key}`, draft);
+      await api.put(`/mail-templates/${pathPart(template.key)}`, draft);
       await client.invalidateQueries({ queryKey: keys.mailTemplates });
       toast("success", t.saved(template.name), t.savedText);
     } catch (e) {
@@ -162,7 +163,7 @@ function Editor({
   const test = async () => {
     setBusy("test");
     try {
-      const sent = await api.post<{ sent_to: string }>(`/mail-templates/${template.key}/test`, draft);
+      const sent = await api.post<{ sent_to: string }>(`/mail-templates/${pathPart(template.key)}/test`, draft);
       toast("success", t.testSent, t.testTo(sent.sent_to, dirty));
     } catch (e) {
       toast("error", t.notSent, errorText(e));
@@ -173,7 +174,7 @@ function Editor({
   const reset = async () => {
     setBusy("reset");
     try {
-      await api.del(`/mail-templates/${template.key}`);
+      await api.del(`/mail-templates/${pathPart(template.key)}`);
       await client.invalidateQueries({ queryKey: keys.mailTemplates });
       onChange(template.default);
       setResetting(false);

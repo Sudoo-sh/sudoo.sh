@@ -29,6 +29,7 @@ import words from "@/i18n/new-instance";
 import { COPY_STAGES, copySources } from "@/lib/copies";
 import { useDebounced } from "@/lib/debounced";
 import { appNameOf, type ExtraApp, wantedApps } from "@/lib/new-apps";
+import { pathPart } from "@/lib/path-part";
 import { radioGroupKeys } from "@/lib/radio-group";
 
 const ADDRESS = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+/;
@@ -150,7 +151,7 @@ export function NewInstanceWithApps({
           return;
         }
         toast("success", t.creating(job.instance), source ? t.creatingText : t.creatingAppsText);
-        navigate(`/i/${job.instance}/activity`, { viewTransition: true });
+        navigate(`/i/${pathPart(job.instance)}/activity`, { viewTransition: true });
       },
       onError: (failure) => toast("error", t.notCreated, errorText(failure)),
     });

@@ -29,6 +29,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/teams";
 import { dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const peopleKey = (id: string) => ["project", id, "access", "people"] as const;
@@ -54,11 +55,11 @@ export function ModelCard({ project }: { project: ProjectDetail }) {
           grant: boolean;
           lost: Permission[];
         }[];
-      }>(`/projects/${project.id}/access/model`),
+      }>(`/projects/${pathPart(project.id)}/access/model`),
     enabled: open,
   });
   const change = useCall(
-    () => api.post(`/projects/${project.id}/access/model`, { model: "project_roles" }),
+    () => api.post(`/projects/${pathPart(project.id)}/access/model`, { model: "project_roles" }),
     [keys.projectAccess(project.id), keys.project(project.id), peopleKey(project.id)],
   );
   return (
@@ -167,7 +168,7 @@ export function RolesMatrix({
   const dirty = JSON.stringify(draft) !== JSON.stringify(roles.matrix);
   const save = useCall(
     (matrix: ProjectAccess["roles"]["matrix"] | null) =>
-      api.put<ProjectAccess>(`/projects/${project.id}/access/matrix`, { matrix }),
+      api.put<ProjectAccess>(`/projects/${pathPart(project.id)}/access/matrix`, { matrix }),
     [keys.projectAccess(project.id), peopleKey(project.id)],
   );
   const toggle = (level: string, scope: RoleScope, right: Permission, on: boolean) =>
@@ -311,7 +312,7 @@ export function PeopleCard({ project }: { project: ProjectDetail }) {
   const all = useT(common);
   const { data, isPending, error } = useQuery({
     queryKey: peopleKey(project.id),
-    queryFn: () => api.get<AccessPerson[]>(`/projects/${project.id}/access/people`),
+    queryFn: () => api.get<AccessPerson[]>(`/projects/${pathPart(project.id)}/access/people`),
   });
   const shown = useMemo(() => (data ?? []).filter((person) => person.level !== "none"), [data]);
   return (
@@ -401,14 +402,14 @@ export function RequestsCard({
   const [asking, setAsking] = useState(false);
   const { data } = useQuery({
     queryKey: requestsKey(project.id),
-    queryFn: () => api.get<RoleRequest[]>(`/projects/${project.id}/role-requests`),
+    queryFn: () => api.get<RoleRequest[]>(`/projects/${pathPart(project.id)}/role-requests`),
   });
   const refresh = [requestsKey(project.id), peopleKey(project.id), keys.project(project.id)];
   const act = useCall(
     ({ id, how }: { id: string; how: "approve" | "refuse" | "end" }) =>
       how === "end"
-        ? api.del(`/projects/${project.id}/role-requests/${id}`)
-        : api.post(`/projects/${project.id}/role-requests/${id}/${how}`, {}),
+        ? api.del(`/projects/${pathPart(project.id)}/role-requests/${pathPart(id)}`)
+        : api.post(`/projects/${pathPart(project.id)}/role-requests/${pathPart(id)}/${pathPart(how)}`, {}),
     refresh,
   );
   const run = (id: string, how: "approve" | "refuse" | "end", done: string) =>
@@ -490,7 +491,7 @@ export function RequestDialog({
   const [hours, setHours] = useState(Math.min(2, maxHours));
   const [reason, setReason] = useState("");
   const send = useCall(
-    () => api.post(`/projects/${project.id}/role-requests`, { stage, level, hours, reason: reason.trim() }),
+    () => api.post(`/projects/${pathPart(project.id)}/role-requests`, { stage, level, hours, reason: reason.trim() }),
     [requestsKey(project.id)],
   );
   return (

@@ -29,7 +29,6 @@ import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "rea
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, errorText } from "@/api/client";
 import {
-  branchSegment,
   catalogKeys,
   useProduct,
   useProducts,
@@ -57,6 +56,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/products";
 import { ago } from "@/lib/format";
 import { initials } from "@/lib/initials";
+import { pathParts } from "@/lib/path-part";
 import { branchFor, changeOf, draftOf, LOGO_MAX, type ProductDraft } from "@/lib/products";
 import { currencies } from "@/lib/world";
 import { PRODUCT_TOUR, PRODUCTS_TOUR } from "@/lib/tour";
@@ -473,7 +473,7 @@ export function ProductPage() {
     if (!(await confirm(currentWords(words).branch.confirmRemove(product.name, branch, 1), { danger: true }))) return;
     try {
       await api.del(
-        `/projects/${encodeURIComponent(project)}/branches/${branchSegment(branch)}/products/${encodeURIComponent(product.id)}`,
+        `/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/products/${encodeURIComponent(product.id)}`,
       );
       toast("success", currentWords(words).branch.removed);
       await client.invalidateQueries({ queryKey: catalogKeys.products });
@@ -832,7 +832,7 @@ function AddToBranchDialog({ product, onClose }: { product: Product; onClose: ()
     setBusy(true);
     try {
       const answer = await api.post<{ warnings?: string[] }>(
-        `/projects/${encodeURIComponent(projectId)}/branches/${branchSegment(branch)}/products`,
+        `/projects/${encodeURIComponent(projectId)}/branches/${pathParts(branch)}/products`,
         { product: product.id },
       );
       toast("success", t.added, answer.warnings?.join(" ") || undefined);

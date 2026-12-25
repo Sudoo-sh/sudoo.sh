@@ -20,6 +20,7 @@ import { useLocale, useT } from "@/i18n";
 import common from "@/i18n/common";
 import dict from "@/i18n/visual-effects";
 import { dayOfYear } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 const EffectPreview = lazy(() => import("@/visual-effects/EffectPreview"));
 
@@ -170,7 +171,7 @@ function EffectOptions({
   const save = async () => {
     setSaving(true);
     try {
-      await api.patch(`/visual-effects/${item.id}`, { show, strength: amount });
+      await api.patch(`/visual-effects/${pathPart(item.id)}`, { show, strength: amount });
       await onSaved();
       toast("success", t.options.saved);
       onClose();

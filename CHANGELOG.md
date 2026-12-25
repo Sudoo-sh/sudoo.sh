@@ -33,6 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
+  file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
+  that Git itself does not allow are no longer listed.
+- **Moving from Odoo.sh over SSH works for branches with a slash** (`feature/x`).
+- **Pages the panel opens in a new tab** (an instance, GitHub, a payment page) are web addresses only, and have no
+  connection back to the panel's tab.
 - **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
   update that may have to be put back. The images are looked at again after the next update.
 - **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked

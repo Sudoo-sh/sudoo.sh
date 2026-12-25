@@ -53,6 +53,7 @@ import words from "@/i18n/builds";
 import failureWords from "@/i18n/failure";
 import { ago, dateTime, duration, fullDateTime } from "@/lib/format";
 import { githubCommitUrl, shortSha } from "@/lib/git";
+import { pathPart } from "@/lib/path-part";
 import { useEffectSurface } from "@/visual-effects/surfaces";
 
 const PAGE = 25;
@@ -564,7 +565,7 @@ export function BranchHistory({
                   <CommitCard
                     entry={entry}
                     ctx={ctx}
-                    settings={`/projects/${project.id}/branches/${encodeURIComponent(branch.name)}/branch-settings`}
+                    settings={`/projects/${pathPart(project.id)}/branches/${encodeURIComponent(branch.name)}/branch-settings`}
                   />
                 ) : (
                   <RestoreCard entry={entry} ctx={ctx} />

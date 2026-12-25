@@ -48,6 +48,8 @@ import { useSaveTours } from "@/components/useTours";
 import { VisualEffectsCard } from "@/components/VisualEffects";
 import { ago } from "@/lib/format";
 import type { Person } from "@/lib/password";
+import { pathPart } from "@/lib/path-part";
+import { webAddress } from "@/lib/safe-path";
 
 const ICON: Record<string, React.ReactNode> = { totp: <Smartphone />, email: <Mail /> };
 
@@ -100,7 +102,7 @@ function Setup({
     setError("");
     setBusy(true);
     try {
-      setStarted(await api.post(`/account/second-factors/${factor.name}`, body));
+      setStarted(await api.post(`/account/second-factors/${pathPart(factor.name)}`, body));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -114,7 +116,7 @@ function Setup({
     setBusy(true);
     setError("");
     try {
-      const answer = await call<Factor[]>("PUT", `/account/second-factors/${factor.name}`, { code: value });
+      const answer = await call<Factor[]>("PUT", `/account/second-factors/${pathPart(factor.name)}`, { code: value });
       setCodeResult("success");
       if (replacing) toast("success", t.replaced(label), t.replacedText);
       else toast("success", t.isSetUp(label), t.isSetUpText);
@@ -307,7 +309,7 @@ export function Factors({ onChange, only }: { onChange?: () => void; only?: stri
                 variant="danger"
                 onClick={async () => {
                   try {
-                    await api.del(`/account/second-factors/${removing.name}`);
+                    await api.del(`/account/second-factors/${pathPart(removing.name)}`);
                     toast("success", t.removed(t.labels[removing.name] ?? removing.label));
                     setRemoving(null);
                     refetch();
@@ -574,7 +576,7 @@ function SignInCard() {
     setBusy(true);
     try {
       const { url } = await api.post<{ url: string }>("/account/github", {});
-      window.location.assign(url);
+      window.location.assign(webAddress(url));
     } catch (e) {
       toast("error", t.notLinked2, errorText(e));
       setBusy(false);

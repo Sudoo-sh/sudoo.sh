@@ -94,6 +94,7 @@ import { isHidden, renamed } from "@/lib/ui-layout";
 import { AREAS, MENU_AREAS, type Area } from "@/lib/ui-layout-registry";
 import { useLocale } from "@/i18n";
 import { BRAND, useDocumentTitle } from "@/lib/page-title";
+import { pathPart } from "@/lib/path-part";
 
 export { RequirePermission, RequireSession, useCan, useMe } from "./Session";
 
@@ -685,7 +686,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
       <nav className="crumbs" aria-label={t.breadcrumb}>
         {pageName && sub ? (
           <>
-            <Link to={parts[0] === "recently-deleted" ? "/projects" : `/${parts[0]}`} viewTransition>
+            <Link to={parts[0] === "recently-deleted" ? "/projects" : "/" + parts[0]} viewTransition>
               {pageName}
             </Link>
             <ChevronRight className="flip-rtl" aria-hidden="true" />
@@ -696,7 +697,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         ) : parts[0] === "i" && parts[1] ? (
           <>
             {/* an instance is inside its project (standalone ones are listed on Projects) */}
-            <Link to={instanceProject ? `/projects/${instanceProject.id}` : "/projects"} viewTransition>
+            <Link to={instanceProject ? `/projects/${pathPart(instanceProject.id)}` : "/projects"} viewTransition>
               {instanceProject ? <bdi>{instanceProject.name}</bdi> : all.nav.projects}
             </Link>
             <ChevronRight className="flip-rtl" />

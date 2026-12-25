@@ -36,6 +36,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useT } from "@/i18n";
 import words from "@/i18n/build-options";
 import { ago } from "@/lib/format";
+import { pathPart, pathParts } from "@/lib/path-part";
 import { projectVersion } from "@/lib/runs";
 
 type Key = keyof BuildOptionValues;
@@ -641,7 +642,7 @@ export function BranchSettings({
       .querySelector('.ws-pane .tabs a[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, []);
-  const path = `/projects/${encodeURIComponent(project.id)}/branches/${branch.name.split("/").map(encodeURIComponent).join("/")}/options`;
+  const path = `/projects/${encodeURIComponent(project.id)}/branches/${pathParts(branch.name)}/options`;
   const change = useMutation({
     mutationFn: (body: BuildOptionsChange) => api.put<BranchBuildOptions>(path, body),
     onMutate: async (body) => {
@@ -824,7 +825,7 @@ export function ProjectBuildDefaults({
   const [pending, setPending] = useState<Controls["pending"]>({});
   const change = useMutation({
     mutationFn: (options: Partial<Record<keyof ProjectOptions, unknown>>) =>
-      api.patch<Project>(`/projects/${project.id}`, { options }),
+      api.patch<Project>(`/projects/${pathPart(project.id)}`, { options }),
     onMutate: async (options) => {
       await client.cancelQueries({ queryKey: key });
       const before = client.getQueryData<ProjectData>(key);

@@ -19,13 +19,15 @@ import words from "@/i18n/connect-repository";
 import pushWords from "@/i18n/instant-updates";
 import { looksLikeRepository, postToGitHub, rememberAway } from "@/lib/connect-repository";
 import { useDebounced } from "@/lib/debounced";
+import { pathPart } from "@/lib/path-part";
+import { webAddress } from "@/lib/safe-path";
 import { useWaiting } from "@/lib/waiting";
 
 type Way = "github" | "key";
 type Answer = Awaited<ReturnType<typeof send>>;
 const JUST_PUSH = "Just the push event"; // GitHub's own words
 const TAB = "sudoo-github"; // the tab GitHub opens in when the page behind this dialog must stay
-const pathOf = (repo: string) => `/repository-setup/${repo}`;
+const pathOf = (repo: string) => `/repository-setup/${pathPart(repo)}`;
 const send = (path: string, body?: unknown) => api.postPage<RepositorySetup>(path, body);
 
 /** GitHub's own field, button and value names: left to right, as on GitHub's pages. */
@@ -169,8 +171,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     }
     rememberAway({ repo: found.name, tab: !!keepPage });
     if (needs.action !== "create") {
-      if (tab) tab.location.href = needs.url;
-      else if (!keepPage) window.location.assign(needs.url);
+      if (tab) tab.location.href = webAddress(needs.url);
+      else if (!keepPage) window.location.assign(webAddress(needs.url));
       else setBlocked({ step: "github", url: needs.url });
       return Promise.resolve();
     }
@@ -230,7 +232,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   };
   const copyAndOpen = async (text: string, title: string, url: string) => {
     await copy(text, title);
-    const tab = window.open(url, "_blank");
+    const tab = window.open(webAddress(url), "_blank");
     if (tab) tab.opener = null;
     setBlocked(tab ? null : { step, url });
   };

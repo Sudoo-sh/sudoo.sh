@@ -12,6 +12,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/project-cards";
+import { pathPart } from "@/lib/path-part";
 
 /** The same rule as the server: 1 to 24 letters, digits, spaces, - or _, starting with a letter or digit. */
 export const TAG_RE = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
@@ -43,7 +44,7 @@ export function TagsEditor({ project, max, onClose }: { project: Project; max: n
   const save = async () => {
     setSaving(true);
     try {
-      await api.put(`/projects/${project.id}/tags`, { tags });
+      await api.put(`/projects/${pathPart(project.id)}/tags`, { tags });
       await client.invalidateQueries({ queryKey: keys.projects });
       toast("success", t.saved);
       onClose();

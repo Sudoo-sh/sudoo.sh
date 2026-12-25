@@ -21,6 +21,7 @@ import { repositoryShortName } from "@/lib/naming";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { RepositoryStatus } from "@/components/ConnectRepository";
 import { useDebounced } from "@/lib/debounced";
+import { pathPart } from "@/lib/path-part";
 
 export function UpgradeDialog({ onClose, onRun }: { onClose: () => void; onRun: (modules: string) => void }) {
   const [modules, setModules] = useState("");
@@ -308,7 +309,7 @@ export function DeleteDialog({
   const c = useT(common).common;
   const remove = useCall(
     () =>
-      api.del<Job>(`/instances/${name}`, {
+      api.del<Job>(`/instances/${pathPart(name)}`, {
         ...typed.deletion,
         ...(withoutBackup ? { without_backup: true } : {}),
       }),

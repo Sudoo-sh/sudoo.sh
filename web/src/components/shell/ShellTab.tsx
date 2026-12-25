@@ -16,6 +16,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/shell";
 import { dateTime, duration, elapsed } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { kindOf } from "@/lib/runs";
 import { ShellPlayer, ShellTerminal } from "./ShellTerminal";
 
@@ -197,7 +198,7 @@ function ShellSessions({ instance }: { instance: string }) {
   const t = useT(words);
   const { data } = useShells(instance, true);
   const [playing, setPlaying] = useState<ShellSession | null>(null);
-  const end = useCall((id: string) => api.del(`/shells/${id}`), [["shells", instance]]);
+  const end = useCall((id: string) => api.del(`/shells/${pathPart(id)}`), [["shells", instance]]);
   return (
     <div className="card">
       <div className="card-head">

@@ -9,6 +9,7 @@ import dashboard from "@/i18n/dashboard";
 import { DeleteDialog } from "@/pages/Instance";
 import { Button } from "./app/basics";
 import { Extend, useExtendChoices } from "./ExpiringSoon";
+import { pathPart } from "@/lib/path-part";
 import { applicationOf, runsOdoo } from "@/lib/runs";
 import { useCan } from "./Session";
 
@@ -32,7 +33,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
     <div className="ic-actions row-wrap">
       {failing && runsOdoo(instance) && may("instances.logs") && (
         <Button asChild variant="ghost" size="sm">
-          <Link to={`/i/${instance.name}/logs`} aria-label={t.errorsLabel(instance.name)}>
+          <Link to={`/i/${pathPart(instance.name)}/logs`} aria-label={t.errorsLabel(instance.name)}>
             <ScrollText /> {t.errors}
           </Link>
         </Button>

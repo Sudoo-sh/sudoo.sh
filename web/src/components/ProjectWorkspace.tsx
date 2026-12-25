@@ -119,6 +119,7 @@ import teamWords from "@/i18n/teams";
 import { ago, count } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { DURATION, easing } from "@/lib/motion";
+import { pathPart, pathParts } from "@/lib/path-part";
 import { InstanceView } from "@/pages/Instance";
 import { LearnMore } from "./app/effects";
 import { MorphIcon } from "./app/motion";
@@ -130,8 +131,7 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /** A branch's page in its project. The branch is one path segment, whatever "/" its name holds. */
 export function branchPath(project: string, branch: string, view = "", instance?: string | null) {
-  const query = instance ? `?instance=${encodeURIComponent(instance)}` : "";
-  return `/projects/${project}/branches/${encodeURIComponent(branch)}${view ? `/${view}` : ""}${query}`;
+  return `/projects/${pathPart(project)}/branches/${encodeURIComponent(branch)}${view ? `/${pathParts(view)}` : ""}${instance ? `?instance=${encodeURIComponent(instance)}` : ""}`;
 }
 
 /** The production instance a staging branch is built from: the first production branch's production instance. */
@@ -882,7 +882,7 @@ function NewBranchDialog({
   const can = Boolean(access?.available && access.stages.includes(stage)) && !lost;
   const create = useCall(
     (resume: boolean) =>
-      api.post<BranchCreated>(`/projects/${project.id}/branches`, {
+      api.post<BranchCreated>(`/projects/${pathPart(project.id)}/branches`, {
         name: typed,
         base: from,
         stage,

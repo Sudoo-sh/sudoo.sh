@@ -31,6 +31,7 @@ import {
 import { created, none, ok, route } from "./api";
 import { announce } from "./jobs";
 import { branchNames, membersOf, projects, stageOf, type DemoProject } from "./projects";
+import { versionOf } from "@/lib/runs";
 import { audit, backups, ME, record, roleInfo, session, setting, users } from "./state";
 import { DAY, hex, HOUR, iso, MINUTE, OPENED, Problem } from "./util";
 import { screen } from "./sub-address";
@@ -272,7 +273,7 @@ function detail(project: DemoProject & { access: DemoAccess & { client: DemoClie
           status: i.status,
           stage: i.stage,
           url: i.url,
-          odoo: i.odoo.version,
+          odoo: versionOf(i),
           branch: i.git.branch,
           current_job: i.current_job?.action ?? null,
         })),

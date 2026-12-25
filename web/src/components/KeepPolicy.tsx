@@ -21,7 +21,7 @@ export function useKeepPolicy(enabled = true) {
 }
 
 /** The policy as sentences (nothing while it is read, or when it cannot be). */
-export function KeepPolicyNote({ policy }: { policy: Policy }) {
+export function KeepPolicyNote({ policy, odoo = true }: { policy: Policy; odoo?: boolean }) {
   const t = useT(words);
   if (!policy.retention)
     return (
@@ -47,15 +47,16 @@ export function KeepPolicyNote({ policy }: { policy: Policy }) {
         )}
         <span className="small muted">{t.dailyNote(t.days[policy.week_start ?? "monday"] ?? t.days.monday!)}</span>
         <span className="small muted">
-          {t.rules(policy.manual_days, policy.safety_days.production, policy.safety_days.other)}
-          {policy.before_upgrade_days ? ` ${t.upgradeRule(policy.before_upgrade_days)}` : ""}
+          {t.rules(policy.manual_days, policy.safety_days.production, policy.safety_days.other, odoo)}
+          {odoo && policy.before_upgrade_days ? ` ${t.upgradeRule(policy.before_upgrade_days)}` : ""}
         </span>
       </div>
     </div>
   );
 }
 
-export function KeepPolicy({ enabled = true }: { enabled?: boolean }) {
+/** `odoo`: whether the backups are of Odoo, whose upgrades have a rule of their own. */
+export function KeepPolicy({ enabled = true, odoo = true }: { enabled?: boolean; odoo?: boolean }) {
   const { data } = useKeepPolicy(enabled);
-  return data ? <KeepPolicyNote policy={data} /> : null;
+  return data ? <KeepPolicyNote policy={data} odoo={odoo} /> : null;
 }

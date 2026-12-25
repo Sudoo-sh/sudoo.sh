@@ -443,6 +443,10 @@ const en = {
     productionWarning: "This is the production instance.",
     productionText: " Its users lose it, and it is not created again by itself.",
     withoutBackup: "Delete even if the backup fails",
+    unfinished: " This copy of production is not finished, so no backup is taken of what it holds now",
+    lastStateKept: (when: string) => `; the last state it had before, from ${when}, is kept under Backups.`,
+    noLastState: ", and there is no earlier state of it to keep.",
+    unfinishedStarted: "No backup is taken: this copy was not finished",
   },
   creating: {
     waiting: "Waiting to start",
@@ -918,6 +922,10 @@ const ar: typeof en = {
     productionWarning: "هذه بيئة الإنتاج.",
     productionText: " يفقدها مستخدموها، ولا تُنشأ من جديد من تلقاء نفسها.",
     withoutBackup: "احذف حتى إن فشل النسخ الاحتياطي",
+    unfinished: " هذه النسخة من الإنتاج غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    lastStateKept: (when) => `؛ وتُحفظ آخر حالة كانت لها قبل ذلك، بتاريخ ${when}، في النسخ الاحتياطية.`,
+    noLastState: "، ولا توجد حالة سابقة لها لتُحفظ.",
+    unfinishedStarted: "لا تُؤخذ نسخة احتياطية: لم تكتمل هذه النسخة",
   },
   creating: {
     waiting: "في انتظار البدء",

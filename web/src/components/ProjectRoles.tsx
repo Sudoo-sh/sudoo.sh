@@ -24,6 +24,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { hasRight, rightName } from "@/lib/project-rights";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/teams";
@@ -126,7 +127,14 @@ export function ModelCard({ project }: { project: ProjectDetail }) {
                         {t.levels[ch.after]}
                         {ch.grant && <span className="faint"> · {r.kept}</span>}
                         {ch.lost.length > 0 && (
-                          <div className="xsmall faint">{r.loses(ch.lost.map((p) => r.rights[p] ?? p).join(", "))}</div>
+                          <div className="xsmall faint">
+                            {r.loses(
+                              ch.lost
+                                .filter((p) => hasRight(project, p))
+                                .map((p) => rightName(project, p, r))
+                                .join(", "),
+                            )}
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>
@@ -203,8 +211,11 @@ export function RolesMatrix({
             {scopes.map((scope) => (
               <ScopeRows
                 key={scope}
+                project={project}
                 scope={scope}
-                rights={scope === "project" ? roles.rights.project : roles.rights.stage}
+                rights={(scope === "project" ? roles.rights.project : roles.rights.stage).filter((right) =>
+                  hasRight(project, right),
+                )}
                 levels={roles.levels}
                 draft={draft}
                 changed={roles.changed}
@@ -237,6 +248,7 @@ export function RolesMatrix({
 }
 
 function ScopeRows({
+  project,
   scope,
   rights,
   levels,
@@ -245,6 +257,7 @@ function ScopeRows({
   editable,
   onToggle,
 }: {
+  project: ProjectDetail;
   scope: RoleScope;
   rights: Permission[];
   levels: AccessLevel[];
@@ -263,7 +276,7 @@ function ScopeRows({
       </TableRow>
       {rights.map((right) => (
         <TableRow key={`${scope}:${right}`}>
-          <TableCell className="small">{r.rights[right] ?? right}</TableCell>
+          <TableCell className="small">{rightName(project, right, r)}</TableCell>
           {levels.map((level) => {
             const on = draft[level]?.[scope]?.includes(right) ?? false;
             const canEdit = editable && editable.includes(level);
@@ -350,19 +363,18 @@ export function PeopleCard({ project }: { project: ProjectDetail }) {
                       </div>
                     )}
                   </TableCell>
-                  {STAGES.map((stage) => (
-                    <TableCell
-                      key={stage}
-                      className="xsmall"
-                      title={person.stages[stage].map((r) => t.roles.rights[r] ?? r).join("\n")}
-                    >
-                      {person.stages[stage].length ? (
-                        p.count(person.stages[stage].length)
-                      ) : (
-                        <span className="faint">{p.nothing}</span>
-                      )}
-                    </TableCell>
-                  ))}
+                  {STAGES.map((stage) => {
+                    const rights = person.stages[stage].filter((right) => hasRight(project, right));
+                    return (
+                      <TableCell
+                        key={stage}
+                        className="xsmall"
+                        title={rights.map((right) => rightName(project, right, t.roles)).join("\n")}
+                      >
+                        {rights.length ? p.count(rights.length) : <span className="faint">{p.nothing}</span>}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))}
             </TableBody>

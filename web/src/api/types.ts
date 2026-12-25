@@ -898,7 +898,12 @@ export interface Instance {
   from_backup?: { file: string; instance: string | null; taken_at: string | null } | null;
   /** a safe copy of a production instance (missing from older panels): when its data was taken, whether its making
    * failed (it stays off until it is refreshed) and whether a refresh keeps what it holds for a rollback */
-  safe_copy?: { refreshed_at: string | null; unfinished: boolean; keeps_state: boolean } | null;
+  safe_copy?: {
+    refreshed_at: string | null;
+    unfinished: boolean;
+    keeps_state: boolean;
+    last_state_at?: string | null;
+  } | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */
@@ -1249,6 +1254,8 @@ export interface Project {
   /** what its instances run ("odoo" without it), and its name; for another framework `odoo` is null (lib/runs.ts) */
   framework?: string;
   framework_name?: string;
+  /** what that supports beyond what every framework does (docs/FRAMEWORKS.md, section 6); missing from older panels */
+  capabilities?: string[];
   odoo: { version: string; edition: "community" | "enterprise" } | null;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";

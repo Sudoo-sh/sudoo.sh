@@ -160,6 +160,12 @@ def sweep(store: Path, archives: Collection[str], before: float) -> list[str]:
     return removed
 
 
+def rename(archive: str, new: str, store: Path) -> None:
+    """The secrets of the backup `archive` for its new name too; the old ones stay until forget()."""
+    if secrets := unseal(archive, store):
+        vault.write_private(_sealed_file(new, store), vault.encrypt(json.dumps(secrets), _label(new)))
+
+
 def forget(archive: str, store: Path) -> None:
     """Remove the secrets of a backup, with the backup."""
     _sealed_file(archive, store).unlink(missing_ok=True)

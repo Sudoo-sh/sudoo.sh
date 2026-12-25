@@ -128,6 +128,7 @@ class Job:
         self.expected_steps: int | None = None  # set by operations that know how many steps they take
         self.details: dict[str, Any] = {}  # what the caller knows in advance (a creation's plan, without secrets)
         self._masked: list[str] = []  # secrets never written to the log (mask)
+        self._names: list[re.Pattern[str]] = []  # instances the job's readers are not told of (mask_name)
         self._request_key: str | None = None
         self.remote = False  # a job of another worker process, read from the shared record (_from_record)
         self.shared = False  # registered by start(): its record is kept for every worker process
@@ -197,12 +198,24 @@ class Job:
         if secret and secret not in self._masked:
             self._masked.append(secret)
 
-    def write(self, text: str) -> None:
-        """Add `text` to the technical log, with the user name and password of any address in it masked, and every
-        secret given to mask(); each line also goes to the server's log (never to the panel's users)."""
+    def mask_name(self, name: str) -> None:
+        """Never write the instance name `name` into the log, where it stands alone (NAME-db-1, NAME__data.zip):
+        whoever may read this job's log is not told of that instance."""
+        self._names.append(re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"))
+
+    def hidden(self, text: str) -> str:
+        """`text` without what mask() and mask_name() were given."""
         for secret in self._masked:
             text = text.replace(secret, "********")
-        text = redact(text)
+        for name in self._names:
+            text = name.sub("********", text)
+        return text
+
+    def write(self, text: str) -> None:
+        """Add `text` to the technical log, with the user name and password of any address in it masked, and every
+        secret and name given to mask() and mask_name(); each line also goes to the server's log (never to the panel's users).
+        """
+        text = redact(self.hidden(text))
         self.log.append(text)
         for line in text.splitlines():
             if line.strip():
@@ -536,7 +549,9 @@ def _run_locked(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> N
                 extra = {k: v for k, v in exc.info.items() if k != "key"}
                 found = {**found, exc.info["key"]: extra}
             # set together, once complete: whoever sees the failure sees its reason and its lines
-            job.hint, job.failure = _with_evidence(job, hint, found, f"{job.failure_log()}\nERROR: {exc}\n")
+            job.hint, job.failure = _with_evidence(
+                job, hint, found, f"{job.failure_log()}\nERROR: {job.hidden(str(exc))}\n"
+            )
             if isinstance(exc, JobError) and exc.info and exc.info.get("apart"):  # core/build_reasons.py: the log only
                 job.failure = {k: v for k, v in job.failure.items() if k not in ("technical", "lines")} | {
                     "kind": "other", "details": [], "repository": None,

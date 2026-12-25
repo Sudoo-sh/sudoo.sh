@@ -235,16 +235,16 @@ def start_production_switch(project_id: str, branch: str) -> Response:
 
 
 def _production_branch(found: dict[str, Any]) -> str | None:
-    from sudoo.projects import staging
-
-    instance = staging.production_instance(found)
-    return projects.branch_of(instance) if instance else None
+    instance = address.production(found)
+    return projects.branch_of(instance) or None if instance else None
 
 
 @blueprint.get("/projects/<project_id>/address")
 def read_address(project_id: str) -> Response:
     found = _project(project_id)
     result = address.offer(found)
+    if result["instance"] and not access.sees_instance(g.user, result["instance"]):
+        abort(404, "This project has no production instance that you may see.")
     result["may"] = access.refusal(g.user, "projects.manage", found, _production_branch(found)) is None
     return ok(result)
 

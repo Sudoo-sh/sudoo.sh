@@ -23,7 +23,7 @@ from sudoo import projects, roles
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job, JobError
-from sudoo.instances import operations, stages, store
+from sudoo.instances import integrity, operations, stages, store
 from sudoo.limits import quotas
 
 ROLES = {"admins": roles.ADMINISTRATORS, "super_admins": frozenset({"super_admin"})}
@@ -61,6 +61,7 @@ def rows(project_id: str) -> list[dict[str, Any]]:
                 "production": stages.is_production(env) if local else False,
                 "branch": env.get("GIT_BRANCH") or "",
                 "blocked": blocked,
+                "unfinished": local and integrity.unfinished(name),  # a copy: no backup of what it holds now
             }
         )
     return found

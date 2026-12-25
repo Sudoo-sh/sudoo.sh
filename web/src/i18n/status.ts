@@ -21,6 +21,7 @@ const en = {
     },
     checkedEvery: (seconds: string) => `Checked every ${seconds} · this page refreshes every 30 seconds`,
     checksOff: "Status checks are off (Settings, Alerts, Project status): what was recorded before is shown.",
+    noProductionAlone: "This project has no production instance yet, so only the server is checked.",
     noProduction:
       "This project has no production instance yet, so only the server is checked. Move a branch to production to watch it here.",
     kind: { instance: "Production", backups: "Backups", offsite: "Off-site copies", server: "Server" },
@@ -215,6 +216,7 @@ const ar: typeof en = {
     },
     checkedEvery: (seconds) => `يُفحص كل ${seconds} · تُحدَّث الصفحة كل 30 ثانية`,
     checksOff: "فحوص الحالة متوقفة (الإعدادات، التنبيهات، حالة المشروع): يُعرض ما سُجّل من قبل.",
+    noProductionAlone: "ليس لهذا المشروع بيئة إنتاج بعد، فلا يُفحص إلا الخادم.",
     noProduction: "ليس لهذا المشروع بيئة إنتاج بعد، فلا يُفحص إلا الخادم. انقل فرعًا إلى الإنتاج لمتابعته هنا.",
     kind: { instance: "الإنتاج", backups: "النسخ الاحتياطية", offsite: "النسخ الخارجية", server: "الخادم" },
     kindText: {

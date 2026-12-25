@@ -402,18 +402,22 @@ def _from_backup(env: dict[str, str]) -> dict[str, Any] | None:
     return found and {**found, "taken_at": iso(found["taken_at"])}
 
 
-def _safe_copy(env: Mapping[str, str], state: Mapping[str, Any]) -> dict[str, Any] | None:
+def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> dict[str, Any] | None:
     """What a safe copy of a production instance is at: when its data was taken, whether it is `unfinished` (it stays
-    off then) and whether a refresh keeps what it holds. None for any other instance. Which instance it is a copy of is
+    off then), whether a refresh keeps what it holds, and, of an unfinished one, when the last state was taken that a
+    deletion keeps (None: there is none). None for any other instance. Which instance it is a copy of is
     not for everybody who sees the copy, so it is not said."""
     from sudoo.instances import built_code
 
     if not env.get(built_code.COPY_OF) or stages.is_production(env):
         return None
     key = frameworks.copying_key(env)
+    unfinished = bool(key and env.get(key))
+    last = backups.last_state(name) if unfinished else None
     return {
         "refreshed_at": iso(state.get("rebuilt_at")),
-        "unfinished": bool(key and env.get(key)),
+        "unfinished": unfinished,
+        "last_state_at": iso(last["created"]) if last else None,
         "keeps_state": bool(settings.copy_refresh_backup),
     }
 
@@ -474,7 +478,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "owner": env.get("OWNER") or env.get("CREATED_BY") or None,  # instances/ownership.py
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
-        "safe_copy": _safe_copy(env, state),
+        "safe_copy": _safe_copy(name, env, state),
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),

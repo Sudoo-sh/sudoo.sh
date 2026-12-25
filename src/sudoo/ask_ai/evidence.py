@@ -51,6 +51,11 @@ class Target:
     good_sha: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def instance(self) -> str | None:
+        """The instance's name, when the question is about one."""
+        return self.id if self.kind == "instance" else None
+
 
 def _clean(text: Any, limit: int) -> str:
     return scrub(str(text or ""))[0].strip()[:limit]

@@ -90,80 +90,82 @@ export function ProjectHealthView({
   const t = useT(words);
   const history = health.history.filter((p) => p.score != null);
   return (
-    <section className="card health-card stack" aria-label={t.title} data-colour={health.colour}>
-      <div className="row">
-        <span className="health-score" style={{ color: TONE[health.colour] }}>
-          {health.score ?? "—"}
-        </span>
-        <div className="stack-sm">
-          <h2 className="h3">{t.title}</h2>
-          <span className="small" style={{ color: TONE[health.colour] }}>
-            {t.colours[health.colour]}
+    <section className="card health-card" aria-label={t.title} data-colour={health.colour}>
+      <div className="card-body stack">
+        <div className="row">
+          <span className="health-score" style={{ color: TONE[health.colour] }}>
+            {health.score ?? "—"}
           </span>
-        </div>
-      </div>
-      {health.score == null ? (
-        <p className="small muted">{t.noScore}</p>
-      ) : (
-        health.coverage < 100 && <p className="xsmall faint">{t.coverage(health.coverage)}</p>
-      )}
-      {health.score != null && (
-        <div className="stack-sm">
-          <h3 className="small">{t.fixFirst}</h3>
-          {fixes.length === 0 ? (
-            <p className="small muted">{t.nothingToFix}</p>
-          ) : (
-            <ol className="health-fixes stack-sm">
-              {fixes.map((fix) => (
-                <li key={`${fix.instance}:${fix.key}`} className="row-wrap small">
-                  <b>{t.signals[fix.key]}</b>
-                  <span className="muted">
-                    <bdi>{fix.branch || fix.instance}</bdi> · {t.points(fix.score ?? 0)}
-                  </span>
-                  <span className="grow">{!odoo && fix.key === "restore_test" ? t.makeCopy : t.todo[fix.key]}</span>
-                  <Button asChild size="sm">
-                    <Link to={fixLink(project, fix, !odoo)} viewTransition>
-                      {t.open} <ArrowRight className="flip-rtl" />
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
-      {health.branches.length > 0 && (
-        <div className="stack-sm">
-          <h3 className="small">{odoo ? t.branches : t.instances}</h3>
-          {health.branches.map((branch) => (
-            <details key={branch.instance} className="health-branch">
-              <summary className="row small">
-                <bdi>{branch.branch || branch.instance}</bdi>
-                <span className="spacer" />
-                <b style={{ color: TONE[branch.colour] }}>{branch.score ?? "—"}</b>
-              </summary>
-              <ul className="stack-sm">
-                {branch.signals.map((signal) => (
-                  <SignalRow key={signal.key} signal={signal} />
-                ))}
-              </ul>
-            </details>
-          ))}
-        </div>
-      )}
-      {history.length > 1 && (
-        <div className="stack-sm">
-          <h3 className="small">{t.history}</h3>
-          <div className="health-history">
-            <Sparkline
-              t={history.map((p) => Date.parse(p.at))}
-              values={history.map((p) => p.score)}
-              max={100}
-              color={health.colour === "red" ? "--negative" : health.colour === "amber" ? "--caution" : "--positive"}
-            />
+          <div className="stack-sm">
+            <h2 className="h3">{t.title}</h2>
+            <span className="small" style={{ color: TONE[health.colour] }}>
+              {t.colours[health.colour]}
+            </span>
           </div>
         </div>
-      )}
+        {health.score == null ? (
+          <p className="small muted">{t.noScore}</p>
+        ) : (
+          health.coverage < 100 && <p className="xsmall faint">{t.coverage(health.coverage)}</p>
+        )}
+        {health.score != null && (
+          <div className="stack-sm">
+            <h3 className="small">{t.fixFirst}</h3>
+            {fixes.length === 0 ? (
+              <p className="small muted">{t.nothingToFix}</p>
+            ) : (
+              <ol className="health-fixes stack-sm">
+                {fixes.map((fix) => (
+                  <li key={`${fix.instance}:${fix.key}`} className="row-wrap small">
+                    <b>{t.signals[fix.key]}</b>
+                    <span className="muted">
+                      <bdi>{fix.branch || fix.instance}</bdi> · {t.points(fix.score ?? 0)}
+                    </span>
+                    <span className="grow">{!odoo && fix.key === "restore_test" ? t.makeCopy : t.todo[fix.key]}</span>
+                    <Button asChild size="sm">
+                      <Link to={fixLink(project, fix, !odoo)} viewTransition>
+                        {t.open} <ArrowRight className="flip-rtl" />
+                      </Link>
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+        {health.branches.length > 0 && (
+          <div className="stack-sm">
+            <h3 className="small">{odoo ? t.branches : t.instances}</h3>
+            {health.branches.map((branch) => (
+              <details key={branch.instance} className="health-branch">
+                <summary className="row small">
+                  <bdi>{branch.branch || branch.instance}</bdi>
+                  <span className="spacer" />
+                  <b style={{ color: TONE[branch.colour] }}>{branch.score ?? "—"}</b>
+                </summary>
+                <ul className="stack-sm">
+                  {branch.signals.map((signal) => (
+                    <SignalRow key={signal.key} signal={signal} />
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        )}
+        {history.length > 1 && (
+          <div className="stack-sm">
+            <h3 className="small">{t.history}</h3>
+            <div className="health-history">
+              <Sparkline
+                t={history.map((p) => Date.parse(p.at))}
+                values={history.map((p) => p.score)}
+                max={100}
+                color={health.colour === "red" ? "--negative" : health.colour === "amber" ? "--caution" : "--positive"}
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

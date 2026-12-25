@@ -278,6 +278,9 @@ the same name). The field says so while you type, and the panel checks again whe
 
 ### A project's page
 
+A project without a repository (plain Odoo, ERPNext) has no branches and no builds. Its first tab is **Instances**: each
+one's stage, version, state and address, **Open**, and **New instance** for this project.
+
 **Branches** is the project's workspace. On the left, every branch of the repository (read from GitHub at most every
 30 seconds; the refresh button next to **Search branches** reads them now), grouped under **Production**, **Staging**
 and **Development**. Each row shows the branch's name, its Odoo version (its instance's, else the branch's own, else

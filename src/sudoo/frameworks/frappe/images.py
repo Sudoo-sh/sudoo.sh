@@ -325,12 +325,43 @@ def removable(images: Iterable[BuiltImage], used: Collection[str], settings: Set
     return [one.reference for one in unused[settings.frappe_images_keep_unused :] if one.created < oldest]
 
 
-def clean_up(envs: Iterable[Mapping[str, str]], settings: Settings) -> list[str]:
+def clean_up(
+    envs: Iterable[Mapping[str, str]], settings: Settings, busy: Callable[[], bool] = lambda: False
+) -> list[str]:
     """Remove the images that are not needed any more; those that were. `envs`: the .env of every instance of the
-    server, stopped ones included."""
+    server, stopped ones included, and the code of every backup that is kept with its own. `busy`: whether another job
+    may be about to use an image that no .env names yet; then nothing is removed."""
     used = {env[IMAGE_KEY] for env in envs if env.get(IMAGE_KEY)}
-    wanted = removable(docker_build.built(ID), used, settings, time.time())
-    return [reference for reference in wanted if docker_build.remove(reference)]
+    there = docker_build.built(ID)
+    removed: list[str] = []
+    for reference in removable(there, used, settings, time.time()):
+        if busy():
+            return removed
+        if docker_build.remove(reference):
+            removed.append(reference)
+    left = [one for one in there if one.reference not in removed]
+    return removed + _make_room(left, used, settings, busy)
+
+
+def _make_room(
+    images: Iterable[BuiltImage], used: Collection[str], settings: Settings, busy: Callable[[], bool]
+) -> list[str]:
+    """Remove the oldest unused images until all take no more than FRAPPE_IMAGES_MAX_GB; which those were."""
+    if not settings.frappe_images_max_gb:
+        return []
+    made_of = {one.reference: docker_build.layers(one.reference) for one in images}
+    known = {reference: layers for reference, layers in made_of.items() if layers}
+    if len(known) < len(made_of):
+        log.warning("The size of an image could not be read, so none is removed to make room.")
+        return []
+    removed = []
+    for one in sorted(images, key=lambda one: one.created):
+        if docker_build.disk_space(known.values()) <= settings.frappe_images_max_gb * 1000**3 or busy():
+            break
+        if one.reference not in used and docker_build.remove(one.reference):
+            removed.append(one.reference)
+            del known[one.reference]
+    return removed
 
 
 IMAGE_KEY = "FRAPPE_IMAGE"

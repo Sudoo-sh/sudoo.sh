@@ -1274,6 +1274,7 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `FRAPPE_BUILD_CACHE_GB` | int | `10` | `.env` only | Disk space, in GB, kept to make the next build of a Frappe image faster. |
 | `FRAPPE_IMAGES_KEEP_UNUSED` | int | `2` | `.env` only | Newest Frappe images without an instance that are kept, to go back to. |
 | `FRAPPE_IMAGES_KEEP_HOURS` | int | `24` | `.env` only | Hours a Frappe image without an instance is kept at least. |
+| `FRAPPE_IMAGES_MAX_GB` | int | `0` | `.env` only | Disk space, in GB, the Frappe images may take together, what they share counted once; 0: no limit. Above it the oldest images without an instance go first, whatever the two settings before say. One that an instance, or a backup that is kept with its code, needs is never removed. |
 | `FRAPPE_DATABASE_IMAGE` | text | `mariadb:11.8` | `.env` only | Database image of a Frappe instance. |
 | `FRAPPE_CACHE_IMAGE` | text | `valkey/valkey:8.1-alpine` | `.env` only | Image of the cache and the job queue of a Frappe instance (Valkey or Redis). |
 | `FRAPPE_WEB_WORKERS_DEVELOPMENT` | int | `1` | `.env` only | Web processes of a Frappe development instance. |

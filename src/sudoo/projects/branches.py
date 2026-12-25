@@ -18,6 +18,7 @@ from typing import Any
 from sudoo import projects
 from sudoo.config import settings
 from sudoo.instances import app_updates, store
+from sudoo.projects import app_instances, repository_app
 from sudoo.repos import github, github_app, readings
 from sudoo.repos.gitrepo import commits
 
@@ -130,6 +131,8 @@ def listing(project: Mapping[str, Any], refresh: bool = False) -> tuple[list[dic
         if commit is None and sha and lookups < COMMIT_LOOKUPS:
             lookups += 1
             commit = _github_commit(project, sha)
+        if commit is None and sha and repository_app.framework_of(project):
+            commit = app_instances.commit(project, sha)
         if commit is None and sha:
             commit = {"sha": sha[:7], "full_sha": sha, "subject": "", "when": "", "author": ""}
         result.append(

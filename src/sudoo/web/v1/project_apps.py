@@ -22,22 +22,27 @@ from collections.abc import Mapping
 from typing import Any, NoReturn
 
 from flask import Blueprint, Response, abort, g, request
+from werkzeug.exceptions import HTTPException
 
 from sudoo import projects
-from sudoo.core import events
+from sudoo.core import events, jobs
 from sudoo.frameworks.base import Framework, RepositoryApp
+from sudoo.instances import stages
+from sudoo.limits import quotas
+from sudoo.projects import app_instances, branches, builds, repository_app, staging
 from sudoo.projects import connect as repository_connect
-from sudoo.projects import repository_app
 
 from .. import validation as check
 from ..security import log, refuse_repository
 from . import instances as instances_api
-from .responses import PREFIX, created, ok
+from .responses import PREFIX, created, ok, problem
 
 blueprint = Blueprint("project_apps", __name__)
 
 
 def _refuse(error: projects.ProjectError) -> NoReturn:
+    if isinstance(error, repository_app.Refused) and error.code:
+        abort(problem(error.status, str(error), {"code": error.code, "values": error.values}))
     abort(error.status, str(error))
 
 
@@ -187,3 +192,101 @@ def _apps_kept(project: Mapping[str, Any], raw: Mapping[str, Any]) -> list[dict[
             instances_api._apps({"apps": fresh})
         return [{key: check.text(one, key, max_length=200) for key in ("name", "url", "ref")} for one in sent]
     return instances_api._apps(raw)
+
+
+# ---------------------------------------------------------------- instances of a branch
+
+GIVEN = frozenset({"name", "another"})
+"""What a request for one may say. Everything else of the endpoint is for an instance with a folder of modules."""
+
+
+def create_instance(
+    project: Mapping[str, Any], branch: str, stage: str, commit: str, data: Mapping[str, Any]
+) -> Response:
+    """POST /projects/<id>/branches/<branch>/instances for such a project; the caller may create one in the branch, which
+    is at `commit` now. In staging it is a safe copy of production with the branch's code."""
+    given = sorted(str(key)[:40] for key, value in data.items() if value and key not in GIVEN)
+    if given:
+        abort(400, f"Instances of this project cannot be given: {', '.join(given)}.")
+    name = check.custom_name(check.text(data, "name", max_length=40))
+    return _create(project, branch, stage, commit, name, check.flag(data, "another") is True)
+
+
+def _create(
+    project: Mapping[str, Any], branch: str, stage: str, commit: str, name: str = "", another: bool = False
+) -> Response:
+    from .projects import _refuse_locked_production, _refuse_unless
+
+    project_id = str(project["id"])
+    framework = instances_api._for_new(projects.framework_of(project))
+    source = None
+    if stage == stages.STAGING:
+        _refuse_unless(
+            "instances.restore", project, f"create a staging instance of {project_id} from production data", branch
+        )
+        source = staging.production_instance(project)
+        if source is None:
+            abort(409, str(staging.copy_problem(None, "", "")))
+        _refuse_locked_production(project, source)
+        instances_api.refuse_unfinished_copy(source)
+    try:
+        version, apps = app_instances.apps_for(project, branch, source)
+        app_instances.check_branch(project, commit, version)
+    except projects.ProjectError as error:
+        _refuse(error)
+    if cannot := framework.server_problem():
+        log("instance creation refused (this server)", ok=False, detail=cannot.text[:300])
+        abort(409, cannot.text)
+    pauses = stage != stages.PRODUCTION and bool(stages.defaults(stage)["auto_pause"])
+    switches = {"delete_after_days": projects.lifetime_days(project, stage), "auto_pause": pauses}
+    with quotas.LOCK, projects.LOCK:  # as for every branch: it gets a second one only when that is asked for
+        now = projects.get(project_id)
+        if now is None:
+            abort(404, "This project was deleted.")
+        members = projects.by_branch(project_id).get(branch, [])
+        if members and not another:
+            log("instance creation refused (the branch has one)", ok=False, detail=f"{project_id} {branch}")
+            if jobs.creating(members[0]):
+                abort(
+                    409, f"An instance of this branch is already being created ({members[0]}). Wait for it, or open it."
+                )
+            abort(409, f'{branch} has an instance already ({members[0]}). Open it, or send "another": true to create one more.')  # fmt: skip
+        instances_api.refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
+        waits = instances_api._refuse_over_capacity(
+            "instance creation refused (running instances)", stage, g.user["name"]
+        )
+        instances_api._refuse_over_memory(stage, project_id, "", branch, framework)
+        instances_api._refuse_production(switches, stage, project_id, "", branch)
+        instances_api._claim_quota()
+        try:
+            plan = app_instances.plan(now, branch, stage, g.user["name"], switches, name, source)
+        except projects.ProjectError as error:
+            _refuse(error)
+        copied = f", a safe copy of {source}" if source else ""
+        used = ", ".join(f"{app['name']} {app['ref']}" for app in apps)
+        chosen = f"{framework.manifest.name} {version}, {stage}{copied}: {used}"[:300]
+        return instances_api._begin(plan, waits, None, chosen, chosen)
+
+
+def start_staging(project: Mapping[str, Any], branch: str) -> dict[str, Any]:
+    """The instance of a staging branch just made from the panel, as projects._start_staging_instance gives it: a safe copy
+    of production, or none with the reason, which Try again starts later."""
+    project_id = str(project["id"])
+    members = projects.by_branch(project_id).get(branch, [])
+    if members:
+        return {"instance": members[0], "note": ""}
+    heads, _, error = branches.heads(project, refresh=True)
+    try:
+        if error or branch not in heads:
+            abort(502, error or "The branch is not in the repository yet.")
+        _create(project, branch, stages.STAGING, heads[branch])
+    except HTTPException as refused:
+        note = f"No instance was started: {refused.description}"
+        log("instance creation refused (new branch from the panel)", ok=False,
+            detail=f"{project_id} {branch}: {note}"[:300])  # fmt: skip
+        return {"instance": None, "note": note, "retry": True}
+    builds.stage_changed(
+        project_id, branch, stages.DEVELOPMENT, stages.STAGING, g.user["name"], reason="Created from the panel."
+    )
+    found = projects.by_branch(project_id).get(branch, [])
+    return {"instance": found[0] if found else None, "note": "Started with a safe copy of production's data."}

@@ -88,6 +88,7 @@ import {
   StageDialog,
   type BranchDialog,
 } from "@/components/BranchDialogs";
+import { BranchCode, CreateAppInstance } from "@/components/AppProject";
 import { CompareDialog } from "@/components/BranchCompare";
 import { MergeReviewDialog } from "@/components/MergeReview";
 import { ProductionSwitchDialog } from "@/components/ProductionSwitch";
@@ -109,6 +110,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import clientWords from "@/i18n/clients";
 import common from "@/i18n/common";
+import appWords from "@/i18n/app-projects";
 import buildWords from "@/i18n/builds";
 import optionWords from "@/i18n/build-options";
 import words from "@/i18n/projects";
@@ -122,7 +124,7 @@ import { DURATION, easing } from "@/lib/motion";
 import { InstanceView } from "@/pages/Instance";
 import { LearnMore } from "./app/effects";
 import { MorphIcon } from "./app/motion";
-import { projectVersion } from "@/lib/runs";
+import { branchVersion } from "@/lib/runs";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const PHONE = "(max-width: 767px)";
@@ -475,7 +477,7 @@ function BranchMenuItems({
           <ListChecks /> {pw.check.menu}
         </MenuItem>
       )}
-      {instance && branch.stage === "staging" && can("instances.restore") && (
+      {instance && branch.stage === "staging" && (project.odoo || instance.safe_copy) && can("instances.restore") && (
         <MenuItem
           onSelect={() => {
             close();
@@ -752,6 +754,7 @@ function BranchPane({
       />
     </>
   );
+  const ap = useT(appWords).branch;
   const instanceTab = view === "" || view === "history" ? "history" : view === "overview" ? "" : view;
   // the branch's settings (Odoo.sh's SETTINGS tab): what a new commit does, how a new build is made, its tests
   const bo = useT(optionWords);
@@ -777,13 +780,25 @@ function BranchPane({
           )}
         </p>
       )}
-      <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      {project.code ? (
+        <BranchCode project={project} branch={branch} instance={detail ?? instance} />
+      ) : (
+        <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      )}
       <BranchDeployWindows project={project} branch={branch} />
-      <BranchResources project={project} branch={branch} />
-      <BranchOpenOdoo project={project} branch={branch} />
+      {!project.code && (
+        <>
+          <BranchResources project={project} branch={branch} />
+          <BranchOpenOdoo project={project} branch={branch} />
+        </>
+      )}
       <BranchBackupSchedule project={project} branch={branch} />
-      <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
-      <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      {!project.code && (
+        <>
+          <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
+          <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
+        </>
+      )}
     </div>
   );
   // without an instance the branch's History shows only when it has entries (a branch that ran before)
@@ -824,7 +839,7 @@ function BranchPane({
           </div>
           {/* Create instance is in the head, next to the branch's menu */}
           <Empty icon={<GitBranch />} title={w.noInstanceTitle}>
-            {branch.on_github === false ? w.noInstanceDeleted : w.noInstanceText}
+            {branch.on_github === false ? w.noInstanceDeleted : project.code ? ap.none : w.noInstanceText}
             {branch.on_github !== false && (
               <span className="xsmall faint" style={{ display: "block", marginTop: 6 }}>
                 {w.settingsLater}
@@ -1285,7 +1300,7 @@ export function ProjectWorkspace({
                                 key={branch.name}
                                 branch={branch}
                                 state={stateOf(branch)}
-                                version={instance?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)}
+                                version={branchVersion(project, branch, instance)}
                                 to={branchPath(project.id, branch.name)}
                                 selected={branch.name === current?.name}
                                 movable={branchCan(branch, "projects.manage")}
@@ -1323,9 +1338,7 @@ export function ProjectWorkspace({
                         <RowBody
                           branch={dragging}
                           state={stateOf(dragging)}
-                          version={
-                            membersOf(dragging)[0]?.odoo?.version ?? dragging.odoo_version ?? projectVersion(project)
-                          }
+                          version={branchVersion(project, dragging, membersOf(dragging)[0])}
                         />
                       </div>
                     ) : null}
@@ -1410,7 +1423,16 @@ export function ProjectWorkspace({
             onCompare={(base) => setDialog({ kind: "compare", branch: dialog.branch, base })}
           />
         )}
-        {dialog?.kind === "create" && (
+        {dialog?.kind === "create" && project.code && (
+          <CreateAppInstance
+            project={project}
+            branch={dialog.branch}
+            production={production}
+            onClose={() => setDialog(null)}
+            onJob={setJobId}
+          />
+        )}
+        {dialog?.kind === "create" && !project.code && (
           <CreateDialog
             project={project}
             branch={dialog.branch}

@@ -12,6 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
   a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
   the app from a branch already become that branch's, without a restart and with the same address. Projects without a repository stay as they are.
+- **ERPNext projects with a repository have branches.** The **Branches** tab shows them by stage with their newest commit,
+  and each can run as an instance: ERPNext and the other apps as the project chose them, and your app at the branch's
+  commit. A staging instance starts from a safe copy of production with the branch's code, and can be rebuilt from
+  production. Locks, access, deploy windows, backup schedules and deleted branches work as for Odoo.
+- **History and builds of an ERPNext branch:** which commit was built, by whom, how it went, the log and the reason of a
+  failure, with a link to the commit. **Get latest code** updates the instance to the branch's newest commit. A push does not
+  start anything for ERPNext yet, no new branch gets an instance by itself, and nothing starts after the panel's update.
 
 ## [3.18.0] - 2026-12-25
 

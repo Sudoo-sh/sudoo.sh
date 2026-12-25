@@ -54,7 +54,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.coalesce import Coalesced
 from sudoo.core.jobs import Job
 from sudoo.instances import app_updates, stages, store
-from sudoo.projects import deploy_policy
+from sudoo.projects import app_instances, deploy_policy
 from sudoo.storage import Document, storage
 
 KEY = "deploy_windows"
@@ -347,10 +347,14 @@ def read_commits(name: str) -> list[dict[str, str]]:
     from sudoo.repos.gitrepo import git
 
     addons = store.addons_dir(name)
-    if not (addons / ".git").exists():
-        return []
-    capture(git(addons, "fetch", "origin"), timeout=300)
-    out = capture(git(addons, "log", f"-{COMMITS_SHOWN}", "--format=%H%x1f%s%x1f%an%x1f%aI", "HEAD..@{upstream}", "--"))
+    if (elsewhere := app_instances.waiting(name)) is not None:  # no clone of its own: the panel's copy
+        addons, waiting = elsewhere
+    else:
+        if not (addons / ".git").exists():
+            return []
+        capture(git(addons, "fetch", "origin"), timeout=300)
+        waiting = "HEAD..@{upstream}"
+    out = capture(git(addons, "log", f"-{COMMITS_SHOWN}", "--format=%H%x1f%s%x1f%an%x1f%aI", waiting, "--"))
     found = []
     for line in out.splitlines():
         sha, subject, author, when = (line.split("\x1f") + ["", "", "", ""])[:4]

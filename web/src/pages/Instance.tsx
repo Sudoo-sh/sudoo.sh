@@ -387,7 +387,7 @@ export function InstanceView({
                   <RefreshCw /> {t.refreshCopy}
                 </MenuItem>
               )}
-              {!plain && (
+              {odoo && !plain && (
                 <MenuItem
                   disabled={busy || !instance.git.repository}
                   onSelect={item(() => act("update-submodules", j.updateSubmodules))}
@@ -507,7 +507,15 @@ export function InstanceView({
                 )}
                 {!odoo ? (
                   <span className="row mono xsmall" style={{ gap: 4 }}>
-                    <Box size={14} strokeWidth={1.5} /> <bdi dir="ltr">{appNames(instance)}</bdi>
+                    {instance.git.branch ? (
+                      <>
+                        <GitBranch size={14} strokeWidth={1.5} /> <bdi dir="ltr">{instance.git.branch}</bdi>
+                      </>
+                    ) : (
+                      <>
+                        <Box size={14} strokeWidth={1.5} /> <bdi dir="ltr">{appNames(instance)}</bdi>
+                      </>
+                    )}
                   </span>
                 ) : plain ? (
                   <span className="row xsmall" style={{ gap: 4 }}>
@@ -676,10 +684,10 @@ export function InstanceView({
       {instance.update_failure && instance.project && (
         <AskAi project={instance.project.id} kind="instance" target={instance.name} />
       )}
-      {!plain && (
+      {odoo && !plain && (
         <DeployQueued name={instance.name} production={production} canUpdate={can("instances.update")} busy={busy} />
       )}
-      {!plain && (
+      {odoo && !plain && (
         <ReadyToApply
           name={instance.name}
           production={production}

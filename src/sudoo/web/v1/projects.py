@@ -1454,6 +1454,8 @@ def _start_staging_instance(project: Mapping[str, Any], branch: str) -> dict[str
     production's data, neutralised as for every staging instance, when it may be copied, else an empty instance like a
     development one. Returns {"instance", "note"}; a refusal (limits, capacity, an unlinked panel) leaves the branch
     as it is, with the sentence in "note", and Try again starts it. The branch's history says what was used."""
+    if repository_app.framework_of(project) is not None:
+        return project_apps.start_staging(project, branch)
     project_id, user = str(project["id"]), g.user["name"]
     version, edition = projects.branch_version(project, branch), str(project["edition"])
     production, why_not = _staging_source(project, branch, version, edition)
@@ -1568,6 +1570,8 @@ def create_instance(project_id: str, branch: str) -> Response:
         instances_api.refuse_developer_token(
             f"create a {stage} instance of {project_id} {branch}", "only instances of development branches."
         )
+    if repository_app.framework_of(found) is not None:
+        return project_apps.create_instance(found, branch, stage, heads[branch], data)
     chosen = check.text(data, "odoo_version", max_length=10)
     if chosen and workspace and chosen != found["odoo_version"]:
         abort(409, "A Workspace's instance runs the Odoo version of its order.")
@@ -1702,14 +1706,15 @@ def branch_options_resource(project: Mapping[str, Any], branch: str) -> dict[str
     stage = projects.branch_stage(project, branch)
     found = build_options.effective(project, branch, stage)
     entry = (project.get("branches") or {}).get(branch) or {}
+    keys = build_options.keys_of(project)
     return {
         "project": project["id"],
         "branch": branch,
         "stage": stage,
-        "options": {key: found[key] for key in build_options.KEYS},
-        "sources": found["sources"],
-        "own": build_options.own(project, branch),
-        "project_defaults": {key: build_options.project_default(project, key, stage) for key in build_options.KEYS},
+        "options": {key: found[key] for key in keys},
+        "sources": {key: found["sources"][key] for key in keys},
+        "own": {key: value for key, value in build_options.own(project, branch).items() if key in keys},
+        "project_defaults": {key: build_options.project_default(project, key, stage) for key in keys},
         "changed_by": entry.get("options_changed_by"),
         "changed_at": iso(entry.get("options_changed_at")),
         "commit_statuses": {
@@ -1736,9 +1741,9 @@ def change_branch_options(project_id: str, branch: str) -> Response:
     branch = _branch(branch)
     _refuse_unless("projects.manage", found, f"change the build options of {project_id} {branch}", branch)
     data = check.body()
-    unknown = sorted(set(data) - set(build_options.KEYS))
+    unknown = sorted(set(data) - set(build_options.keys_of(found)))
     if unknown or not data:
-        known = ", ".join(build_options.KEYS)
+        known = ", ".join(build_options.keys_of(found))
         abort(400, f"Send one or more of: {known}" + (f" (unknown: {unknown[0][:40]!r})." if unknown else "."))
     try:
         values = {key: build_options.clean(key, value) for key, value in data.items()}

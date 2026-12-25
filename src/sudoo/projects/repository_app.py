@@ -30,7 +30,12 @@ KEEP_ADDRESS = "ADDRESS_WITHOUT_BRANCH"
 
 
 class Refused(projects.ProjectError):
-    """The repository, or what was chosen for it, cannot be used; the message is for people."""
+    """The repository, or what was chosen for it, cannot be used; the message is for people. `code` and `values` are the
+    same for the web app, which says it in the reader's language."""
+
+    def __init__(self, message: str, status: int = 409, code: str = "", **values: str) -> None:
+        super().__init__(message, status)
+        self.code, self.values = code, values
 
 
 def _sentence(error: JobError) -> str:
@@ -61,7 +66,7 @@ def code_of(project: Mapping[str, Any]) -> dict[str, Any]:
 def of_instance(name: str) -> tuple[dict[str, Any], Framework, str] | None:
     """(project, framework, app) of an instance that runs a branch of such a project; None for every other."""
     env = store.read_env(name) if store.exists(name) else {}
-    if not env.get("GIT_BRANCH"):
+    if not env.get("GIT_BRANCH") or not env.get(frameworks.ENV_KEY):
         return None
     project = projects.get(env.get("PROJECT", ""))
     framework = framework_of(project) if project else None
@@ -99,7 +104,8 @@ def read(framework: Framework, repository: str, commit: str) -> RepositoryApp:
     except mirror.GitError as error:
         raise Refused(str(error), 502) from None
     except JobError as error:
-        raise Refused(_sentence(error)) from None
+        info = error.info or {}
+        raise Refused(_sentence(error), 409, str(info.get("code") or ""), **(info.get("values") or {})) from None
 
 
 def look(framework: Framework, repository: str) -> tuple[RepositoryApp, dict[str, str], str]:
@@ -108,7 +114,7 @@ def look(framework: Framework, repository: str) -> tuple[RepositoryApp, dict[str
     if error:
         raise Refused(error, 400)
     if not heads:
-        raise Refused("This repository is empty. Push the app to it first.")
+        raise Refused("This repository is empty. Push the app to it first.", 409, "repository_empty")
     branch = default if default in heads else sorted(heads)[0]
     return read(framework, repository, heads[str(branch)]), heads, str(branch)
 
@@ -128,7 +134,12 @@ def suggested(framework: Framework, found: RepositoryApp, repository: str, proje
     if not offered:
         raise Refused(
             f"{found.name} works with version {', '.join(found.supports)}, and this panel offers "
-            f"{', '.join(framework.versions())}."
+            f"{', '.join(framework.versions())}.",
+            409,
+            "app_not_offered",
+            app=found.name,
+            supports=", ".join(found.supports),
+            offered=", ".join(framework.versions()),
         )
     names = [name for name in projects.instances(project_id) if store.exists(name)] if project_id else []
     envs = [env for env in map(store.read_env, names) if frameworks.id_of(env) == framework.manifest.id]
@@ -159,13 +170,19 @@ def checked(
     if version not in framework.versions():
         raise Refused(f"Choose a version of {title} from the list.", 400)
     if found.supports and version not in found.supports:
-        raise Refused(f"{found.name} works with version {', '.join(found.supports)}, not with {version}.")
+        raise Refused(
+            f"{found.name} works with version {', '.join(found.supports)}, not with {version}.", 409,
+            "app_version", app=found.name, supports=", ".join(found.supports), version=version,
+        )  # fmt: skip
     names = {one["name"] for one in others}
     if found.name in names:
         raise Refused(f"{found.name} comes from the project's repository: leave it out of the other apps.", 400)
     missing = [name for name in found.requires if name not in names]
     if missing:
-        raise Refused(f"{found.name} needs the app {', '.join(missing)}, which is not among the project's apps.")
+        raise Refused(
+            f"{found.name} needs the app {', '.join(missing)}, which is not among the project's apps.", 409,
+            "app_needs", app=found.name, missing=", ".join(missing),
+        )  # fmt: skip
     ours = {"name": found.name, "url": address(repository), "ref": "main"}  # stands for any branch
     problem = framework.apps_problem([*others, ours], version)
     if problem:

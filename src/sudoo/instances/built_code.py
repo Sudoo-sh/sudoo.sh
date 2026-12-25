@@ -15,7 +15,7 @@ import tempfile
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -89,7 +89,9 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
         if plan.get("stage") == stages.PRODUCTION:
             raise JobError("a copy of production cannot be a production instance")
         job.expect(10)  # copying, images, preparing, database, preparing the copy, restoring, making safe, link, ...
-        copied = _copy(job, str(plan["copy_of"]), framework)
+        copied = _copy_with(
+            job, str(plan["copy_of"]), framework, plan.get("project"), plan.get("app") or "", plan.get("branch") or ""
+        )
         code = copied.code
     else:
         job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
@@ -114,7 +116,7 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
             **{key: str(port) for key, port in plan["ports"].items()},
             framework.built_image: code.image,
             **code.values,
-            "GIT_BRANCH": "",
+            "GIT_BRANCH": plan.get("branch") or "",
             store.ADMIN_SEALED: vault.encrypt(password, store.admin_password_label(name)),
             "AUTO_UPDATE": str(plan["auto_update"]).lower(),
             "AUTO_UPGRADE": "false",  # there are no modules to upgrade one by one
@@ -128,6 +130,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
             **({framework.copying_key: copied.name, COPY_OF: copied.name} if copied else {}),
         },
     )
+    if plan.get("branch"):  # it follows its branch, whatever the default for other apps is
+        store.update_env(name, **framework.choose_followed(store.read_env(name), {plan["app"]: True}))
     framework.prepare(config)
     install = framework.installation(store.read_env(name), password)
     store.update_env(name, **{store.ADMIN_LOGIN: install.login})
@@ -135,7 +139,7 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     engine.apply(job, name)
     _install(job, name, framework, install, copied, password)
     STATE.update(name, built_seconds=int(time.time() - job.started))
-    job.note(f"Code: {code.summary}.")
+    job.note(f"Code: {(copied.branch if copied and copied.branch else code).summary}.")
 
 
 def _install(
@@ -150,6 +154,8 @@ def _install(
         _run_once(job, name, service, step, settings.job_command_max_hours * 3600)
     if copied:
         _fill_safely(job, name, framework, copied, password)
+        if copied.branch:
+            _bring_in(job, name, framework, copied.branch)
 
     job.step("Creating the public link")
     url = public_link.open_link(name)
@@ -176,6 +182,35 @@ class Copied:
     env: dict[str, str]
     code: NewCode
     file: str  # the backup
+    branch: NewCode | None = None  # the code of the branch the copy is for, once the data is there and safe
+
+
+def _copy_with(
+    job: Job, source: str, framework: Framework, project_id: str | None, app: str = "", branch: str = ""
+) -> Copied:
+    """As _copy, for an instance of `branch` with that branch's code of `app`: built first, because that is what is most
+    likely to fail, and production is not copied for nothing."""
+    code, before = None, store.read_env(source) if branch and store.exists(source) else {}
+    if before:
+        if problem := framework.server_problem():
+            raise JobError("this server cannot make the instance now", hint=problem.text)
+        job.step("Building the code")
+        with _said("nothing", project_id):
+            code = framework.branch_code(job, before, app, branch)
+    copied = _copy(job, source, framework)
+    if before and copied.env.get(framework.built_image) != before.get(framework.built_image):
+        raise JobError("production got new code while it was copied", hint="Create the copy again.")
+    return replace(copied, branch=code)
+
+
+def _bring_in(job: Job, name: str, framework: Framework, code: NewCode) -> None:
+    """Give a safe copy, which has production's code and data, the code of its branch, as production would get it."""
+    job.step("Taking the copy to the code of its branch")
+    _use(job, name, {framework.built_image: code.image, **code.values})
+    if code.needs.migration.migrate:
+        service, step = framework.migration()
+        _only(job, name, service)
+        _run(job, name, service, step, settings.job_command_max_hours * 3600)
 
 
 def _copy(job: Job, source: str, framework: Framework) -> Copied:
@@ -260,7 +295,8 @@ def refresh(job: Job, name: str) -> None:
         raise JobError(problem)
     job.expect(10)
     framework, engine, env = frameworks.of(name), engines.of(name), store.read_env(name)
-    copied = _copy(job, env[COPY_OF], framework)
+    app, branch = _followed_branch(name)
+    copied = _copy_with(job, env[COPY_OF], framework, env.get("PROJECT"), app, branch)
     engine.prepare_images(job, framework.images(framework.version_of(copied.env)))
     if not integrity.unfinished(name) and settings.copy_refresh_backup:
         job.step("Saving the current state first")
@@ -306,9 +342,23 @@ def refresh(job: Job, name: str) -> None:
             ) from error
         if not marked:
             _as_it_was(job, name)
+        elif copied.branch:  # its data is safe and new, but not of the code it has now
+            _stay_off(job, name)
+            raise JobError(
+                f"production's data could not be taken to the code of the branch: {error}",
+                hint="The copy stays off. Push a fix and refresh it again. Production was not changed.",
+            ) from error
         raise
-    job.note(f"Code: {copied.code.summary}.")
+    job.note(f"Code: {(copied.branch or copied.code).summary}.")
     clean_up(job, framework)
+
+
+def _followed_branch(name: str) -> tuple[str, str]:
+    """(the project's app, the branch) of an instance of a project's branch; ("", "") for any other."""
+    from sudoo.projects import repository_app  # late: projects/ uses this package
+
+    found = repository_app.of_instance(name)
+    return (found[2], store.read_env(name)["GIT_BRANCH"]) if found else ("", "")
 
 
 def _stay_off(job: Job, name: str) -> None:
@@ -599,6 +649,30 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
     with sleeping.after_work(job, name, paused):
         _exchange(job, name, framework, new, migrate, safe, pushed)
     STATE.update(name, update_failed=None)
+    clean_up(job, framework)
+
+
+def switch_branch(job: Job, name: str, app: str, branch: str, stopping: Callable[[], None] = lambda: None) -> None:
+    """Give the instance the code of `app` from another branch, with a backup first and everything put back when it fails,
+    the branch too. `stopping`: called once the code is built, before anything of the instance changes."""
+    must_be_finished(name)
+    framework, env = frameworks.of(name), store.read_env(name)
+    job.step("Building the code of the branch")
+    with _said("version", env.get("PROJECT")):
+        new = framework.branch_code(job, env, app, branch)
+    if new is None:
+        job.note("It runs this branch already: there is nothing to change.")
+        return
+    job.note(f"New code: {new.summary}.")
+    for reason in new.needs.reasons:
+        job.write(f"Migration, {reason.migration.value}: {reason.path}: {reason.why}\n")
+    job.safe_point(last=True)
+    stopping()
+    asleep = any(STATE.get(name).get(mark) for mark in sleeping.MARKS)
+    with sleeping.after_work(job, name, asleep):
+        code = replace(new, values={**new.values, "GIT_BRANCH": branch})
+        _exchange(job, name, framework, code, code.needs.migration.migrate, safe=True)
+    STATE.update(name, update_failed=None, branch_missing=False)
     clean_up(job, framework)
 
 

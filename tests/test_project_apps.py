@@ -233,3 +233,25 @@ def test_a_project_without_a_repository_is_as_before(admin: Client, repository: 
     shown = admin[0].get(f"/api/v1/projects/{pid}").json["data"]
     assert shown["kind"] == "plain" and shown["repository"] is None and "code" not in shown
     assert shown["branches_list"] == [] and repository_app.of_instance(PROD) is None
+
+
+def test_every_refusal_has_words_of_its_own_in_the_web_app() -> None:
+    """The code and values of a refusal are what web/src/i18n/app-projects.ts says it with, in both languages."""
+    import re
+
+    root = Path(__file__).parent.parent
+    read = [
+        (root / "src/sudoo" / path).read_text()
+        for path in ("frameworks/frappe/repository.py", "projects/repository_app.py", "projects/app_instances.py")
+    ]
+    codes = set(re.findall(r'"((?:app|branch|repository)_[a-z_]+)"', "".join(read)))
+    codes -= {"app_name", "repository_app"} | {"app_title"}
+    words = (root / "web/src/i18n/app-projects.ts").read_text()
+    for code_ in sorted(codes | {"app_name"}):
+        assert len(re.findall(rf"^    {code_}: \(", words, re.MULTILINE)) == 2, code_
+
+
+def test_a_refusal_is_told_with_its_code(admin: Client, repository: Repository) -> None:
+    repository.app("erpnext")
+    refused = create(admin).json
+    assert (refused["code"], refused["values"]) == ("app_official", {"app": "erpnext"})

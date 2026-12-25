@@ -4,19 +4,33 @@
 
 import { Blocks, FolderGit2, FolderPlus, Package, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
-import { keys, useCall, useFrameworks, useOfferedApps, useRepositoryApp } from "@/api/queries";
-import type { AppChoice, FrameworkInfo, Project, ProjectDetail, RepositoryAppInfo } from "@/api/types";
+import { keys, useCall, useFrameworks, useOfferedApps, usePlan, useRepositoryApp } from "@/api/queries";
+import {
+  isWaiting,
+  type AppChoice,
+  type FrameworkInfo,
+  type Instance,
+  type Job,
+  type Project,
+  type ProjectBranch,
+  type ProjectDetail,
+  type RepositoryAppInfo,
+  type WaitingRequest,
+} from "@/api/types";
 import { RepositoryStatus } from "@/components/ConnectRepository";
 import { ExtraAppFields } from "@/components/NewInstanceWithApps";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
 import { RepositoryInput } from "@/components/RepositoryInput";
+import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Callout, Field, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
+import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/app-projects";
+import projectWords from "@/i18n/projects";
 import { useDebounced } from "@/lib/debounced";
 import { cleanName, friendlyName } from "@/lib/naming";
 import type { ExtraApp } from "@/lib/new-apps";
@@ -338,6 +352,135 @@ export function AppProjectConnect({
         </Modal>
       )}
     </>
+  );
+}
+
+/** In the settings of a branch: what its instance runs, and how it gets newer code. */
+export function BranchCode({
+  project,
+  branch,
+  instance,
+}: {
+  project: ProjectDetail;
+  branch: ProjectBranch;
+  instance: Instance | undefined;
+}) {
+  const t = useT(words).branch;
+  const code = project.code;
+  if (!code) return null;
+  return (
+    <section className="card" data-testid="branch-code">
+      <div className="card-head">
+        <Blocks />
+        <h2>{t.title}</h2>
+      </div>
+      <div className="card-body stack">
+        <p className="small muted">{t.text}</p>
+        <div className="stack-sm">
+          {(instance?.apps ?? []).map((app) => (
+            <div key={app.name} className="new-app">
+              <bdi dir="ltr" className="mono">
+                {app.name}
+              </bdi>
+              <bdi dir="ltr" className="mono small muted">
+                {app.ref}
+              </bdi>
+            </div>
+          ))}
+        </div>
+        {branch.stage === "production" ? (
+          <Callout tone="info">{t.production}</Callout>
+        ) : (
+          !instance?.settings.auto_update && <p className="small muted">{t.manual}</p>
+        )}
+        <Link to={`/projects/${project.id}/settings`} viewTransition className="small">
+          {t.projectCode}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Create the instance of a branch of such a project. */
+export function CreateAppInstance({
+  project,
+  branch,
+  production,
+  onClose,
+  onJob,
+}: {
+  project: ProjectDetail;
+  branch: ProjectBranch;
+  production: string | null;
+  onClose: () => void;
+  onJob: (id: string) => void;
+}) {
+  const t = useT(words).create;
+  const page = useT(projectWords);
+  const toast = useToast();
+  const [typed, setTyped] = useState<string | null>(null); // null: the suggested name, until someone types
+  const { data: plan } = usePlan(project.repository?.url ?? "", branch.name, "");
+  // the branch as the project reads it now: an instance made meanwhile stops this one
+  const started = project.branches_list.find((b) => b.name === branch.name)?.instances ?? branch.instances;
+  const staging = branch.stage === "staging";
+  const create = useCall(
+    () =>
+      api.post<Job | WaitingRequest>(`/projects/${project.id}/branches/${branch.name}/instances`, {
+        ...(typed?.trim() ? { name: typed.trim() } : {}),
+      }),
+    [keys.project(project.id), keys.instances],
+  );
+  const runs = `${project.framework_name ?? ""} ${project.code?.version ?? ""}`.trim();
+  return (
+    <Modal
+      title={t.title(branch.name)}
+      description={staging ? undefined : t.text(STAGE_LABEL[branch.stage], runs)}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.cancel}</Button>
+          <Button
+            variant="primary"
+            icon={<Plus />}
+            loading={create.isPending}
+            disabled={started.length > 0 || (staging && !production)}
+            onClick={() =>
+              create.mutate(undefined, {
+                onSuccess: (job) => {
+                  toast("success", page.page.created(job.instance), page.page.createdText);
+                  onClose();
+                  if (!isWaiting(job)) onJob(job.id);
+                },
+                onError: (error) => toast("error", page.page.notCreated, errorText(error)),
+              })
+            }
+          >
+            {t.create}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {started.length > 0 && <Callout tone="warning">{page.createDialog.started(started[0]!)}</Callout>}
+        {staging ? (
+          <Callout tone={production ? "info" : "warning"}>{production ? t.staging(production) : t.without}</Callout>
+        ) : branch.stage === "production" ? (
+          <Callout tone="info">{t.production}</Callout>
+        ) : (
+          <p className="small muted">{t.fresh}</p>
+        )}
+        <Field label={t.name} hint={t.nameHint}>
+          <Input
+            dir="ltr"
+            clearable
+            value={typed ?? plan?.name ?? ""}
+            maxLength={40}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </Field>
+        <p className="small muted">{t.time}</p>
+      </div>
+    </Modal>
   );
 }
 

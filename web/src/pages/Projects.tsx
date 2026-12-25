@@ -656,10 +656,11 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <h2>{s.automation}</h2>
               </div>
               <div className="card-body stack">
-                <p className="small muted">{s.automationText}</p>
+                {project.odoo && <p className="small muted">{s.automationText}</p>}
                 <div className="settings-list card-flush">
-                  {flag("auto_development")}
-                  {days("max_auto_development")}
+                  {/* what a push starts by itself: only for Odoo until the others are updated by one (app_updates.py) */}
+                  {project.odoo && flag("auto_development")}
+                  {project.odoo && days("max_auto_development")}
                   {project.odoo && (
                     <OptionRow
                       label={s.new_branch_version}
@@ -679,11 +680,11 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                       </SelectBox>
                     </OptionRow>
                   )}
-                  {choice("staging_on_push", ["rebuild", "keep_data"])}
+                  {project.odoo && choice("staging_on_push", ["rebuild", "keep_data"])}
                   {choice("branch_deleted", ["keep", "archive", "delete"])}
                   {choice("branch_create_start_instance", ["true", "development_only", "false"])}
                   {project.odoo && flag("upgrade_test_on_push")}
-                  {flag("email_pusher")}
+                  {project.odoo && flag("email_pusher")}
                 </div>
               </div>
             </section>
@@ -700,7 +701,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:build-defaults": project.odoo && project.repository && (
             <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
           ),
-          "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
+          "project-settings:submodules": project.odoo && !project.workspace && project.kind !== "plain" && (
             <SubmoduleProjects project={project} editable={editable} />
           ),
           "project-settings:masking": project.odoo && <ProjectMasking project={project.id} editable={editable} />,
@@ -710,7 +711,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:deploy-windows": project.kind !== "plain" && !project.workspace && (
             <ProjectDeployWindows project={project} />
           ),
-          "project-settings:code-checks": !project.workspace && project.kind !== "plain" && (
+          "project-settings:code-checks": project.odoo && !project.workspace && project.kind !== "plain" && (
             <ProjectCodeChecks project={project} />
           ),
           "project-settings:servers": (
@@ -746,7 +747,9 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
-          "project-settings:github-check": project.odoo && project.repository && <GitHubCheckCard project={project} />,
+          "project-settings:github-check": (project.odoo || project.code) && project.repository && (
+            <GitHubCheckCard project={project} />
+          ),
           "project-settings:repo-guard": project.odoo && project.repository && <RepoGuard project={project} />,
           "project-settings:handoff": <ProjectHandoff project={project} />,
         }}

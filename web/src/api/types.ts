@@ -3296,7 +3296,7 @@ export interface SupportStatus {
 // ---------------------------------------------------------------- promotion (web/v1/promotion.py)
 
 export type CheckStatus = "ok" | "warning" | "blocked";
-export type CheckKey = "build" | "ci" | "backup" | "modules" | "migrations" | "odoo" | "lock" | "capacity";
+export type CheckKey = "build" | "ci" | "backup" | "modules" | "migrations" | "odoo" | "version" | "lock" | "capacity";
 
 export interface ModuleVersion {
   name: string;
@@ -3339,6 +3339,7 @@ export interface CheckItem {
   max_hours?: number;
   busy?: boolean;
   modules?: ModuleChanges;
+  app?: AppChange;
   ahead?: number | null;
   behind?: number | null;
   migrations?: PendingMigration[];
@@ -3389,6 +3390,7 @@ export interface BranchCompare {
   base: { branch: string; sha: string };
   head: { branch: string; sha: string };
   github_url: string;
+  app?: AppChange;
   odoo_series: string;
 }
 
@@ -3821,7 +3823,18 @@ export interface MergeAction {
 }
 
 /** GET /projects/<id>/merge-review?source=&target= */
+/** What a change to a project's one app needs (projects/compare.py): whether its data is migrated, and because of what */
+export interface AppChange {
+  name: string;
+  migration: "no" | "unsure" | "yes";
+  reasons: { path: string; why: string }[];
+  /** files with merge conflict marks left in them */
+  conflicts: string[];
+}
+
 export interface MergeReview {
+  /** of a project whose repository is one app, which has no modules */
+  app?: AppChange;
   source: { branch: string; sha: string };
   target: { branch: string; sha: string; stage: Stage };
   ahead: number;

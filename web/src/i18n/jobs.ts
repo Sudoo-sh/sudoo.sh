@@ -97,6 +97,8 @@ const AR_EXACT: Record<string, string> = {
   "Preparing the instance": "تجهيز البيئة",
   "Preparing the copy": "تجهيز النسخة",
   "Closing the network": "إغلاق الشبكة",
+  "Building the code of the branch": "بناء شيفرة الفرع",
+  "Taking the copy to the code of its branch": "نقل النسخة إلى شيفرة فرعها",
   "Restoring the data": "استعادة البيانات",
   "Switching off what reaches out": "إيقاف ما يتصل بالخارج",
   "Putting the code into the instance": "وضع الشيفرة في البيئة",

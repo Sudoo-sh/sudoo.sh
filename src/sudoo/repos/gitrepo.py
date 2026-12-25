@@ -55,11 +55,15 @@ def head(addons: Path) -> str:
     return capture(git(addons, "rev-parse", "HEAD"))
 
 
-def commits(addons: Path, count: int = 8) -> list[dict[str, str]]:
-    """Recent commits: [{"sha" (short), "full_sha", "subject", "when" (ISO 8601, UTC), "author"}]. The fields are
+def commits(addons: Path, count: int = 8, ref: str = "HEAD") -> list[dict[str, str]]:
+    """Recent commits, `ref` first: [{"sha" (short), "full_sha", "subject", "when" (ISO 8601, UTC), "author"}]. The fields are
     split by the unit separator, which a subject or a name never contains (a "|" may)."""
     result: list[dict[str, str]] = []
-    output = capture(git(addons, "log", f"-{count}", "--format=%h%x1f%H%x1f%cI%x1f%an%x1f%s"))
+    output = capture(
+        git(
+            addons, "log", f"-{count}", "--format=%h%x1f%H%x1f%cI%x1f%an%x1f%s", *(() if ref == "HEAD" else (ref, "--"))
+        )
+    )
     for line in output.splitlines():
         sha, full, when, author, subject = (line.split("\x1f", 4) + ["", "", "", ""])[:5]
         result.append({"sha": sha, "full_sha": full, "subject": subject, "when": _utc(when), "author": author})

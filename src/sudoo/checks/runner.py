@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.checks import catalogue, isolation, policy, results
 from sudoo.checks.isolation import CheckRefused, Workspace
 from sudoo.config import settings
@@ -193,8 +193,8 @@ def prepare(name: str, project_id: str, build_id: str, checks: list[dict[str, An
 def schedule(name: str, project_id: str, branch: str, build_id: str) -> None:
     """Start the checks of build `build_id` of instance `name` (see the module's text)."""
     project = projects.get(project_id)
-    if project is None or not store.exists(name):
-        return
+    if project is None or not store.exists(name) or not frameworks.of(name).supports("modules"):
+        return  # the checks look at modules
     if settings.checks_replace_older:
         _replace_older(name, build_id)
     chosen = policy.plan(project, stages.of(store.read_env(name)))

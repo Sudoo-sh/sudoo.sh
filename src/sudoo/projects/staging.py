@@ -27,8 +27,9 @@ from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import backups, odoo, operations, sleeping, stages, store
+from sudoo.instances import backups, built_code, odoo, operations, sleeping, stages, store
 from sudoo.instances.store import compose
+from sudoo.projects import repository_app
 from sudoo.repos.gitrepo import own_modules
 
 PRODUCTION_WAIT_SECONDS = 1800  # a job running on production (an update) is waited for this long at most
@@ -91,6 +92,9 @@ def copy_of_production(job: Job, production: str, named: bool = True) -> dict[st
 def rebuild(job: Job, name: str) -> None:
     """Replace a staging instance's database and files with a new neutralised copy of its project's production,
     with the branch's latest code and the repository's installed modules upgraded, then start it."""
+    if repository_app.of_instance(name) is not None:
+        built_code.refresh(job, name)
+        return
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     if project is None or not stages.of(env) == stages.STAGING:
@@ -145,6 +149,8 @@ def rebuild_refusal(name: str) -> str | None:
         return f"{name} belongs to no project, so there is no production to copy."
     if stages.of(env) != stages.STAGING:
         return f"{name} is not a staging instance: only staging is rebuilt from production."
+    if repository_app.of_instance(name) is not None:
+        return built_code.refresh_problem(name)
     if store.plain(env):
         return f"{name} runs plain Odoo without a repository."
     return copy_problem(production_instance(project), env["ODOO_VERSION"], env.get("EDITION", "community"))

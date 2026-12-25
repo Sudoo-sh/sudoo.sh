@@ -143,7 +143,9 @@ export function BranchCommands({
   const visible = TABS.filter(
     (name) =>
       (name !== "ssh" || (instance && can("instances.shell"))) &&
-      (name !== "sql" || (instance && can("instances.database_shell"))),
+      (name !== "sql" || (instance && can("instances.database_shell"))) &&
+      // the commands that name Odoo's containers, and submodules, which another application's build does not take
+      (!project.code || (name !== "ssh" && name !== "sql" && name !== "submodule")),
   );
   const shown = visible.includes(tab) ? tab : "clone";
   // each tab: a line saying what its command does, what it asks for, the command, and the panel's own action
@@ -153,8 +155,10 @@ export function BranchCommands({
   let action: ReactNode = null;
   switch (shown) {
     case "clone":
-      text = t.clone;
-      command = { value: `git clone --recurse-submodules --branch ${branch.name} ${repository}` };
+      text = project.code ? t.cloneApp : t.clone;
+      command = {
+        value: `git clone ${project.code ? "" : "--recurse-submodules "}--branch ${branch.name} ${repository}`,
+      };
       break;
     case "fork":
       text = t.fork;
@@ -180,7 +184,7 @@ export function BranchCommands({
       );
       break;
     case "merge":
-      text = t.merge;
+      text = project.code ? t.mergeApp : t.merge;
       inputs = others.length > 0 && (
         <SelectBox dir="ltr" size="sm" aria-label={t.mergeFrom} value={mergeFrom} onValueChange={setMergeFrom}>
           {others.map((name) => (
@@ -229,7 +233,7 @@ export function BranchCommands({
       );
       break;
     case "delete":
-      text = instance ? t.deleteText(instance.name) : null;
+      text = instance ? (project.code ? t.deleteTextApp : t.deleteText)(instance.name) : null;
       command = { value: `git push origin --delete ${branch.name}` };
       action = instance && can("instances.delete") && (
         <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => onDialog({ kind: "delete", instance })}>

@@ -28,6 +28,7 @@ from sudoo.instances import (
     stages,
     store,
 )
+from sudoo.projects import app_instances, repository_app
 from sudoo.repos.gitrepo import commits, origin_url, submodules
 
 from .responses import PREFIX, iso
@@ -228,7 +229,12 @@ def code(name: str) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """(recent commits, submodules) of the instance."""
     addons_dir = store.addons_dir(name)
     version = jobs.generation(name) if not jobs.busy(name) else -time.monotonic_ns()
-    return _CODE.get(name, version, lambda: (commits(addons_dir), submodules(addons_dir)))
+
+    def read() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        found = app_instances.recent(name)
+        return (commits(addons_dir), submodules(addons_dir)) if found is None else (found, [])
+
+    return _CODE.get(name, version, read)
 
 
 def backup_resource(backup: dict[str, Any]) -> dict[str, Any]:
@@ -452,7 +458,12 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         ),
         **_runtime_of(env),
         # "plain": Odoo without a repository (store.plain; instances made before SOURCE was recorded: no remote)
-        "source": "plain" if store.plain(env) or not origin_url(store.addons_dir(name)) else "repository",
+        "source": (
+            "plain"
+            if store.plain(env)
+            or not (repository_app.of_instance(name) is not None or origin_url(store.addons_dir(name)))
+            else "repository"
+        ),
         "git": {
             "repository": measured.get("repo") or None,
             "branch": env["GIT_BRANCH"] or None,

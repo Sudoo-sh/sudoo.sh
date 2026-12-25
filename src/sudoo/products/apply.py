@@ -28,7 +28,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
-from sudoo import engines, products
+from sudoo import engines, frameworks, products
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shared import SharedLock
@@ -60,7 +60,7 @@ def wanted(name: str) -> list[dict[str, Any]]:
 
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
-    if project is None or not env.get("GIT_BRANCH"):
+    if project is None or not env.get("GIT_BRANCH") or not frameworks.of(name).supports("modules"):
         return []
     return products.for_branch(project, env["GIT_BRANCH"], env["ODOO_VERSION"])
 

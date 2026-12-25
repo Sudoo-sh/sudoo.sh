@@ -199,6 +199,7 @@ def _release_of(app: App, settings: Settings) -> str:
 
 def first_code(job: Job, apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> NewCode:
     found = chosen(apps, version, settings)
+    _note(job, found)
     made = recipe(version, settings)
     return NewCode(
         image=images.ensure(job, made, found, settings),
@@ -355,6 +356,7 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
     changed = [(a, b) for a, b in zip(old, new, strict=True) if a.commit != b.commit]
     if not changed:
         return None
+    _note(job, new)
     # stays so when the image is there already and the code cannot be downloaded: then nobody knows, so: migrate
     found = [Needs(Answer.UNSURE, assets=True, packages=True, restart=True)]
 
@@ -377,6 +379,11 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
         ),
         values={APPS: to_env(new)},
     )
+
+
+def _note(job: Job, apps: Iterable[App]) -> None:
+    """Which commits a job builds: when it fails, the history says which code that was."""
+    job.details["commits"] = {app.name: app.commit for app in apps}
 
 
 def needs_of(

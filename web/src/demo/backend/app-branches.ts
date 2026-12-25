@@ -131,7 +131,7 @@ export function changeOf(project: DemoProject & { code: ProjectCode }, head: str
   const none = { name: app, migration: "no" as const, reasons: [], conflicts: [] };
   if (head === "cold-chain" || head === project.repo?.defaultBranch) return none;
   const file = `${app}/${app}/doctype/pallet_label/pallet_label.json`;
-  return { ...none, migration: "yes", reasons: [{ path: file, why: "a form changed" }] };
+  return { ...none, migration: "yes", reasons: [{ path: file, why: "a standard record" }] };
 }
 
 /** The items of the checklist that take the place of those about modules and Odoo (projects/promotion.py). */

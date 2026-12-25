@@ -48,6 +48,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The health score's card has its margin back**, and its chart stays inside.
 - **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
 - **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
 
 ## [3.17.1] - 2026-12-24
 

@@ -105,8 +105,6 @@ def _instance(tmp_path: Path, job: Job, repository: str = "acme/mine") -> Path:
         "https://github.com./acme/theirs.git",
         "HTTPS://github.com/acme/theirs.git",
         "ssh://git@github.com:22/acme/theirs.git",
-        "git+ssh://git@github.com/acme/theirs.git",
-        "../../../github.com/acme/theirs.git",
     ],
 )
 def test_another_projects_repository_is_known_however_it_is_written(ids: tuple[str, str], address: str) -> None:
@@ -139,6 +137,13 @@ def test_a_relative_address_becomes_what_git_makes_of_it(tmp_path: Path, address
     _git(folder, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},s")
     _git(folder, "submodule", "init")
     assert _git(folder, "config", "submodule.s.url") == expected
+
+
+def test_an_address_that_comes_back_to_the_same_host_is_known(ids: tuple[str, str]) -> None:
+    with pytest.raises(guard.SubmoduleRefused):
+        guard.check_scope("../../../github.com/acme/theirs.git", ids[0], "x", "https://github.com/acme/mine.git")
+    with pytest.raises(JobError):  # refused as an address, before anything is fetched
+        guard.host_of("git+ssh://git@github.com/acme/theirs.git")
 
 
 def test_a_relative_address_that_leaves_its_host_is_checked_as_an_address(monkeypatch: pytest.MonkeyPatch) -> None:

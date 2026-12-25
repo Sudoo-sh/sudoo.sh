@@ -87,6 +87,11 @@ class FrappeFramework(Framework):
 
         return server.problem(self.settings)
 
+    def update_problem(self) -> ServerProblem | None:
+        from . import server
+
+        return server.update_problem(self.settings)
+
     def versions(self) -> list[str]:
         return sorted(self.settings.frappe_versions.split(","), key=VERSIONS.index)
 

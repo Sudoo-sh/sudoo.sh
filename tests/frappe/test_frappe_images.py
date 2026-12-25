@@ -23,7 +23,7 @@ from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.frameworks.frappe import difference, images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
-from sudoo.instances import integrity
+from sudoo.instances import integrity, restore_preview
 from sudoo.repos import guarded_git
 
 RECIPE = Recipe("v5.0.0+f16")
@@ -53,6 +53,9 @@ class Server:
         self.fails = False
         self.fetches_that_fail = 0
         self.reach: list[build_network.Filter] = []
+        self.free = {"memory": 8 * 1024**3, "disk": 100 * 1024**3}  # not those of the computer the tests run on
+        monkeypatch.setattr(restore_preview, "free_memory", lambda: self.free["memory"])
+        monkeypatch.setattr(restore_preview, "free_disk", lambda: self.free["disk"])
         monkeypatch.setattr(integrity, "isolated_networks", lambda: True)
         monkeypatch.setattr(build_network, "shut_in", self.shut_in)
         monkeypatch.setattr(images, "RETRY_SECONDS", 0)
@@ -500,3 +503,42 @@ def test_the_difference_runs_without_the_panel(tmp_path: Path) -> None:
     )  # fmt: skip
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "out/files/a").read_text() == "2"
+
+
+# ------------------------------------------------------------------ room for a build
+
+
+@pytest.mark.parametrize("missing", ["memory", "disk"])
+def test_nothing_is_built_without_room(server: Server, missing: str) -> None:
+    server.free[missing] = 1024**3
+    with pytest.raises(JobError, match="the new code cannot be built now") as refused:
+        ensure(FRAPPE, SHOP)
+    assert f"too little free {missing}" in str(refused.value.hint)
+    assert server.did("bake") == 0 and server.did("create") == 0
+    ensure(FRAPPE, SHOP, frappe_check_server=False)
+    assert server.did("bake") == 1
+
+
+def test_an_image_that_is_there_needs_no_room(server: Server) -> None:
+    reference = ensure(FRAPPE, SHOP)
+    server.free.update(memory=0, disk=0)
+    assert ensure(FRAPPE, SHOP) == reference
+
+
+def test_room_is_asked_for_when_it_is_this_builds_turn(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another build takes the memory while it runs, so asking before it ended would refuse for nothing."""
+
+    class Lock:
+        def acquire(self, blocking: bool = True) -> bool:
+            if blocking:
+                server.free["memory"] = 8 * 1024**3  # the other build has ended
+            return blocking
+
+        def release(self) -> None: ...
+
+    monkeypatch.setattr(docker_build, "_ONE_AT_A_TIME", Lock())
+    server.free["memory"] = 0
+    job = Job("shop-main", "Build", "build", "system")
+    images.ensure(job, RECIPE, [FRAPPE, SHOP], Settings())
+    assert server.did("bake") == 1
+    assert "starts when that one has ended" in "".join(job.log)

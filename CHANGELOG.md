@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
+- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
+  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
+  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
 
 ### Fixed
 

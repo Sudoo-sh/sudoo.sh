@@ -10,16 +10,18 @@ import shutil
 import subprocess
 import time
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
 
-from sudoo import triggers
+from sudoo import frameworks, triggers
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import ServerProblem
 from sudoo.instances import capacity, deploy_queue, metrics, monitor, operations, seamless, store
 from sudoo.projects import deploy_windows
 from sudoo.storage import storage
@@ -135,6 +137,50 @@ def test_when_full_follows_the_stage(started: Started) -> None:
     assert deploy_queue.when_full("dq-dev") == ("restart", "server")
     live.change({"seamless_when_full_staging": "wait"})
     assert deploy_queue.when_full("dq-stage") == ("wait", "server")
+
+
+# ---------------------------------------------------------------- code in an image built on this server
+
+
+@pytest.fixture
+def built(started: Started, monkeypatch: pytest.MonkeyPatch) -> dict[str, ServerProblem | None]:
+    """dq-stage runs an application whose image is built here; what its framework says of the server."""
+    says: dict[str, ServerProblem | None] = {"problem": None}
+    framework = SimpleNamespace(built_image="SHOP_IMAGE", update_problem=lambda: says["problem"])
+    of = frameworks.of
+    monkeypatch.setattr(frameworks, "of", lambda name: framework if name == "dq-stage" else of(name))
+    return says
+
+
+def test_a_build_needs_no_room_for_a_second_copy_of_odoo(built: dict[str, Any], started: Started) -> None:
+    _full()
+    job, _ = triggers.start_update("dq-stage", "push", {"build": "push"})
+    assert job is not None and "seamless_slot" not in job.details
+
+
+@pytest.mark.parametrize("code", ["memory", "disk"])
+def test_a_build_without_room_waits_with_the_reason(built: dict[str, Any], started: Started, code: str) -> None:
+    built["problem"] = ServerProblem(code, "Too little.", needed=3 * GB, free=GB, wait=3600)
+    assert triggers.start_update("dq-stage", "push", {"build": "push"}) == (None, None)
+    shown = deploy_queue.queue_status("dq-stage")
+    assert shown is not None and shown["reason"] == code and shown["needed_bytes"] == 3 * GB
+    assert shown["status"].startswith(f"Waiting for free {code}")
+    assert shown["when_full"] == "wait" and shown["restart_at"] is None  # a restart would not make room
+    assert deploy_queue.dispatch() == []
+    built["problem"] = None
+    assert deploy_queue.dispatch() == ["dq-stage"] and deploy_queue.queue_status("dq-stage") is None
+
+
+def test_a_build_that_waited_too_long_runs_and_says_why_it_fails(
+    built: dict[str, Any], started: Started, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built["problem"] = ServerProblem("disk", "Too little.", needed=15 * GB, free=GB, wait=3600)
+    triggers.start_update("dq-stage", "push", {"build": "push"})
+    at = time.time()
+    monkeypatch.setattr(deploy_queue, "now", lambda: at + 3500)
+    assert deploy_queue.dispatch() == []
+    monkeypatch.setattr(deploy_queue, "now", lambda: at + 3700)
+    assert deploy_queue.dispatch() == ["dq-stage"]  # the job checks again itself, and fails with the reason
 
 
 # ---------------------------------------------------------------- the memory gate

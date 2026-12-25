@@ -5479,6 +5479,20 @@ class Settings(BaseSettings):
     frappe_build_disk_gb: int = Field(
         30, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
+    frappe_update_disk_gb: int = Field(
+        0,
+        ge=0,
+        le=1000,
+        description="Free disk space, in GB, building new code for a Frappe instance that exists needs; 0: as "
+        "FRAPPE_BUILD_DISK_GB. Not asked for while FRAPPE_CHECK_SERVER is off.",
+    )
+    frappe_build_wait_hours: float = Field(
+        6,
+        ge=0,
+        le=168,
+        description="Hours an automatic update of a Frappe instance waits for the memory and disk its build needs, before "
+        "it fails with the reason; 0: it does not wait.",
+    )
     frappe_versions: str = Field(
         "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."
     )

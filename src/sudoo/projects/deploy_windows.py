@@ -22,6 +22,9 @@ instance the usual way (operations.update_code: backup first, update, put back o
 several pushes become one update with all their commits listed. A locked branch, an unlinked panel past its deadline,
 or a busy instance keeps waiting until the next check.
 
+An instance whose code is a set of apps (instances/app_updates.py) has no branch: the window of its stage applies, else the
+project's, to updates nobody asked for. Its waiting document has the branch "", and no commits are read for it.
+
     "Apply at"   schedule(): an update at a chosen time, on a waiting update or on any branch (instances.update). A time
                  outside the windows needs deploys.force and a reason (web/v1/deploy_windows.py). At its time it runs
                  whatever the windows say then (it was checked when it was chosen); the person who scheduled it and the
@@ -50,7 +53,7 @@ from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.coalesce import Coalesced
 from sudoo.core.jobs import Job
-from sudoo.instances import stages, store
+from sudoo.instances import app_updates, stages, store
 from sudoo.projects import deploy_policy
 from sudoo.storage import Document, storage
 
@@ -242,17 +245,30 @@ def _describe(policy: Mapping[str, Any], at: datetime | None = None) -> dict[str
     return found | {"next_opening": iso(found["next_opening"]), "enabled": bool(settings.deploy_windows_enabled)}
 
 
+def _applying(name: str) -> tuple[Mapping[str, Any], str, deploy_policy.Policy] | None:
+    """(project, branch, policy) for new code of instance `name`; None when no window can restrict it. An instance whose
+    code is a set of apps has no branch: its stage's policy applies, or the project's."""
+    from sudoo.projects import access
+
+    project, branch = access.scope_of_instance(name)
+    if project is None:
+        return None
+    if branch:
+        return project, branch, resolved(project, branch).policy
+    if app_updates.has_apps(name):
+        return project, "", _resolve(project, stages.of(store.read_env(name)), None).policy
+    return None
+
+
 def closed_now(name: str) -> dict[str, Any] | None:
     """What the policy of instance `name` says when it is closed now (status, next opening, freeze); None when pushes
     may be applied (no policy, an open window, the feature off)."""
     if not settings.deploy_windows_enabled:
         return None
-    from sudoo.projects import access
-
-    project, branch = access.scope_of_instance(name)
-    if project is None or not branch:
+    applying = _applying(name)
+    if applying is None:
         return None
-    policy = resolved(project, branch).policy
+    policy = applying[2]
     if not deploy_policy.restricted(policy):
         return None
     found = _describe(policy)
@@ -360,12 +376,11 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
     if not settings.deploy_windows_enabled:
         return False
     from sudoo.instances import deploy_queue
-    from sudoo.projects import access
 
-    project, branch = access.scope_of_instance(name)
-    if project is None or not branch:
+    applying = _applying(name)
+    if applying is None:
         return False
-    policy = resolved(project, branch).policy
+    project, branch, policy = applying
     if not deploy_policy.restricted(policy) or deploy_policy.state_at(policy, zone_for(policy), now())["open"]:
         return False
     at = now().timestamp()
@@ -384,13 +399,14 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
         return doc
 
     storage().change(WAITING, name, update)
-    _READING.ask(name, lambda: _record_commits(name, project, branch))
+    if branch:
+        _READING.ask(name, lambda: _record_commits(name, project, branch))
     shown = _describe(policy)
     audit.record("system", None, "automatic update waiting for the deploy window", name,
                  detail=f"{reason[:120]}; opens {shown['next_opening'] or 'not within a year'}")  # fmt: skip
     if started:
         _tell("deploy_waiting", f"deploy-wait-{name}-{int(at)}", project, branch, name,
-              f"Waiting for the deploy window on {branch}",
+              f"Waiting for the deploy window on {branch}" if branch else f"Waiting for the deploy window of {name}",
               f"Opens {shown['next_opening']} ({shown['timezone']})." if shown["next_opening"] else
               "No deploy window opens within a year.", "system")  # fmt: skip
     return True
@@ -481,8 +497,6 @@ def _blocked(name: str) -> bool:
 def tick() -> list[str]:
     """Apply what may be applied now: scheduled updates whose time came, and waiting pushes whose window opened (or
     every waiting push while DEPLOY_WINDOWS_ENABLED is off). Returns the instances started."""
-    from sudoo.projects import access
-
     started = []
     at = now()
     for name, doc in sorted(storage().all(WAITING).items()):
@@ -495,12 +509,12 @@ def tick() -> list[str]:
                 continue
             kind, by, reason = "scheduled", str(scheduled.get("by") or "system"), str(scheduled.get("reason") or "")
         else:
-            if store.read_env(name).get("AUTO_UPDATE") != "true":
+            if store.read_env(name).get("AUTO_UPDATE") != "true" or app_updates.refused(name):
                 forget(name)  # automatic updates were switched off since: the push is not applied by itself
                 continue
             if settings.deploy_windows_enabled:
-                project, branch = access.scope_of_instance(name)
-                policy = resolved(project, branch).policy
+                applying = _applying(name)
+                policy = applying[2] if applying else EMPTY
                 if not deploy_policy.state_at(policy, zone_for(policy), at)["open"]:
                     continue
             kind, by, reason = "window", "system", ""

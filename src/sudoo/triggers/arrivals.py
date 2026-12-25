@@ -13,6 +13,7 @@ no branch changes nothing. After a start of the panel every repository is read o
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from sudoo.config import settings
@@ -110,13 +111,14 @@ def resting(rid: str) -> bool:
     return _known(rid) is not None
 
 
-def heads(address: str) -> readings.Heads:
-    """github.heads for the checks for new commits: read, or as known while the repository's messages arrive."""
+def heads(address: str, options: Sequence[str] = ()) -> readings.Heads:
+    """github.heads for the checks for new commits: read, or as known while the repository's messages arrive. `options`:
+    for git, where somebody typed the address (guarded_git)."""
     rid = github.repo_id(address)
     known = _known(rid) if rid else None
     if known is not None:
         return known, None, None
-    found = github.heads(address)
+    found = github.heads(address, options) if options else github.heads(address)
     if rid and not found[2]:
         seen(rid, found[0])
     return found

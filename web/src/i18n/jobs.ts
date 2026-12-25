@@ -252,6 +252,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Switching to Odoo (\S+)$/, (v) => `التحويل إلى Odoo ${ltr(v!)}`],
   [/^Automatic update: new code on GitHub$/, () => "تحديث تلقائي: شيفرة جديدة على GitHub"],
   [/^Automatic update: new code$/, () => "تحديث تلقائي: شيفرة جديدة"],
+  [/^Automatic update: new code of its apps$/, () => "تحديث تلقائي: شيفرة جديدة لتطبيقاتها"],
   [/^Switch off (.+) \(licence ended\)$/, (name) => `إطفاء ${ltr(name!)} (انتهى الترخيص)`],
   [/^Maintenance: Update the panel to version (\S+)$/, (version) => `صيانة: تحديث اللوحة إلى الإصدار ${ltr(version!)}`],
   [/^Automatic new build: (.+)$/, (reason) => `بناء جديد تلقائي: ${reason}`],

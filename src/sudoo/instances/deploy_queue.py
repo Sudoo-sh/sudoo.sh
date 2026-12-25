@@ -74,7 +74,7 @@ from sudoo.core.coalesce import Coalesced
 from sudoo.core.shared import SharedLock
 from sudoo.core.state import STATE
 from sudoo.frameworks.base import ServerProblem
-from sudoo.instances import metrics, monitor, stages, store
+from sudoo.instances import app_updates, metrics, monitor, stages, store
 from sudoo.storage import Document, storage
 
 COLLECTION = "deploy_queue"
@@ -292,7 +292,7 @@ def _decide_build(problem: ServerProblem | None, details: Mapping[str, Any]) -> 
     """The gate for an update whose code is built into an image on this server: no second copy runs, but the build
     needs memory and disk. After the longest wait it starts all the same: its job checks again and fails with the
     reason, which people then see as a failed update."""
-    since = (details.get("queued") or {}).get("since")
+    since = (details.get("queued") or {}).get("short_since")
     if problem is None or now() - float(since if since is not None else now()) >= problem.wait:
         return Decision("go")
     return Decision("wait", {}, Room(False, problem.code, problem.needed, problem.free), problem.code)
@@ -430,6 +430,7 @@ def enqueue(
                 if user != "system":  # someone asked: they are who it runs for
                     doc["user"], doc["action"] = user, action or doc.get("action")
             doc.update(reason=why, updated=at)
+            _count_short(doc, why, at)
             if found is not None:
                 doc.update(needed=found.needed, free=found.free)
             elif why in ("busy", "window", "locked", "settling"):
@@ -444,6 +445,15 @@ def enqueue(
     if push and user == "system":
         _supersede(name)
     return dict(stored or item_of(name) or {})
+
+
+def _count_short(doc: Document, why: str, at: float) -> None:
+    """Since when a waiting build lacks memory or disk: only that time counts for its longest wait, not what it waited
+    for a window, a lock or its busy instance. Other updates have no such note."""
+    if why in BUILD_REASONS:
+        doc["short_since"] = doc.get("short_since") or at
+    else:
+        doc.pop("short_since", None)
 
 
 def _supersede(name: str) -> bool:
@@ -529,7 +539,9 @@ def _note(name: str, why: str, found: Room | None = None) -> None:
             values |= {"needed": found.needed, "free": found.free}
         if all(doc.get(key) == value for key, value in values.items()):
             return doc
-        return {**doc, **values, "updated": now()}
+        changed = {**doc, **values, "updated": now()}
+        _count_short(changed, why, now())
+        return changed
 
     with _LOCK:
         storage().change(COLLECTION, name, change)
@@ -588,8 +600,17 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
         "when_full_source": source,
         "restart_at": iso(restart_at),
         "restart_now": bool(item.get("restart_now")),
+        "can_restart": not _built_here(name),
         "status": STATUS[why] if why == "settling" else f"{STATUS.get(why, STATUS['room'])} (position {number})",
     }
+
+
+def _built_here(name: str) -> bool:
+    """Whether the code of `name` is built into an image: its updates always restart it, so there is no other way."""
+    try:
+        return bool(frameworks.of(name).built_image)
+    except (OSError, frameworks.UnknownFramework):
+        return False
 
 
 def queue_status(name: str) -> dict[str, Any] | None:
@@ -618,6 +639,8 @@ def _start(item: Mapping[str, Any], behind: bool) -> jobs.Job | None:
     count = pushes_of(item)
     details["queued"] = {"id": item.get("id"), "since": item.get("since"), "pushes": count, "behind": behind,
                          "waited_seconds": max(0, round(now() - float(item.get("since") or now())))}  # fmt: skip
+    if item.get("short_since"):
+        details["queued"]["short_since"] = item["short_since"]
     action = item.get("action")
     if item.get("restart_now"):
         by = str((item.get("restart_now") or {}).get("by") or "")
@@ -649,7 +672,11 @@ def dispatch() -> list[str]:
                 if not store.exists(name):
                     take(name)
                     continue
-                if not forced and item.get("user") == "system" and store.read_env(name).get("AUTO_UPDATE") != "true":
+                if (
+                    not forced
+                    and item.get("user") == "system"
+                    and (store.read_env(name).get("AUTO_UPDATE") != "true" or app_updates.refused(name))
+                ):
                     take(name)  # automatic updates were switched off since: a push is not applied by itself
                     continue
                 if _blocked(name):

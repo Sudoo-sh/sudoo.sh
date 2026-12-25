@@ -229,7 +229,7 @@ export function buildText(t: Words, found: BuildFailure): { reason: string; kept
   const known = found.reasons.filter((r) => t.reasons[r.code]);
   if (!known.length || known.length < found.reasons.length) return null;
   const said = (part: "what" | "todo") =>
-    [...new Set(known.map((r) => t.reasons[r.code][part].replace(/\{(\w+)\}/g, (_, key) => ltr(r[key] ?? ""))))].join(
+    [...new Set(known.map((r) => t.reasons[r.code]![part].replace(/\{(\w+)\}/g, (_, key) => ltr(r[key] ?? ""))))].join(
       " ",
     );
   return {

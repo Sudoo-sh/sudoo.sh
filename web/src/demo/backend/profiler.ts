@@ -2,8 +2,7 @@
 // with its countdown, saving), stopping early, the last PROFILER_KEEP recordings, and flame graphs made up from a
 // typical Odoo call tree (HTTP workers rendering a list, the ORM, SQL, a cron). Nothing is sampled anywhere.
 
-import type { ProfileNode, ProfileRecording, ProfilerRun, ProfilerState, ProfileTree } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Instance, ProfileNode, ProfileRecording, ProfilerRun, ProfilerState, ProfileTree } from "@/api/types";
 import { ASLEEP, ME, record, setting } from "./state";
 import { hash, hex, iso, MINUTE, OPENED, Problem, SECOND, seeded } from "./util";
 

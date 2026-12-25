@@ -4,31 +4,32 @@
 
 import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
-  GitHubRepository,
-  Alert,
   AccessLevel,
-  AccountRequest,
   Account,
+  AccountRequest,
+  Alert,
   Backup,
+  BranchCreateAccess,
+  BuildFixOffer,
   CatalogPlugin,
+  GitHubRepository,
+  HistoryEntry,
+  Instance,
   Invitation,
   Job,
   Permission,
-  BranchCreateAccess,
-  BuildFixOffer,
-  HistoryEntry,
   ProjectOptions,
   Session,
   Stage,
   Upgrade,
   UpgradeMethod,
-  UpgradeReport,
   UpgradeRehearsal,
+  UpgradeReport,
   User,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
 import { cleanName, friendlyName, hasHiddenCharacters, normalName } from "@/lib/naming";
+import { applicationOf, runsOdoo, versionOf } from "@/lib/runs";
 import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
@@ -77,6 +78,7 @@ import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
 import * as askAi from "./ask-ai";
+import * as erpnext from "./erpnext";
 import * as centre from "./notifications";
 import * as offsite from "./offsite";
 import * as statusPages from "./status";
@@ -97,6 +99,7 @@ import {
   membersOf,
   productionInstance,
   pins,
+  plainProject,
   projectResource,
   projects,
   stageOf,
@@ -118,7 +121,6 @@ import {
   ROLE_DEFAULTS,
   seesProject,
   setLocks,
-  seededAccess,
   STAGE_RIGHTS,
   STAGES,
   teamResource,
@@ -135,7 +137,7 @@ import * as fleet from "./servers";
 import * as projectMove from "./projectMove";
 import * as odooshMove from "./odoosh-move";
 import { checkModules, maxModules, odooApps, odooAppsFor, repositoryModules } from "./modules";
-import { odooLogText, page as logPage } from "./odoo-log";
+import { odooLogText, page as logPage, running as runningLogs } from "./odoo-log";
 import { keepPolicy, targets as restoreTargets } from "./restore-to-new";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
@@ -169,6 +171,7 @@ import {
   MANAGED_COMPANY,
   managedName,
   ME,
+  odooOf,
   OWNER,
   PERMISSIONS,
   plugins,
@@ -959,10 +962,10 @@ route("GET", "/instances/:name/credentials", ({ params }) => {
   record(ME, "credentials viewed", { instance: instance.name });
   const n = hash(instance.name);
   return ok({
-    login: "admin",
+    login: loginOf(instance),
     admin_password_state: "own",
     secrets_read_by: "post",
-    ports: { gateway: 8069 + (n % 40), odoo: 28069 + (n % 40) },
+    ports: { gateway: 8069 + (n % 40), [runsOdoo(instance) ? "odoo" : "frappe"]: 28069 + (n % 40) },
   });
 });
 route("POST", "/credential-step-up", ({ body }) => {
@@ -970,12 +973,33 @@ route("POST", "/credential-step-up", ({ body }) => {
   if (!given.password || given.code !== "123456") throw new Problem(400, "The code is not correct, or it has expired.");
   return ok({ fresh_for_seconds: 300, expires_at: Math.floor(Date.now() / 1000) + 300 });
 });
+/** Who has the admin password: Frappe calls its first user Administrator. */
+const loginOf = (instance: Instance) => (runsOdoo(instance) ? "admin" : "Administrator");
+const passwords = new Map<string, number>(); // how often each admin password was changed in this demo
+const passwordOf = (name: string) => `demo-${hash(name + (passwords.get(name) ?? "")).toString(36)}-not-real`;
 route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
   needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/reveal`);
   confirmed();
   const instance = instanceOf(params.name!);
   record(ME, "admin password revealed", { instance: instance.name });
-  return ok({ login: "admin", admin_password: `demo-${hash(instance.name).toString(36)}-not-real` });
+  return ok({ login: loginOf(instance), admin_password: passwordOf(instance.name) });
+});
+route("POST", "/instances/:name/admin-password/rotate", ({ params }) => {
+  needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/rotate`);
+  confirmed();
+  const instance = instanceOf(params.name!);
+  if (instance.current_job)
+    throw new Problem(409, "This instance is busy. Try again when its current work has finished.");
+  passwords.set(instance.name, (passwords.get(instance.name) ?? 0) + 1);
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: "Change the admin password",
+      kind: "credentials",
+      steps: ["Setting the admin password"],
+      status: instance.status,
+    }),
+  );
 });
 route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
   needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/master-password/reveal`);
@@ -1107,14 +1131,16 @@ route("GET", "/instances/:name/logs", ({ params, query }) => {
 // latest module installs and updates (backend/odoo-log.ts)
 route("GET", "/instances/:name/logs/files", ({ params }) => {
   needOn(params.name!, "instances.logs");
-  instanceOf(params.name!);
+  const instance = instanceOf(params.name!);
   const at = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString().slice(0, 19) + "Z";
+  const jobLogs = runsOdoo(instance)
+    ? [
+        { name: "install.log", job: null, status: null, started_at: at(26) },
+        { name: "update.log", job: null, status: null, started_at: at(3) },
+      ]
+    : [];
   return ok(
-    [
-      { name: "odoo.log", job: null, status: null, started_at: null },
-      { name: "install.log", job: null, status: null, started_at: at(26) },
-      { name: "update.log", job: null, status: null, started_at: at(3) },
-    ],
+    [...runningLogs(instance).map((name) => ({ name, job: null, status: null, started_at: null })), ...jobLogs],
     {
       view_lines: Number(setting("log_view_lines") ?? 500),
       refresh_seconds: String(setting("log_view_refresh_seconds") ?? "5,30,60")
@@ -1126,7 +1152,7 @@ route("GET", "/instances/:name/logs/files", ({ params }) => {
 route("GET", "/instances/:name/logs/entries", ({ params, query }) => {
   needOn(params.name!, "instances.logs");
   const instance = instanceOf(params.name!);
-  const found = logPage(instance, query.get("log") ?? "odoo.log", query);
+  const found = logPage(instance, query.get("log") ?? runningLogs(instance)[0]!, query);
   return ok(found.data, found.meta);
 });
 
@@ -1271,7 +1297,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   if (/odoo-?1[0-6]/i.test(upload.file_name))
     throw new Problem(
       400,
-      `This dump is of an older Odoo, and this instance runs Odoo ${instance.odoo.version}. Import it into an instance of that version, then upgrade it.`,
+      `This dump is of an older Odoo, and this instance runs Odoo ${odooOf(instance).version}. Import it into an instance of that version, then upgrade it.`,
     );
   const neutralize = body.neutralize === undefined ? !production : body.neutralize === true;
   uploads.delete(upload.id);
@@ -1295,7 +1321,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
       seconds: 2.2,
       status: "busy",
       notes: [
-        { text: `The dump is of Odoo ${instance.odoo.version}.`, level: "info" },
+        { text: `The dump is of Odoo ${odooOf(instance).version}.`, level: "info" },
         ...(neutralize
           ? []
           : [
@@ -1444,10 +1470,12 @@ function productionInfo() {
   };
 }
 
-function planName(repo: string, branch: string, custom: string, version: string, edition: string) {
+const NOT_OFFERED = "This panel does not offer that framework for new instances. GET /frameworks lists what it offers.";
+
+function planName(repo: string, branch: string, custom: string, version: string, edition: string, runs = "odoo") {
   let base: string;
   if (custom) base = slug(custom);
-  else if (!repo && version) base = ["odoo", slug(version), slug(edition), hex(4)].join("-");
+  else if (!repo && version) base = [runs, slug(version), slug(edition), hex(4)].filter(Boolean).join("-");
   else
     base = [
       slug(
@@ -1462,7 +1490,7 @@ function planName(repo: string, branch: string, custom: string, version: string,
     ]
       .filter(Boolean)
       .join("-");
-  base = base.slice(0, 28).replace(/-+$/, "") || "odoo";
+  base = base.slice(0, 28).replace(/-+$/, "") || runs;
   let name = base;
   for (let n = 2; instances.has(name); n++) name = `${base.slice(0, 26).replace(/-+$/, "")}-${n}`;
   return name;
@@ -1471,16 +1499,19 @@ function planName(repo: string, branch: string, custom: string, version: string,
 route("GET", "/instance-plan", ({ query }) => {
   need("instances.create");
   const stage = (query.get("stage") as Stage) || "development";
+  const other = query.get("framework") === erpnext.FRAPPE;
+  if (other && !erpnext.offered()) throw new Problem(400, NOT_OFFERED);
   const name = planName(
     query.get("repo") ?? "",
     query.get("branch") ?? "",
     query.get("name") ?? "",
     query.get("version") ?? "",
     query.get("edition") ?? "",
+    other ? (query.get("apps")?.split(",").includes("erpnext") === false ? "frappe" : "erpnext") : "odoo",
   );
   return ok({
     name,
-    database: name.replace(/-/g, "_"),
+    database: other ? "" : name.replace(/-/g, "_"),
     login: "admin",
     defaults: DEFAULTS(stage),
     stage_defaults: {
@@ -1512,6 +1543,18 @@ route("GET", "/instance-quota", () => {
     cooldown_minutes: null,
     next_creation_at: null,
   });
+});
+route("GET", "/frameworks", () => {
+  need("instances.view");
+  return ok(erpnext.frameworks(DEMO_VERSIONS));
+});
+route("GET", "/frameworks/:id/apps", ({ params, query }) => {
+  need("instances.create");
+  return ok(erpnext.offeredApps(params.id!, query.get("version") ?? ""));
+});
+route("GET", "/instances/:name/releases", ({ params }) => {
+  needOn(params.name!, "instances.update");
+  return ok(erpnext.newerReleases(instanceOf(params.name!)));
 });
 route("GET", "/versions", () => ok(DEMO_VERSIONS.map((version) => ({ version, enterprise: true }))));
 
@@ -1568,8 +1611,8 @@ route("POST", "/instances/:name/restore-to-new", ({ params, body }) => {
     {
       repo: source.git.repository ?? "",
       branch,
-      version: source.odoo.version,
-      edition: source.odoo.edition,
+      version: odooOf(source).version,
+      edition: odooOf(source).edition,
       stage: target.stage,
       name: String(body.name ?? "").trim() || found.name,
       from_backup: file,
@@ -1583,8 +1626,136 @@ route("POST", "/instances/:name/restore-to-new", ({ params, body }) => {
 
 route("POST", "/instances", ({ body }) => {
   need("instances.create", "/api/v1/instances");
-  return createInstance(body);
+  return body.framework && body.framework !== "odoo" ? createWithApps(body) : createInstance(body);
 });
+
+/** Why a new instance cannot run now: it waits in the queue for capacity (CAPACITY_QUEUE), or is refused. */
+function overCapacity(name: string, stage: Stage): Answer | null {
+  if (stage === "production") return null;
+  // MAX_RUNNING_INSTANCES and MAX_RUNNING_NON_PRODUCTION_PER_USER (production is never refused)
+  const runs = (i: Instance) => !ASLEEP.includes(i.status) && i.status !== "creating";
+  const total = [...instances.values()].filter(runs).length;
+  const limit = Number(setting("max_running_instances")) || 0;
+  if (limit && total >= limit && queueOn()) return queued("create", name, stage);
+  if (limit && total >= limit)
+    throw new Problem(
+      403,
+      `This server runs at most ${limit} ${limit === 1 ? "instance" : "instances"} at once and ${total} ${total === 1 ? "is" : "are"} running or starting. Pause one first.`,
+    );
+  const own = Number(setting("max_running_non_production_per_user")) || 0;
+  const mine = [...instances.values()].filter((i) => runs(i) && i.created_by === ME && i.stage !== "production").length;
+  if (own && mine >= own && queueOn()) return queued("create", name, stage);
+  if (own && mine >= own)
+    throw new Problem(
+      403,
+      `You have ${mine} of your ${own} ${own === 1 ? "running instance" : "running instances"} (not counting production) running or starting. Pause one of yours first.`,
+    );
+  return null;
+}
+
+/** What every new instance is checked for: its name, the memory it reserves and the production limit. */
+function refuseNew(custom: string, stage: Stage) {
+  if (custom && !/^[a-z][a-z0-9-]{1,39}$/.test(custom))
+    throw new Problem(400, "A name has 2 to 40 lower-case letters, digits and dashes, and starts with a letter.");
+  if (custom && instances.has(custom)) throw new Problem(409, `An instance named ${custom} exists already.`);
+  const overMemory = creationRefusal(stage); // the memory it reserves (RESOURCES_RESERVATION_CHECK)
+  if (overMemory) throw new Problem(409, overMemory);
+  if (stage === "production" && productionInfo().refusal) throw new Problem(409, productionInfo().refusal!);
+}
+
+/** The project of a new instance without a repository: one that exists and runs the same, or a new one. */
+function projectForNew(body: Record<string, unknown>, custom: string, framework?: string): string {
+  const chosen = String(body.project ?? "");
+  if (chosen) {
+    const found = projects.get(chosen);
+    if (!found?.plain || found.framework !== framework)
+      throw new Problem(404, "Choose one of your projects without a repository, or give a name to make a new one.");
+    return chosen;
+  }
+  const wanted = String(body.new_project ?? "").trim() || custom || "New project";
+  if ([...projects.values()].some((p) => p.name.toLowerCase() === wanted.toLowerCase()))
+    throw new Problem(409, `Another project is already called \u201c${wanted}\u201d. Choose another name.`);
+  const id = slug(wanted) || "project";
+  PROJECT_NAMES[id] = wanted;
+  projects.set(id, plainProject(id, wanted, framework));
+  return id;
+}
+
+/** A new ERPNext instance (web/v1/instances.py _create_with_apps): from its apps, or a safe copy of a production one. */
+function createWithApps(body: Record<string, unknown>): Answer {
+  if (body.framework !== erpnext.FRAPPE || !erpnext.offered()) throw new Problem(400, NOT_OFFERED);
+  const given = ["repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup"];
+  const wrong = given.filter((key) => body[key]);
+  if (wrong.length) throw new Problem(400, `A new ERPNext instance cannot be given: ${wrong.join(", ")}.`);
+  const stage = (body.stage ?? "development") as Stage;
+  let source: Instance | null = null;
+  if (body.copy_of) {
+    source = instanceOf(String(body.copy_of));
+    needOn(source.name, "instances.restore");
+    if (body.apps || body.version)
+      throw new Problem(400, "A copy has the version and the apps of production: leave out version and apps.");
+    if (runsOdoo(source)) throw new Problem(409, `${source.name} runs something else.`);
+    if (source.stage !== "production")
+      throw new Problem(409, `${source.name} is not a production instance: only production is copied.`);
+    if (stage === "production") throw new Problem(400, "A copy of production is a staging or a development instance.");
+  }
+  const version = source ? versionOf(source) : String(body.version ?? "");
+  if (!erpnext.VERSIONS.includes(version)) throw new Problem(400, "Choose a version of ERPNext from the list.");
+  if (body.auto_update || body.auto_upgrade)
+    throw new Problem(
+      400,
+      `Instances of ERPNext do not update by themselves yet: send ${body.auto_update ? "auto_update" : "auto_upgrade"} false or leave it out.`,
+    );
+  if (body.server && body.server !== "main") throw new Problem(400, "ERPNext instances run on the main server only.");
+  const apps = source ? (source.apps ?? []) : erpnext.chosenApps(body.apps, version);
+  const custom = String(body.name ?? "").trim();
+  const name = custom || planName("", "", "", version, "", "erpnext");
+  const waits = overCapacity(name, stage);
+  if (waits) return waits;
+  refuseNew(custom, stage);
+  const project =
+    source?.project && !body.project && !body.new_project
+      ? source.project.id
+      : projectForNew(body, custom, erpnext.FRAPPE);
+  const defaults = DEFAULTS(stage);
+  const now = Date.now();
+  const production = stage === "production";
+  const instance = erpnext.blank(name, version, stage, project, ME, now, {
+    auto_pause: !production && Boolean(body.auto_pause ?? defaults.auto_pause),
+    delete_after_days: production ? 0 : Number(body.delete_after_days ?? defaults.delete_after_days),
+  });
+  fleet.placeNew(instance, undefined);
+  instances.set(name, instance);
+  profiles.set(name, newProfile(name, production));
+  const disk = source?.disk ?? { database_bytes: 277 * 1024 ** 2, files_bytes: 6 * 1024 ** 2 };
+  const job = startJob({
+    instance: name,
+    action: "Create instance",
+    kind: "create",
+    steps: source ? erpnext.STEPS.copy(source.name) : erpnext.STEPS.create,
+    seconds: 2.6,
+    status: "creating",
+    notes: [...(source ? [erpnext.copyNote(source.name)] : []), erpnext.codeNote(apps)].map((text) => ({
+      text,
+      level: "info",
+    })),
+    onDone: () => {
+      erpnext.ready(instance, apps);
+      instance.disk = { ...disk };
+      if (source) erpnext.markCopy(instance, source.name, now);
+      const days = instance.settings.delete_after_days;
+      instance.expires_at = days ? iso(now + days * DAY) : null;
+      wake(instance);
+    },
+  });
+  instance.current_job = { ...reference(job), steps: [] };
+  announce(instance);
+  return {
+    status: 202,
+    body: { data: job },
+    headers: { Location: `/api/v1/jobs/${job.id}`, "Content-Location": `/api/v1/instances/${name}` },
+  };
+}
 
 /** A new instance as POST /instances makes it; `extra` for an instance of a project's branch (the project, the
  *  production instance a staging one copies). */
@@ -1604,36 +1775,9 @@ function createInstance(
     ["production", "staging", "development"].includes(String(body.stage)) ? body.stage : "development"
   ) as Stage;
   const custom = String(body.name ?? "").trim();
-  if (stage !== "production") {
-    // MAX_RUNNING_INSTANCES and MAX_RUNNING_NON_PRODUCTION_PER_USER (production is never refused)
-    const runs = (i: Instance) => !ASLEEP.includes(i.status) && i.status !== "creating";
-    const total = [...instances.values()].filter(runs).length;
-    const limit = Number(setting("max_running_instances")) || 0;
-    if (limit && total >= limit && queueOn())
-      return queued("create", custom || `odoo-${version.replace(".0", "")}-${edition}-new`, stage);
-    if (limit && total >= limit)
-      throw new Problem(
-        403,
-        `This server runs at most ${limit} ${limit === 1 ? "instance" : "instances"} at once and ${total} ${total === 1 ? "is" : "are"} running or starting. Pause one first.`,
-      );
-    const own = Number(setting("max_running_non_production_per_user")) || 0;
-    const mine = [...instances.values()].filter(
-      (i) => runs(i) && i.created_by === ME && i.stage !== "production",
-    ).length;
-    if (own && mine >= own && queueOn())
-      return queued("create", custom || `odoo-${version.replace(".0", "")}-${edition}-new`, stage);
-    if (own && mine >= own)
-      throw new Problem(
-        403,
-        `You have ${mine} of your ${own} ${own === 1 ? "running instance" : "running instances"} (not counting production) running or starting. Pause one of yours first.`,
-      );
-  }
-  if (custom && !/^[a-z][a-z0-9-]{1,39}$/.test(custom))
-    throw new Problem(400, "A name has 2 to 40 lower-case letters, digits and dashes, and starts with a letter.");
-  if (custom && instances.has(custom)) throw new Problem(409, `An instance named ${custom} exists already.`);
-  const overMemory = creationRefusal(stage); // the memory it reserves (RESOURCES_RESERVATION_CHECK)
-  if (overMemory) throw new Problem(409, overMemory);
-  if (stage === "production" && productionInfo().refusal) throw new Problem(409, productionInfo().refusal!);
+  const waits = overCapacity(custom || `odoo-${version.replace(".0", "")}-${edition}-new`, stage);
+  if (waits) return waits;
+  refuseNew(custom, stage);
   const chosenModules = checkModules(body.modules) ?? []; // Odoo apps and others, with the repository's (install_modules)
   const fromBackup = body.from_backup ? backups.find((b) => b.file === body.from_backup) : null;
   if (body.from_backup && !fromBackup) throw new Problem(404, "This backup does not exist.");
@@ -1645,34 +1789,8 @@ function createInstance(
   let projectId = extra.project ?? (known && PROJECT_NAMES[known.name] ? known.name : null);
   if (!repo && !projectId) {
     // plain Odoo lives in a plain project: one that exists, or a new one made with the instance
-    const chosen = String(body.project ?? "");
-    if (chosen) {
-      if (!projects.get(chosen)?.plain)
-        throw new Problem(404, "Choose one of your projects without a repository, or give a name to make a new one.");
-      projectId = chosen;
-    } else {
-      const wanted = String(body.new_project ?? "").trim() || custom || "New project";
-      if ([...projects.values()].some((p) => p.name.toLowerCase() === wanted.toLowerCase()))
-        throw new Problem(409, `Another project is already called \u201c${wanted}\u201d. Choose another name.`);
-      projectId = slug(wanted) || "project";
-      PROJECT_NAMES[projectId] = wanted;
-      projects.set(projectId, {
-        id: projectId,
-        name: wanted,
-        repository: "",
-        plain: true,
-        repo: null,
-        version,
-        edition,
-        origin: "created",
-        created_at: Math.round(Date.now() / 1000),
-        created_by: ME,
-        own: {},
-        stages: {},
-        autoCreated: {},
-        access: seededAccess(projectId),
-      });
-    }
+    projectId = projectForNew(body, custom);
+    Object.assign(projects.get(projectId)!, body.project ? {} : { version, edition });
   }
   if (stage === "production" && projectId) {
     const found = projects.get(projectId);
@@ -1740,7 +1858,7 @@ function createInstance(
     steps = [
       `Copying the data of ${extra.fromProduction.name} (production)`,
       ...steps.slice(0, at),
-      `Loading the backup of ${extra.fromProduction.name} into database ${instance.odoo.database}`,
+      `Loading the backup of ${extra.fromProduction.name} into database ${odooOf(instance).database}`,
       "Neutralising the copied data",
       "Setting the admin password",
       ...steps.slice(at + 1),
@@ -1753,7 +1871,7 @@ function createInstance(
     steps = [
       `Backing up ${source.name}`,
       ...steps.slice(0, at),
-      `Loading the backup of ${source.name} into database ${instance.odoo.database}`,
+      `Loading the backup of ${source.name} into database ${odooOf(instance).database}`,
       `Upgrading the copy to Odoo ${target} (${method === "enterprise" ? "Odoo's upgrade service" : "OpenUpgrade"})`,
       "Neutralising the copied data",
       "Setting the admin password",
@@ -1765,7 +1883,7 @@ function createInstance(
     const at = steps.findIndex((s) => s.startsWith("Creating the Odoo"));
     steps = [
       ...steps.slice(0, at),
-      `Loading the backup of ${fromBackup.instance} into database ${instance.odoo.database}`,
+      `Loading the backup of ${fromBackup.instance} into database ${odooOf(instance).database}`,
       ...(fromBackup.instance !== name ? ["Neutralising the copied data"] : []),
       ...steps.slice(at + 1),
     ];
@@ -1865,7 +1983,9 @@ route("PATCH", "/instances/:name", ({ params, body }) => {
       if (key !== "auto_pause" && body[key] && instance.source === "plain")
         throw new Problem(
           409,
-          `${instance.name} runs plain Odoo without a GitHub repository: it has no code to update. Connect a repository to it first.`,
+          runsOdoo(instance)
+            ? `${instance.name} runs plain Odoo without a GitHub repository: it has no code to update. Connect a repository to it first.`
+            : `${instance.name} runs ERPNext: it does not update by itself yet.`,
         );
       s[key] = body[key] as boolean;
     }
@@ -1900,6 +2020,7 @@ route("PATCH", "/instances/:name", ({ params, body }) => {
 const ACTIONS: Record<string, [title: string, kind: string, permission: Permission]> = {
   update: ["Get latest code", "update", "instances.update"],
   "update-submodules": ["Update submodules", "update", "instances.update"],
+  "refresh-copy": ["Refresh from production", "restore", "instances.restore"],
   restart: ["Restart", "restart", "instances.update"],
   start: ["Start", "wake", "instances.update"],
   "add-submodule": ["Add submodule", "submodule", "instances.update"],
@@ -1916,9 +2037,18 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   rollback: ["Roll back the restore", "restore", "instances.restore"],
   "restore-from-storage": ["Restore from backup storage", "restore", "instances.restore"],
   delete: ["Delete instance", "delete", "instances.delete"],
+  "change-release": ["Change the release", "update", "instances.update"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback", "switch-branch"];
+const PRODUCTION_CONFIRMED = [
+  "pause",
+  "switch-off",
+  "restore",
+  "restore-from-storage",
+  "rollback",
+  "switch-branch",
+  "change-release",
+];
 
 /** Apply now: the hold, the snapshot, the upgrade and the start; the instance then runs the new code. */
 function applyUpgrade(instance: Instance, rehearsal: Job | undefined): Job {
@@ -1967,6 +2097,193 @@ function sleep(instance: Instance, status: "paused" | "switched_off") {
   profiles.get(instance.name)!.since = Number.POSITIVE_INFINITY;
 }
 
+/** The actions that are the same whatever the instance runs. */
+function runCommon(
+  instance: Instance,
+  action: string,
+  body: Record<string, unknown>,
+  base: { instance: string; action: string; kind: string },
+): Job {
+  switch (action) {
+    case "pause":
+      return startJob({
+        ...base,
+        steps: ["Pausing to free server resources"],
+        seconds: 2.5,
+        status: "busy",
+        onDone: () => sleep(instance, "paused"),
+      });
+    case "switch-off":
+      return startJob({
+        ...base,
+        steps: ["Switching off"],
+        seconds: 2.5,
+        status: "busy",
+        onDone: () => sleep(instance, "switched_off"),
+      });
+    case "backup":
+      return startJob({
+        ...base,
+        steps: ["Backing up the database and files"],
+        seconds: 4,
+        status: instance.status,
+        onDone: () =>
+          offsite.backupTaken(
+            addBackup(
+              instance,
+              "manual",
+              Date.now(),
+              undefined,
+              typeof body.comment === "string" ? body.comment.slice(0, 200) : undefined,
+            ),
+          ),
+      });
+    case "repair":
+      return startJob({
+        ...base,
+        steps: ["Comparing the instance with the panel's configuration", "Putting the panel's configuration back"],
+        status: "busy",
+        onDone: () => {
+          instance.drift = null;
+          wake(instance);
+        },
+      });
+    case "delete":
+      return deleteInstance(instance, body);
+  }
+  throw new Problem(404, `Unknown action ${action}.`);
+}
+
+/** The snapshot a restore leaves behind, which Roll back puts back while it is kept (ROLLBACK_HOURS). */
+function keepBefore(instance: Instance): string {
+  const now = Date.now();
+  const before = addBackup(instance, "before-restore", now);
+  for (const old of backups.filter(
+    (b) => b.instance === instance.name && b.kind === "before-restore" && b.file !== before.file,
+  ))
+    backups.splice(backups.indexOf(old), 1);
+  instance.rollback = {
+    backups: [before.file],
+    taken_at: iso(now)!,
+    until: iso(now + Number(setting("rollback_hours")) * HOUR)!,
+  };
+  return before.file;
+}
+
+/** The actions of an ERPNext instance that differ from Odoo's (instances/built_code.py). */
+function runForApps(
+  instance: Instance,
+  action: string,
+  body: Record<string, unknown>,
+  base: { instance: string; action: string; kind: string },
+  was: Instance["status"],
+): Job {
+  const note = (job: Job, text: string) => job.notes.push({ text, level: "info" });
+  const awake = () => {
+    wake(instance);
+    if (was !== "online") sleep(instance, was as "paused");
+  };
+  switch (action) {
+    case "restart":
+      return startJob({ ...base, steps: erpnext.STEPS.restart, status: "starting", onDone: () => wake(instance) });
+    case "start":
+      if (capacity().blocked) throw new Problem(403, "This server runs as many instances as it may. Pause one first.");
+      return startJob({ ...base, steps: erpnext.STEPS.start, status: "starting", onDone: () => wake(instance) });
+    case "update": // its apps are at releases, which do not move
+      return startJob({
+        ...base,
+        steps: ["Building the newest code"],
+        seconds: 3,
+        status: instance.status,
+        notes: [{ text: "Already up to date: there is nothing new.", level: "info" }],
+      });
+    case "change-release": {
+      const before = instance.apps ?? [];
+      const apps = erpnext.moved(instance, body.releases);
+      return startJob({
+        ...base,
+        steps: erpnext.STEPS.release,
+        status: "busy",
+        notes: [{ text: erpnext.changedNote(before, apps), level: "info" }],
+        onStep: (_job, index) => {
+          if (index === 1) addBackup(instance, "before-update", Date.now());
+        },
+        onDone: () => {
+          instance.apps = apps;
+          instance.update_failure = null;
+          awake();
+        },
+      });
+    }
+    case "restore": {
+      const file = body.file ? String(body.file) : full(instance).restorable_backup;
+      const backup = backups.find((b) => b.file === file && b.instance === instance.name);
+      if (!backup) throw new Problem(409, "There is no such backup of this instance to restore.");
+      return startJob({
+        ...base,
+        steps: erpnext.STEPS.restore(backup.file),
+        status: "busy",
+        onFinish: (job) => {
+          // what a restore saves first can be put back by Roll back; restoring that is a rollback itself
+          if (backup.kind === "before-restore") instance.rollback = null;
+          const kept =
+            backup.kind === "before-restore"
+              ? addBackup(instance, "before-rollback", Date.now()).file
+              : keepBefore(instance);
+          note(job, `The state before is kept as ${kept}`);
+          note(job, `Restored ${backup.file}`);
+        },
+        onDone: () => wake(instance),
+      });
+    }
+    case "refresh-copy": {
+      const source = instances.get(erpnext.copyOf.get(instance.name) ?? "");
+      if (!instance.safe_copy) throw new Problem(409, `${instance.name} is not a safe copy of a production instance.`);
+      if (!source) throw new Problem(409, `The instance ${instance.name} is a copy of does not exist any more.`);
+      const keeps = erpnext.keepsState();
+      const apps = source.apps ?? [];
+      return startJob({
+        ...base,
+        steps: erpnext.STEPS.refresh(source.name, keeps),
+        status: "busy",
+        onFinish: (job) => {
+          if (keeps) note(job, `The state before is kept as ${keepBefore(instance)}`);
+          note(job, erpnext.copyNote(source.name));
+          note(job, erpnext.codeNote(apps));
+        },
+        onDone: () => {
+          instance.apps = apps.map((app) => ({ ...app }));
+          if (source.disk) instance.disk = { ...source.disk };
+          erpnext.markCopy(instance, source.name, Date.now());
+          wake(instance);
+        },
+      });
+    }
+    case "rollback": {
+      const file = instance.rollback?.backups[0];
+      if (!file)
+        throw new Problem(
+          409,
+          `There is nothing to roll back to: no restore in the last ${Number(setting("rollback_hours"))} hours, or the instance was rolled back already.`,
+        );
+      return startJob({
+        ...base,
+        steps: erpnext.STEPS.restore(file),
+        status: "busy",
+        onFinish: (job) => {
+          note(job, `The state before is kept as ${addBackup(instance, "before-rollback", Date.now()).file}`);
+          note(job, `Restored ${file}`);
+        },
+        onDone: () => {
+          instance.rollback = null;
+          wake(instance);
+        },
+      });
+    }
+  }
+  return runCommon(instance, action, body, base);
+}
+
 function runAction(instance: Instance, action: string, body: Record<string, unknown>): Job {
   const [title, kind, permission] = ACTIONS[action] ?? [];
   if (!title) throw new Problem(404, `Unknown action ${action}.`);
@@ -1978,7 +2295,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       409,
       `${instance.name} is busy with "${instance.current_job.action}". Try again when it has finished.`,
     );
-  if (instance.source === "plain" && REPOSITORY_ACTIONS.includes(action))
+  if (runsOdoo(instance) && instance.source === "plain" && REPOSITORY_ACTIONS.includes(action))
     throw new Problem(
       409,
       `${instance.name} runs plain Odoo without a GitHub repository: it has no code to update, no branch and no submodules. Connect a repository to it first.`,
@@ -1990,6 +2307,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
   const was = ASLEEP.includes(instance.status) ? instance.status : "online";
   const base = { instance: instance.name, action: title, kind: kind! };
+  if (!runsOdoo(instance)) return runForApps(instance, action, body, base, was);
   // Get latest code on a production instance whose upgrades rehearse: the rehearsal, then Ready to apply
   if (action === "update" && upgradeFor(instance))
     return startJob({
@@ -2031,22 +2349,6 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
         onDone: () => wake(instance),
       });
     }
-    case "pause":
-      return startJob({
-        ...base,
-        steps: ["Pausing to free server resources"],
-        seconds: 2.5,
-        status: "busy",
-        onDone: () => sleep(instance, "paused"),
-      });
-    case "switch-off":
-      return startJob({
-        ...base,
-        steps: ["Switching off"],
-        seconds: 2.5,
-        status: "busy",
-        onDone: () => sleep(instance, "switched_off"),
-      });
     case "update":
     case "update-submodules":
       return startJob({
@@ -2165,23 +2467,6 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
         },
       });
     }
-    case "backup":
-      return startJob({
-        ...base,
-        steps: ["Backing up the database and files"],
-        seconds: 4,
-        status: instance.status,
-        onDone: () =>
-          offsite.backupTaken(
-            addBackup(
-              instance,
-              "manual",
-              Date.now(),
-              undefined,
-              typeof body.comment === "string" ? body.comment.slice(0, 200) : undefined,
-            ),
-          ),
-      });
     case "update-images":
       return startJob({
         ...base,
@@ -2190,16 +2475,6 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
         status: "busy",
         onDone: () => {
           NEWER.delete(instance.name);
-          wake(instance);
-        },
-      });
-    case "repair":
-      return startJob({
-        ...base,
-        steps: ["Comparing the instance with the panel's configuration", "Putting the panel's configuration back"],
-        status: "busy",
-        onDone: () => {
-          instance.drift = null;
           wake(instance);
         },
       });
@@ -2212,12 +2487,12 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
           body.file ? "This backup does not exist." : "There is no backup of this instance to restore.",
         );
       if (backup.instance !== instance.name) need("backups.manage");
-      if (backup.series !== instance.odoo.version)
+      if (backup.series !== odooOf(instance).version)
         throw new Problem(
           400,
-          `This backup is of Odoo ${backup.series}; ${instance.name} runs Odoo ${instance.odoo.version}.`,
+          `This backup is of Odoo ${backup.series}; ${instance.name} runs Odoo ${odooOf(instance).version}.`,
         );
-      if (backup.edition === "enterprise" && instance.odoo.edition !== "enterprise")
+      if (backup.edition === "enterprise" && odooOf(instance).edition !== "enterprise")
         throw new Problem(400, "An Enterprise backup only goes into an Enterprise instance.");
       const foreign = backup.instance !== instance.name;
       const taken = new Date(backup.created * 1000).toUTCString().slice(5, 22);
@@ -2241,17 +2516,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
             ]
           : [],
         onDone: () => {
-          const now = Date.now();
-          const before = addBackup(instance, "before-restore", now);
-          for (const old of backups.filter(
-            (b) => b.instance === instance.name && b.kind === "before-restore" && b.file !== before.file,
-          ))
-            backups.splice(backups.indexOf(old), 1);
-          instance.rollback = {
-            backups: [before.file],
-            taken_at: iso(now)!,
-            until: iso(now + Number(setting("rollback_hours")) * HOUR)!,
-          };
+          keepBefore(instance);
           wake(instance);
         },
       });
@@ -2294,17 +2559,15 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
         },
       });
     }
-    case "delete":
-      return deleteInstance(instance, body);
   }
-  throw new Problem(404, `Unknown action ${action}.`);
+  return runCommon(instance, action, body, base);
 }
 
 const contextFor = (instance: Instance) => ({
   name: instance.name,
-  database: instance.odoo.database,
-  version: instance.odoo.version,
-  edition: instance.odoo.edition,
+  database: odooOf(instance).database,
+  version: odooOf(instance).version,
+  edition: odooOf(instance).edition,
   repository: instance.git.repository,
   branch: instance.git.branch,
 });
@@ -2339,7 +2602,7 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
     kind: "delete",
     steps: [
       "Backing up the database and files",
-      "Removing Odoo, its database and its files",
+      `Removing ${applicationOf(instance)}, its database and its files`,
       "Removing the instance folder",
     ],
     seconds: [3, 2, 1],
@@ -2360,7 +2623,7 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
 
 route("POST", "/instances/:name/actions/:action", ({ params, body }) => {
   const instance = instanceOf(params.name!);
-  if (params.action === "update") {
+  if (params.action === "update" && runsOdoo(instance)) {
     if (deployQueue.itemOf(instance.name)?.reason === "settling") deployQueue.take(instance.name); // it takes the pushes
     // a seamless update waits in the deploy queue while another one runs or the instance is busy
     const why = deployWait(instance);
@@ -4921,7 +5184,9 @@ route("GET", "/projects/:id", ({ params }) => {
     ...b,
     checks: branchBuilds(project.id, b.name, b.instances).find((e) => e.type === "build")?.checks ?? null,
   }));
-  return ok({ ...projectResource(project), branches_list: branches }, projectMeta(project));
+  const loose = membersOf(project.id).filter((i) => i.source === "plain" && !i.git.branch);
+  const plain = loose.map((i) => i.name).sort();
+  return ok({ ...projectResource(project), branches_list: branches, plain_instances: plain }, projectMeta(project));
 });
 
 route("POST", "/projects", ({ body }) => {
@@ -5053,9 +5318,9 @@ const upgradeOf = (name: string): DemoUpgrade =>
   }),
   upgrades.get(name)!);
 const upgradeMethod = (instance: Instance): UpgradeMethod =>
-  instance.odoo.edition === "enterprise" ? "enterprise" : "openupgrade";
+  odooOf(instance).edition === "enterprise" ? "enterprise" : "openupgrade";
 const upgradeTargets = (instance: Instance) => {
-  const major = Number(instance.odoo.version.split(".")[0]);
+  const major = Number(odooOf(instance).version.split(".")[0]);
   const later = DEMO_VERSIONS.filter((v) => Number(v.split(".")[0]) > major);
   return upgradeMethod(instance) === "enterprise" ? later : later.filter((v) => Number(v.split(".")[0]) === major + 1);
 };
@@ -5071,8 +5336,8 @@ function upgradeResource(instance: Instance): Upgrade {
   const until = found.promotion?.rollback_until ? Date.parse(found.promotion.rollback_until) : 0;
   return {
     instance: instance.name,
-    from_version: instance.odoo.version,
-    edition: instance.odoo.edition,
+    from_version: odooOf(instance).version,
+    edition: odooOf(instance).edition,
     method: upgradeMethod(instance),
     allowed: true,
     targets,
@@ -5141,9 +5406,9 @@ route("POST", "/instances/:name/upgrade/check", ({ params, body }) => {
   const modules = repo ? DEMO_MODULES(prefix, target) : [];
   const report: UpgradeReport = {
     instance: instance.name,
-    from_version: instance.odoo.version,
+    from_version: odooOf(instance).version,
     target,
-    edition: instance.odoo.edition,
+    edition: odooOf(instance).edition,
     method: upgradeMethod(instance),
     repository: instance.git.repository,
     branch: repo ? target : null,
@@ -5182,7 +5447,7 @@ route("POST", "/instances/:name/upgrade/test", ({ params, body }) => {
   upgradeCode(instance, body);
   const method = upgradeMethod(instance);
   const staging = found.staging ? instances.get(found.staging) : undefined;
-  if (staging && staging.odoo.version === target) {
+  if (staging && odooOf(staging).version === target) {
     if (staging.current_job) throw new Problem(409, `${staging.name} is busy; try again when its job has finished.`);
     rememberUpgrade(instance.name, "test started", `again on ${staging.name}`, { state: "testing" });
     addBackup(instance, "staging-copy", Date.now());
@@ -5195,7 +5460,7 @@ route("POST", "/instances/:name/upgrade/test", ({ params, body }) => {
           `Backing up ${instance.name}`,
           `Downloading the latest code of ${target}`,
           "Stopping Odoo",
-          `Loading the copy into database ${staging.odoo.database}`,
+          `Loading the copy into database ${odooOf(staging).database}`,
           `Upgrading the copy to Odoo ${target} (${method === "enterprise" ? "Odoo's upgrade service" : "OpenUpgrade"})`,
           "Neutralising the copied data",
           "Setting the admin password",
@@ -5216,7 +5481,7 @@ route("POST", "/instances/:name/upgrade/test", ({ params, body }) => {
       repo: repo ? instance.git.repository : "",
       branch: target,
       version: target,
-      edition: instance.odoo.edition,
+      edition: odooOf(instance).edition,
       stage: "staging",
       name: `${instance.name.slice(0, 30)}-odoo${target.split(".")[0]}`,
       install_modules: false,
@@ -5323,7 +5588,7 @@ route("POST", "/instances/:name/upgrade/promote", ({ params, body }) => {
   const minutes = Number(setting("upgrade_rollback_minutes") ?? 60);
   rememberUpgrade(instance.name, "production upgrade started", `to Odoo ${target}`, {
     state: "promoting",
-    previous: { version: instance.odoo.version, branch: instance.git.branch },
+    previous: { version: odooOf(instance).version, branch: instance.git.branch },
   });
   addBackup(instance, "before-upgrade", Date.now());
   return accepted(
@@ -5357,7 +5622,7 @@ route("POST", "/instances/:name/upgrade/promote", ({ params, body }) => {
           ]
         : [],
       onDone: () => {
-        instance.odoo.version = target;
+        odooOf(instance).version = target;
         if (found.branch) instance.git.branch = found.branch;
         instance.status = "online";
         rememberUpgrade(instance.name, "production upgraded", `to Odoo ${target}`, {
@@ -5403,7 +5668,7 @@ route("POST", "/instances/:name/upgrade/cancel", ({ params, body }) => {
       seconds: [2.5, 4, 2, 2],
       onDone: () => {
         if (found.previous) {
-          instance.odoo.version = found.previous.version;
+          odooOf(instance).version = found.previous.version;
           instance.git.branch = found.previous.branch;
         }
         instance.status = "online";
@@ -5887,7 +6152,7 @@ route("POST", "/projects/:id/branches/:*branch/instances", ({ params, body }) =>
     const production = productionInstance(project);
     // a branch's own version of another series than production's: the staging instance starts empty
     const ownVersion = Boolean(chosen || project.versions?.[branch]);
-    if (!(ownVersion && production && production.odoo.version !== version)) {
+    if (!(ownVersion && production && odooOf(production).version !== version)) {
       need("instances.restore");
       fromProduction = production;
       if (!fromProduction)
@@ -5949,7 +6214,7 @@ route("POST", "/projects/:id/branches/:*branch/rebuild", ({ params, body }) => {
       `Copying the data of ${production.name} (production)`,
       `Downloading the latest code of ${branch}`,
       "Stopping Odoo",
-      `Loading the copy into database ${instance.odoo.database}`,
+      `Loading the copy into database ${odooOf(instance).database}`,
       "Neutralising the copied data",
       "Setting the admin password",
       "Upgrading the repository's modules (2)",
@@ -6664,7 +6929,7 @@ route("POST", "/projects/:id/staging-refresh/run", ({ params }) => {
         status: "busy",
         steps: [
           `Copying the data of ${production.name} (production)`,
-          `Loading the copy into database ${instance.odoo.database}`,
+          `Loading the copy into database ${odooOf(instance).database}`,
           "Neutralising the copied data",
           "Starting Odoo",
         ],
@@ -7077,7 +7342,7 @@ function peopleOf(project: DemoProject) {
         ? "grant"
         : team
           ? "team"
-          : u.github && u.name === "lena"
+          : u.github && !project.plain && u.name === "lena"
             ? "github"
             : "role";
     const label =
@@ -7501,6 +7766,9 @@ export async function answer(method: string, path: string, query: URLSearchParam
       if (!PUBLIC.some((p) => path === p || path.startsWith(`${p}/`))) signedIn();
       const premium = gatedBy(method, path);
       if (premium) needPremium(premium);
+      const refused = erpnext.notFor(method, path);
+      if (refused && visible(refused))
+        throw new Problem(404, `${applicationOf(refused)} instances do not support this.`);
       if (path.startsWith("/mail-templates")) await mail.ready(); // loaded on first use (backend/mail.ts)
       return await r.handler({ method, params, query, body: (body ?? {}) as Record<string, unknown> });
     } catch (error) {
@@ -7692,7 +7960,7 @@ route("GET", "/instances/:name/restore-preview", ({ params, query }) => {
       module_count: 86,
     },
     current: {
-      version: instance.odoo.version,
+      version: odooOf(instance).version,
       database_bytes: Math.round(chosen.size * 2),
       files_bytes: Math.round(chosen.size * 0.6),
       measured_at: nowS() - 1800,
@@ -7835,7 +8103,7 @@ route("POST", "/instances/:name/support-bundle/preview", ({ params, body }) => {
   needOn(params.name!, "instances.logs");
   const instance = instanceOf(params.name!);
   const texts: Record<string, string> = {
-    versions: `Instance: ${instance.name}\nStage: ${instance.stage}\nOdoo: ${instance.odoo.version} ${instance.odoo.edition}`,
+    versions: `Instance: ${instance.name}\nStage: ${instance.stage}\nOdoo: ${odooOf(instance).version} ${odooOf(instance).edition}`,
     changes: `${new Date().toISOString().slice(0, 16)} ${ME}: instance restarted`,
     logs: "2026-12-15 09:12:01,204 7 INFO acme odoo.modules.loading: Modules loaded.",
   };

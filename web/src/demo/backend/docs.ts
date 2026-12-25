@@ -37,7 +37,7 @@ const PAGES: Record<string, () => DocPage> = {
       h(2, "things-to-try", "Things to try"),
       "<ul><li>Open an instance from the Instances page and watch its charts move.</li><li>Create an instance under <b>New instance</b>: pick <code>example-integrator/cedar-hotels</code> and follow its creation step by step.</li><li>Restart, pause, back up or restore an instance; each runs as a job with its own log.</li><li>Switch the role in the banner at the top to see what a developer or a viewer can and cannot do.</li></ul>",
       h(2, "what-the-demo-cannot-do", "What the demo cannot do"),
-      "<p>There is no Odoo behind the instances, so their links do not open. Downloads, GitHub, payments and e-mails are switched off. Reload the page to start over.</p>",
+      "<p>There is no Odoo or ERPNext behind the instances, so their links do not open. Downloads, GitHub, payments and e-mails are switched off. Reload the page to start over.</p>",
       '<p>Ready to run it for real? <a href="https://sudoo.sh">Install Sudoo.sh on your own server</a>.</p>',
     ].join("\n"),
   }),

@@ -8,11 +8,11 @@ import type {
   BackupScheduleSettings,
   BackupScheduleValue,
   BackupStorageOverview,
+  Instance,
   Stage,
   StorageCheck,
   StorageCopy,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
 import { schedulePermitted, SCHEDULES } from "@/lib/backup-schedule";
 import * as protection from "./backup-protection";
 import { backups, setting } from "./state";

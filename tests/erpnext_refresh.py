@@ -46,7 +46,7 @@ from sudoo.core import event_bridge, resilience
 from sudoo.core.jobs import JOBS, Job
 from sudoo.engines import compose
 from sudoo.frameworks import frappe
-from sudoo.frameworks.data import MANIFEST
+from sudoo.frameworks.data import MANIFEST, unseal
 from sudoo.frameworks.frappe import images, staging
 from sudoo.frameworks.frappe.copying import written
 from sudoo.instances import backups, built_code, gateway, integrity, monitor, operations, store
@@ -377,9 +377,9 @@ class Panel:
         from sudoo.web.v1 import stream
 
         # what the panel does in the background calls other services; the monitor is started by the check itself
-        background.start = lambda: None
-        stream.start = lambda app: None
-        event_bridge.run_as_leader = lambda: None
+        background.start = lambda *args, **more: None
+        stream.start = lambda *args, **more: None
+        event_bridge.run_as_leader = lambda *args, **more: None
         background.start_every_process = event_bridge.install
         password = secrets.token_urlsafe(20)
         name = f"check{secrets.token_hex(3)}"
@@ -656,6 +656,66 @@ def repaired(key: str, card: str, when: str) -> None:
     expect(f"{when}: it has no mark", not store.read_env(DEV)["FRAPPE_COPYING"])
 
 
+def refresh_from_a_damaged_dump(panel: Panel) -> dict[str, Any]:
+    real = projects_staging.copy_of_production
+
+    def damaged(*args: Any, **more: Any) -> dict[str, Any]:
+        found = real(*args, **more)
+        damage(found["file"])
+        return found
+
+    projects_staging.copy_of_production = damaged
+    try:
+        return panel.run(DEV, "refresh-copy")
+    finally:
+        projects_staging.copy_of_production = real
+
+
+def killed_in_the_middle(image: str, key: str, card: str) -> None:
+    say("---- the panel is killed in the middle of a refresh")
+    # one panel at a time: this one no longer looks at the instances, the one that is killed and the next one do
+    with mock.patch.object(integrity, "check_all", lambda *args, **more: None), Busy() as busy:
+        for at_once in ("at-once", ""):
+            say("---- the next refresh is asked for", "at once" if at_once else "two minutes later")
+            there = set(settings.backups_dir.iterdir())
+            killed = subprocess.Popen([sys.executable, __file__, image, "refresh-until-killed"], start_new_session=True)
+            killed.wait(900)
+            expect("the panel was killed while it restored", killed.returncode == -signal.SIGKILL, killed.returncode)
+            left = [path for path in settings.backups_dir.iterdir() if path not in there and path.is_dir()]
+            say("    unpacked files left on the server:", [[file.name for file in path.iterdir()] for path in left])
+            again = [sys.executable, __file__, image, "start-again", key, card, *([at_once] if at_once else [])]
+            after = subprocess.run(again, timeout=1200)
+            expect("the panel that started afterwards: every check passed", after.returncode == 0, after.returncode)
+    busy.unhurt()
+    answers = sign_in(DEV, store.admin_password(DEV))
+    expect("the copy answers", answers == "200", answers)
+
+
+def deleted_unfinished(panel: Panel) -> None:
+    """The copy is deleted while it is unfinished: the last state it had stays, whole and with its secrets."""
+    say("---- an unfinished copy is deleted")
+    do("a daily backup", operations.backup, DEV, DEV, "daily")
+    done = refresh_from_a_damaged_dump(panel)
+    expect("the copy is unfinished", done["status"] == "failed" and store.read_env(DEV)["FRAPPE_COPYING"] == LIVE)
+    last = backups.last_state(DEV)
+    assert last and last["kind"] == "before-restore", last
+    content = hashlib.sha256((settings.backups_dir / last["file"]).read_bytes()).hexdigest()
+    folder = built_code._secrets_folder()
+    held = unseal(last["file"], folder)
+    expect("the last state has secrets", bool(held))
+    by_hand = {found["file"] for found in backups.of_instance(DEV, ("manual", "deletion"))}
+    job = do("delete the development copy", operations.delete, DEV, DEV)
+    left = [found for found in backups.of_instance(DEV) if found["file"] not in by_hand]
+    names = [found["file"] for found in left]
+    expect("one backup is left, as its deletion backup", [found["kind"] for found in left] == ["deletion"], names)
+    file = names[0]
+    same = hashlib.sha256((settings.backups_dir / file).read_bytes()).hexdigest() == content
+    expect("it is the last state, to the byte", same and left[0]["created"] == last["created"], names)
+    expect("its secrets can be read", unseal(file, folder) == held and not unseal(last["file"], folder))
+    expect("the job names it", file in str(job.notes), job.notes)
+    expect("nothing of the copy runs", not containers(DEV), containers(DEV))
+
+
 def what_customers_meet_first(image: str, key: str, card: str) -> None:
     """Production runs and has one record ("production 1"); the instances of the check before are not touched."""
     threading.Thread(target=monitor.run_forever, daemon=True).start()
@@ -681,6 +741,9 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     no_sign_in_of_production(session, token, "a new copy")
     note(DEV, "only in development")
 
+    killed_in_the_middle(image, key, card)
+    note(DEV, "only in development")
+
     say("---- a refresh through the API while production is written to")
     with Busy() as busy:
         done = panel.run(DEV, "refresh-copy")
@@ -699,19 +762,8 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     say("---- a damaged dump")
     do("pause production", operations.pause, LIVE, LIVE)
     data_before, files = dump_of_paused(LIVE), files_of(LIVE)
-    real = projects_staging.copy_of_production
-
-    def damaged(job: Job, production: str) -> dict[str, Any]:
-        found = real(job, production)
-        damage(found["file"])
-        return found
-
     earlier = [backup["file"] for backup in backups.of_instance(DEV)]
-    projects_staging.copy_of_production = damaged
-    try:
-        done = panel.run(DEV, "refresh-copy")
-    finally:
-        projects_staging.copy_of_production = real
+    done = refresh_from_a_damaged_dump(panel)
     expect("the restore of a damaged dump fails", done["status"] == "failed", done["said"][-1500:])
     expect(
         "it failed at the restore",
@@ -750,24 +802,7 @@ def what_customers_meet_first(image: str, key: str, card: str) -> None:
     expect("after going back everything that reaches out is off", not left, left)
     reaches(DEV, False, "after going back")
 
-    say("---- the panel is killed in the middle of a refresh")
-    # one panel at a time: this one no longer looks at the instances, the one that is killed and the next one do
-    with mock.patch.object(integrity, "check_all", lambda *args, **more: None), Busy() as busy:
-        for at_once in ("", "at-once"):
-            say("---- the next refresh is asked for", "at once" if at_once else "two minutes later")
-            there = set(settings.backups_dir.iterdir())
-            killed = subprocess.Popen([sys.executable, __file__, image, "refresh-until-killed"], start_new_session=True)
-            killed.wait(900)
-            expect("the panel was killed while it restored", killed.returncode == -signal.SIGKILL, killed.returncode)
-            left = [path for path in settings.backups_dir.iterdir() if path not in there and path.is_dir()]
-            say("    unpacked files left on the server:", [[file.name for file in path.iterdir()] for path in left])
-            again = [sys.executable, __file__, image, "start-again", key, card, *([at_once] if at_once else [])]
-            after = subprocess.run(again, timeout=1200)
-            expect("the panel that started afterwards: every check passed", after.returncode == 0, after.returncode)
-    busy.unhurt()
-    no_sign_in_after = sign_in(DEV, store.admin_password(DEV))
-    expect("the copy answers", no_sign_in_after == "200", no_sign_in_after)
-    do("delete the development copy", operations.delete, DEV, DEV, False, True)
+    deleted_unfinished(panel)
     said = "".join("".join(log) for log in logs)
     expect("no session or key in the logs of the jobs", not any(value in said for value in logs_must_not_have))
     sql(LIVE, "DELETE FROM `tabNote` WHERE title LIKE 'w0%';")
@@ -787,7 +822,7 @@ def refresh_until_killed() -> None:
                 continue
             busy = docker("ps", "--filter", f"label=com.docker.compose.project={PROJECTS[DEV]}", "--filter",
                           "label=com.docker.compose.oneoff=True", "--no-trunc", "--format", "{{.Command}}").stdout  # fmt: skip
-            if "restore" in busy:
+            if " restore " in busy:  # the command itself; the path of its files has the word too
                 time.sleep(1)
                 say("    killed while this ran:", busy.strip())
                 os.killpg(os.getpid(), signal.SIGKILL)
@@ -939,9 +974,9 @@ def check(image: str) -> None:
 
 
 def main(image: str, part: str = "", *facts: str) -> int:
-    exposure.provider = lambda: Link()
+    exposure.provider = lambda *args, **more: Link()
     gateway.add = gateway.remove = lambda *args, **more: None
-    operations.managed_names.wake = lambda: None
+    operations.managed_names.wake = lambda *args, **more: None
     store.project = lambda name: PROJECTS[name]
     images.ensure = lambda *args, **more: image  # the build has its own checks and takes much longer
     document = compose.document

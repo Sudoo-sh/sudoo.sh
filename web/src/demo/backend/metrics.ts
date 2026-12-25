@@ -4,6 +4,7 @@
 import type {
   Capacity,
   Columns,
+  Instance,
   MetricRange,
   Metrics,
   MetricsHistory,
@@ -12,7 +13,6 @@ import type {
   ServerFigures,
   Usage,
 } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
 import { publish } from "./bus";
 import { memoryLimit, reservations } from "./resources";
 import { ASLEEP, instances, MEMORY_LIMIT, profiles, setting, type Profile } from "./state";
@@ -130,7 +130,7 @@ export function capacity(running = [...instances.values()].filter(runs).length):
   const byVersion = new Map<string, number[]>();
   for (const [name, instance] of instances) {
     const p = profiles.get(name);
-    if (!p) continue;
+    if (!p || !instance.odoo) continue; // the table is Odoo's versions
     byVersion.set(instance.odoo.version, [...(byVersion.get(instance.odoo.version) ?? []), p.memory]);
   }
   return {

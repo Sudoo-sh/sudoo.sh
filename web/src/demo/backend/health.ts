@@ -1,8 +1,7 @@
 // The demo's project health score (projects/health.py): each production instance's signals from its demo facts, the
 // same points, weights and colours as the panel, the three things to fix first and a month of history.
 
-import type { HealthColour, HealthFix, HealthSignal, HealthSignalKey, ProjectHealth } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { HealthColour, HealthFix, HealthSignal, HealthSignalKey, Instance, ProjectHealth } from "@/api/types";
 import { DAY, hash, iso, OPENED } from "./util";
 
 export const SIGNALS: HealthSignalKey[] = [
@@ -59,7 +58,7 @@ function points(instance: Instance): Record<HealthSignalKey, number | null> {
     response_time: 100 - (h % 5) * 8,
     growth: h % 7 === 0 ? 50 : 100,
     certificate: null,
-    odoo_version: instance.odoo.version.startsWith("17") ? 60 : 100,
+    odoo_version: instance.odoo?.version.startsWith("17") ? 60 : 100,
     updates: h % 2 ? 70 : 100,
     scheduled_actions: h % 6 === 0 ? 75 : 100,
   };

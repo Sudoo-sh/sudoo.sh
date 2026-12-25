@@ -3,8 +3,9 @@
 // the demo are stopped with a short explanation instead.
 
 import { answer } from "./backend/api";
+import { applicationOf } from "@/lib/runs";
 import { decorate } from "./backend/people-art";
-import { filtersFrom, keeper, recent } from "./backend/odoo-log";
+import { filtersFrom, headsOf, keeper, recent, running, type Stored } from "./backend/odoo-log";
 import { subscribe, type Topic } from "./backend/bus";
 import { DemoShellSocket } from "./backend/shell";
 import { ASLEEP, instances, roleInfo, session } from "./backend/state";
@@ -136,7 +137,7 @@ class DemoLogSource extends EventTarget {
     super();
     this.url = new URL(String(url), location.href).href;
     const query = new URL(this.url).searchParams;
-    const log = query.get("log") ?? "odoo.log";
+    const asked = query.get("log");
     let keep: ReturnType<typeof keeper>;
     try {
       keep = keeper(filtersFrom(query));
@@ -145,12 +146,13 @@ class DemoLogSource extends EventTarget {
       return;
     }
     const tail = Number(query.get("tail") ?? 300);
-    const send = (entries: { id: string; lines: string[] }[]) => {
+    const send = (entries: Stored[]) => {
       const kept = entries.filter(keep);
       if (kept.length) this.lastId = kept[kept.length - 1]!.id;
       this.send("lines", {
         lines: kept.flatMap((e) => e.lines),
         ids: kept.flatMap((e) => e.lines.map((_, i) => (i ? `${e.id}+${i}` : e.id))),
+        ...(kept[0]?.head ? { heads: kept.flatMap(headsOf) } : {}),
       });
     };
     this.timers.push(
@@ -161,14 +163,15 @@ class DemoLogSource extends EventTarget {
         const opened = new Event("open");
         this.onopen?.(opened);
         this.dispatchEvent(opened);
-        if (log !== "odoo.log") return this.fail(); // jobs' technical logs are never streamed
+        const log = asked || running(instance)[0]!;
+        if (!running(instance).includes(log)) return this.fail(); // jobs' technical logs are never streamed
         // the last `tail` lines that pass the filters (or those after ?after=), then new ones every second or two;
         // Odoo not running: the last lines it wrote, then the end (as Docker's log of a stopped container)
         const after = query.get("after") ?? "";
-        const all = recent(instance, 20_000);
+        const all = recent(instance, 20_000, log);
         let seen = all[all.length - 1]?.id ?? "";
         const earlier = all.filter(keep);
-        const last: { id: string; lines: string[] }[] = [];
+        const last: Stored[] = [];
         if (after) last.push(...earlier.filter((e) => e.id > after));
         else
           for (let i = earlier.length - 1, lines = 0; i >= 0 && lines < tail; i--) {
@@ -182,7 +185,7 @@ class DemoLogSource extends EventTarget {
         }
         const more = () => {
           if (this.readyState === 2) return;
-          const fresh = recent(instance, 200).filter((e) => e.id > seen);
+          const fresh = recent(instance, 200, log).filter((e) => e.id > seen);
           if (fresh.length) {
             seen = fresh[fresh.length - 1]!.id;
             send(fresh);
@@ -246,11 +249,14 @@ function why(url: URL, link: HTMLAnchorElement): [string, string] | null {
     return null;
   }
   if (ALLOWED.has(url.hostname) || url.href === websiteLink()) return null;
-  if (url.hostname.endsWith(".demo.sudoo.sh"))
+  const opened = [...instances.values()].find((i) => i.url && new URL(i.url).host === url.host);
+  if (url.hostname.endsWith(".demo.sudoo.sh") || opened) {
+    const runs = opened ? applicationOf(opened) : "Odoo";
     return [
-      "There is no Odoo behind this instance",
-      "The instances in the demo are sample data. On your own server this opens the instance's Odoo.",
+      `There is no ${runs} behind this instance`,
+      `The instances in the demo are sample data. On your own server this opens the instance's ${runs}.`,
     ];
+  }
   if (url.hostname === "github.com" || url.hostname.endsWith(".github.com"))
     return [
       "GitHub is not connected in the demo",

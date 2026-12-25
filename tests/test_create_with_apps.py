@@ -18,7 +18,7 @@ from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
 from sudoo.frameworks.base import ServerProblem
 from sudoo.frameworks.frappe import FrappeFramework
-from sudoo.instances import built_code, capacity, planning, resources, store
+from sudoo.instances import backups, built_code, capacity, planning, resources, store
 from sudoo.limits import queue, quotas
 from sudoo.projects import access, address
 from sudoo.storage import storage
@@ -387,7 +387,48 @@ def test_what_became_of_production_is_not_for_everybody(
     assert answer.status_code == 404 and "live" not in json.dumps(answer.json)
 
 
-def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(admin: Client, copied: list[Any]) -> None:
+@pytest.mark.parametrize("change", [{"COPY_OF": "vanished-shop"}, {"COPY_OF": "live"}])
+def test_the_refusal_of_a_refresh_does_not_name_production(
+    admin: Client, copied: list[Any], change: dict[str, str]
+) -> None:
+    store.update_env("live", STAGE="staging")
+    store.update_env("try", **change)
+    answer = refresh(admin)
+    assert answer.status_code == 409 and not copied
+    assert change["COPY_OF"] not in json.dumps(answer.json)
+
+
+def test_an_unfinished_copy_is_not_moved_to_production(admin: Client, copied: list[Any]) -> None:
+    """It would lose its warning, and could not be refreshed any more."""
+
+    def move(stage: str) -> Any:
+        return admin[0].patch("/api/v1/instances/try", json={"stage": stage}, headers=admin[1])
+
+    store.update_env("try", FRAPPE_COPYING="live")
+    answer = move("production")
+    assert (answer.status_code, answer.json["code"]) == (409, "copy_unfinished")
+    assert "not finished" in answer.json["detail"] and "live" not in json.dumps(answer.json)
+    assert store.read_env("try")["STAGE"] == "staging"
+    assert move("development").status_code == 200
+    store.update_env("try", FRAPPE_COPYING="")
+    store.update_env("live", STAGE="staging")  # a project has one production instance
+    assert move("production").status_code == 200
+
+
+def test_the_branch_of_an_unfinished_copy_is_not_moved_to_production(admin: Client, copied: list[Any]) -> None:
+    project = store.read_env("try")["PROJECT"]
+    store.update_env("try", FRAPPE_COPYING="live", GIT_BRANCH="trial")
+    answer = admin[0].put(
+        f"/api/v1/projects/{project}/branches/trial/stage",
+        json={"stage": "production", "confirm_production": True, "promote_anyway": True}, headers=admin[1],
+    )  # fmt: skip
+    assert (answer.status_code, answer.json.get("code")) == (409, "copy_unfinished"), answer.json
+    assert store.read_env("try")["STAGE"] == "staging"
+
+
+def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(
+    admin: Client, copied: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     STATE.update("try", rebuilt_at=1_700_000_000.0, rebuilt_from="live")
 
     def shown(name: str) -> Any:
@@ -395,10 +436,15 @@ def test_the_page_knows_a_safe_copy_and_is_not_told_of_which_instance(admin: Cli
 
     try:
         assert shown("try")["safe_copy"] == {
-            "refreshed_at": "2023-11-14T22:13:20Z", "unfinished": False, "keeps_state": True,
+            "refreshed_at": "2023-11-14T22:13:20Z", "unfinished": False, "keeps_state": True, "last_state_at": None,
         }  # fmt: skip
         store.update_env("try", FRAPPE_COPYING="live")
         assert shown("try")["safe_copy"]["unfinished"] is True
+        assert shown("try")["safe_copy"]["last_state_at"] is None
+        monkeypatch.setattr(backups, "last_state", lambda name: {"created": 1.7e9} if name == "try" else None)
+        assert shown("try")["safe_copy"]["last_state_at"] == "2023-11-14T22:13:20Z"
+        listed = admin[0].get(f"/api/v1/projects/{store.read_env('try')['PROJECT']}/deletion").json["data"]["instances"]
+        assert {row["name"]: row["unfinished"] for row in listed} == {"live": False, "try": True}
         assert shown("live")["safe_copy"] is None
         store.update_env("try", STAGE="production")
         assert shown("try")["safe_copy"] is None

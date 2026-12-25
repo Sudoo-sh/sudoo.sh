@@ -22,6 +22,7 @@ from sudoo.repos import github, guarded_git
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
+from .follow import followed
 from .manifest import version_of_branch
 from .needs import migration_hooks, needs
 
@@ -211,6 +212,13 @@ def recipe(version: str, settings: Settings) -> Recipe:
 def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings) -> NewCode | None:
     old = from_env(env)
     return _between(job, old, newest(old, settings), version, settings)
+
+
+def pushed_code(job: Job, env: Mapping[str, str], version: str, settings: Settings) -> NewCode | None:
+    old = from_env(env)
+    names = {app.name for app in followed(old, env, settings)}
+    new = tuple(replace(app, commit=_commit_of(app, settings)) if app.name in names else app for app in old)
+    return _between(job, old, new, version, settings) if names else None
 
 
 def _number(release: str) -> tuple[int, ...]:

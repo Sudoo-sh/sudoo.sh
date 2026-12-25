@@ -18,6 +18,7 @@ import { Button, Callout, Field, Skeleton, Switch, Tag } from "@/components/app/
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
+import appWords from "@/i18n/app-projects";
 import common from "@/i18n/common";
 import words from "@/i18n/branch-flows";
 
@@ -68,6 +69,7 @@ export function MergeReviewDialog({
 }) {
   const t = useT(words).merge;
   const c = useT(common).common;
+  const app = useT(appWords).change;
   const toast = useToast();
   const names = project.branches_list.filter((b) => b.name !== source.name && b.on_github !== false).map((b) => b.name);
   const [target, setTarget] = useState(
@@ -204,7 +206,7 @@ export function MergeReviewDialog({
                 <ChecklistItem item={review.target_build} onBackup={() => void query.refetch()} />
               </ul>
             </section>
-            <CompareResult data={compared} />
+            <CompareResult data={compared} app={!!project.code} />
             {review.production && <PromotionChecklist project={project} branch={source} merge />}
             <section className="bc-section stack-sm">
               <div className="row wrap">
@@ -244,7 +246,7 @@ export function MergeReviewDialog({
               <CommandField command={review.commands} />
             </section>
             <p className="small muted">
-              {t.rollback} {t.builds}
+              {t.rollback} {project.code ? app.afterMerge : t.builds}
             </p>
             {review.production && review.actions.merge.available && (
               <Switch checked={understood} onChange={setUnderstood} label={t.productionConfirm} />

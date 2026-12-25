@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **History and builds of an ERPNext branch:** which commit was built, by whom, how it went, the log and the reason of a
   failure, with a link to the commit. **Get latest code** updates the instance to the branch's newest commit. A push does not
   start anything for ERPNext yet, no new branch gets an instance by itself, and nothing starts after the panel's update.
+- **ERPNext changes go from development to staging to production** as Odoo's do. Comparing branches and the merge review
+  say whether the data has to be migrated, and because of which files. The checklist before production looks at the last build, the
+  backup, the versions, locks and capacity. **Use this branch for production** builds the branch's code first, makes
+  a backup, and puts the code, the data and the branch back when something fails.
 
 ## [3.18.0] - 2026-12-25
 

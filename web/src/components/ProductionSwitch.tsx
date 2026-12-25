@@ -17,6 +17,7 @@ import { Button, Callout, Field, Skeleton, Switch } from "@/components/app/basic
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
+import appWords from "@/i18n/app-projects";
 import common from "@/i18n/common";
 import words from "@/i18n/branch-flows";
 import promotionWords from "@/i18n/promotion";
@@ -73,6 +74,7 @@ export function ProductionSwitchDialog({
   const t = useT(words).switch;
   const c = useT(common).common;
   const p = useT(promotionWords).check;
+  const app = useT(appWords).switch;
   const toast = useToast();
   const query = useProductionSwitch(project.id, branch.name);
   const offer = query.data;
@@ -142,11 +144,12 @@ export function ProductionSwitchDialog({
           <section className="stack-xs">
             <h3>{t.steps}</h3>
             <ol className="small stack-xs">
-              <li>{t.step1}</li>
-              <li>{offer.maintenance ? t.step2on : t.step2off}</li>
-              <li>{t.step3(branch.name)}</li>
-              <li>{t.step4}</li>
-              <li>{t.step5}</li>
+              {(project.code
+                ? [app.step1, app.step2, app.step3(branch.name), app.step4, app.step5]
+                : [t.step1, offer.maintenance ? t.step2on : t.step2off, t.step3(branch.name), t.step4, t.step5]
+              ).map((step) => (
+                <li key={step}>{step}</li>
+              ))}
               <li>{t.step6(branch.name)}</li>
             </ol>
             <p className="small muted">{t.rollback}</p>

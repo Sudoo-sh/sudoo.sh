@@ -8,9 +8,9 @@
     POST /api/v1/ask-ai/questions/<id>/cancel           end it
     GET  /api/v1/ask-ai/usage                           this month's questions and tokens of each helper, and the limits
 
-Asking needs a signed-in person with instances.logs and the level ASK_AI_WHO names in the branch; reading a question
-the same. The usage needs settings.manage. A refusal adds "code": role, off, no_plugin, project_off, not_ready,
-not_failed, busy, person, questions, budget.
+Asking needs a signed-in person with instances.logs and the level ASK_AI_WHO names in the branch, and about an
+instance instances.logs in that instance; reading a question the same. The usage needs settings.manage. A refusal adds
+"code": role, off, no_plugin, project_off, not_ready, not_failed, busy, person, questions, budget.
 """
 
 from __future__ import annotations
@@ -82,7 +82,10 @@ def ask(project_id: str, kind: str, target: str) -> Response:
 def _question(question_id: str) -> dict[str, Any]:
     found = service.get(question_id)
     project = projects.get(str(found["project"])) if found else None
-    if found is None or project is None or not service.may_ask(g.user, project, str(found["branch"])):
+    if found is None or project is None:
+        abort(404, "There is no such question.")
+    instance = str(found["target"]) if found["kind"] == "instance" else None
+    if not service.may_ask(g.user, project, str(found["branch"]), instance):
         abort(404, "There is no such question.")
     return found
 

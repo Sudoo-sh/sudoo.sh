@@ -10,6 +10,8 @@ export interface DeletionInstance {
   production: boolean;
   /** what keeps it from being deleted now */
   blocked: null | "creating" | "elsewhere" | "busy";
+  /** a copy of production that was not finished: no backup is taken of what it holds now */
+  unfinished?: boolean;
 }
 
 /** GET /projects/<id>/deletion */

@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from flask import Flask
+from tests.test_api import Caller
 from tests.test_repository_picker import (
     PASSWORD,
     Client,
@@ -20,8 +21,12 @@ from tests.test_repository_picker import (
     repositories,
 )
 
-from sudoo import accounts, projects, roles
+from sudoo import accounts, api_tokens, frameworks, projects, roles
 from sudoo.config import Settings, settings
+from sudoo.core import jobs
+from sudoo.core.jobs import Job
+from sudoo.frameworks.frappe import FrappeFramework
+from sudoo.instances import store
 from sudoo.projects import access
 from sudoo.repos import access_check, github, github_app, modules
 from sudoo.web.v1 import instances
@@ -266,6 +271,99 @@ def test_a_plain_project_is_not_connected_to_it(
         assert member[0].post(path, json={"repository": FREE}, headers=member[1]).status_code == 200
     finally:
         projects.remove(plain["id"])
+
+
+# ---------------------------------------------------------------- an instance made of apps
+
+FRAPPE = {"name": "frappe", "url": "https://github.com/frappe/frappe", "ref": "v16.68.0"}
+ERPNEXT = {"name": "erpnext", "url": "https://github.com/Frappe/ERPNext/", "ref": "v16.64.0"}
+
+
+@pytest.fixture
+def from_apps(
+    member: Client, reads: list[str], monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """The member's project for such instances, and the plan of every creation started (none runs)."""
+    started: list[dict[str, Any]] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, plan: dict[str, Any], **more: Any) -> Job:
+        store.release_ports(plan["ports"])
+        started.append(plan)
+        return Job(name, action, kind, more["user"])
+
+    monkeypatch.setattr(jobs, "start", start)
+    monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: None)
+    offered = settings.model_copy(update={"frappe_enabled": True})
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(offered))
+    before = {one["id"] for one in projects.all_projects()}
+    plain = projects.create_plain(name="Rp apps", odoo_version="", edition="", framework="frappe", user="t")
+    grants = [{"type": "user", "id": "rp-member", "level": "admin"}]
+    projects.change(plain["id"], lambda p: {**p, "access": {**p["access"], "model": "project_roles", "grants": grants}})
+    access.forget_restrictions()
+    yield plain["id"], started
+    for one in projects.all_projects():
+        if one["id"] not in before:
+            projects.remove(one["id"])
+    access.forget_restrictions()
+
+
+def with_app(name: str, title: str = "shop") -> list[dict[str, str]]:
+    return [FRAPPE, {"name": title, "url": f"https://github.com/{name}", "ref": "main"}]
+
+
+def create_from_apps(client: Client, apps: list[dict[str, str]], **more: Any) -> Any:
+    body = {"framework": "frappe", "version": "16", "apps": apps, "stage": "development", **more}
+    return client[0].post("/api/v1/instances", json=body, headers=client[1])
+
+
+def test_no_instance_is_made_of_it_as_an_app(
+    app: Flask, member: Client, from_apps: tuple[str, list[Any]], reads: list[str], restricted: None
+) -> None:
+    project, started = from_apps
+    # "frappe": the name of an app that is offered does not make another repository that one
+    for name in (FREE, "RP/By-App", ABSENT, HIDDEN):
+        for apps in (with_app(name), [{**FRAPPE, "url": f"https://github.com/{name}"}]):
+            answer = create_from_apps(member, apps, project=project)
+            assert (answer.status_code, answer.get_json()["detail"]) == (404, SAID), name
+    assert started == [] and reads == []
+    assert create_from_apps(member, with_app(OWN), project=project).status_code == 202  # their own project's
+    assert create_from_apps(as_role(app, "maintainer"), with_app(FREE)).status_code == 202
+
+
+def test_the_apps_the_panel_offers_are_everybodys(
+    member: Client, from_apps: tuple[str, list[Any]], restricted: None
+) -> None:
+    project, started = from_apps
+    answer = create_from_apps(member, [FRAPPE, ERPNEXT], project=project)
+    assert answer.status_code == 202, answer.get_json()
+    assert [one["name"] for one in started[0]["apps"]] == ["frappe", "erpnext"]
+
+
+@pytest.mark.parametrize("scope", ["instances", "developer"])
+def test_a_token_makes_no_instance_of_it_either(
+    app: Flask, from_apps: tuple[str, list[Any]], monkeypatch: pytest.MonkeyPatch, scope: str
+) -> None:
+    _, started = from_apps
+    token, secret = api_tokens.create(f"rp-{scope}", scope, "rp-maintainer")
+    caller = Caller(app.test_client(), token, secret)
+
+    def ask(apps: list[dict[str, str]]) -> tuple[int, str]:
+        body = {"framework": "frappe", "version": "16", "apps": apps, "stage": "development"}
+        answer = caller.call("POST", "/api/v1/instances", body)
+        return answer.status_code, answer.get_json().get("detail", "")
+
+    try:
+        assert ask(with_app(FREE)) == (202, "")  # as before
+        monkeypatch.setattr(settings, "repositories_without_project", "project_managers")
+        assert [ask(with_app(name)) for name in (FREE, ABSENT)] == [(404, SAID)] * 2
+        assert ask([FRAPPE, ERPNEXT]) == (202, "") and len(started) == 2
+    finally:
+        api_tokens.revoke(token.split("_")[1])
+
+
+def test_by_default_an_instance_is_made_of_it_as_before(member: Client, from_apps: tuple[str, list[Any]]) -> None:
+    project, started = from_apps
+    assert create_from_apps(member, with_app(FREE), project=project).status_code == 202 and len(started) == 1
 
 
 # ---------------------------------------------------------------- Code access

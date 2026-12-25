@@ -17,6 +17,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
 - **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
   first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+- **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
+  about a push, Instant updates and the regular check need for that is in place: one update for pushes that arrive
+  together, the deploy windows of the stage and the project, locks, waiting for free memory and disk, and trying again
+  after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
+  after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
+  `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
@@ -34,7 +40,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
   people who may read it (`failure.build` in the API).
-
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
@@ -62,6 +67,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The health score's card has its margin back**, and its chart stays inside.
 - **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
 - **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
 - **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
   the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
   code cannot be downloaded for that, it migrates as before.

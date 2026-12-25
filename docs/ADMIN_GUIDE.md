@@ -4984,7 +4984,9 @@ Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on.
 in its place; when that fails it stays off until it is refreshed again or deleted.
 
 **What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
-another server. There are no automatic updates after a push, a database cannot be imported, a backup is not restored into
+another server. There are no automatic updates after a push: **Get latest code** and newer releases are a person's
+choice, and the settings for updates after a push (`FRAPPE_FOLLOW_DEFAULT`, `FRAPPE_BUILD_WAIT_HOURS`) have no effect
+yet. A database cannot be imported, a backup is not restored into
 another instance, and what is made for Odoo only is not there (modules, upgrades between versions, tools, the mail
 catcher, code checks). Try your apps and a new release in a development instance first, and keep backups outside this
 server.

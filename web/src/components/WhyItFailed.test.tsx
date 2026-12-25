@@ -6,7 +6,8 @@ import type { Failure } from "@/api/types";
 const lang = { current: "en" as "en" | "ar" };
 vi.mock("@/i18n", async () => {
   const words = (await import("@/i18n/failure")).default;
-  return { useT: () => words[lang.current], words: () => words[lang.current], getLocale: () => lang.current };
+  const pick = (all?: Record<"en" | "ar", unknown>) => (all ?? words)[lang.current];
+  return { useT: pick, words: pick, getLocale: () => lang.current };
 });
 vi.mock("@/i18n/jobs", () => ({ stepTitle: (s: string) => s }));
 vi.mock("./Session", () => ({ useCan: () => () => false }));
@@ -14,7 +15,7 @@ vi.mock("@/api/queries", () => ({ useCall: () => ({ mutate: () => {}, isPending:
 vi.mock("@/api/client", () => ({ api: {}, errorText: (e: unknown) => String(e) }));
 
 import words from "@/i18n/failure";
-import { submoduleSettingsLink, submoduleText, WhyItFailed } from "./WhyItFailed";
+import { submoduleSettingsLink, submoduleText, useShortReason, WhyItFailed } from "./WhyItFailed";
 
 const base: Failure = {
   step: "Upgrading modules",
@@ -240,4 +241,44 @@ it("links the fix a check before a build or a creation names", () => {
   );
   expect(html).toContain('href="/github"');
   expect(html).toContain("Open code access");
+});
+
+describe("WhyItFailed for code that could not be built", () => {
+  const failure: Failure = {
+    ...base,
+    kind: "git",
+    reason: "the server's English",
+    build: {
+      kept: "version",
+      reasons: [{ code: "package_missing", app: "payments (develop)", package: "fancy-lib 9.9" }],
+    },
+  };
+  it("says what was missing, that the old version is in use, and what to do", () => {
+    const html = renderToStaticMarkup(<WhyItFailed failure={failure} build={{ project: "p", id: "1" }} />);
+    expect(html).toContain("payments (develop)");
+    expect(html).toContain("fancy-lib 9.9");
+    expect(html).toContain("The instance was not changed: it still has the version from before.");
+    expect(html).toContain("Correct the list of packages in the app, or ask its developer to. Then try again.");
+    expect(html).not.toContain("the server&#x27;s English");
+  });
+  it("says it in Arabic, with names read left to right", () => {
+    lang.current = "ar";
+    const html = renderToStaticMarkup(<WhyItFailed failure={failure} />);
+    expect(html).toContain("يحتاج التطبيق \u2066payments (develop)\u2069 إلى الحزمة \u2066fancy-lib 9.9\u2069");
+    expect(html).toContain("لم تتغير البيئة: ما زالت على الإصدار السابق.");
+  });
+  it("gives a list one line in the reader's language, and the server's words for every other failure", () => {
+    const short = useShortReason();
+    expect(short(failure)).toContain("which does not exist. The instance was not changed");
+    expect(short(failure)).not.toContain("Correct the list");
+    expect(short(base)).toBe("The update failed.");
+    expect(short(null, "from before")).toBe("from before");
+    expect(short(null)).toBe("");
+    lang.current = "ar";
+    expect(useShortReason()(failure)).toContain("لم تتغير البيئة");
+  });
+  it("shows the server's words for a reason this web app does not know", () => {
+    const newer = { ...failure, build: { kept: null, reasons: [{ code: "something_new" }] } };
+    expect(renderToStaticMarkup(<WhyItFailed failure={newer} />)).toContain("the server&#x27;s English");
+  });
 });

@@ -18,7 +18,7 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { BranchDot, branchState } from "@/components/BranchDot";
 import { branchPath, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
 import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
-import { submoduleText } from "@/components/WhyItFailed";
+import { useShortReason } from "@/components/WhyItFailed";
 import { Button, Empty, Skeleton } from "@/components/app/basics";
 import { Modal } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
@@ -56,6 +56,7 @@ function BuildTile({
 }) {
   const t = useT(words);
   const fw = useT(failureWords);
+  const shortReason = useShortReason();
   const [summary, setSummary] = useState(false);
   const tests = build.tests;
   const hasSummary =
@@ -105,9 +106,7 @@ function BuildTile({
         // why it failed, in short; the branch's history has the step, the error details and the fix
         <Link to={to} viewTransition className="pb-why xsmall" title={fw.title}>
           {build.failure?.step && <b>{stepTitle(build.failure.step)}: </b>}
-          {build.failure?.submodule
-            ? submoduleText(fw, build.failure.submodule).reason
-            : build.failure?.reason || build.result}
+          {shortReason(build.failure, build.result)}
         </Link>
       )}
       {hasSummary && (

@@ -12,7 +12,7 @@ from typing import Any
 
 from sudoo import engines, exposure, frameworks, projects
 from sudoo.config import settings
-from sudoo.core import jobs
+from sudoo.core import build_reasons, jobs
 from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
 from sudoo.instances import (
@@ -67,7 +67,8 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     "excerpt_line"?}); None when nothing failed. The details are the few lines that explain the failure, cleaned;
     never the technical log. "lines": the last lines of the failed step the job kept (FAILURE_LOG_LINES, secrets
     hidden; [] for older entries), only for people who may read the branch's logs (failure_without_log empties them).
-    A submodule the panel did not download adds "submodule" (repos/submodule_guard.SubmoduleRefused)."""
+    A submodule the panel did not download adds "submodule" (repos/submodule_guard.SubmoduleRefused), and code that could not be
+    built adds "build" (core/build_reasons.py): what was missing, for everyone who sees the failure."""
     if not found:
         return None
     shown: dict[str, Any] = {
@@ -83,6 +84,10 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
         shown["submodule"] = {
             key: submodule.get(key) for key in ("code", "path", "address", "repository", "host", "project", "home")
         }
+    built = found.get("build")
+    if isinstance(built, dict) and (reasons := build_reasons.known(built)):
+        kept = built.get("kept")
+        shown["build"] = {"kept": kept if kept in build_reasons.KEPT else None, "reasons": reasons}
     rule = found.get("rule")
     if isinstance(rule, dict) and rule.get("id"):  # older entries and unrecognised causes have no "rule" key
         shown["rule"] = {
@@ -522,10 +527,8 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             "newer_odoo_image": newer,
             # automatic Odoo updates: whether they apply, why, the next window, the last failed update
             "odoo_updates": odoo_updates.resource(name, newer) if resource["odoo"] else None,
-            "recent_jobs": [
-                job_reference(job)
-                for job in reversed(jobs.JOBS.values())
-                if job.instance == name
-            ][:15],  # fmt: skip
+            "recent_jobs": [job_reference(job) for job in reversed(jobs.JOBS.values()) if job.instance == name][
+                :15
+            ],  # fmt: skip
         }
     return resource

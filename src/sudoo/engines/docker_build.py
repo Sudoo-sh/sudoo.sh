@@ -17,12 +17,13 @@ import re
 import subprocess
 import threading
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from sudoo.core import build_reasons
 from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.core.shared import SharedLock
 
@@ -135,12 +136,14 @@ def build(
     timeout_setting: str,
     stall: float = 0,
     network: build_network.Filter | None = None,
+    explain: Callable[[str], JobError | None] | None = None,
 ) -> None:
     """Build what `definition` describes and load it into this server's Docker. `folders`: those the build may read,
     and nothing else of the server. `memory`: the most it may take, `memory_setting`: the setting that says so. `timeout`:
     the seconds it may take, `timeout_setting`: likewise. `stall`:
     seconds without any work after which it is ended. `network`: what it may reach (engines/build_network.py); None:
-    whatever this server can. One build at a time: two would need twice the memory.
+    whatever this server can. `explain`: what the end of the log of a failed build says about the code that was built,
+    or None. One build at a time: two would need twice the memory.
     """
     with _ONE_AT_A_TIME:
         # an earlier builder may be left from a panel that was stopped, or have another limit; its cache is kept
@@ -173,14 +176,20 @@ def build(
                                 f"the build needed more memory than it may take ({memory})",
                                 hint=f"An administrator can allow more with the setting {memory_setting}, if the server has it "
                                 "to spare.",
+                                info=build_reasons.info(
+                                    build_reasons.reason("memory", limit=memory, setting=memory_setting)
+                                ),
                             ) from error
                         if not watch.stalled and isinstance(error, TimedOut):
                             raise JobError(
                                 f"the build was stopped after {round(timeout / 60)} minutes, the most it may take",
                                 hint="It was still working. A slow internet connection can be the reason: a build downloads "
                                 f"a lot. An administrator can allow more time with the setting {timeout_setting}.",
+                                info=build_reasons.info(
+                                    build_reasons.reason("time", minutes=round(timeout / 60), setting=timeout_setting)
+                                ),
                             ) from error
-                        raise _plain(error, watch.stalled, stall, log, way.refused if way else ()) from error
+                        raise _plain(error, watch.stalled, stall, log, way.refused if way else (), explain) from error
             finally:
                 job.run_unchecked(
                     ["docker", "buildx", "prune", "--builder", BUILDER, "--force", "--max-used-space", f"{cache_gb}gb"],
@@ -189,21 +198,35 @@ def build(
                 job.run_unchecked(["docker", "buildx", "rm", "--keep-state", "--force", BUILDER], timeout=120)
 
 
-def _plain(error: JobError, stalled: bool, seconds: float, log: str, refused: Iterable[str] = ()) -> JobError:
+def _plain(
+    error: JobError,
+    stalled: bool,
+    seconds: float,
+    log: str,
+    refused: Iterable[str] = (),
+    explain: Callable[[str], JobError | None] | None = None,
+) -> JobError:
     """A failed build in words that say what to do."""
     again = "Check the server's internet connection and try again; what was built so far is kept where possible."
     if stalled:
         return JobError(
-            f"the build was stopped: nothing was downloaded or computed for {round(seconds / 60)} minutes", hint=again
+            f"the build was stopped: nothing was downloaded or computed for {round(seconds / 60)} minutes",
+            hint=again,
+            info=build_reasons.info(build_reasons.reason("stalled", minutes=round(seconds / 60))),
         )
     if isinstance(error, CommandFailed) and (asked := ", ".join(list(refused)[:5])):
         return JobError(
             f"the build failed after it asked for addresses it may not reach: {asked}",
             hint="An app may not use this server's own network while it is built. An administrator can allow a host "
             "that is needed.",
+            info=build_reasons.info(build_reasons.reason("blocked")),
         )
+    # before the downloads: one that was tried again and worked is in the log too
+    if isinstance(error, CommandFailed) and explain and (known := explain(log)):
+        return known
     if isinstance(error, CommandFailed) and _DOWNLOAD_FAILED.search(log):
-        return JobError("the build could not download everything it needs", hint=again)
+        return JobError("the build could not download everything it needs", hint=again,
+                        info=build_reasons.info(build_reasons.reason("download")))  # fmt: skip
     return error
 
 

@@ -552,6 +552,10 @@ def _run_locked(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> N
             job.hint, job.failure = _with_evidence(
                 job, hint, found, f"{job.failure_log()}\nERROR: {job.hidden(str(exc))}\n"
             )
+            if isinstance(exc, JobError) and exc.info and exc.info.get("apart"):  # core/build_reasons.py: the log only
+                job.failure = {k: v for k, v in job.failure.items() if k not in ("technical", "lines")} | {
+                    "kind": "other", "details": [], "repository": None,
+                }  # fmt: skip
         finally:
             job.finished = time.time()
             job.finished_mono = time.monotonic()

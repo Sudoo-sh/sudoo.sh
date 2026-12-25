@@ -228,6 +228,29 @@ def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings)
     return _between(job, old, newest(old, settings), version, settings)
 
 
+def on_branch(
+    job: Job, env: Mapping[str, str], name: str, branch: str, version: str, settings: Settings
+) -> NewCode | None:
+    """The instance's apps with `name` at the newest commit of `branch`; None when it follows that branch and runs that
+    commit already."""
+    old = from_env(env)
+    if name not in {app.name for app in old}:
+        raise JobError(f"this instance has no app {name}")
+    try:
+        new = tuple(replace(app, ref=branch) if app.name == name else app for app in old)
+    except ValueError as error:
+        raise JobError("the branch cannot be used", hint=f"{error}.") from error
+    new = tuple(replace(app, commit=_commit_of(app, settings)) if app.name == name else app for app in new)
+    if new == old:
+        return None
+    found = _between(job, old, new, version, settings)
+    if found is not None:
+        return found
+    # the same commit on another branch: nothing to build or migrate, only what it follows
+    made = recipe(version, settings)
+    return NewCode(env[images.IMAGE_KEY], Needs(), image_key(made, new), f"{name} on {branch}", {APPS: to_env(new)})
+
+
 def pushed_code(
     job: Job,
     env: Mapping[str, str],

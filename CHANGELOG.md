@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or
+  connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
+  a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
+  the app from a branch already become that branch's, without a restart and with the same address. Projects without a repository stay as they are.
+
 ## [3.18.0] - 2026-12-25
 
 ### Added

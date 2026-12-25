@@ -69,6 +69,8 @@ import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { ProjectInstances } from "@/components/ProjectInstances";
 import { PlainInstances } from "@/components/ProjectConnect";
+import { NewAppProject, ProjectCode, useAppFrameworks } from "@/components/AppProject";
+import { RunsChoice } from "@/components/NewInstanceParts";
 import { OdooshMove } from "@/components/OdooshMove";
 import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
@@ -104,11 +106,12 @@ import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/l
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
-import { useOdoo } from "@/lib/odoo";
+import { useNewProjects, useOdoo } from "@/lib/odoo";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
+import appWords from "@/i18n/app-projects";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
 import { ProjectAddress } from "@/components/ProjectAddress";
@@ -235,7 +238,8 @@ export function ProjectsPage() {
     setQuery("");
     setFilters(bucket === "all" ? NO_FILTERS : { bucket });
   };
-  const { offered } = useOdoo(); // a project is made on its own for Odoo only; another one comes with its instance
+  // a project is made on its own from a repository: of Odoo, or of an app of another framework that takes one
+  const offered = useNewProjects();
   const newProject = offered && can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
@@ -643,6 +647,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
+          "project-settings:code": project.code && <ProjectCode project={project} editable={editable} />,
           "project-settings:address": <ProjectAddress project={project} />,
           "project-settings:pictures": <ProjectPictures project={project} />,
           "project-settings:automation": project.repository && (
@@ -991,7 +996,25 @@ export function ProjectPage() {
 
 export function NewProjectPage() {
   const t = useT(words).wizard;
-  if (useOdoo().offered) return <NewProjectForm />;
+  const app = useT(appWords).wizard;
+  const { offered: odoo } = useOdoo();
+  const others = useAppFrameworks();
+  const [runs, setRuns] = useState("");
+  const other = others.find((one) => one.id === runs) ?? (odoo ? undefined : others[0]);
+  const choice = others.length > 0 && (odoo || others.length > 1) && (
+    <RunsChoice odoo={odoo} others={others} runs={other?.id ?? "odoo"} onChange={setRuns} />
+  );
+  if (other)
+    return (
+      <Page>
+        <PageHead title={t.title}>{app.text}</PageHead>
+        <div className="stack narrow-page">
+          {choice}
+          <NewAppProject key={other.id} framework={other} />
+        </div>
+      </Page>
+    );
+  if (odoo) return <NewProjectForm choice={choice} />;
   return (
     <Page>
       <PageHead title={t.title} />
@@ -1000,7 +1023,8 @@ export function NewProjectPage() {
   );
 }
 
-function NewProjectForm() {
+/** `choice`: what the project runs, where this panel offers more than Odoo. */
+function NewProjectForm({ choice }: { choice: ReactNode }) {
   const t = useT(words).wizard;
   const githubWord = useT(common).nav.github;
   useSubCrumb(t.title);
@@ -1076,6 +1100,7 @@ function NewProjectForm() {
     <Page>
       <PageHead title={t.title}>{t.text}</PageHead>
       <div className="stack narrow-page">
+        {choice}
         <section className="card">
           <div className="card-head">
             <FolderGit2 />

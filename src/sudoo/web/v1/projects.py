@@ -155,6 +155,7 @@ from sudoo.projects import (
     notices,
     people,
     project_roles,
+    repository_app,
     staging,
     submodule_projects,
 )
@@ -169,7 +170,7 @@ from .. import validation as check
 from ..security import client_ip, log, refuse_repository, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
 from . import masking as masking_api
-from . import project_build_history, project_health
+from . import project_apps, project_build_history, project_health
 from .project_build_history import build_event as build_event
 from .project_build_history import checks_summary
 from .resources import job_resource
@@ -326,6 +327,8 @@ def project_resource(
             if projects.framework_of(project) == frameworks.DEFAULT
             else None
         ),
+        # of a project whose repository is one app: that app, and the version and other apps new instances get
+        **({"code": code} if (code := repository_app.describe(project)) else {}),
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
         "created_by": project.get("created_by") or None,
@@ -781,8 +784,12 @@ def _create_repository(data: Mapping[str, Any]) -> tuple[str, list[str]]:
 @blueprint.post("/projects")
 def create_project() -> Response:
     _refuse_unless("projects.manage", None, "create a project")
-    instances_api.refuse_not_offered("create a project")
     data = check.body()
+    framework_id = check.text(data, "framework", default=frameworks.DEFAULT, max_length=40)
+    if framework_id != frameworks.DEFAULT:
+        adopt.adopt_once()
+        return project_apps.create_project(framework_id, data)
+    instances_api.refuse_not_offered("create a project")
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
     if data.get("kind") == projects.PLAIN:  # a project with a name and an Odoo version, no repository
@@ -984,6 +991,8 @@ def change_project(project_id: str) -> Response:
             found["edition"],
         ):  # the order recorded this version and edition: a later edit would no longer match it
             abort(409, "A Workspace's Odoo version and edition are fixed by its order and cannot be edited.")
+    if "code" in data:  # the version and the other apps of new instances (projects/repository_app.py)
+        values["code"] = project_apps.changed_code(found, data["code"])
     options = _options(data["options"]) if "options" in data else {}
     if "odoo_auto_update" in options:
         refuse_another_framework(found)
@@ -992,7 +1001,7 @@ def change_project(project_id: str) -> Response:
 
         values["default_server"] = servers.default_server(check.text(data, "default_server", max_length=20) or None)
     if not values and not options:
-        abort(400, "Send at least one of: name, odoo_version, edition, options, default_server.")
+        abort(400, "Send at least one of: name, odoo_version, edition, code, options, default_server.")
 
     def update(project: dict[str, Any]) -> dict[str, Any]:
         own = {**(project.get("options") or {}), **options}
@@ -1031,6 +1040,8 @@ def connect_repository(project_id: str) -> Response:
         repository_connect.check(found, repository)
     except projects.ProjectError as refusal:
         abort(refusal.status, str(refusal))
+    if projects.framework_of(found) != frameworks.DEFAULT:
+        return project_apps.connect(found, repository, data)
     heads, default, error = github.heads(f"https://github.com/{repository}")
     if error:
         abort(400, error)

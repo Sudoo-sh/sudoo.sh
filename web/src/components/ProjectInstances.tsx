@@ -9,6 +9,7 @@ import type { Instance, ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/project-connect";
 import { kindOf, versionOf } from "@/lib/runs";
+import { AppProjectConnect, takesRepositoryApp } from "@/components/AppProject";
 import { ProjectConnect } from "./ProjectConnect";
 import { STAGE_ORDER, StageTag } from "./StageTag";
 import { Button, Empty, Skeleton, Status, Tag } from "./app/basics";
@@ -64,6 +65,12 @@ export function ProjectInstances({
           </>
         )}
       </section>
+      {mayConnect && !project.odoo && takesRepositoryApp(project) && (
+        <div className="row-wrap small muted">
+          <span>{t.noRepository}</span>
+          <AppProjectConnect project={project} />
+        </div>
+      )}
       {mayConnect && project.odoo && (
         <div className="row-wrap small muted">
           <span>{t.noRepository}</span>

@@ -120,6 +120,8 @@ export interface Session extends Profile {
   /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
    *  offered, or something of it exists); missing from older panels: both */
   odoo?: { offered: boolean; shown: boolean };
+  /** whether a new project can be made here of a repository that holds one app (AppProject.tsx) */
+  app_projects?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
@@ -1276,6 +1278,8 @@ export interface Project {
   /** what that supports beyond what every framework does (docs/FRAMEWORKS.md, section 6); missing from older panels */
   capabilities?: string[];
   odoo: { version: string; edition: "community" | "enterprise" } | null;
+  /** of a project whose repository is one app (capability "repository_app"): that app, and what new instances get */
+  code?: ProjectCode;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
   created_at: string | null;
@@ -1322,6 +1326,31 @@ export interface Project {
   /** people with access, for the card (PROJECT_CARD_PEOPLE), or null: not shown */
   people?: { shown: { name: string; display_name: string; picture_url?: string | null }[]; total: number } | null;
   links: { self: string };
+}
+
+/** An app of a project's instances: its name, its repository, and a release or a branch. */
+export type AppChoice = { name: string; url: string; ref: string };
+
+export interface ProjectCode {
+  app: string;
+  /** the versions the app says it works with; empty when it does not say */
+  supports: string[];
+  version: string;
+  /** the other apps */
+  apps: AppChoice[];
+}
+
+/** GET /projects/repository-app: what a repository holds, before a project gets it */
+export interface RepositoryAppInfo {
+  app: string;
+  supports: string[];
+  requires: string[];
+  versions: string[];
+  repository: string;
+  default_branch: string;
+  suggested: { version: string; apps: AppChoice[] };
+  /** the project's instances that become a branch's when it is connected */
+  adopts: { instance: string; branch: string }[];
 }
 
 export interface PictureDetails {

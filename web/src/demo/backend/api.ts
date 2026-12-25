@@ -322,6 +322,7 @@ export function me(): Session {
     visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
     odoo: { offered: setting("odoo_enabled") !== false, shown: true }, // the samples are Odoo projects
+    app_projects: erpnext.offered(),
     project_list: {
       pins: setting("project_pins") !== false,
       tags: Number(setting("project_tags_max") ?? 8) > 0,

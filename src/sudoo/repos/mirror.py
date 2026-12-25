@@ -33,7 +33,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -406,6 +406,19 @@ def migrations(files: list[str], module_path: str, version: str, odoo_series: st
             if len(parts) == 2 and parts[0] in wanted and parts[1].endswith(".py"):
                 found.append(file)
     return sorted(found)
+
+
+def reader(path: Path, sha: str) -> Callable[[str], str | None]:
+    """The text of a file at commit `sha`, by its path; None when there is none. Each is fetched when it is asked for."""
+
+    def read(file: str) -> str | None:
+        oid = _object_ids(path, sha, [file]).get(file)
+        if oid is None:
+            return None
+        prefetch(path, [oid])
+        return contents(path, [oid]).get(oid)
+
+    return read
 
 
 def files_at(path: Path, sha: str) -> list[str]:

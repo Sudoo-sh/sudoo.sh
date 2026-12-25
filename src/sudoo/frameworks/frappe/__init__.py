@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
 
-from ..base import Framework, Heads, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
+from ..base import Framework, Heads, Image, Manifest, RepositoryApp, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
 from ..update import Installation, Needs, NewCode, Read, Step
@@ -222,6 +222,21 @@ class FrappeFramework(Framework):
         from .copying import safe_copy
 
         return safe_copy([app.name for app in code.from_env(env)], stage, stamp, secrets, self.settings)
+
+    def repository_app(self, paths: Sequence[str], read: Read) -> RepositoryApp:
+        from . import repository
+
+        return repository.app_of(paths, read, reserved=self.settings.frappe_offered)
+
+    def branch_problem(self, branch: str) -> str | None:
+        from . import repository
+
+        return repository.branch_problem(branch)
+
+    def branch_code(self, job: Job, env: Mapping[str, str], app: str, branch: str) -> NewCode | None:
+        from . import code
+
+        return code.on_branch(job, env, app, branch, self.version_of(env), self.settings)
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("bench", "--site", SITE, "migrate"))

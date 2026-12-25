@@ -190,7 +190,7 @@ def check_sources(apps: Iterable[App], sources: Path) -> None:
 
 def _with_urls(one: dict[str, str], chosen: Mapping[str, App]) -> dict[str, str]:
     """A refusal with the branch or release of its app, and the repositories of the apps it names."""
-    named = [chosen[name] for name in (one.get("app"), one.get("other")) if name in chosen]
+    named = [chosen[name] for name in (one.get("app", ""), one.get("other", "")) if name in chosen]
     return one | {"app": called(named[0]) if named else "frappe", URLS: " ".join(app.url for app in named)}
 
 

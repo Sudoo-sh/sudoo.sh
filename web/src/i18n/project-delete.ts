@@ -4,6 +4,13 @@ import type { ReactNode } from "react";
 
 const en = {
   danger: "Delete the project",
+  /** the same for a project without a repository */
+  alone: {
+    emptyText: "Only a project without instances can be deleted.",
+    withText: "Deletes the project and all its instances, one by one. Each instance is backed up first.",
+    refusedText: (n: number) =>
+      `This project still has ${n === 1 ? "1 instance" : `${n} instances`}. Delete them first.`,
+  },
   emptyText: "Only a project without instances can be deleted. The repository on GitHub is never touched.",
   withText:
     "Deletes the project and all its instances, one by one. Each instance is backed up first. The repository on GitHub is never touched.",
@@ -20,6 +27,8 @@ const en = {
     "Each instance gets its usual deletion backup before it is deleted. These backups are kept, as for any deleted instance.",
   order:
     "The instances are deleted one by one, then the project. If one cannot be deleted, the deletion stops there and the project is kept.",
+  unfinished: (names: string) =>
+    `Unfinished copies of production (${names}): no backup is taken of what they hold now. The last state each had before is kept, if there is one.`,
   productionWarning: (names: string) =>
     `Production instances are in this project (${names}). Their users lose access when they are deleted.`,
   typeName: (name: ReactNode) => ["Type the project's name ", name, " to confirm"],
@@ -43,6 +52,12 @@ const en = {
 
 const ar: typeof en = {
   danger: "حذف المشروع",
+  alone: {
+    emptyText: "لا يُحذف إلا مشروع بلا بيئات.",
+    withText: "يحذف المشروع وكل بيئاته، واحدة تلو الأخرى. تُنسخ كل بيئة احتياطيًا أولًا.",
+    refusedText: (n) =>
+      `ما زال في هذا المشروع ${n === 1 ? "بيئة واحدة" : n === 2 ? "بيئتان" : `${n} بيئات`}. احذفها أولًا.`,
+  },
   emptyText: "لا يُحذف إلا مشروع بلا بيئات. ولا يُمسّ المستودع في GitHub أبدًا.",
   withText: "يحذف المشروع وكل بيئاته، واحدة تلو الأخرى. تُنسخ كل بيئة احتياطيًا أولًا. ولا يُمسّ المستودع في GitHub أبدًا.",
   refusedText: (n) =>
@@ -56,6 +71,8 @@ const ar: typeof en = {
   noBranch: "Odoo بلا مستودع",
   backups: "تحصل كل بيئة على نسخة الحذف الاحتياطية المعتادة قبل حذفها. وتُحفظ هذه النسخ كما لأي بيئة محذوفة.",
   order: "تُحذف البيئات واحدة تلو الأخرى، ثم المشروع. وإن تعذّر حذف إحداها توقف الحذف عندها وبقي المشروع.",
+  unfinished: (names) =>
+    `نسخ غير مكتملة من الإنتاج (${names}): لا تُؤخذ نسخة احتياطية مما فيها الآن. وتُحفظ آخر حالة كانت لكل منها قبل ذلك، إن وُجدت.`,
   productionWarning: (names) => `في هذا المشروع بيئات إنتاج (${names}). يفقد مستخدموها الوصول إليها حين تُحذف.`,
   typeName: (name) => ["اكتب اسم المشروع ", name, " للتأكيد"],
   typeProduction: (word) => ["واكتب ", word, " أيضًا"],

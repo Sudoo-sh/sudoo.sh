@@ -178,6 +178,7 @@ const AR_EXACT: Record<string, string> = {
   "Checking the restored copy": "فحص النسخة المستعادة",
   "Fetching the latest off-site copy": "جلب أحدث نسخة من خارج الخادم",
   "Installing and updating": "التثبيت والتحديث",
+  "Copying the data of production": "نسخ بيانات الإنتاج",
   "Leaving out the backup": "تخطي النسخ الاحتياطي",
   "Neutralising the imported data": "تحييد البيانات المستوردة",
   "No modules to install": "لا توجد وحدات للتثبيت",
@@ -356,6 +357,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Removing (.+), its database and its files$/, (name) => `إزالة ${ltr(name!)} وقاعدة بياناته وملفاته`],
   [/^Starting (.+)$/, (name) => `تشغيل ${ltr(name!)}`],
   [/^Stopping (.+)$/, (name) => `إيقاف ${ltr(name!)}`],
+  [/^Telling (.+) its new address$/, (name) => `إبلاغ ${ltr(name!)} بعنوانه الجديد`],
   [/^Waiting for (.+) to be ready$/, (name) => `انتظار جاهزية ${ltr(name!)}`],
   [/^Recreating (.+) from the panel's configuration$/, (services) => `إعادة إنشاء ${ltr(services!)} من إعدادات اللوحة`],
 ];

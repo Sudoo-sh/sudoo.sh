@@ -2,8 +2,7 @@
 // the production instances, and an added domain that goes through DNS, the certificate and active on its own
 // (live event "domains"), as on a real server with the record already in place.
 
-import type { CustomDomain, Domains } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { CustomDomain, Domains, Instance } from "@/api/types";
 import { publish } from "./bus";
 import { instances, instanceUrl, setting } from "./state";
 import { DAY, HOUR, iso, MINUTE, OPENED, SECOND } from "./util";
@@ -88,6 +87,15 @@ export function seedDomains() {
       added_at: iso(OPENED - 30 * DAY),
       ...certified(29 * DAY),
       url: "https://app.zahra-clinic.com",
+    }),
+  ]);
+  byInstance.set("orchard-foods", [
+    domain("erp.orchard-foods.example", {
+      primary: true,
+      status: "active",
+      added_at: iso(OPENED - 45 * DAY),
+      ...certified(16 * DAY),
+      url: "https://erp.orchard-foods.example",
     }),
   ]);
   for (const name of byInstance.keys()) syncUrl(name);

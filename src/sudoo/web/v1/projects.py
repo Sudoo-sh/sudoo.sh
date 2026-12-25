@@ -320,6 +320,7 @@ def project_resource(
         ),
         "framework": projects.framework_of(project),
         "framework_name": frameworks.title_among(projects.framework_of(project), names),
+        "capabilities": frameworks.capabilities(projects.framework_of(project)),
         "odoo": (
             {"version": project["odoo_version"], "edition": project["edition"]}
             if projects.framework_of(project) == frameworks.DEFAULT
@@ -1366,6 +1367,10 @@ def change_stage(project_id: str, branch: str) -> Response:
         members = projects.by_branch(project_id).get(branch, [])
         before = projects.branch_stage(found, branch, members)
         confirmed = check.flag(data, "confirm_production") is True
+        if stage == stages.PRODUCTION:  # before any instance is moved
+            for name in members:
+                if not stages.is_production(store.read_env(name)):
+                    instances_api.refuse_unfinished_copy(name)
         if before != stage:
             if stage == stages.PRODUCTION:
                 if not confirmed:

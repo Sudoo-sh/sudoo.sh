@@ -79,7 +79,7 @@ export function ProjectStatus({ project }: { project: ProjectDetail }) {
       <Banner state={data.state} interval={data.interval_seconds} refreshing={isFetching} onRefresh={() => refetch()} />
       <ProjectHealth project={project.id} odoo={!!project.odoo} />
       {!data.checks && <Callout tone="warning">{t.checksOff}</Callout>}
-      {!data.production && <Callout>{t.noProduction}</Callout>}
+      {!data.production && <Callout>{project.repository ? t.noProduction : t.noProductionAlone}</Callout>}
       <div className="status-grid">
         {data.targets.map((target) => (
           <TargetCard key={target.id} target={target} />

@@ -30,6 +30,8 @@ const en = {
   },
   page: {
     branchesTab: "Branches",
+    /** the first tab of a project without a repository */
+    instancesTab: "Instances",
     settingsTab: "Settings",
     accessTab: "Access",
     backupsTab: "Backups",
@@ -201,6 +203,8 @@ const en = {
   },
   backups: {
     text: "The backups of every branch of this project: yours first, then the others, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
+    textInstances:
+      "The backups of this project's instances: yours first, then the others, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
     none: "No backups yet",
     /** the small stack of a branch's newest backups beside its name (with the interface effects on) */
     latest: "Newest backups",
@@ -210,6 +214,8 @@ const en = {
     noOwn: "No manual backups. Turn on Show automatic backups to see the others.",
     noneText:
       "A branch's instance is backed up before it is deleted, every day it is used, and with Back up now on its page.",
+    noneTextInstances:
+      "An instance is backed up before it is deleted, every day it is used, and with Back up now on its page.",
     instance: "Instance",
     noInstance: "No instance now",
   },
@@ -217,6 +223,8 @@ const en = {
     general: "Project",
     generalText:
       "The name people read, and the Odoo version and edition new instances of its branches get. Instances that exist keep theirs.",
+    generalTextAlone:
+      "The name people read, and the Odoo version and edition new instances get. Instances that exist keep theirs.",
     generalTextOther: "The name people read.",
     name: "Name",
     version: "Odoo version",
@@ -324,6 +332,7 @@ const en = {
   },
   names: {
     hint: "The name people read everywhere in the panel. The repository stays shown under it.",
+    hintAlone: "The name people read everywhere in the panel.",
     checking: "Checking the name…",
     free: "This name is free.",
     taken: (name: string) => `Another project is already called “${name}”. Choose another name.`,
@@ -405,6 +414,7 @@ const ar: typeof en = {
   },
   page: {
     branchesTab: "الفروع",
+    instancesTab: "البيئات",
     settingsTab: "الإعدادات",
     accessTab: "الوصول",
     backupsTab: "النسخ الاحتياطية",
@@ -572,6 +582,8 @@ const ar: typeof en = {
   },
   backups: {
     text: "النسخ الاحتياطية لكل فروع هذا المشروع: نسخك أولًا ثم الباقي، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
+    textInstances:
+      "النسخ الاحتياطية لبيئات هذا المشروع: نسخك أولًا ثم الباقي، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
     none: "لا توجد نسخ احتياطية بعد",
     latest: "أحدث النسخ الاحتياطية",
     showAutomatic: "إظهار النسخ التلقائية",
@@ -579,6 +591,7 @@ const ar: typeof en = {
       "النسخ اليومية والمأخوذة قبل تحديث أو إصلاح أو ترقية أو نسخ تجهيز. عند الإيقاف: النسخ اليدوية والمأخوذة قبل الحذف فقط. نسخك أولًا.",
     noOwn: "لا نسخ يدوية. فعّل «إظهار النسخ التلقائية» لرؤية الباقي.",
     noneText: "تُنسخ بيئة الفرع احتياطيًا قبل حذفها، وكل يوم تُستخدم فيه، وبزر «انسخ احتياطيًا الآن» في صفحتها.",
+    noneTextInstances: "تُنسخ البيئة احتياطيًا قبل حذفها، وكل يوم تُستخدم فيه، وبزر «انسخ احتياطيًا الآن» في صفحتها.",
     instance: "البيئة",
     noInstance: "لا بيئة له الآن",
   },
@@ -586,6 +599,8 @@ const ar: typeof en = {
     general: "المشروع",
     generalText:
       "الاسم الذي يقرؤه الناس، وإصدار Odoo ونسخته اللذان تأخذهما البيئات الجديدة لفروعه. وتحتفظ البيئات الموجودة بما لديها.",
+    generalTextAlone:
+      "الاسم الذي يقرؤه الناس، وإصدار Odoo ونسخته اللذان تأخذهما البيئات الجديدة. وتحتفظ البيئات الموجودة بما لديها.",
     generalTextOther: "الاسم الذي يقرؤه الناس.",
     name: "الاسم",
     version: "إصدار Odoo",
@@ -686,6 +701,7 @@ const ar: typeof en = {
   },
   names: {
     hint: "الاسم الذي يقرؤه الناس في كل مكان في اللوحة. ويبقى المستودع ظاهرًا تحته.",
+    hintAlone: "الاسم الذي يقرؤه الناس في كل مكان في اللوحة.",
     checking: "جارٍ التحقق من الاسم…",
     free: "هذا الاسم متاح.",
     taken: (name: string) => `يوجد مشروع آخر باسم «${name}». اختر اسمًا آخر.`,

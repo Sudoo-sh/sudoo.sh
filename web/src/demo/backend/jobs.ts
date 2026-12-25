@@ -3,8 +3,8 @@
 // on the "server" (never sent, as on a real panel), and the instance
 // changes when the job ends (a new commit, paused, restored...).
 
-import type { InstanceBackup, Job, JobRef } from "@/api/types";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Instance, InstanceBackup, Job, JobRef } from "@/api/types";
+import { runsOdoo } from "@/lib/runs";
 import { publish } from "./bus";
 import { stepLines, type LogContext } from "./logs";
 import { listed, shown } from "./metrics";
@@ -36,11 +36,11 @@ export function full(instance: Instance): Instance {
       comment: b.comment ?? null,
     }));
   const restorable = own.find((b) => ["manual", "daily", "hourly", "deletion"].includes(b.kind));
-  const newer = hasNewer(instance, instances.values());
+  const newer = runsOdoo(instance) && hasNewer(instance, instances.values());
   return {
     ...shown(instance),
     newer_odoo_image: newer,
-    odoo_updates: instanceUpdates(instance, newer),
+    odoo_updates: runsOdoo(instance) ? instanceUpdates(instance, newer) : null,
     backups: own,
     restorable_backup: restorable?.file ?? null,
     backup_schedule: backupSchedule(instance),

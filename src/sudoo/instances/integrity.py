@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -448,8 +449,9 @@ def inputs(name: str) -> dict[str, str]:
 
 def unfinished(name: str) -> bool:
     """Whether the instance is a copy that was not made safe (Framework.copying_key): nothing may start it."""
-    key = frameworks.of(name).copying_key
-    return bool(key and (store.read_env(name).get(key) or inputs(name).get(key)))
+    env = store.read_env(name)
+    key = frameworks.copying_key(env)  # "" for a framework this panel does not have
+    return bool(key and (env.get(key) or inputs(name).get(key)))
 
 
 def render(name: str, values: dict[str, str], kept: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -824,8 +826,11 @@ def check_all(force: bool = False) -> None:
         if jobs.busy(name):
             _SEEN.pop(name, None)
             continue
-        # what an unfinished copy lacks was never started or was taken away: putting it back would start it
-        handle(name, [] if unfinished(name) else findings(name, containers))  # [] for one not hardened yet
+        try:
+            # what an unfinished copy lacks was never started or was taken away: putting it back would start it
+            handle(name, [] if unfinished(name) else findings(name, containers))  # [] for one not hardened yet
+        except Exception:  # noqa: BLE001 - one instance's trouble never stops the check of the others
+            logging.getLogger(__name__).exception("the configuration of %s could not be checked", name)
 
 
 def handle(name: str, found: list[Finding]) -> None:

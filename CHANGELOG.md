@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
   instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
   setting (`RIGHT_SIZE_*`).
+- **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
+  on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
 - **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
   its menu (`refresh-copy` in the API): it gets production's
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
@@ -32,8 +34,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: a copy of production that was not finished is not started by the automatic repair any more.** When the panel
   was stopped in the middle of making a copy, it took the services that were not there yet for a change made by hand
   after its next start, and would have started them. Such a copy now stays off until it is refreshed or deleted.
+- **ERPNext: an unfinished copy of production can be deleted as any other instance.** Its deletion asked for a backup, which
+  such a copy refuses. It is now deleted without one; the last state it had before is kept as its deletion backup, and the
+  dialog says whether there is one. It can no longer be moved to production, where it would lose its warning.
+- **ERPNext: the job of a copy no longer names the production instance** it was made of: everybody who sees the copy can
+  read its steps and notes.
 - **The Settings of an ERPNext project no longer show automatic Odoo updates.** They had no effect there. The API answers
   `odoo_updates: null` for such a project, to its client too, and refuses the choice with 409.
+- **A project without a repository shows its instances first.** Its page used to ask for a first push to a repository it
+  does not have. Its first tab is now **Instances**, with the stage, state, version and address of each, **New instance** for
+  that project and, for Odoo, a small **Connect a repository**. The Branches and Builds tabs, and the settings about
+  GitHub and branches, are there only with a repository; the Backups tab lists the backups by instance, and production's address is
+  shown. Projects with a repository look as before.
+- **Projects that do not run Odoo speak of what they run:** the rights on the Access tab, the backups, the tour and the
+  messages no longer mention Odoo, and rights for something their instances cannot do are left out. The API has the
+  `capabilities` of a project's framework.
+- **The health score's card has its margin back**, and its chart stays inside.
+- **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
+- **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
 
 ## [3.17.1] - 2026-12-24
 

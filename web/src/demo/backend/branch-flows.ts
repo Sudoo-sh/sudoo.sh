@@ -11,7 +11,7 @@ import type {
   ProjectAddress,
   Stage,
 } from "@/api/types";
-import { productionInstance, stageOf, type DemoProject } from "./projects";
+import { membersOf, productionInstance, stageOf, type DemoProject } from "./projects";
 import { compare, promotionCheck } from "./promotion";
 import { setting } from "./state";
 import { Problem } from "./util";
@@ -102,12 +102,19 @@ const chosen = new Map<string, string>();
 
 const domain = () => String(setting("tunnel_domain") || "example.com");
 
+/** Production of the project: without a repository, its instance in production, which has no branch. */
+const inProduction = (project: DemoProject) =>
+  productionInstance(project) ??
+  (project.plain ? membersOf(project.id).find((one) => one.stage === "production") : undefined);
+
 export function address(project: DemoProject, may: boolean): ProjectAddress {
-  const production = productionInstance(project);
+  const production = inProduction(project);
   const named = setting("exposure") === "cloudflare-tunnel";
   const reason: ProjectAddress["reason"] =
     setting("project_address_rename") === false ? "off" : !named ? "exposure" : !production ? "no_production" : "";
-  const current = chosen.get(project.id) ?? (production ? label(`${production.git.branch}-${project.id}`) : null);
+  const current =
+    chosen.get(project.id) ??
+    (production ? label(production.git.branch ? `${production.git.branch}-${project.id}` : production.name) : null);
   return {
     supported: !reason,
     reason,
@@ -147,7 +154,7 @@ export function checkAddress(project: DemoProject, name: string): AddressCheck {
       {
         key: "routing",
         status: "ok",
-        text: `${host} reaches ${productionInstance(project)?.name ?? "production"} on this server.`,
+        text: `${host} reaches ${inProduction(project)?.name ?? "production"} on this server.`,
       },
       { key: "certificate", status: "ok", text: `${host} has a valid certificate.` },
     ],

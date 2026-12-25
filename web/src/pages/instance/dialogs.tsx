@@ -16,6 +16,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import { dateTime } from "@/lib/format";
 import { repositoryShortName } from "@/lib/naming";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { RepositoryStatus } from "@/components/ConnectRepository";
@@ -284,6 +285,7 @@ export function DeleteDialog({
   name,
   runs,
   production,
+  copy,
   after = "/",
   onClose,
 }: {
@@ -291,10 +293,13 @@ export function DeleteDialog({
   /** what the instance runs: "Odoo" */
   runs: string;
   production: boolean;
+  /** a copy of production: while it is unfinished, it is deleted without a backup of what it holds */
+  copy?: Instance["safe_copy"];
   after?: string;
   onClose: () => void;
 }) {
   const typed = useTypedConfirm(name, "delete", production);
+  const unfinished = !!copy?.unfinished;
   const [withoutBackup, setWithoutBackup] = useState(false);
   const can = useCan();
   const navigate = useNavigate();
@@ -324,7 +329,7 @@ export function DeleteDialog({
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: () => {
-                  toast("success", t.started, t.startedText);
+                  toast("success", t.started, unfinished ? t.unfinishedStarted : t.startedText);
                   navigate(after, { viewTransition: true });
                 },
                 onError: (e) => toast("error", t.notDeleted, errorText(e)),
@@ -339,8 +344,9 @@ export function DeleteDialog({
       <div className="stack">
         <Callout tone="danger">
           <b>{t.removed(runs)}</b>
-          {t.backupFirst}
-          {withoutBackup ? t.evenIfFails : t.nothingIfFails}
+          {unfinished
+            ? t.unfinished + (copy?.last_state_at ? t.lastStateKept(dateTime(copy.last_state_at)) : t.noLastState)
+            : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
         </Callout>
         {production && (
           <Callout tone="danger">
@@ -349,7 +355,7 @@ export function DeleteDialog({
           </Callout>
         )}
         {typed.field}
-        {can("backups.manage") && (
+        {can("backups.manage") && !unfinished && (
           <Switch checked={withoutBackup} onChange={setWithoutBackup} label={t.withoutBackup} />
         )}
       </div>

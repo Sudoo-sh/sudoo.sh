@@ -67,6 +67,11 @@ beforeEach(() => {
 });
 
 describe("ProjectHealth", () => {
+  it("keeps everything inside the card's margin", () => {
+    const html = render(health);
+    expect(html).toMatch(/^<section class="card health-card"[^>]*><div class="card-body stack">/);
+  });
+
   it("shows the score, its colour, what to fix first with a button, the branches and the history", () => {
     const html = render(health);
     expect(html).toContain(">62<");

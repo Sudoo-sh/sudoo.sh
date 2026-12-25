@@ -4,7 +4,7 @@
 // queue now" refused while blocked or while the cron workers are off. Nothing is sent anywhere.
 
 import type { ProductionMailResult, ProductionMailState } from "@/api/production-mail";
-import type { OdooInstance as Instance } from "@/lib/runs";
+import type { Instance } from "@/api/types";
 import { resourcesOf } from "./resources";
 import { setting } from "./state";
 import { hash, HOUR, Problem, seeded } from "./util";

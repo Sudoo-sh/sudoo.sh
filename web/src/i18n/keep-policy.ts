@@ -25,8 +25,8 @@ const en = {
     saturday: "Saturday",
     sunday: "Sunday",
   } as Record<string, string>,
-  rules: (manual: number, production: number, other: number) =>
-    `Manual backups and the backups taken before a deletion follow their own rule: kept ${manual} days. Backups taken before an update, a repair or an Odoo upgrade, and copies for staging: kept ${production} days for production, ${other} days for the others. The newest good backup of each instance is always kept.`,
+  rules: (manual: number, production: number, other: number, odoo = true) =>
+    `Manual backups and the backups taken before a deletion follow their own rule: kept ${manual} days. Backups taken before an update${odoo ? ", a repair or an Odoo upgrade" : " or a repair"}, and copies for staging: kept ${production} days for production, ${other} days for the others. The newest good backup of each instance is always kept.`,
   upgradeRule: (days: number) => `Backups taken before an Odoo upgrade: kept ${days} days.`,
   off: "Kept: the latest daily backup of each instance. Nothing else is deleted automatically: backup retention is off.",
   offAdmin: "An administrator can turn on backup retention in Settings to keep daily, weekly and monthly backups.",
@@ -49,8 +49,8 @@ const ar: typeof en = {
     saturday: "السبت",
     sunday: "الأحد",
   },
-  rules: (manual, production, other) =>
-    `للنسخ اليدوية والنسخ المأخوذة قبل الحذف قاعدتها الخاصة: يُحتفظ بها ${manual} يومًا. النسخ المأخوذة قبل تحديث أو إصلاح أو ترقية أودو، ونسخ التجهيز: يُحتفظ بها ${production} يومًا للإنتاج و${other} يومًا لغيره. أحدث نسخة سليمة لكل بيئة تبقى دائمًا.`,
+  rules: (manual, production, other, odoo = true) =>
+    `للنسخ اليدوية والنسخ المأخوذة قبل الحذف قاعدتها الخاصة: يُحتفظ بها ${manual} يومًا. النسخ المأخوذة قبل تحديث أو إصلاح${odoo ? " أو ترقية أودو" : ""}، ونسخ التجهيز: يُحتفظ بها ${production} يومًا للإنتاج و${other} يومًا لغيره. أحدث نسخة سليمة لكل بيئة تبقى دائمًا.`,
   upgradeRule: (days) => `النسخ المأخوذة قبل ترقية أودو: يُحتفظ بها ${days} يومًا.`,
   off: "يُحتفظ بـ: أحدث نسخة يومية لكل بيئة. لا يُحذف شيء آخر تلقائيًا: الاحتفاظ بالنسخ الاحتياطية متوقف.",
   offAdmin: "يستطيع المسؤول تشغيل الاحتفاظ بالنسخ الاحتياطية من الإعدادات للاحتفاظ بنسخ يومية وأسبوعية وشهرية.",

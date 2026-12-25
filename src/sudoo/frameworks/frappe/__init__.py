@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import urllib.error
 import urllib.request
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -16,6 +16,7 @@ from sudoo.core.jobs import JobError
 from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
+from ..importing import Incoming, Versions
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, admin_password, installation
@@ -189,6 +190,31 @@ class FrappeFramework(Framework):
 
     def restore(self, name: str, stamp: str, secrets: Mapping[str, str]) -> Restore:
         return restore(stamp, secrets)
+
+    def import_part(self, file_name: str) -> str | None:
+        from . import incoming
+
+        return incoming.part(file_name)
+
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[str]:
+        from . import incoming
+
+        return incoming.missing(files, stage == "production", self.settings)
+
+    def code_versions(self) -> tuple[str, Step, Callable[[str], dict[str, str | None]]]:
+        from . import incoming
+
+        return incoming.code_versions()
+
+    def incoming(self, files: Mapping[str, Path], folder: Path, versions: Versions, stage: str, stamp: str) -> Incoming:
+        from . import incoming
+
+        return incoming.incoming(files, folder, versions, stage, stamp, self.settings)
+
+    def put_back(self, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+        from .copying import put_back
+
+        return put_back(stamp, secrets)
 
     def answers(self, env: Mapping[str, str]) -> bool:
         asked = urllib.request.Request(f"http://127.0.0.1:{int(env[PORT])}/api/method/ping", headers={"Host": SITE})

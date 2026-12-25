@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 
 from sudoo.config import Settings
 from sudoo.core.jobs import JobError
@@ -46,17 +47,17 @@ def safe_copy(apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str,
     def sql(ask: Ask, text: str, *database: str) -> list[list[str]]:
         return [line.split("\t") for line in ask("db", (*_SQL, *database), text).splitlines()]
 
-    def cleaning(ask: Ask) -> tuple[str, Cleaning]:
+    def cleaning(ask: Ask, older: bool = False) -> tuple[str, Cleaning]:
         found = [row[0] for row in sql(ask, _SITES)]
         if len(found) != 1 or not _DATABASE.fullmatch(found[0]):
             raise JobError("the copy could not be made safe", hint="Its database was not found.")
         try:
-            return found[0], Cleaning((row[0], row[1]) for row in sql(ask, FIELDS_QUERY, found[0]))
+            return found[0], Cleaning(((row[0], row[1]) for row in sql(ask, FIELDS_QUERY, found[0])), older)
         except (CannotClean, IndexError) as error:
             raise _unknown(error) from error
 
-    def clean(ask: Ask) -> list[str]:
-        database, found = cleaning(ask)
+    def clean(ask: Ask, older: bool = False) -> list[str]:
+        database, found = cleaning(ask, older)
         try:
             statements = [one for step in steps for one in found.statements(step)]
         except CannotClean as error:
@@ -77,10 +78,10 @@ def safe_copy(apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str,
     def check(ask: Ask) -> None:
         database, found = cleaning(ask)
         _verify(ask, database, found)
-        # what the steps before put into the queue would run as soon as the workers start
-        for service in ("queue", "cache"):
-            if ask(service, ("redis-cli", "flushall"), "").strip() != "OK":
-                raise JobError("the copy could not be made safe", hint="Its queue of background jobs is not empty.")
+        _empty_queue(ask)
+
+    def settle(ask: Ask) -> None:
+        clean(ask, older=True)
 
     notes = []
     if settings.frappe_staging_kept:
@@ -92,7 +93,66 @@ def safe_copy(apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str,
             "are deleted; check their other settings before you use the copy."
         )
     key = secrets if "secrets" in settings.frappe_staging_kept else {}
-    return SafeCopy((("web", write),), restore(stamp, key), clean, check, tuple(notes))
+    return SafeCopy((("web", write),), restore(stamp, key), clean, check, tuple(notes), settle=settle)
+
+
+def _empty_queue(ask: Ask) -> None:
+    """What the steps before put into the queue would run as soon as the workers start, and so would the jobs of the
+    data that was there before."""
+    for service in ("queue", "cache"):
+        if ask(service, ("redis-cli", "flushall"), "").strip() != "OK":
+            raise JobError("the copy could not be made safe", hint="Its queue of background jobs is not empty.")
+
+
+# ------------------------------------------------------------------ data in the place of what an instance has
+
+_EMPTY = 'cd "$1" && rm -rf -- public/files private/files && mkdir -p public/files private/files'
+
+RESET_KEYS = """\
+import json, os, sys
+path, saved = sys.argv[1], json.load(sys.stdin)
+with open(path) as file:
+    found = json.load(file)
+new = {key: value for key, value in saved.items() if not key.startswith("db_")}
+new.update({key: value for key, value in found.items() if key.startswith("db_")})
+with open(path + ".new", "w") as file:
+    json.dump(new, file, indent=1, sort_keys=True)
+os.replace(path + ".new", path)
+"""
+"""The configuration as it was, but for the database's name and password, which are those the site has now."""
+
+
+def in_place(copy: SafeCopy) -> SafeCopy:
+    """`copy` for an instance that has files already: `bench restore` replaces the database, but adds to the files."""
+    empty = Step(("sh", "-c", _EMPTY, "-", f"{BENCH}/sites/{SITE}"))
+    return replace(copy, configure=(("web", empty), *copy.configure))
+
+
+def site_import(
+    apps: Iterable[str], stage: str, stamp: str, secrets: Mapping[str, str], settings: Settings
+) -> SafeCopy:
+    """A site that goes on here as production, from another server: nothing in it is switched off, and it keeps the key
+    its saved passwords are read with. Only the jobs that were waiting in the instance are forgotten."""
+    config = f"{BENCH}/sites/{SITE}/site_config.json"
+    kept = {key: value for key, value in json.loads(secrets[CONFIG]).items() if key != "encryption_key"}
+    write = Step((f"{BENCH}/env/bin/python", "-c", SET_KEYS, config), stdin=json.dumps(kept))
+    return SafeCopy((("web", write),), restore(stamp, secrets), lambda ask: [], _empty_queue)
+
+
+def put_back(stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+    """The instance's own backup, with the whole configuration it had: an import changes more of it than the key."""
+    back = restore(stamp, secrets)
+    if CONFIG in secrets:
+        back = replace(back, steps=(*back.steps, *reset(secrets)))
+    return in_place(SafeCopy((), back, lambda ask: [], _empty_queue))
+
+
+def reset(secrets: Mapping[str, str]) -> tuple[Step, ...]:
+    config = f"{BENCH}/sites/{SITE}/site_config.json"
+    return (
+        Step((f"{BENCH}/env/bin/python", "-c", RESET_KEYS, config), stdin=secrets[CONFIG]),
+        Step(("bench", "--site", SITE, "clear-cache")),
+    )
 
 
 def _unknown(error: Exception) -> JobError:

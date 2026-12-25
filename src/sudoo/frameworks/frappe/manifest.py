@@ -76,6 +76,16 @@ def _number(version: str) -> tuple[tuple[int, ...], bool]:
     return tuple(numbers), found[2] == ""
 
 
+def compared(one: str, other: str) -> int | None:
+    """Whether version `one` is older (-1), the same (0) or newer (1) than `other`; None when one cannot be read. One
+    before the release (16.0.0-beta) is older than the release."""
+    try:
+        first, second = _number(one), _number(other)
+    except ValueError:
+        return None
+    return (first > second) - (first < second)
+
+
 def satisfies(version: str, condition: str) -> bool:
     """Whether a version is in a range such as ">=16.60.0,<17.0.0". Raises ValueError for a range it cannot read."""
     ours = _number(version)

@@ -189,7 +189,8 @@ def test_an_unknown_stage_is_refused() -> None:
 def test_the_engine_accepts_every_form_and_nothing_beside_it(stage: str, workers: str, scheduler: bool) -> None:
     settings = Settings(**{f"frappe_workers_{stage}": workers, f"frappe_scheduler_{stage}": scheduler})
     found = layout(settings, stage, VALUES, store.folder("shop") / "config")
-    spec = compose.document("shop", found, isolated_network=True)
+    spec = compose.document("shop", found, isolated_network=True, start_interval=True)
+    assert spec["services"]["db"]["healthcheck"]["start_interval"] == "1s"
     compose.check("shop", spec, RULES, lambda source, target: False)
     for service, key, value in (
         ("web", "command", ["bash", "-c", "true"]), ("web", "ports", ["127.0.0.1:1:8000"]),

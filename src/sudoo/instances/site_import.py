@@ -114,7 +114,7 @@ def import_site(job: Job, name: str, uploads: Mapping[str, str], user: str, prod
             job.note(warning, "warning")
         if production:
             job.note(
-                "Nothing in the imported data was switched off: it sends e-mail and runs its timed jobs from here."
+                "Nothing in the imported data was switched off: it sends e-mail, and runs its timed jobs when they were on."
             )
         else:
             job.note("What reaches out was switched off before the instance started, as in a copy of production.")

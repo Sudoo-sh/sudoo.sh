@@ -200,7 +200,7 @@ def test_the_configuration_is_put_back_as_it_was(tmp_path: Path) -> None:
     path.write_text(json.dumps({"db_name": "_n", "db_password": "now", "mute_emails": 1, "maintenance_mode": 1}))
     subprocess.run([sys.executable, *step.command[1:-1], str(path)], input=step.stdin, text=True, check=True)
     assert json.loads(path.read_text()) == {"db_name": "_n", "db_password": "now", "encryption_key": "K", "own": 1}
-    assert len(FrappeFramework(Settings()).put_back(STAMP, {}).restore.steps) == 1
+    assert len(FrappeFramework(Settings()).put_back(STAMP, {}).restore.steps) == 2
 
 
 # ------------------------------------------------------------------ the archives
@@ -338,3 +338,39 @@ def test_the_versions_come_from_the_instances_code(tmp_path: Path) -> None:
     service, step, versions = FrappeFramework(Settings()).code_versions()
     done = subprocess.run([sys.executable, *step.command[1:]], cwd=tmp_path, capture_output=True, text=True, check=True)
     assert service == "web" and versions("a warning\n" + done.stdout) == {"frappe": "16.68.0", "shop": None}
+
+
+# ------------------------------------------------------------------ the scheduler
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        ("('System Settings','enable_scheduler','1'),\n('Other','a','b');", "enable-scheduler"),
+        ("('Other','a','b'),('System Settings','enable_scheduler','1');", "enable-scheduler"),
+        ("('System Settings','enable_scheduler','0');", "disable-scheduler"),
+        ("('Other','a','(\\'System Settings\\',\\'enable_scheduler\\',\\'1\\')');", "disable-scheduler"),
+        ("('Other','a','b');", "disable-scheduler"),
+    ],
+)
+def test_timed_jobs_are_on_as_they_were_where_the_data_is_from(
+    given: dict[str, Path], tmp_path: Path, rows: str, expected: str
+) -> None:
+    """`bench restore` sets them as they are in the instance, and a new one has them off."""
+    (tmp_path / "bench").write_text('#!/bin/sh\necho "$*"\n')
+    (tmp_path / "bench").chmod(0o755)
+    database = tmp_path / "database.sql.gz"
+    database.write_bytes(packed(f"INSERT INTO `tabSingles` VALUES\n{rows}\n"))
+    for one_copy in (read(given, tmp_path).copy, FrappeFramework(Settings()).put_back(STAMP, {CONFIG: "{}"})):
+        [at] = [n for n, one in enumerate(one_copy.restore.steps) if "-scheduler" in " ".join(one.command)]
+        command = one_copy.restore.steps[at].command
+        assert at == 1 and command[-1] == one_copy.restore.files[0].path  # right after the database
+        ran = subprocess.run(
+            [*command[:-1], str(database)], env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, capture_output=True, text=True
+        )
+        assert ran.returncode == 0 and ran.stdout.strip() == f"--site site.internal {expected}"
+
+
+def test_a_safe_copy_leaves_the_timed_jobs_to_the_settings(given: dict[str, Path], tmp_path: Path) -> None:
+    steps = read(given, tmp_path, "staging").copy.restore.steps
+    assert not [one for one in steps if "-scheduler" in " ".join(one.command)]

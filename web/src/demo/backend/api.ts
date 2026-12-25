@@ -1337,7 +1337,7 @@ function importSite(instance: Instance, upload: DemoUpload, body: Record<string,
       notes: [
         {
           text: production
-            ? "Nothing in the imported data was switched off: it sends e-mail and runs its timed jobs from here."
+            ? "Nothing in the imported data was switched off: it sends e-mail, and runs its timed jobs when they were on."
             : "What reaches out was switched off before the instance started, as in a copy of production.",
           level: "info",
         },

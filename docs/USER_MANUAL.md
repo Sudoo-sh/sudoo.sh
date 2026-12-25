@@ -1068,7 +1068,13 @@ administrator has ERPNext turned on, for everybody who may restore backups in th
 
 1. On the old server, make a backup with its files: `bench --site <site> backup --with-files`. It writes four files into
    `sites/<site>/private/backups`: the database (`-database.sql.gz`), the public files (`-files.tar`), the private files
-   (`-private-files.tar`) and the configuration (`-site_config_backup.json`).
+   (`-private-files.tar`) and the configuration (`-site_config_backup.json`). When the old server runs ERPNext in
+   containers (frappe_docker), do it in the `backend` service, with the name of your Compose project, and copy the files out:
+
+   ```bash
+   docker compose --project-name <project> exec backend bench --site <site> backup --with-files
+   docker compose --project-name <project> cp backend:/home/frappe/frappe-bench/sites/<site>/private/backups ./backups
+   ```
 2. Create an instance here with the same apps, each in the same or a newer version, if there is none yet.
 3. Click **Import a site**, drop the four files on the dialog and click **Upload and import**.
 
@@ -1084,7 +1090,9 @@ administrator has ERPNext turned on, for everybody who may restore backups in th
   timed jobs, keys and saved passwords of other services are switched off or removed, and the instance cannot reach other
   networks. This is no choice in the dialog.
 * **Production asks you to type `production`.** There the site goes on as it was: it sends e-mail and runs its timed jobs from
-  here. Switch the old one off first, so that nothing is done twice.
+  here, when they were on there. Switch the old one off first, so that nothing is done twice.
+* **Other services know the old address.** When the site gets another address here, change it where you registered it, for
+  example the redirect address of a Dropbox or Google app, or signing in to them fails.
 * A site that is one major version older is migrated to the instance's version. People keep their passwords; the
   administrator gets the one on the instance's **Access** tab.
 * An instance whose import was cut off, for example by a restart of the panel, stays off, because its data is not whole. Its

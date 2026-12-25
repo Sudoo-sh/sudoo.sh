@@ -107,6 +107,15 @@ def refused(title: str, name: str, files: dict[str, Path], says: str) -> None:
         expect(f"{title}: refused", False, "it was imported")
 
 
+def scheduler(name: str, to: str) -> None:
+    docker("exec", web(name), "bench", "--site", SITE, f"{to}-scheduler")
+
+
+def timed_jobs(name: str) -> bool:
+    text = "SELECT value FROM tabSingles WHERE doctype='System Settings' AND field='enable_scheduler';"
+    return sql(name, text) == [["1"]]
+
+
 def config(name: str) -> dict[str, Any]:
     found: dict[str, Any] = json.loads(docker("exec", web(name), "cat", CONFIG).stdout)
     return found
@@ -160,6 +169,8 @@ def check(older: str) -> None:
         expect("the old site has data", made.endswith("ok"), made[-600:])
         docker("exec", web(LIVE), "bench", "--site", SITE, "set-config", "mail_password", MAIL)
         docker("exec", web(LIVE), "bench", "--site", SITE, "set-config", "-p", "max_file_size", "7340032")
+        for name in (LIVE, DEV):  # a new instance has them off
+            scheduler(name, "enable")
         key = config(LIVE)["encryption_key"]
         files = take_backup(LIVE, folder / "old")
         expect("bench made four files", len(files) == 4, files)
@@ -208,6 +219,7 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     expect("its data is back", real.notes(DEV) == held, real.notes(DEV))
     expect("its files are back, and only they", reads(DEV, "/files/own.txt") == "own"
            and "for everybody" not in reads(DEV, "/files/open.txt"))  # fmt: skip
+    expect("its timed jobs are on again", timed_jobs(DEV))
     expect("its configuration is back", config(DEV) == had, set(config(DEV)) ^ set(had))
     real.reaches(DEV, True, "after a failed import")
 
@@ -241,6 +253,7 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     real.find_database(DEV)
     expect("its own data, files and configuration are back", real.notes(DEV) == held
            and reads(DEV, "/files/own.txt") == "own" and config(DEV) == had)  # fmt: skip
+    expect("its timed jobs are on after the rollback", timed_jobs(DEV))
     real.reaches(DEV, True, "after the rollback")
 
 
@@ -281,11 +294,13 @@ def into_production(files: dict[str, Path], key: str) -> None:
     text = f'import json; p="{CONFIG}"; c=json.load(open(p)); c["encryption_key"]="{"A" * 43}="; json.dump(c, open(p, "w"))'
     docker("exec", web(LIVE), "env/bin/python", "-c", text)
     real.note(LIVE, "written later")
+    scheduler(LIVE, "disable")
     bring("import into production", LIVE, files, True)
     real.find_database(LIVE)
     expect("production has the data", "from the old server" in real.notes(LIVE) and "later" not in real.notes(LIVE))
     expect("production has the key, and reads what was saved", config(LIVE)["encryption_key"] == key
            and inside(LIVE, READ) == CARD)  # fmt: skip
+    expect("its timed jobs are on, as on the old server", timed_jobs(LIVE))
     expect("nothing was switched off", sql(LIVE, "SELECT enabled FROM tabWebhook;") == [["1"]])
     expect("people sign in", signs_in(LIVE, WHO, PASSWORD)
            and signs_in(LIVE, "Administrator", store.admin_password(LIVE)))  # fmt: skip

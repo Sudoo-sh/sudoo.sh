@@ -16,6 +16,7 @@ from dataclasses import replace
 from sudoo.config import Settings
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.copies import Ask, SafeCopy
+from sudoo.frameworks.data import Restore
 from sudoo.frameworks.update import Step
 
 from .backup import CONFIG, SET_KEYS, restore
@@ -122,6 +123,21 @@ os.replace(path + ".new", path)
 """The configuration as it was, but for the database's name and password, which are those the site has now."""
 
 
+_SCHEDULER = """\
+if gzip -cd "$1" | grep -aqF "('System Settings','enable_scheduler','1')"; then set -- enable; else set -- disable; fi
+exec bench --site "$0" "$1-scheduler"
+"""
+"""`bench restore` leaves the timed jobs on or off as they were in the instance, whatever the data says, and a new
+instance has them off. A text in the data cannot look like this row: its quotes are escaped."""
+
+
+def with_its_scheduler(back: Restore) -> Restore:
+    """`back` with the timed jobs on or off as they were where the data is from."""
+    database, *others = back.steps
+    step = Step(("sh", "-c", _SCHEDULER, SITE, back.files[0].path))
+    return replace(back, steps=(database, step, *others))
+
+
 def in_place(copy: SafeCopy) -> SafeCopy:
     """`copy` for an instance that has files already: `bench restore` replaces the database, but adds to the files."""
     empty = Step(("sh", "-c", _EMPTY, "-", f"{BENCH}/sites/{SITE}"))
@@ -136,12 +152,14 @@ def site_import(
     config = f"{BENCH}/sites/{SITE}/site_config.json"
     kept = {key: value for key, value in json.loads(secrets[CONFIG]).items() if key != "encryption_key"}
     write = Step((f"{BENCH}/env/bin/python", "-c", SET_KEYS, config), stdin=json.dumps(kept))
-    return SafeCopy((("web", write),), restore(stamp, secrets), lambda ask: [], _empty_queue, cleans=False)
+    return SafeCopy(
+        (("web", write),), with_its_scheduler(restore(stamp, secrets)), lambda ask: [], _empty_queue, cleans=False
+    )
 
 
 def put_back(stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
     """The instance's own backup, with the whole configuration it had: an import changes more of it than the key."""
-    back = restore(stamp, secrets)
+    back = with_its_scheduler(restore(stamp, secrets))
     if CONFIG in secrets:
         back = replace(back, steps=(*back.steps, *reset(secrets)))
     return in_place(SafeCopy((), back, lambda ask: [], _empty_queue, cleans=False))

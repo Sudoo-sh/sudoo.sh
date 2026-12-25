@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
   replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
   instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
-  passwords stay readable; the dialog says so first when it is missing. In staging and development the site is made safe as a
+  passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
   copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
   instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
 - **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in

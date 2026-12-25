@@ -15,7 +15,7 @@ vi.mock("@/api/queries", () => ({ useCall: () => ({ mutate: () => {}, isPending:
 vi.mock("@/api/client", () => ({ api: {}, errorText: (e: unknown) => String(e) }));
 
 import words from "@/i18n/failure";
-import { submoduleSettingsLink, submoduleText, WhyItFailed } from "./WhyItFailed";
+import { submoduleSettingsLink, submoduleText, useShortReason, WhyItFailed } from "./WhyItFailed";
 
 const base: Failure = {
   step: "Upgrading modules",
@@ -266,6 +266,16 @@ describe("WhyItFailed for code that could not be built", () => {
     const html = renderToStaticMarkup(<WhyItFailed failure={failure} />);
     expect(html).toContain("يحتاج التطبيق \u2066payments (develop)\u2069 إلى الحزمة \u2066fancy-lib 9.9\u2069");
     expect(html).toContain("لم تتغير البيئة: ما زالت على الإصدار السابق.");
+  });
+  it("gives a list one line in the reader's language, and the server's words for every other failure", () => {
+    const short = useShortReason();
+    expect(short(failure)).toContain("which does not exist. The instance was not changed");
+    expect(short(failure)).not.toContain("Correct the list");
+    expect(short(base)).toBe("The update failed.");
+    expect(short(null, "from before")).toBe("from before");
+    expect(short(null)).toBe("");
+    lang.current = "ar";
+    expect(useShortReason()(failure)).toContain("لم تتغير البيئة");
   });
   it("shows the server's words for a reason this web app does not know", () => {
     const newer = { ...failure, build: { kept: null, reasons: [{ code: "something_new" }] } };

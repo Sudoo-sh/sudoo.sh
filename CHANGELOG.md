@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-12-26
+
+**Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers
+1.0.0, a joined server that still runs 3.18.0 cannot take the settings of a 3.18.1 panel. Update the joined servers too: some of
+the new protections for copies, stages and the code of forks work on a joined server only when it runs 3.18.1 itself.
+
 ### Added
 
 - **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
@@ -3381,7 +3387,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0

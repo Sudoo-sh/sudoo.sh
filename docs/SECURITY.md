@@ -1250,8 +1250,10 @@ Project, branch and order access:
   recorded, the same project. It needs `instances.restore` in the stage recorded in the backup (production when none is).
   Production's data is kept only in production, and never where copies are masked. The job checks it again.
 - **Previews of forks** read the fork's code and submodules without the panel's GitHub App and deploy keys
-  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off). The module lists of the project made for a fork's preview are read the
-  same way, from a copy kept apart (`mirrors/public`).
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off). The project made for a fork's preview, or named in
+  `PROJECT_FORK_REPOSITORIES`, is read the same way: its module lists and comparisons, from a copy kept apart
+  (`mirrors/public`), its branch lists, the check before an instance is created, and the download of its app for an
+  ERPNext instance. A named repository is read so before it has a project too.
 - **Locked and closed branches.** Installing an order, ending a subscription and reactivating one leave a branch alone
   while a lock or the client's lock or closure holds it. An order install or reactivation is refused (409); an end
   waits and runs once the branch is open. A hand-made subscription must name an instance of its own branch.

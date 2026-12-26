@@ -3588,8 +3588,13 @@ development instance of its branch:
   mixes with your branches. It reads the fork and its submodules as anyone can, without the panel's GitHub App and
   deploy keys, so a private fork gets no preview unless **Previews of forks use the panel's access**
   (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`) is on. Previews made before this setting existed keep reading as they did.
-  The panel's own copy of the fork (its module lists and branch comparisons) follows the same setting for every project
-  that a preview made; a fork with a deploy key of its own is read with that key, its submodules without any.
+  The project that a preview made for the fork follows the same setting: its module lists, branch lists and comparisons,
+  and the check before an instance of it is created. A fork with a deploy key of its own is read with that key, its
+  submodules without any. Instances that exist keep reading as they did.
+* **Projects of forks from earlier versions.** When the panel starts, it recognises the projects that earlier previews
+  made, as long as the preview they were made for is still listed, and reads them the same way (the audit log names
+  them). It leaves any other project as it is. If a project belongs to a fork and its preview is gone, name its
+  repository (`Owner/Repo`) in **More repositories of forks** (`PROJECT_FORK_REPOSITORIES`), in Settings, Projects.
 
 The project's Settings tab lists the previews with their status. Each creation, refusal and deletion is in the audit
 log.

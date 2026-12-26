@@ -73,6 +73,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   for a rebuild from production, on staging, and one for its backups.
 - **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
   `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
+- **The project of a fork is read as anyone can read it**, as its previews are, unless
+  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on: its module lists, branch lists and comparisons, and the check before an instance
+  is created. A new instance of a private fork needs that setting, or a deploy key for the fork. Instances that exist
+  update as before. The panel recognises the projects that previews made, earlier ones as long as their preview is still
+  listed; `PROJECT_FORK_REPOSITORIES` names others, which are read so before they have a project too, and also when their
+  app is downloaded for an ERPNext instance.
 
 ### Fixed
 

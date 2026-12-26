@@ -50,6 +50,7 @@ from sudoo.repos import github, github_app
 KEY = "previews"
 OPENING = ("opened", "reopened", "synchronize", "ready_for_review")
 MARKER = "<!-- sudoo-preview -->"
+MADE_WITHIN = 300  # seconds between a fork's project and the record of the preview it was made for, at most
 
 
 # ---------------------------------------------------------------- records
@@ -218,6 +219,32 @@ def _pull_facts(pull: Mapping[str, Any], project: Mapping[str, Any]) -> dict[str
         "head_sha": str(head.get("sha") or "")[:40],
         "fork": head_repository.lower() != str(project["repository_id"]),
     }
+
+
+def mark_earlier() -> list[str]:
+    """Mark the projects that previews of forks made before they were marked ("made_for_fork"), once at start; their
+    ids. Only where it is sure: the panel made the project by itself, as a preview does, and a preview of that fork
+    opened in the same moments. Any other is an administrator's to name (PROJECT_FORK_REPOSITORIES)."""
+    with projects.LOCK:
+        everything = projects.all_projects()
+        opened_at: dict[str, list[float]] = {}
+        for project in everything:
+            for found in records(project).values():
+                if found.get("fork") and not found.get("existing"):
+                    at = opened_at.setdefault(str(found.get("repository") or "").lower(), [])
+                    at.append(float(found.get("opened_at") or 0))
+        marked = []
+        for project in everything:
+            by_itself = (project.get("origin"), project.get("created_by")) == ("adopted", "system")
+            quiet = (project.get("options") or {}).get("auto_development") is False
+            made = float(project.get("created_at") or 0)
+            near = any(-2 <= at - made <= MADE_WITHIN for at in opened_at.get(str(project.get("repository_id")), ()))
+            if "made_for_fork" in project or not (by_itself and quiet and near):
+                continue
+            projects.change(project["id"], lambda p: {**p, "made_for_fork": True})
+            marked.append(str(project["id"]))
+            audit.record("system", None, "project of a fork read as anyone can read it", detail=str(project["id"]))
+    return marked
 
 
 def _create(project: Mapping[str, Any], facts: Mapping[str, Any], charged: str = charge.SYSTEM) -> str:

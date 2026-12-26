@@ -42,7 +42,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core.shared import KeyedLocks
 from sudoo.repos import change_kind
-from sudoo.repos.gitrepo import NO_SSH, git, public_env
+from sudoo.repos.gitrepo import NETWORK, NO_SSH, git, public_env, without_access
 
 FETCH_SECONDS = 30
 LOG_LIMIT = 50
@@ -137,7 +137,7 @@ def run_git(
     for a free slot too (TimeoutError when there is none in time)."""
     if not args or args[0] != "git":
         raise GitError("Only git runs here.")
-    if public or _in_public_copy(args):  # without the panel's access, as the copy was read
+    if public or _reads_as_public(args):  # without the panel's access
         args, env = _without_ssh(args), {**public_env(), **(env or {})}
     extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
     until = time.monotonic() + timeout if in_all else None
@@ -157,6 +157,15 @@ def _without_ssh(args: list[str]) -> list[str]:
     return [*args[:end], *NO_SSH, *args[end:]]
 
 
+def _reads_as_public(args: list[str]) -> bool:
+    """Whether the git command has none of the panel's access: its options leave SSH out (NO_SSH), it runs in a copy
+    read that way, or it reads a repository read that way (public_only)."""
+    if NO_SSH[-1] in args or _in_public_copy(args):
+        return True
+    address = args.index("--") + 1 if "--" in args and NETWORK & set(args) else len(args)
+    return address < len(args) and public_only(args[address])
+
+
 def _public_folder() -> Path:
     return settings.manager_dir / "mirrors" / "public"
 
@@ -169,13 +178,17 @@ def _in_public_copy(args: list[str]) -> bool:
 
 def public_only(address: str) -> bool:
     """Whether the repository at `address` is read without the panel's access: a fork whose project was made for a
-    preview (projects.read_as_public), unless it has a deploy key of its own."""
+    preview, or one an administrator named (projects.read_as_public), unless it has a deploy key of its own."""
     from sudoo import projects
     from sudoo.repos import github
 
     rid = github.repo_id(address)
-    project = projects.by_repository(rid) if rid else None
-    return project is not None and projects.read_as_public(project) and not github.has_key(rid)
+    return rid is not None and projects.repository_read_as_public(rid) and not github.has_key(rid)
+
+
+def as_read(address: str, command: list[str]) -> list[str]:
+    """The git command that asks the repository at `address`: without the panel's access when it is read so."""
+    return without_access(_without_ssh(command)) if public_only(address) else command
 
 
 def folder(address: str, public: bool | None = None) -> Path:

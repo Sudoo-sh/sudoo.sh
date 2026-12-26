@@ -120,6 +120,7 @@ import { ago, count } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { DURATION, easing } from "@/lib/motion";
 import { pathPart, pathParts } from "@/lib/path-part";
+import { shellWord } from "@/lib/shell-word";
 import { InstanceView } from "@/pages/Instance";
 import { LearnMore } from "./app/effects";
 import { MorphIcon } from "./app/motion";
@@ -908,7 +909,7 @@ function NewBranchDialog({
       <p className="small">{w.run}</p>
       <Command
         label="git"
-        command={`git checkout -b ${shown} origin/${from || "<branch>"} && git push -u origin ${shown}`}
+        command={`git checkout -b ${shown} ${from ? shellWord(`origin/${from}`) : "origin/<branch>"} && git push -u origin ${shown}`}
       />
     </>
   );

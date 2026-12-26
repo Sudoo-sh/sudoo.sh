@@ -19,7 +19,7 @@ import words from "@/i18n/connect-repository";
 import pushWords from "@/i18n/instant-updates";
 import { looksLikeRepository, postToGitHub, rememberAway } from "@/lib/connect-repository";
 import { useDebounced } from "@/lib/debounced";
-import { pathPart } from "@/lib/path-part";
+import { pathParts } from "@/lib/path-part";
 import { webAddress } from "@/lib/safe-path";
 import { useWaiting } from "@/lib/waiting";
 
@@ -27,7 +27,7 @@ type Way = "github" | "key";
 type Answer = Awaited<ReturnType<typeof send>>;
 const JUST_PUSH = "Just the push event"; // GitHub's own words
 const TAB = "sudoo-github"; // the tab GitHub opens in when the page behind this dialog must stay
-const pathOf = (repo: string) => `/repository-setup/${pathPart(repo)}`;
+const pathOf = (repo: string) => `/repository-setup/${pathParts(repo)}`;
 const send = (path: string, body?: unknown) => api.postPage<RepositorySetup>(path, body);
 
 /** GitHub's own field, button and value names: left to right, as on GitHub's pages. */

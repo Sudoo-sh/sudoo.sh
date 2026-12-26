@@ -252,7 +252,10 @@ export const mayAutoStartTour = (state: TourState, id: string) =>
   mayAutoStart(state, id) && (id === PANEL_TOUR_ID || state.seen.includes(PANEL_TOUR_ID));
 
 /** Where a step's "Learn more" goes: the page inside this panel's own Help. */
-export const manualPath = (doc: string) => `/help/docs/${pathParts(doc)}`;
+export const manualPath = (doc: string) => {
+  const [file, heading] = doc.split("#");
+  return `/help/docs/${pathParts(file!)}${heading ? `#${heading}` : ""}`;
+};
 
 /** The steps that can be shown now: those without a target, and those whose target is visible on this screen. */
 export function visibleSteps(steps: readonly TourStepDef[], isVisible: (target: string) => boolean): TourStepDef[] {

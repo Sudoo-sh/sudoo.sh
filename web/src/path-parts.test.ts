@@ -9,7 +9,7 @@ const sources = import.meta.glob<string>("./**/*.{ts,tsx}", { query: "?raw", imp
 const files = Object.keys(sources).filter((file) => !/\.test\.tsx?$|^\.\/(demo|test)\//.test(file));
 
 /** The functions whose answer may stand in a path. */
-const ENCODERS = new Set(["pathPart", "pathParts", "encodeURIComponent", "enc"]);
+const ENCODERS = new Set(["pathPart", "pathParts", "partOfAddress", "encodeURIComponent", "enc"]);
 
 interface Node {
   type: string;
@@ -53,6 +53,12 @@ function bare(template: Node, inside = false): Node[] {
   return found;
 }
 
+/** The parts of `a + b + c`, in order. */
+const summands = (node: Node): Node[] =>
+  node.type === "BinaryExpression" && node.operator === "+"
+    ? [...summands(node.left as Node), ...summands(node.right as Node)]
+    : [node];
+
 /** The bare values in the paths of `source`, as they are written there. */
 function bareValues(source: string, file = "a.tsx"): string[] {
   const { program, errors } = parseSync(file, source);
@@ -62,12 +68,18 @@ function bareValues(source: string, file = "a.tsx"): string[] {
   const line = (node: Node) => source.slice(0, node.start).split("\n").length;
   const visit = (node: Node) => {
     if (node.type === "TemplateLiteral") for (const value of bare(node)) found.push(`${line(value)}: ${text(value)}`);
-    // "/instances/" + name
+    // "/instances/" + name + "/x"
     if (node.type === "BinaryExpression" && node.operator === "+") {
-      const left = node.left as Node;
-      const right = node.right as Node;
-      if (left.type === "Literal" && /^\/[^?#]*\/$/.test(String(left.value)) && !plain(right))
-        found.push(`${line(right)}: ${text(right)}`);
+      const parts = summands(node);
+      const first = parts[0]!;
+      if (first.type === "Literal" && /^\/(?!\/)/.test(String(first.value)))
+        for (const part of parts.slice(1)) {
+          if (parts.slice(0, parts.indexOf(part)).some((p) => p.type === "Literal" && /[?#]/.test(String(p.value))))
+            break;
+          if (!plain(part)) found.push(`${line(part)}: ${text(part)}`);
+        }
+      parts.forEach(visit);
+      return;
     }
     for (const child of Object.values(node))
       for (const item of Array.isArray(child) ? child : [child]) if (isNode(item)) visit(item);
@@ -80,9 +92,10 @@ describe("the values in the addresses of the web app", () => {
   it("are found where they are bare", () => {
     expect(bareValues("api.put(`/projects/${project.id}/x`)")).toEqual(["1: project.id"]);
     expect(bareValues("fetch(`/api/v1/instances/${name}/x`)")).toEqual(["1: name"]);
-    expect(bareValues("const path = `/i/${pathPart(a)}${b ? `/${b}` : ''}`")).toEqual(["1: b ? `/${b}` : ''"]);
+    expect(bareValues("const path = `/i/${pathPart(a)}${b ? `/${b}` : ''}`")).toEqual(["1: b ? `/${b}` : ''", "1: b"]);
     expect(bareValues("api.get(`${base}/hosts/${name}`)")).toEqual(["1: name"]);
     expect(bareValues("api.get('/instances/' + name)")).toEqual(["1: name"]);
+    expect(bareValues("api.get('/' + kind + '/x/' + id + '?q=' + q)")).toEqual(["1: kind", "1: id"]);
   });
   it("are accepted where they are encoded, written there, or in the query", () => {
     expect(

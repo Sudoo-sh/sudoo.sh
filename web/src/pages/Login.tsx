@@ -28,6 +28,7 @@ import clientWords from "@/i18n/clients";
 import { redirectTarget, signInLookFor } from "@/lib/frame";
 import { TextReveal } from "@/components/app/effects";
 import { useDocumentTitle } from "@/lib/page-title";
+import { startSession } from "@/lib/session-cache";
 import common from "@/i18n/common";
 
 // the story beside the form: its own small file, loaded once the form is drawn (the form never waits for it); the
@@ -165,7 +166,7 @@ export function LoginPage() {
     // the session is kept (and the page left) once the tick has drawn; at once with reduced motion
     setTimeout(
       () => {
-        client.setQueryData(keys.session, me);
+        startSession(client, me);
         navigate(next, { replace: true, viewTransition: true });
       },
       reducedMotion() ? 0 : 900,
@@ -727,7 +728,7 @@ export function GitHubReturnPage() {
           navigate("/login", { replace: true, state: { challenge: answer.second_factor } });
         } else {
           setCsrfToken(answer.csrf_token);
-          client.setQueryData(keys.session, answer);
+          startSession(client, answer);
           navigate("/", { replace: true, viewTransition: true });
         }
       } catch (err) {

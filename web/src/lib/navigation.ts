@@ -11,8 +11,8 @@ type Router = ReturnType<typeof createBrowserRouter>;
  *  -> /projects/<id>, /plugins/store -> /plugins. */
 export function pageOf(pathname: string): string {
   const parts = pathname.split("/").filter(Boolean);
-  if (parts[0] === "i" && parts[1]) return "/" + parts.slice(0, 2).join("/");
-  if (parts[0] === "projects" && parts[1] && parts[1] !== "new") return "/" + parts.slice(0, 2).join("/");
+  if (parts[0] === "i" && parts[1]) return `/i/${partOfAddress(parts[1])}`;
+  if (parts[0] === "projects" && parts[1] && parts[1] !== "new") return `/projects/${partOfAddress(parts[1])}`;
   if (parts[0] === "plugins") return "/plugins";
   return pathname;
 }

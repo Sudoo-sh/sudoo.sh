@@ -17,7 +17,7 @@ import words from "@/i18n/connect-repository";
 import keyWords from "@/i18n/github";
 import pushWords from "@/i18n/instant-updates";
 import { ago } from "@/lib/format";
-import { pathPart } from "@/lib/path-part";
+import { pathParts } from "@/lib/path-part";
 
 const LISTS = [["push-messages"], ["deploy-keys"]] as const;
 export type Opened = Pick<ConnectRepositoryProps, "repository" | "change" | "renew" | "asked">;
@@ -68,9 +68,9 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
   const { data, isPending } = usePushMessages();
   const { data: keys } = useDeployKeys();
   const toast = useToast();
-  const removeKey = useCall((rid: string) => api.del(`/deploy-keys/${pathPart(rid)}`), LISTS);
-  const removePushes = useCall((rid: string) => api.del(`/push-messages/${pathPart(rid)}`), LISTS);
-  const stop = useCall((rid: string) => api.del(`/repository-setup/${pathPart(rid)}`), LISTS);
+  const removeKey = useCall((rid: string) => api.del(`/deploy-keys/${pathParts(rid)}`), LISTS);
+  const removePushes = useCall((rid: string) => api.del(`/push-messages/${pathParts(rid)}`), LISTS);
+  const stop = useCall((rid: string) => api.del(`/repository-setup/${pathParts(rid)}`), LISTS);
   const all = useT(words);
   const t = all.list;
   const p = useT(pushWords);

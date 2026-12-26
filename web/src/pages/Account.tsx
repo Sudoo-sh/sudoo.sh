@@ -27,6 +27,7 @@ import { KnownDevices } from "@/components/KnownDevices";
 import { NotificationsCard, PreferencesCard } from "@/components/NotificationSettings";
 import { Passkeys } from "@/components/Passkeys";
 import { useDocumentTitle } from "@/lib/page-title";
+import { endSession } from "@/lib/session-cache";
 import { Page, PageHead, useMe, useSubCrumb } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
 import { Brand } from "@/components/app/Brand";
@@ -870,7 +871,7 @@ export function SetupSecondFactorPage() {
   const navigate = useNavigate();
   const signOut = async () => {
     await api.del("/session").catch(() => undefined);
-    client.setQueryData(keys.session, null);
+    endSession(client);
     navigate("/login");
   };
   const t = useT(accountWords).setupFactor;

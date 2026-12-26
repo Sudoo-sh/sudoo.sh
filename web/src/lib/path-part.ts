@@ -13,6 +13,9 @@ export function pathPart(value: string | number): string {
 /** A name whose slashes are part of the path, as the API reads branch names: "feature/x" stays "feature/x". */
 export const pathParts = (value: string): string => value.split("/").map(pathPart).join("/");
 
+/** A part taken from the address the browser is at (location.pathname): it is encoded already, and stays as it is. */
+export const partOfAddress = (part: string | undefined): string => part ?? "";
+
 /** Whether a browser would send `path` to another address than the one it says: one with "." or ".." parts. */
 export const resolvesElsewhere = (path: string): boolean =>
   /[/\\](\.|%2e){1,2}([/\\]|$)/i.test(path.replace(/[?#].*$/s, ""));

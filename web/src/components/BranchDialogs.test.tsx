@@ -34,7 +34,7 @@ describe("moving a branch to another stage", () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change stage" }));
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     const [url, init] = fetch.mock.calls.at(-1)!;
     expect(init.method).toBe("PUT");

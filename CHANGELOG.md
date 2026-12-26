@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
 - **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
   one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
   scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
@@ -15,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
 - **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
   for a rebuild from production, on staging, and one for its backups.
 - **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless

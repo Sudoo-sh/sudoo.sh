@@ -15,7 +15,8 @@ done
 
 # answer <path> <status> <Cache-Control>
 answer() {
-  got=$(wget -S -O /dev/null "$at$1" 2>&1 || true)
+  got=$({ printf 'GET %s HTTP/1.1\r\nHost: panel\r\nConnection: close\r\n\r\n' "$1"; sleep 1; } |
+    nc 127.0.0.1 9000 | sed '/^\r*$/q')
   for wanted in "HTTP/1.1 $2" "Cache-Control: $3" "X-Content-Type-Options: nosniff"; do
     if ! echo "$got" | grep -qF "$wanted"; then echo "$1: no \"$wanted\" in: $got"; exit 1; fi
   done

@@ -166,7 +166,15 @@ from sudoo.sales import placement
 
 from .. import credential_gate, grant_gate, signin
 from .. import validation as check
-from ..security import client_ip, log, refuse_repository, refuse_unless, refuse_without_feature, refuse_without_premium
+from ..security import (
+    client_ip,
+    log,
+    refuse_repository,
+    refuse_support,
+    refuse_unless,
+    refuse_without_feature,
+    refuse_without_premium,
+)
 from . import instances as instances_api
 from . import masking as masking_api
 from . import project_build_history, project_health
@@ -1024,6 +1032,7 @@ def connect_repository(project_id: str) -> Response:
     plain Odoo, as they are; new instances and branches of the project come from the repository. Refused (409) when the
     repository's branches are named after other Odoo versions than the project's."""
     found = _project(project_id, "projects.manage")
+    refuse_support(f"connect a repository to {project_id}")
     data = check.body()
     repository = _repository_in(data)
     refuse_repository(repository)
@@ -1050,6 +1059,7 @@ def move_workspace_token(project_id: str) -> Response:
     from sudoo import api_tokens, roles
 
     found = _project(project_id, "projects.manage")
+    refuse_support(f"workspace token change in {project_id}")
     if g.user["role"] not in roles.ADMINISTRATORS:
         log(f"refused: workspace token change in {project_id}", ok=False, detail="administrators only")
         abort(403, "Only administrators can move a Workspace to another token.")

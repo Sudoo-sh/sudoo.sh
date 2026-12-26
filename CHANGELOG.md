@@ -81,6 +81,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
   resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
   staging has the same Arabic name everywhere.
+- **The panel's own names always open the panel.** With `EXPOSURE=direct`, the name of the panel (`PANEL_DOMAIN`) and of the
+  client portal (`PORTAL_DOMAIN`) are answered by the panel from the moment they are set, and their certificates stay when
+  a domain is removed. A name that is a domain of an instance cannot be set as one of them: the message says which instance.
+- **Instances on another server follow the same rules for automatic updates** as those on the panel's own: a push waits for
+  the branch's deploy window, a branch that does nothing on new commits stays as it is, and the activity log says when an
+  update was skipped. The branch shows what waits.
+- **What Sudoo.sh support does ends with its access.** Support can no longer add or change a project's notification
+  channels, connect a repository, move a Workspace to another token, make an upload link for an Odoo.sh move or change the
+  public status page.
 
 ## [3.18.0] - 2026-12-25
 

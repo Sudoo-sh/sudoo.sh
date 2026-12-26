@@ -26,6 +26,7 @@ from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
 from sudoo.instances import deploy_queue, operations, store
 from sudoo.notifications import centre
+from sudoo.premium import servers
 from sudoo.projects import access, builds, deploy_windows, project_roles
 from sudoo.repos import github
 from sudoo.storage import storage
@@ -551,3 +552,80 @@ def test_builds_carry_how_they_were_applied(project: dict[str, Any]) -> None:
     builds.job_started(job)
     entry = builds.history(project["id"], "main")[0]
     assert entry["deploy"] == {"kind": "forced", "by": "admin1", "reason": "hotfix"}
+
+
+# ---------------------------------------------------------------- instances of other servers
+
+
+class OtherServer:
+    """The servers package's hooks, as far as an update goes: one instance, "far", on a server of its own."""
+
+    def __init__(self, project_id: str) -> None:
+        self.env = {"PROJECT": project_id, "GIT_BRANCH": "main", "AUTO_UPDATE": "true", "STAGE": "production"}
+        self.online = True
+        self.asked: list[str] = []
+
+    def names(self) -> list[str]:
+        return sorted([*store.names(), "far"])
+
+    def remote(self, name: str) -> dict[str, Any] | None:
+        return {"server": "s1", "env": self.env, "resource": {}} if name == "far" else None
+
+    def server_of(self, name: str) -> str:
+        return "s1" if name == "far" else servers.MAIN
+
+    def reference(self, server_id: str) -> dict[str, Any]:
+        return {"id": server_id, "name": server_id, "region": "", "online": self.online}
+
+    def request_update(self, name: str, reason: str) -> None:
+        self.asked.append(name)
+
+
+@pytest.fixture
+def far(project: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> OtherServer:
+    found = OtherServer(project["id"])
+    monkeypatch.setattr(servers, "provider", lambda: found)
+    return found
+
+
+def test_an_instance_of_another_server_is_updated_at_once_without_a_window(far: OtherServer) -> None:
+    triggers.request_update("far", "push to main")
+    assert far.asked == ["far"]
+    far.env["AUTO_UPDATE"] = "false"
+    triggers.request_update("far", "push to main")
+    assert far.asked == ["far"]
+
+
+def test_an_instance_of_another_server_waits_for_its_window(
+    project: dict[str, Any], far: OtherServer, clock: Clock, started: list[Job]
+) -> None:
+    _nightly(project)
+    triggers.request_update("far", "push to main")
+    triggers.request_update("far", "push to main")
+    assert far.asked == [] and deploy_windows.tick() == []
+    found = deploy_windows.branch_state(projects.get(project["id"]) or project, "main")
+    assert found["status"] == "waiting" and found["waiting"]["instance"] == "far"
+    clock.at = NIGHT
+    far.online = False  # its server is offline: the update goes on waiting
+    assert deploy_windows.tick() == [] and storage().get(deploy_windows.WAITING, "far")
+    far.online = True
+    assert deploy_windows.tick() == ["far"] and far.asked == ["far"]
+    assert storage().get(deploy_windows.WAITING, "far") is None and started == []
+
+
+def test_an_instance_of_another_server_of_a_locked_branch_or_that_builds_nothing_is_not_updated(
+    project: dict[str, Any], far: OtherServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patched:
+        patched.setattr(access, "instance_lock", lambda name, closures=True: {"locked_by": "admin1"})
+        triggers.request_update("far", "push to main")
+    assert far.asked == []
+    assert audit.latest(1, instance="far")[0]["event"] == "automatic update skipped (branch locked)"
+    far.env.update(GIT_BRANCH="dev", STAGE="development")
+    projects.change(project["id"], lambda p: {**p, "branches": {**p["branches"], "dev": {
+        "stage": "development", "options": {"on_new_commit": "nothing"}}}})  # fmt: skip
+    triggers.request_update("far", "push to dev")
+    assert far.asked == []
+    projects.change(project["id"], lambda p: {**p, "branches": {**p["branches"], "dev": {"stage": "development"}}})
+    triggers.request_update("far", "push to dev")
+    assert far.asked == ["far"]

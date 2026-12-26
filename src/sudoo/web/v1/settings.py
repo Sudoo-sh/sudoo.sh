@@ -269,6 +269,11 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
     offered, chosen = frameworks.not_offered() is None, live.overrides().get("odoo_enabled")
     if "exposure" in values:
         check_exposure(values["exposure"])
+    for key in ("panel_domain", "portal_domain"):
+        from sudoo.instances import panel_address
+
+        if problem := panel_address.name_refusal(key, values.get(key)):
+            abort(409, problem)
     if values.get("tunnel_token"):
         from sudoo.exposure import named_tunnel
 

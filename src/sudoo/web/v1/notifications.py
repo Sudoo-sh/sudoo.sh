@@ -27,7 +27,7 @@ from sudoo.config import settings
 from sudoo.notifications import channels
 
 from .. import validation as check
-from ..security import log
+from ..security import log, refuse_support
 from .projects import _project
 from .responses import PREFIX, created, no_content, ok
 
@@ -63,6 +63,7 @@ def read_channels(project_id: str) -> Response:
 @blueprint.post("/projects/<project_id>/notifications")
 def add_channel(project_id: str) -> Response:
     _project(project_id, "projects.manage")
+    refuse_support(f"add a notification channel to {project_id}")
     try:
         channel, signing = notifications.create(project_id, check.body(), g.user["name"])
     except notifications.ChannelError as error:
@@ -75,6 +76,7 @@ def add_channel(project_id: str) -> Response:
 @blueprint.patch("/projects/<project_id>/notifications/<channel_id>")
 def change_channel(project_id: str, channel_id: str) -> Response:
     _project(project_id, "projects.manage")
+    refuse_support(f"change a notification channel of {project_id}")
     found = _channel(project_id, channel_id)
     data = check.body()
     try:
@@ -107,6 +109,7 @@ def test_channel(project_id: str, channel_id: str) -> Response:
 @blueprint.post("/projects/<project_id>/notifications/<channel_id>/signing-secret")
 def new_signing_secret(project_id: str, channel_id: str) -> Response:
     _project(project_id, "projects.manage")
+    refuse_support(f"replace the signing secret of a notification channel of {project_id}")
     found = _channel(project_id, channel_id)
     try:
         channel, signing = notifications.new_signing_secret(found)

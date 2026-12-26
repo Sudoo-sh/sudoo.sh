@@ -51,6 +51,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Job]]:
 
     monkeypatch.setattr(jobs, "start", start)
     monkeypatch.setattr(FrappeFramework, "server_problem", lambda self: None)
+    monkeypatch.setattr(FrappeFramework, "update_problem", lambda self: None)
     monkeypatch.setattr(capacity, "refusal", lambda **more: None)
     monkeypatch.setattr(resources, "creation_refusal", lambda *args: None)
     yield found

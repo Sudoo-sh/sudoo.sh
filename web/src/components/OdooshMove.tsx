@@ -19,6 +19,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/odoosh-move";
 import sshWords from "@/i18n/odoosh-ssh";
 import { bytes } from "@/lib/format";
+import { pathPart, pathParts } from "@/lib/path-part";
 import { ACCEPTED_DUMP, uploadDump } from "@/lib/uploadDump";
 
 const DOCS = "https://www.odoo.com/documentation/20.0/administration/odoo_sh/getting_started/branches.html";
@@ -46,7 +47,7 @@ export function OdooshMove({ project }: { project: ProjectDetail }) {
   const current = list.data?.data.find(active);
   const detail = useQuery({
     queryKey: [...listKey(project.id), current?.id],
-    queryFn: () => api.get<Move>(`${base(project.id)}/${current?.id}`),
+    queryFn: () => api.get<Move>(`${base(project.id)}/${pathPart(current?.id ?? "")}`),
     enabled: !!current,
     initialData: current,
     refetchInterval: (q) =>
@@ -176,9 +177,9 @@ function ActiveMove({
 }) {
   const t = useT(words);
   const toast = useToast();
-  const url = `${base(project.id)}/${move.id}`;
+  const url = `${base(project.id)}/${pathPart(move.id)}`;
   const post = useCall(
-    (args: { what: string; body?: unknown }) => api.post<Move>(`${url}/${args.what}`, args.body),
+    (args: { what: string; body?: unknown }) => api.post<Move>(`${url}/${pathParts(args.what)}`, args.body),
     [...refresh, [...listKey(project.id), move.id]],
   );
   const run = (what: string, body: unknown, ok?: string) =>

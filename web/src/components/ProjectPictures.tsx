@@ -18,6 +18,7 @@ import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useCan } from "@/components/Session";
 import { useT } from "@/i18n";
 import words from "@/i18n/pictures";
+import { pathPart } from "@/lib/path-part";
 import type { PictureKind as Kind } from "@/lib/project-art";
 
 /** Whether the caller may change this project's pictures: what the server said for them in this project, else the
@@ -43,7 +44,7 @@ export function ProjectPictures({ project }: { project: Project }) {
   const clear = async (kind: Kind) => {
     setBusy(kind);
     try {
-      await api.del(`/projects/${project.id}/images/${kind}`);
+      await api.del(`/projects/${pathPart(project.id)}/images/${pathPart(kind)}`);
       await refresh();
       toast("success", t.removed);
     } catch (error) {

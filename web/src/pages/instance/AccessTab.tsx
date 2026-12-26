@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import credential from "@/i18n/credential";
+import { pathPart } from "@/lib/path-part";
 import { kindOf } from "@/lib/runs";
 import { NewPassword } from "./NewPassword";
 
@@ -63,7 +64,7 @@ export function AccessTab({ instance, openJob }: { instance: Instance; openJob: 
     try {
       const body = kind === "master" ? { reason, reference } : {};
       const got = await api.post<{ admin_password?: string; master_password?: string }>(
-        `/instances/${instance.name}/${kind}-password/reveal`,
+        `/instances/${pathPart(instance.name)}/${pathPart(kind)}-password/reveal`,
         body,
       );
       const secret = kind === "admin" ? got.admin_password : got.master_password;

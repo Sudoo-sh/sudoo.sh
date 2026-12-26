@@ -156,11 +156,13 @@ def image_size(data: bytes) -> tuple[str, int, int] | None:
 
 
 SVG_UNSAFE = re.compile(
-    rb"<\s*script|\son[a-z]+\s*=|javascript:|<\s*foreignobject|href\s*=\s*(?:[\"']\s*)?(?!#)[a-z]+:"
+    rb"<\s*(?:[^\s<>/:]{1,100}:)?(?:script|foreignobject|form|input|button|iframe|object|embed)\b"
+    rb"|\son[a-z]+\s*=|javascript:|href\s*=\s*(?:[\"']\s*)?(?!#)[a-z]+:"
     rb"|&#|@import|url\(\s*(?:[\"']\s*)?(?!#)[a-z]+:",
     re.I,
 )
-"""What an SVG must not hold: a script, an event handler, a foreignObject, a link or a url() to another place, a
+"""What an SVG must not hold: a script, a foreignObject, a form or a frame (also under a namespace's prefix, as
+<svg:script>), an event handler, a link or a url() to another place, a
 numeric character reference (it can spell "javascript:" or hide a scheme from the checks above) or an @import."""
 
 

@@ -53,6 +53,7 @@ import setupWords from "@/i18n/setup";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { TextReveal } from "@/components/app/effects";
 import { useDocumentTitle } from "@/lib/page-title";
+import { startSession } from "@/lib/session-cache";
 
 /** What this browser keeps of a setup in progress (sessionStorage): the setup code, the licence acceptance and the
  *  furthest step reached. The choices themselves are kept by the panel (GET/PUT /setup/draft); passwords never. */
@@ -237,7 +238,7 @@ function Wizard() {
       setSetupCode("");
       // kept before the session is set: signed in, the page may be drawn anew in the account's language
       keep({ code: "", licence: null, reached: "done", done: { result: me.setup, draft } });
-      client.setQueryData(keys.session, me);
+      startSession(client, me);
       setResult(me.setup);
       setDirection("forward");
       setStep("done");

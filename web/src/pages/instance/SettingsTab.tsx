@@ -15,7 +15,9 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import refusalWords from "@/i18n/refusals";
 import { count } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 import { useCanIn } from "./permissions";
 
@@ -24,9 +26,10 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   const can = useCanIn(instance);
   const t = useT(words).settings;
   const c = useT(common);
+  const refusals = useT(refusalWords);
   const stageLabel = (stage: Stage) => c.stages[stage]?.label ?? stage;
   const save = useCall(
-    (body: Record<string, unknown>) => call<Instance>("PATCH", `/instances/${instance.name}`, body),
+    (body: Record<string, unknown>) => call<Instance>("PATCH", `/instances/${pathPart(instance.name)}`, body),
     [keys.instance(instance.name), keys.instances, keys.resources(instance.name)],
   );
   const set = (body: Record<string, unknown>) =>
@@ -47,6 +50,7 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
       setLeaving(stage); // leaving production is asked first
     else set({ stage });
   };
+  const mayMove = can("projects.manage"); // as moving its branch
   // a lifetime that ends sooner deletes the instance sooner: only roles that may delete instances choose one
   const mayShorten = can("instances.delete");
   const sooner = (days: number) => days > 0 && (s.delete_after_days === 0 || days < s.delete_after_days);
@@ -65,11 +69,16 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
       <div className="card">
         <SettingRow
           name={t.stage}
-          description={plain && instance.stage === "development" ? t.developmentAlone : c.stages[instance.stage]?.text}
+          description={
+            <>
+              {plain && instance.stage === "development" ? t.developmentAlone : c.stages[instance.stage]?.text}
+              {!mayMove && ` ${refusals.stage_not_allowed}`}
+            </>
+          }
         >
           <SelectBox
             value={instance.stage}
-            disabled={save.isPending}
+            disabled={save.isPending || !mayMove}
             onValueChange={(value) => changeStage(value as Stage)}
           >
             {(["production", "staging", "development"] as Stage[]).map((st) => (

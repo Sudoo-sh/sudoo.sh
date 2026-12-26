@@ -17,6 +17,7 @@ import { useT } from "@/i18n";
 import projectWords from "@/i18n/projects";
 import words from "@/i18n/promotion";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 const TONE: Record<PreviewStatus, "positive" | "caution" | "negative" | undefined> = {
   creating: undefined,
@@ -39,7 +40,7 @@ export function PullRequestPreviews({ project }: { project: ProjectDetail }) {
     queryFn: () => call<Preview[]>("GET", `/projects/${encodeURIComponent(project.id)}/previews`),
   });
   const save = useCall(
-    (options: Record<string, unknown>) => api.patch<Project>(`/projects/${project.id}`, { options }),
+    (options: Record<string, unknown>) => api.patch<Project>(`/projects/${pathPart(project.id)}`, { options }),
     [keys.project(project.id), keys.projects, key],
   );
   const set = (options: Record<string, unknown>) =>

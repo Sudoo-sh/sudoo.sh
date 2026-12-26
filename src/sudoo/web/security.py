@@ -26,6 +26,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from functools import wraps
+from ipaddress import ip_address
 from typing import Any, Protocol, cast
 from urllib.parse import urlsplit
 
@@ -33,7 +34,7 @@ from flask import Flask, Response, abort, current_app, g, redirect, request, ses
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-from sudoo import accounts, api_tokens, exposure, licence, limits, roles
+from sudoo import accounts, api_tokens, config, exposure, licence, limits, roles
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.projects import access
@@ -48,7 +49,8 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'"
+SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox"
+"""An SVG opened by its own address is a picture with its own colours: no script, form, frame or link acts there."""
 
 FORWARDED_POLICY = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox"
 """What an answer another server's agent built gets (premium/servers.py: it marks it with X-Sudoo-Forwarded): never a
@@ -88,14 +90,34 @@ def _limit_rate() -> None:
         abort(429, f"Too many requests. Try again in {decision.reset_seconds} seconds.")
 
 
+LISTEN_HEADER = "X-Sudoo-Listen"
+"""The address the web service listens on, set by itself on every request it forwards (web/Caddyfile)."""
+
+
+def _behind_what_is_configured(headers: Headers) -> bool:
+    """Whether the web service listens where EXPOSURE needs it (web/entrypoint.sh reads .env when it starts, so it
+    may still listen where an earlier value said): only then has a request passed what sets the visitor's address."""
+    listens = headers.get(LISTEN_HEADER, "").strip()
+    if not listens:  # not from the web service, or from one of an earlier release
+        return True
+    proxied = config.exposure_mode(settings.exposure) == "proxy"
+    try:
+        found = ip_address(listens.strip("[]"))
+    except ValueError:
+        return False
+    return found == ip_address(str(settings.proxy_listen) if proxied else "127.0.0.1")
+
+
 def client_ip_of(headers: Headers, remote: str) -> str:
     """The visitor's address. The backend listens on 127.0.0.1 behind the web service, which sets X-Forwarded-For
     to the address it received the request from (replacing any sent by the visitor); in front of that, the
     exposure may name a header set by what is in front (Cloudflare's CF-Connecting-IP, the owner's proxy's
     X-Real-IP; for a list, its last address), and with EXPOSURE=direct the gateway sends it in X-Sudoo-Client-IP
-    (the web service listens on 127.0.0.1 only, so nobody else can send that)."""
+    (the web service listens on 127.0.0.1 only, so nobody else can send that). Those headers count only while the web
+    service listens where the exposure needs it."""
     provider = exposure.provider()
-    for trusted in (getattr(provider, "panel_client_ip_header", None), getattr(provider, "client_ip_header", None)):
+    named = (getattr(provider, "panel_client_ip_header", None), getattr(provider, "client_ip_header", None))
+    for trusted in named if _behind_what_is_configured(headers) else ():
         if trusted and headers.get(trusted, "").strip():
             return headers.get(trusted, "").split(",")[-1].strip()
     forwarded = headers.get("X-Forwarded-For", "")

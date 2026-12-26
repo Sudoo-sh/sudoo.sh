@@ -14,6 +14,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/domains";
 import { PlanCard } from "@/premium/components";
+import { pathPart } from "@/lib/path-part";
 
 export function RemoveDomainDialog({
   instance,
@@ -31,7 +32,7 @@ export function RemoveDomainDialog({
   const remove = useCall(
     () =>
       api.del(
-        `/instances/${instance.name}/domains/${domain.domain}`,
+        `/instances/${pathPart(instance.name)}/domains/${pathPart(domain.domain)}`,
         production ? { confirm_production: true } : undefined,
       ),
     [keys.domains(instance.name), keys.instance(instance.name)],

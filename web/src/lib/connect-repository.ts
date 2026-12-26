@@ -1,6 +1,8 @@
 // Going to GitHub and coming back: which repository is being connected is remembered in this browser while the person is
 // on GitHub's pages, so the page GitHub sends them back to (pages/GitHub.tsx, GitHubReturnPage) can go on with it.
 
+import { webAddress } from "@/lib/safe-path";
+
 const KEY = "sudoo.connect-repository";
 const VALID_MS = 60 * 60 * 1000; // GitHub's own code is valid for an hour too
 
@@ -40,7 +42,7 @@ export function forgetAway(): void {
 export function postToGitHub(action: string, manifest: unknown, target?: string) {
   const form = document.createElement("form");
   form.method = "post";
-  form.action = action;
+  form.action = webAddress(action);
   if (target) form.target = target;
   const input = document.createElement("input");
   input.type = "hidden";

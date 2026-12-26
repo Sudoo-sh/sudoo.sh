@@ -14,6 +14,7 @@ import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import dict from "@/i18n/plugins";
 import { percent } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { adopted, readyToRestart, underWay, type Verb, type Work, type Works } from "@/lib/plugin-work";
 import { waitForBackend } from "@/lib/restart";
 
@@ -146,7 +147,7 @@ export function PluginWorkProvider({ children }: { children: ReactNode }) {
     pressed.current.add(plugin.id);
     names.current.set(plugin.id, plugin.name);
     try {
-      await api.post(`/plugins/${plugin.id}/${on ? "enable" : "disable"}`);
+      await api.post(`/plugins/${pathPart(plugin.id)}/${on ? "enable" : "disable"}`);
       if (on) {
         put(plugin.id, () => ({ verb: "turned_on", job: null, restarts: false, stage: "done" }));
         await finished(plugin.id, "turned_on");

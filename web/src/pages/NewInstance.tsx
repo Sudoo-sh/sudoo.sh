@@ -53,6 +53,7 @@ import { PremiumSlot } from "@/premium/components";
 import { versionOfBranch } from "@/lib/branch-version";
 import { ago, number } from "@/lib/format";
 import { useDebounced } from "@/lib/debounced";
+import { pathPart } from "@/lib/path-part";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
 import { radioGroupKeys, rovingTabIndex } from "@/lib/radio-group";
 
@@ -280,7 +281,7 @@ export function NewInstancePage() {
           return;
         }
         toast("success", t.creating(job.instance), t.creatingText);
-        navigate(`/i/${job.instance}/activity`, { viewTransition: true });
+        navigate(`/i/${pathPart(job.instance)}/activity`, { viewTransition: true });
       },
       onError: (error) => toast("error", t.notCreated, errorText(error)),
     });

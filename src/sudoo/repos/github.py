@@ -60,6 +60,17 @@ def valid_branch(name: str) -> bool:
     )
 
 
+# what git refuses in the name of a branch (git help check-ref-format; a name that starts with "-" is refused by
+# `git branch`)
+_NOT_A_REF = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|//|(?:^|/)\.|\.lock(?:/|$)|^-|^/|[/.]$|^$")
+
+
+def git_branch(name: str) -> bool:
+    """True for a branch name git itself allows ("fix#12", "50%", "é" too): the names a repository may list. What the
+    panel builds from is narrower (valid_branch)."""
+    return not _NOT_A_REF.search(name)
+
+
 def repo_name(address: str) -> str | None:
     """'Owner/Repo' as written in a GitHub address or 'owner/repo' text, else None."""
     match = re.match(r"^(?:https://github\.com/|git@github\.com:)(.+?)(?:\.git)?/?$", address.strip()) or re.match(
@@ -310,7 +321,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
         except github_app.GitHubError:
             found = None  # not among the installation's repositories, or GitHub not reachable: ask git
         if found:
-            return found[0], found[1], None
+            return [n for n in found[0] if git_branch(n)], found[1] if git_branch(found[1]) else None, None
     learn_spelling(address)
     result = subprocess.run(["git", "ls-remote", "--symref", "--", address], capture_output=True, text=True, timeout=40)
     if result.returncode != 0:
@@ -322,7 +333,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
             default = line[len("ref: refs/heads/") :].split("\t")[0]
         elif "\trefs/heads/" in line:
             names.append(line.split("\trefs/heads/", 1)[1])
-    return sorted(names), default, None
+    return sorted(filter(git_branch, names)), default if default and git_branch(default) else None, None
 
 
 def heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
@@ -355,8 +366,9 @@ def _read_heads(address: str, *options: str) -> tuple[dict[str, str], str | None
             default = line[len("ref: refs/heads/") :].split("\t")[0]
         elif "\trefs/heads/" in line:
             sha, name = line.split("\trefs/heads/", 1)
-            found[name] = sha.strip()
-    return found, default, None
+            if git_branch(name):
+                found[name] = sha.strip()
+    return found, default if default and git_branch(default) else None, None
 
 
 def _readable(address: str) -> tuple[bool, str]:

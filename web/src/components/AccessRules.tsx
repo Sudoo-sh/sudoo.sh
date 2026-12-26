@@ -27,6 +27,7 @@ import type { Instance } from "@/api/types";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/access-rules";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Segmented, Switch, Tag } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { OtpInput, type CodeResult } from "./app/OtpInput";
@@ -197,7 +198,7 @@ function AccessRulesDialog({
   const [code, setCode] = useState("");
   const [shake, setShake] = useState(false);
   const [codeResult, setCodeResult] = useState<CodeResult | null>(null);
-  const path = `/instances/${instance.name}/access-rules`;
+  const path = `/instances/${pathPart(instance.name)}/access-rules`;
   const check = useCall((body: { rules: AccessRules; test_address?: string }) =>
     api.post<AccessPreview>(`${path}/preview`, body),
   );

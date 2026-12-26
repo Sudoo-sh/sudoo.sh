@@ -10,6 +10,7 @@ import type { ProjectDetail, ProjectOwner } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/readiness";
+import { pathPart } from "@/lib/path-part";
 import { Button, Field } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { useCan } from "./Session";
@@ -27,10 +28,10 @@ export function ProjectHandoff({ project }: { project: ProjectDetail }) {
   const [confirm, setConfirm] = useState("");
   const { data } = useQuery({
     queryKey: ownerKey(project.id),
-    queryFn: () => api.get<ProjectOwner>(`/projects/${project.id}/owner`),
+    queryFn: () => api.get<ProjectOwner>(`/projects/${pathPart(project.id)}/owner`),
   });
   const transfer = useCall(
-    () => api.put<ProjectOwner>(`/projects/${project.id}/owner`, { owner: account.trim(), confirm }),
+    () => api.put<ProjectOwner>(`/projects/${pathPart(project.id)}/owner`, { owner: account.trim(), confirm }),
     [ownerKey(project.id)],
   );
   if (!data) return null;
@@ -49,7 +50,7 @@ export function ProjectHandoff({ project }: { project: ProjectDetail }) {
         <div className="row-wrap">
           {mayDownload && (
             <Button asChild size="sm">
-              <a href={`/api/v1/projects/${project.id}/handoff`} download>
+              <a href={`/api/v1/projects/${pathPart(project.id)}/handoff`} download>
                 <Download /> {t.download}
               </a>
             </Button>

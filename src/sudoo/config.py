@@ -2120,6 +2120,11 @@ class Settings(BaseSettings):
         description="Pull requests from forks get previews too. Off by default: a fork's code is written by people "
         "outside the repository and runs on this server (each project can change it).",
     )
+    project_pr_previews_forks_access: bool = Field(
+        False,
+        description="Previews of forks read their code and submodules with the panel's own access to GitHub. Off by "
+        "default: they read what is public only, so a preview of a private fork is not created.",
+    )
     project_guard_checks: bool = Field(
         False,
         description="The repository guard's CI checks start turned on for a project that has not chosen (turning "

@@ -197,6 +197,7 @@ class _Life:
             project=project.get("id") or None,
             starter_data=None,
         )
+        plan["rights_stage"] = stages.PRODUCTION  # it holds production's data: production's rights apply to it
         operations.create(job, plan)
 
     def check(self, temporary: str) -> tuple[bool, bool, set[str] | None]:

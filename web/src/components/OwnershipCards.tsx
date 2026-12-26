@@ -10,6 +10,7 @@ import type { Instance, Ownership, Responsibility, SupportPart } from "@/api/typ
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/readiness";
+import { pathPart } from "@/lib/path-part";
 import { Button, Field } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { Checkbox } from "./ui/checkbox";
@@ -27,11 +28,11 @@ export function OwnershipCard({ instance }: { instance: Instance }) {
   const [account, setAccount] = useState("");
   const { data } = useQuery({
     queryKey: ownershipKey(instance.name),
-    queryFn: () => api.get<Ownership>(`/instances/${instance.name}/ownership`),
+    queryFn: () => api.get<Ownership>(`/instances/${pathPart(instance.name)}/ownership`),
     enabled: instance.stage !== "production",
   });
   const change = useCall(
-    (owner: string) => api.put<Ownership>(`/instances/${instance.name}/owner`, { owner }),
+    (owner: string) => api.put<Ownership>(`/instances/${pathPart(instance.name)}/owner`, { owner }),
     [ownershipKey(instance.name), responsibleKey(instance.name), keys.instance(instance.name)],
   );
   if (!data || instance.stage === "production") return null;
@@ -108,7 +109,7 @@ export function ResponsibilityCard({ instance }: { instance: Instance }) {
   const t = useT(words).responsible;
   const { data } = useQuery({
     queryKey: responsibleKey(instance.name),
-    queryFn: () => api.get<Responsibility>(`/instances/${instance.name}/responsibility`),
+    queryFn: () => api.get<Responsibility>(`/instances/${pathPart(instance.name)}/responsibility`),
   });
   const [sending, setSending] = useState(false);
   if (!data) return null;
@@ -175,11 +176,16 @@ function SupportBundleDialog({
   const [shown, setShown] = useState<Partial<Record<SupportPart, string>> | null>(null);
   const [checked, setChecked] = useState(false);
   const preview = useCall(() =>
-    api.post<{ parts: Partial<Record<SupportPart, string>> }>(`/instances/${instance}/support-bundle/preview`, {
-      parts: chosen,
-    }),
+    api.post<{ parts: Partial<Record<SupportPart, string>> }>(
+      `/instances/${pathPart(instance)}/support-bundle/preview`,
+      {
+        parts: chosen,
+      },
+    ),
   );
-  const send = useCall(() => api.post(`/instances/${instance}/support-bundle`, { parts: chosen, confirm: true }));
+  const send = useCall(() =>
+    api.post(`/instances/${pathPart(instance)}/support-bundle`, { parts: chosen, confirm: true }),
+  );
   const toggle = (part: SupportPart, on: boolean) => {
     setChosen((before) => (on ? [...before, part] : before.filter((p) => p !== part)));
     setShown(null);

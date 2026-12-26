@@ -1196,6 +1196,12 @@ def _locked(name: str) -> bool:
         return False
 
 
+def _unfinished(name: str) -> bool:
+    from sudoo.instances import integrity  # late: it imports what this module is imported by
+
+    return integrity.unfinished(name)
+
+
 def public_progress(name: str) -> dict[str, Any] | None:
     """What a visitor may see of the instance's job under way (status_pages.public_progress), or None."""
     return status_pages.public_progress(jobs.ACTIVE_JOB.get(name))
@@ -1209,6 +1215,8 @@ def wake_decision(name: str) -> tuple[str, float]:
     if STATE.get(name).get("switched_off"):
         return "off", time.time()
     job: jobs.Job | None = jobs.ACTIVE_JOB.get(name)
+    if job is None and _unfinished(name):  # another instance's data that is not harmless yet: a visit starts nothing
+        return "off", time.time()
     if job is None and not STATUS.get(name, {}).get("running") and _locked(name):
         return "locked", time.time()
     if job is None and not STATUS.get(name, {}).get("running") and time.time() - _WAKE_REQUESTED.get(name, 0) > 60:

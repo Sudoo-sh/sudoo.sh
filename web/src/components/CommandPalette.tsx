@@ -35,6 +35,7 @@ import projectWords from "@/i18n/projects";
 import { ProjectIcon } from "@/components/ProjectArt";
 import words from "@/i18n/status";
 import { rank } from "@/lib/fuzzy";
+import { pathPart } from "@/lib/path-part";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
 import historyWords from "@/i18n/search-history";
@@ -162,7 +163,7 @@ function useItems() {
         keywords: [project.id, ...(fields.get(project.id) ?? [project.repository?.full_name ?? ""])],
         icon: FolderKanban,
         project,
-        to: `/projects/${project.id}`,
+        to: `/projects/${pathPart(project.id)}`,
       });
       const projectTabList: [string, string, Permission | null][] = [
         ["status", t.tabs.status, null],
@@ -179,7 +180,7 @@ function useItems() {
             label: t.palette.tabOf(label, project.name),
             keywords: [project.id, tab],
             icon: SquareArrowOutUpRight,
-            to: `/projects/${project.id}/${tab}`,
+            to: `/projects/${pathPart(project.id)}/${pathPart(tab)}`,
           });
     }
 
@@ -202,7 +203,7 @@ function useItems() {
         detail: instance.project?.name ?? instance.git.branch ?? undefined,
         keywords: [instance.git.branch ?? "", instance.stage],
         icon: LayoutGrid,
-        to: `/i/${instance.name}`,
+        to: `/i/${pathPart(instance.name)}`,
       });
       const instanceTabs: [string, string, Permission | null][] = [
         ["logs", tabs.logs, "instances.logs"],
@@ -219,7 +220,7 @@ function useItems() {
             label: t.palette.tabOf(label, instance.name),
             keywords: [tab, instance.git.branch ?? ""],
             icon: SquareArrowOutUpRight,
-            to: `/i/${instance.name}/${tab}`,
+            to: `/i/${pathPart(instance.name)}/${pathPart(tab)}`,
           });
       // the safe actions, on an instance its branch's lock does not hold
       if (can("instances.update") && !instance.lock && !["creating", "busy"].includes(instance.status)) {
@@ -252,7 +253,7 @@ function useItems() {
         detail: found.projectName,
         keywords: [found.branch, found.project, "history"],
         icon: GitBranch,
-        to: `/projects/${found.project}/branches/${encodeURIComponent(found.branch)}`,
+        to: `/projects/${pathPart(found.project)}/branches/${encodeURIComponent(found.branch)}`,
       });
     return items;
   }, [can, projects, instances, fields, t, tabs, projectTabs, buildTab, layout.rules, locale]);
@@ -362,7 +363,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     setRunning(true);
     try {
       const job = await api.post<Job | WaitingRequest>(
-        `/instances/${item.action.instance.name}/actions/${item.action.kind}`,
+        `/instances/${pathPart(item.action.instance.name)}/actions/${pathPart(item.action.kind)}`,
         // the palette asked first: that is the confirmation a production instance's restart needs
         item.action.instance.stage === "production" ? { confirm_production: true } : {},
       );
@@ -374,7 +375,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       }
       toast("success", t.started(item.label));
       close();
-      navigate(`/i/${item.action.instance.name}/activity`, { viewTransition: true });
+      navigate(`/i/${pathPart(item.action.instance.name)}/activity`, { viewTransition: true });
     } catch (error) {
       toast("error", item.label, errorText(error));
       setRunning(false);

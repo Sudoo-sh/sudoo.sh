@@ -71,7 +71,7 @@ from sudoo.core.cache import FileMemo
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import odoo, stages, store
+from sudoo.instances import integrity, odoo, stages, store
 
 FILE_RE = re.compile(
     r"^(?P<instance>[a-z0-9][a-z0-9-]{0,30})__(?P<db>[a-z0-9_]{1,63})__(?P<stamp>\d{8}-\d{6})"
@@ -125,6 +125,12 @@ def create(
     env = store.read_env(name)
     framework = frameworks.of(name)
     if not framework.built_image:
+        if integrity.unfinished(name):  # it would be the instance's own backup, put back later without neutralising
+            raise JobError(
+                "no backup: the copy of another instance's data was not finished here",
+                hint="Rebuild the instance from production if it is a staging instance, restore a backup into it, or "
+                "delete it.",
+            )
         _database_up(job, name)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     facts = {
@@ -134,7 +140,7 @@ def create(
         # whose backup it is once the instance is gone: its project's and branch's access keep applying to it
         "project": env.get("PROJECT", ""),
         "branch": env.get("GIT_BRANCH", "") if env.get("PROJECT") else "",
-        "stage": stages.of(env),  # a deleted branch has none any more
+        "stage": stages.for_rights(env),  # a deleted branch has none any more
         "revision": _revision(name) if revision is None else revision,
         "comment": comment.strip()[:COMMENT_MAX],
         "undone": "yes" if undone else "",
@@ -670,9 +676,9 @@ def replace_filestore(job: Job, name: str, db: str, archive: zipfile.ZipFile | N
 
 
 _NEUTRALIZE_SQL = (
-    # what Odoo's own "neutralize" does for the base modules, for when that command is not there (Odoo 15 and
-    # earlier) or fails: no outgoing or incoming mail servers, no scheduled actions except the database cleanup, no
-    # payment provider taking real payments
+    # what Odoo's own "neutralize" does for the base modules: before that command runs, and in its place when it is not
+    # there (Odoo 15 and earlier) or fails. No outgoing or incoming mail servers, no scheduled actions except the
+    # database cleanup, no payment provider taking real payments
     "UPDATE ir_mail_server SET active = false;"
     "UPDATE ir_cron SET active = false WHERE id NOT IN (SELECT res_id FROM ir_model_data "
     "WHERE model = 'ir.cron' AND module = 'base' AND name = 'autovacuum_job');"
@@ -689,30 +695,53 @@ _NEUTRALIZE_SQL = (
 def neutralize(job: Job, name: str, db: str) -> str:
     """Make database `db` of instance `name`, a copy of another instance's, harmless: no e-mail goes out, no
     scheduled action runs, no mail is fetched, and the copy gets its own identity (database.uuid, database.secret)
-    so it is not taken for the original by Odoo's services and old sessions do not work. Returns a sentence for
-    the job's notes."""
+    so it is not taken for the original by Odoo's services and old sessions do not work. The panel's own SQL does all of
+    that and masks the personal data first; only then does "odoo neutralize", which loads the instance's own code, do
+    what each module needs. Returns a sentence for the job's notes."""
+    _switch_off(job, name, db)
+    from sudoo.instances import masking
+
+    masking.apply(job, name, db)
     version = series(store.read_env(name).get("ODOO_VERSION")) or "0.0"
     how = ""
     if int(version.split(".")[0]) >= 16:  # "odoo neutralize" exists since Odoo 16 and knows every module's needs
         if job.run_unchecked(odoo.run_cmd(name, "neutralize", "-d", db), timeout=1800) == 0:
             how = "Odoo's neutralize command"
         else:
-            job.write("odoo neutralize failed; switching off mail servers and scheduled actions directly\n")
-    sql = odoo.parameter_sql({"database.uuid": str(uuid.uuid4()), "database.secret": str(uuid.uuid4())})
+            job.write("odoo neutralize failed; its mail servers and scheduled actions are switched off already\n")
     if not how:
-        sql = _NEUTRALIZE_SQL + odoo.parameter_sql({"database.is_neutralized": "True"}) + sql
         how = "switching off its mail servers and scheduled actions"
+        _run_sql(job, name, db, odoo.parameter_sql({"database.is_neutralized": "True"}))
+    return (
+        f"The data comes from another instance, so it was neutralised ({how}): it sends no e-mail and runs no "
+        "scheduled actions until you switch them back on in Odoo."
+    )
+
+
+def neutralize_first(job: Job, name: str, db: str) -> None:
+    """Before other work on a copy that loads the instance's code (a database upgrade): the panel's part of neutralize,
+    without its report. neutralize still follows: the work may add tables and columns."""
+    _switch_off(job, name, db)
+    from sudoo.instances import masking
+
+    masking.apply(job, name, db, quiet=True)
+
+
+def _switch_off(job: Job, name: str, db: str) -> None:
+    _run_sql(
+        job,
+        name,
+        db,
+        _NEUTRALIZE_SQL
+        + odoo.parameter_sql({"database.uuid": str(uuid.uuid4()), "database.secret": str(uuid.uuid4())}),
+    )
+
+
+def _run_sql(job: Job, name: str, db: str, sql: str) -> None:
     job.run(
         engines.of(name).exec_cmd(
             name, "db", "psql", "-q", "-X", "-v", "ON_ERROR_STOP=1", "-U", "odoo", "-d", db, "-c", sql
         )
-    )
-    from sudoo.instances import masking  # personal data masked too, when it applies (before Odoo starts)
-
-    masking.apply(job, name, db)
-    return (
-        f"The data comes from another instance, so it was neutralised ({how}): it sends no e-mail and runs no "
-        "scheduled actions until you switch them back on in Odoo."
     )
 
 

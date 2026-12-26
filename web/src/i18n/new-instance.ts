@@ -55,7 +55,21 @@ const en = {
   optional: "optional",
   useBackup: "Use a backup",
   backupText: (version: string) =>
-    `The new instance starts with this backup's data instead of an empty database. Only backups of Odoo ${ltr(version)} fit. A backup of another instance is neutralised: no e-mail goes out and no scheduled actions run until you switch them back on in Odoo.`,
+    `The new instance starts with this backup's data instead of an empty database. Only backups of Odoo ${ltr(version)} fit. The data is neutralised, also when it is of a deleted instance with the same name: no e-mail goes out and no scheduled actions run until you switch them back on in Odoo.`,
+  keepData: "Keep the data as it is",
+  keepDataHint: (name: string) =>
+    `This brings back the deleted instance ${ltr(name)}. Off: its data is neutralised, as described above.`,
+  keepDataOn:
+    "Outgoing e-mail, scheduled actions, payment providers and integrations work as they did as soon as the instance starts. Choose this only if no other instance runs with the same data.",
+  keepDataNot: {
+    name: (name: string) =>
+      `To bring back ${ltr(name)} with its data as it was, give the new instance that name. You can then choose it here.`,
+    project: (name: string) =>
+      `The data of ${ltr(name)} can only be kept as it was in the project it belonged to. Here it is neutralised.`,
+    stage: (name: string) =>
+      `${ltr(name)} was a production instance. Its data can only be kept as it was in the production stage. Here it is neutralised.`,
+    masked: "This project masks personal data in this stage, so the data is neutralised and masked.",
+  },
   options: "Options",
   installMissing: "Install the repository's modules the backup lacks",
   install: "Install the repository's modules",
@@ -187,7 +201,18 @@ const ar: typeof en = {
   optional: "اختياري",
   useBackup: "استخدم نسخة احتياطية",
   backupText: (version) =>
-    `تبدأ البيئة الجديدة ببيانات هذه النسخة الاحتياطية بدلًا من قاعدة بيانات فارغة. تناسبها نسخ Odoo ${ltr(version)} فقط. وتُحيَّد النسخة الاحتياطية لبيئة أخرى: لا يُرسل أي بريد ولا تعمل الإجراءات المجدولة حتى تعيد تفعيلها في Odoo.`,
+    `تبدأ البيئة الجديدة ببيانات هذه النسخة الاحتياطية بدلًا من قاعدة بيانات فارغة. تناسبها نسخ Odoo ${ltr(version)} فقط. وتُحيَّد البيانات، حتى إن كانت لبيئة محذوفة بالاسم نفسه: لا يُرسل أي بريد ولا تعمل الإجراءات المجدولة حتى تعيد تفعيلها في Odoo.`,
+  keepData: "أبقِ البيانات كما هي",
+  keepDataHint: (name) => `هذه إعادة للبيئة المحذوفة ${ltr(name)}. عند الإيقاف تُحيَّد بياناتها كما هو موضح أعلاه.`,
+  keepDataOn:
+    "يعمل البريد الصادر والإجراءات المجدولة ومزودو الدفع والتكاملات كما كانت فور بدء البيئة. اختر هذا فقط إن لم تكن بيئة أخرى تعمل بالبيانات نفسها.",
+  keepDataNot: {
+    name: (name) => `لإعادة ${ltr(name)} ببياناتها كما كانت، أعطِ البيئة الجديدة هذا الاسم. عندها يمكنك اختيار ذلك هنا.`,
+    project: (name) => `لا يمكن إبقاء بيانات ${ltr(name)} كما كانت إلا في المشروع الذي كانت فيه. أما هنا فتُحيَّد.`,
+    stage: (name) =>
+      `كانت ${ltr(name)} بيئة إنتاج، ولا يمكن إبقاء بياناتها كما كانت إلا في مرحلة الإنتاج. أما هنا فتُحيَّد.`,
+    masked: "يُخفي هذا المشروع البيانات الشخصية في هذه المرحلة، ولذلك تُحيَّد البيانات وتُخفى.",
+  },
   options: "الخيارات",
   installMissing: "ثبّت وحدات المستودع التي تنقص النسخة الاحتياطية",
   install: "ثبّت وحدات المستودع",

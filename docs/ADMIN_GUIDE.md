@@ -1343,6 +1343,15 @@ switches off the other integrations each installed app declares. The copy gets a
 sessions of the original do not work in it. The job's notes say it was neutralised. Finally web.base.url is set to
 the instance's own address, as for every restore. The instance's own backups are not neutralised.
 
+**Bringing back a deleted instance with its data as it was (`RECREATE_KEEP_DATA`, on by default).** A new instance that
+starts from the backup of a deleted one is neutralised too. To bring back a production instance as it was, choose its
+backup under **Start from a backup** on the New instance form, give the new instance the **same name** and stage, in the
+same project, and switch on **Keep the data as it is**: outgoing e-mail, scheduled actions, payment providers and
+integrations then work as they did as soon as it starts. The form says what is missing when the choice is not there. It
+needs the right to restore in the stage the deleted instance had, it is written to the audit log ("data kept as it is"),
+and it is never offered in staging and development where personal data is masked, nor for production's data in another
+stage. The administrator of the instance gets the panel's password, as in every new instance.
+
 Until all of this is done, nothing starts the instance: when a step fails, or the panel stops in the middle, it stays
 off, no visit, restart or repair starts it, no shell opens in it and no backup of it is taken. Rebuild it from
 production (staging), restore a backup into it, or delete it. The same holds for a rebuild from production, a repeated

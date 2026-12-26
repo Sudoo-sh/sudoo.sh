@@ -2154,6 +2154,15 @@ export interface Plan {
   engines?: Engine[];
 }
 
+/** Whether a new instance may keep the data of its backup as it is (GET /instance-plan/keep-data); `code`: why not. */
+export interface KeepDataOffer {
+  offered: boolean;
+  /** the instance the backup was taken from */
+  instance: string;
+  code: "off" | "exists" | "name" | "project" | "stage" | "masked" | "rights" | null;
+  reason: string | null;
+}
+
 export type PlanDefaults = {
   delete_after_days: number;
   auto_update: boolean;

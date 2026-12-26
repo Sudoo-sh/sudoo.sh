@@ -2804,6 +2804,12 @@ class Settings(BaseSettings):
         "branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not "
         "touched. Off: backups only go back into their instance, or into a new instance from New instance.",
     )
+    recreate_keep_data: bool = Field(
+        True,
+        description="Let a new instance that brings back a deleted one keep the data of its backup as it is, with "
+        "e-mail and scheduled actions on, when the person asks for it. Only under the deleted instance's name and in "
+        "its project, and never where copies are masked. Off: such a backup is always neutralised, as it is by default.",
+    )
     restore_to_new_stages: str = Field(
         "development,staging",
         description="The stages of the project's other branches a backup may go to as a new instance, "
@@ -6268,6 +6274,7 @@ EDITABLE = (
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",
+    "recreate_keep_data",
     "restore_to_new_stages",
     "restore_to_new_name",
     "restore_to_new_date_format",

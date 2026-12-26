@@ -1219,6 +1219,10 @@ Project, branch and order access:
 - **Copies of production.** The temporary instance of a restore test has a development instance's lifetime, but it holds
   production's data, so production's rights apply to it (`RIGHTS_STAGE` in its `.env`). An upgrade's test or rehearsal
   always belongs to the project of the instance it copies, also when it has no upgrade branch.
+- **Data that is not neutralised.** A new instance may keep the data of a backup as it is (`"keep_data"`,
+  `RECREATE_KEEP_DATA`) only when it brings back the deleted instance the backup was taken from: the same name and, where
+  recorded, the same project. It needs `instances.restore` in the stage recorded in the backup (production when none is).
+  Production's data is kept only in production, and never where copies are masked. The job checks it again.
 - **Previews of forks** read the fork's code and submodules without the panel's GitHub App and deploy keys
   (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off). The module lists of the project made for a fork's preview are read the
   same way, from a copy kept apart (`mirrors/public`).

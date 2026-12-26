@@ -317,7 +317,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             or own_admin_wanted
             or bool(plan.get("from_backup") or plan.get("from_production"))
         )
-        + bool(plan.get("from_backup") or plan.get("from_production"))  # neutralising another instance's data
+        + (bool(plan.get("from_backup") or plan.get("from_production")) and not plan.get("keep_data"))  # neutralising
         + bool(plan.get("from_production"))  # copying production
         + 2 * bool(plan.get("upgrade"))  # backing up the instance upgraded, upgrading the copy
         + (len(plan.get("products") or ()) if plan["repo"] else 0)  # the code of each of the branch's products
@@ -326,8 +326,10 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     )
     source = _backup_to_start_from(job, plan)
     # a new instance: a backup of an earlier one with its name is another instance's data too (backups.belongs_to); one
-    # that comes from another server is the same instance
-    foreign = source is not None and not (plan.get("moved") and source["instance"] == name)
+    # that comes from another server is the same instance, and one that brings back a deleted one may keep its data
+    foreign = source is not None and not (
+        source["instance"] == name and (plan.get("moved") or plan.get("keep_data"))  # restore_copy.keep_refusal
+    )
     engine.prepare_images(job, framework.images(version))
     job.step("Preparing the instance")
     (store.folder(name) / "config").mkdir()
@@ -431,6 +433,11 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         if foreign:
             job.step("Neutralising the copied data")
             job.note(backups.neutralize(job, name, db))
+        elif plan.get("keep_data"):
+            job.note(
+                f"The data of {name} was kept as it is, as asked: e-mail and scheduled actions are as they were.",
+                "warning",
+            )
     else:
         job.step(f"Creating the Odoo {'Enterprise' if enterprise else 'Community'} database (about 1-2 minutes)")
         # web_enterprise turns the database into Enterprise: Enterprise interface and apps
@@ -602,6 +609,13 @@ def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | No
     problem = backups.problem(source["file"], plan["version"], plan["edition"])
     if problem:
         raise JobError(problem)
+    if plan.get("keep_data"):  # checked when it was asked for; it may have waited since
+        from sudoo import projects
+
+        project = projects.get(plan.get("project") or "")
+        kept = restore_copy.keep_refusal(source["file"], source["instance"], plan["name"], project, plan["stage"])
+        if kept:
+            raise JobError(kept[1])
     return source
 
 

@@ -882,6 +882,7 @@ const en = {
     confirm_by_typing_actions: "Actions that ask for the name",
     confirm_production_restart: "Ask before restarting production",
     restore_to_new_instance: "Offer Restore to a new instance",
+    recreate_keep_data: "Offer to keep a deleted instance's data as it is",
     restore_to_new_stages: "Other branches it may go to, by stage",
     restore_to_new_name: "Name of a restored instance",
     restore_to_new_date_format: "Date in that name",
@@ -2331,6 +2332,8 @@ const en = {
       "Which of them ask for the name, comma-separated: delete, upgrade, restore, rollback, rebuild, import.",
     confirm_production_restart:
       "Restart on a production instance asks first, since its users lose access for a minute. Off: one press restarts it.",
+    recreate_keep_data:
+      "When a new instance brings back a deleted one from its own backup, the person may keep the data as it is, with e-mail and scheduled actions on. Off: the data is always neutralised.",
     restore_to_new_instance:
       "Offer Restore to a new instance next to Restore: the instance the backup comes from is not touched.",
     restore_to_new_stages:
@@ -3527,6 +3530,7 @@ const ar: typeof en = {
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
+    recreate_keep_data: "إتاحة إبقاء بيانات بيئة محذوفة كما هي",
     restore_to_new_stages: "الفروع الأخرى المسموح بها، حسب المرحلة",
     restore_to_new_name: "اسم البيئة المستعادة",
     restore_to_new_date_format: "التاريخ في ذلك الاسم",
@@ -4894,6 +4898,8 @@ const ar: typeof en = {
     confirm_by_typing_actions: "أيها يطلب الاسم، مفصولة بفواصل: delete وupgrade وrestore وrollback وrebuild وimport.",
     confirm_production_restart:
       "تسأل «إعادة التشغيل» في بيئة الإنتاج أولًا، لأن مستخدميها يفقدون الوصول نحو دقيقة. عند الإيقاف: ضغطة واحدة تعيد تشغيلها.",
+    recreate_keep_data:
+      "حين تعيد بيئة جديدة بيئةً محذوفة من نسختها الاحتياطية، يمكن إبقاء البيانات كما هي مع البريد والإجراءات المجدولة. وعند الإيقاف تُحيَّد البيانات دائمًا.",
     restore_to_new_instance: "أتح «استعادة إلى بيئة جديدة» بجانب «استعادة»: لا تُمس البيئة التي أُخذت منها النسخة.",
     restore_to_new_stages:
       "مراحل فروع المشروع الأخرى التي يمكن أن تذهب إليها النسخة كبيئة جديدة، مفصولة بفواصل (development وstaging وproduction)؛ وفرعها نفسه متاح دائمًا.",

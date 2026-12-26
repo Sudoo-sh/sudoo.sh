@@ -33,6 +33,7 @@ import {
 import { isWaiting, type Engine, type Job, type RepoAccess, type Stage, type WaitingRequest } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
+import { KeepData } from "@/components/KeepData";
 import { ConnectRepositoryButton } from "@/components/ConnectRepository";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
@@ -108,6 +109,7 @@ export function NewInstancePage() {
   const [lifetime, setLifetime] = useState<number | null>(null);
   const [fromBackup, setFromBackup] = useState<string | null>(null);
   const [useBackup, setUseBackup] = useState(false);
+  const [keepData, setKeepData] = useState(false); // the backup's data stays as it is (components/KeepData.tsx)
   const [stage, setStage] = useState<Stage>("development");
   const [server, setServer] = useState(""); // "": the project's default server, else the main one (several servers)
   const [engine, setEngine] = useState<Engine>("docker"); // the Kubernetes engine is offered while its beta is on
@@ -248,7 +250,7 @@ export function NewInstancePage() {
         delete_after_days: production ? 0 : (lifetime ?? 30),
         auto_update: autoUpdate && !plain,
         auto_pause: autoPause && !production,
-        ...(useBackup && fromBackup ? { from_backup: fromBackup } : {}),
+        ...(useBackup && fromBackup ? { from_backup: fromBackup, ...(keepData ? { keep_data: true } : {}) } : {}),
         ...(server ? { server } : {}),
         ...(engine !== "docker" ? { engine } : {}),
       }),
@@ -648,6 +650,18 @@ export function NewInstancePage() {
                     value={fromBackup}
                     onChange={setFromBackup}
                     onlyCompatible
+                  />
+                  <KeepData
+                    file={fromBackup}
+                    request={{
+                      ...(plain ? { project: projectChoice } : { repo: repo.trim(), branch: branch || "main" }),
+                      name: typedName || (plain ? (plan?.name ?? "") : ""),
+                      version,
+                      edition,
+                      stage,
+                    }}
+                    value={keepData}
+                    onChange={setKeepData}
                   />
                 </div>
               )}

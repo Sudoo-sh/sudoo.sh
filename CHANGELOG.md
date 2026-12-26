@@ -17,9 +17,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
+- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
+  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
+  scheduled actions stay on. Without it the data is neutralised, as before, and the form says so. `RECREATE_KEEP_DATA`
+  turns the choice off.
 
 ### Changed
 
+- **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
+  for a rebuild from production, on staging, and one for its backups.
+- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
+  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
 - **Changing an instance's stage needs the right to manage its project**, as changing the stage of its branch does
   (`projects.manage`; 403 with the code `stage_not_allowed` otherwise). The Settings tab says so. A new instance needs
   the right to create instances in the stage it gets.

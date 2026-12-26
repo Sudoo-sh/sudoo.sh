@@ -17,12 +17,14 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/mail";
 import { ago, bytes, fullDateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { useClearDissolve } from "@/components/app/effects";
 
 const PAGE = 50;
 const DEMO = import.meta.env.MODE === "demo";
 
-const base = (name: string, id?: string) => `/api/v1/instances/${encodeURIComponent(name)}/mail${id ? `/${id}` : ""}`;
+const base = (name: string, id?: string) =>
+  `/api/v1/instances/${encodeURIComponent(name)}/mail${id ? `/${pathPart(id)}` : ""}`;
 
 export function MailTab({ instance }: { instance: Instance }) {
   const name = instance.name;
@@ -285,7 +287,7 @@ function Viewer({
             <a
               key={a.index}
               className="caught-mail-attachment"
-              href={`${base(name, id)}/attachments/${a.index}`}
+              href={`${base(name, id)}/attachments/${pathPart(a.index)}`}
               download={a.filename}
             >
               <Paperclip aria-hidden="true" />
@@ -377,7 +379,7 @@ function DeleteOne({
   const t = useT(words);
   const c = useT(common).common;
   const toast = useToast();
-  const remove = useCall(() => api.del(`/instances/${name}/mail/${mail.id}`), [keys.mail(name)]);
+  const remove = useCall(() => api.del(`/instances/${pathPart(name)}/mail/${pathPart(mail.id)}`), [keys.mail(name)]);
   return (
     <Modal
       title={t.deleteTitle}
@@ -422,7 +424,7 @@ function DeleteAll({
   const t = useT(words);
   const c = useT(common).common;
   const toast = useToast();
-  const remove = useCall(() => api.del(`/instances/${name}/mail`), [keys.mail(name)]);
+  const remove = useCall(() => api.del(`/instances/${pathPart(name)}/mail`), [keys.mail(name)]);
   return (
     <Modal
       title={t.deleteAllTitle}
@@ -459,7 +461,9 @@ function Release({ name, mail, onClose }: { name: string; mail: CaughtMail; onCl
   const toast = useToast();
   const [to, setTo] = useState("");
   const [error, setError] = useState("");
-  const send = useCall(() => api.post(`/instances/${name}/mail/${mail.id}/release`, { to: to.trim() }));
+  const send = useCall(() =>
+    api.post(`/instances/${pathPart(name)}/mail/${pathPart(mail.id)}/release`, { to: to.trim() }),
+  );
   const submit = () => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to.trim())) return setError(t.badAddress);
     send.mutate(undefined, {

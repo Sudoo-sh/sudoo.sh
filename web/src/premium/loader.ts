@@ -9,6 +9,7 @@ import { api } from "@/api/client";
 import { getLocale } from "@/i18n";
 import { sharedScope } from "./shared";
 import type { PremiumOverview, PremiumPackage } from "./types";
+import { pathPart, pathParts } from "@/lib/path-part";
 
 export const premiumKey = ["premium"] as const;
 
@@ -16,7 +17,8 @@ export const premiumKey = ["premium"] as const;
 export const usePremium = () =>
   useQuery({ queryKey: premiumKey, queryFn: () => api.get<PremiumOverview>("/premium"), staleTime: 5 * 60_000 });
 
-const url = (pkg: PremiumPackage, file: string) => `/premium/ui/${pkg.id}/${file}?v=${pkg.ui?.files[file] ?? ""}`;
+const url = (pkg: PremiumPackage, file: string) =>
+  `/premium/ui/${pathPart(pkg.id)}/${pathParts(file)}?v=${pkg.ui?.files[file] ?? ""}`;
 
 async function sha256(data: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", data);

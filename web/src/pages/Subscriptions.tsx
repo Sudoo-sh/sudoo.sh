@@ -9,6 +9,7 @@ import { useCall, useProjects } from "@/api/queries";
 import { salesKeys, useHeads, useSales, useSubscriptions, type Subscription, type Term } from "@/api/sales";
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Textarea } from "@/components/ui/textarea";
 import { Page, PageHead } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
@@ -363,7 +364,7 @@ function ReasonDialog({
   const [term, setTerm] = useState<Term | "">("");
   const run = useCall(
     () =>
-      api.post(`/subscriptions/${encodeURIComponent(item.id)}/${action}`, {
+      api.post(`/subscriptions/${encodeURIComponent(item.id)}/${pathPart(action)}`, {
         reason,
         ...(action === "renew" && term ? { term } : {}),
       }),

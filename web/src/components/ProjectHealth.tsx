@@ -9,6 +9,7 @@ import { api } from "@/api/client";
 import type { HealthColour, HealthFix, HealthSignal, ProjectHealth as Health } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/health";
+import { pathPart } from "@/lib/path-part";
 import { Sparkline } from "./charts/Sparkline";
 import { Button, Skeleton } from "./app/basics";
 
@@ -22,15 +23,15 @@ export function fixLink(
   // as ProjectWorkspace's branchPath (not imported: the project cards would import the whole workspace)
   const inBranch = (view: string) =>
     !fix.branch
-      ? `/i/${encodeURIComponent(fix.instance)}${view === "overview" ? "" : `/${view}`}`
-      : `/projects/${project}/branches/${encodeURIComponent(fix.branch)}/${view}?instance=${encodeURIComponent(fix.instance)}`;
+      ? `/i/${encodeURIComponent(fix.instance)}${view === "overview" ? "" : `/${pathPart(view)}`}`
+      : `/projects/${pathPart(project)}/branches/${encodeURIComponent(fix.branch)}/${pathPart(view)}?instance=${encodeURIComponent(fix.instance)}`;
   switch (fix.action) {
     case "backups":
       return inBranch("backups");
     case "restore_test":
-      return copies ? `/new?copy=${encodeURIComponent(fix.instance)}` : `/projects/${project}/branches`;
+      return copies ? `/new?copy=${encodeURIComponent(fix.instance)}` : `/projects/${pathPart(project)}/branches`;
     case "code_checks":
-      return `/projects/${project}/builds`;
+      return `/projects/${pathPart(project)}/builds`;
     case "certificate":
       return inBranch("domains");
     case "odoo_version":

@@ -5,6 +5,7 @@ import { useCall, useCapacityQueue } from "@/api/queries";
 import type { WaitingRequest } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/capacity-queue";
+import { pathPart } from "@/lib/path-part";
 import { Button, Tag } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
@@ -15,8 +16,8 @@ function Row({ item, manager }: { item: WaitingRequest; manager: boolean }) {
   const toast = useToast();
   const can = useCan();
   const refresh = [["capacity-queue"], ["instances"]] as const;
-  const cancel = useCall(() => call("DELETE", `/capacity-queue/${item.id}`), refresh);
-  const front = useCall(() => call("POST", `/capacity-queue/${item.id}/front`, {}), refresh);
+  const cancel = useCall(() => call("DELETE", `/capacity-queue/${pathPart(item.id)}`), refresh);
+  const front = useCall(() => call("POST", `/capacity-queue/${pathPart(item.id)}/front`, {}), refresh);
   const run = (action: typeof cancel, done: string) =>
     action.mutate(undefined, {
       onSuccess: () => toast("success", done),
@@ -26,7 +27,7 @@ function Row({ item, manager }: { item: WaitingRequest; manager: boolean }) {
     <li className="expiry-row">
       <div className="expiry-name">
         {item.kind === "start" ? (
-          <Link to={`/i/${item.instance}`} viewTransition className="truncate">
+          <Link to={`/i/${pathPart(item.instance)}`} viewTransition className="truncate">
             {item.instance}
           </Link>
         ) : (

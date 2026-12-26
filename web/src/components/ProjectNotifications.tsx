@@ -20,6 +20,7 @@ import type { ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/status";
 import { ago, fullDateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, CopyField, Empty, Field, Skeleton, Switch, Tag } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { SelectBox } from "./app/select";
@@ -148,7 +149,7 @@ function ChannelCard({ project, channel, onEdit }: { project: ProjectDetail; cha
   const toast = useToast();
   const client = useQueryClient();
   const [removing, setRemoving] = useState(false);
-  const base = `/projects/${project.id}/notifications/${channel.id}`;
+  const base = `/projects/${pathPart(project.id)}/notifications/${pathPart(channel.id)}`;
   const refresh = [statusKeys.notifications(project.id)];
   const toggle = useCall((enabled: boolean) => api.patch<Channel>(base, { enabled }), refresh);
   const test = useCall(() => api.post<{ channel: Channel; delivery: Delivery }>(`${base}/test`), refresh);
@@ -291,8 +292,8 @@ function ChannelDialog({
   const save = useCall(
     (body: Record<string, unknown>) =>
       channel
-        ? api.patch<Channel>(`/projects/${project.id}/notifications/${channel.id}`, body)
-        : api.post<Channel>(`/projects/${project.id}/notifications`, body),
+        ? api.patch<Channel>(`/projects/${pathPart(project.id)}/notifications/${pathPart(channel.id)}`, body)
+        : api.post<Channel>(`/projects/${pathPart(project.id)}/notifications`, body),
     refresh,
   );
   const usesUrl = ["slack", "discord", "teams", "webhook"].includes(type);

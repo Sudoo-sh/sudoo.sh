@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { TOKENS_TOUR } from "@/lib/tour";
 import type { Token } from "@/api/types";
 import { useT } from "@/i18n";
@@ -53,7 +54,7 @@ export function TokensPage() {
       api.post<{ name: string; token: string; signing_secret: string }>("/tokens", { name: name.trim(), scope, mcp }),
     [["tokens"]],
   );
-  const revoke = useCall((id: string) => api.del(`/tokens/${id}`), [["tokens"]]);
+  const revoke = useCall((id: string) => api.del(`/tokens/${pathPart(id)}`), [["tokens"]]);
   const t = useT(words).tokens;
   const c = useT(common).common;
   const [confirm, askDialog] = useConfirm();

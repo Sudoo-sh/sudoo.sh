@@ -15,3 +15,13 @@ export function safeNext(value: string | null | undefined, fallback = "/"): stri
   }
   return value;
 }
+
+/** The address of a page the server names (GitHub, a payment page, an instance), for this tab or a new one to go to:
+ *  a web address, or "about:blank" for anything else. */
+export function webAddress(url: string): string {
+  try {
+    return /^https?:$/.test(new URL(url, window.location.href).protocol) ? url : "about:blank";
+  } catch {
+    return "about:blank";
+  }
+}

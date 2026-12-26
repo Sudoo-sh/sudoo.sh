@@ -758,13 +758,13 @@ An account:
 | `GET /offsite/public-key` | `backups.manage` | | the public signing key, `sudoo-offsite-signing.pub.pem` |
 | `POST /offsite/test` | `offsite.configure` | | 200, `{"provider", "location", "steps"}`: a test file written, read back, listed and deleted with the saved settings of the chosen storage; 502 with the storage's reason |
 | `POST /offsite/scan` | `backups.manage` | | 200, `{"found", "missing"}`: the bucket's list read again |
-| `GET /offsite/copies` | `backups.manage` | | 200, off-site copies, newest first: `{"id", "instance", "stage", "kind", "stamp", "created", "status", "reason", "size", "files", "provider" (`s3`, `sftp`, `webdav` or `gdrive`: the storage it is in), "location", "uploaded_at", "verified_at", "verified_with", "job", "found_in_bucket"}`; `status` is `uploading`, `stored`, `verifying`, `verified` or `failed` |
+| `GET /offsite/copies` | `backups.manage` | | 200, off-site copies, newest first: `{"id", "instance", "stage", "kind", "stamp", "created", "production", "status", "reason", "size", "files", "provider" (`s3`, `sftp`, `webdav` or `gdrive`: the storage it is in), "location", "uploaded_at", "verified_at", "verified_with", "job", "found_in_bucket"}`; `status` is `uploading`, `stored`, `verifying`, `verified` or `failed` |
 | `POST /offsite/copies` | `backups.manage` (in the backup's instance) | `{"backup"}`: the file name of a backup on this server | **202**, the job that copies it now to the chosen storage ("Copy now"); 409 when it has a copy already or the storage is not set up |
 | `GET /offsite/copies/<id>/files/<file>` | `backups.manage` | | the file, downloaded from the copy's storage and checked against its recorded size and SHA-256 first; audit-logged |
-| `POST /offsite/copies/<id>/verify` | `backups.manage` | `{"public_key"}` optional (PEM, a key kept off the server) | **202**, the job that downloads and checks the copy |
-| `POST /offsite/copies/<id>/retry` | `backups.manage` | | **202**, the job that copies a failed copy again from the backup on the server; 409 when that backup is gone |
+| `POST /offsite/copies/<id>/verify` | `backups.manage` | `{"public_key"}` optional (PEM, a key kept off the server) | **202**, the job that downloads and checks the copy; with a key that did not sign the copy, the job fails and the copy's status stays as it was |
+| `POST /offsite/copies/<id>/retry` | `backups.manage` | | **202**, the job that copies a failed copy again from the backup on the server; 409 when that backup is gone, or when the copy did not fail |
 | `POST /offsite/copies/<id>/restore` | `offsite.restore` and `instances.restore` | `{"instance"}` (default: the copy's), `{"public_key"}` optional, `"confirm_production": true` for a production instance | **202**, the job: download, check (fails closed), then the usual restore with Rollback |
-| `DELETE /offsite/copies/<id>` | `offsite.delete` | | **204**; 409 for the newest good copy of an existing instance |
+| `DELETE /offsite/copies/<id>` | `offsite.delete` | `"confirm_production": true` for a copy of a production instance, which also asks to "Confirm it's you" | **204**; 409 for the newest good copy of an existing instance (and `backup_too_new` for one younger than `BACKUP_DELETE_PROTECT_HOURS`) |
 | `GET /deploy-keys` | `github.manage` | | 200, deploy keys |
 | `POST /deploy-keys` | `github.manage` | `{"repo"}` | **201**, the public key and the GitHub page to add it on |
 | `DELETE /deploy-keys/<owner>/<repo>` | `github.manage` | | **204** |

@@ -11,7 +11,7 @@ vi.mock("@/api/queries", () => ({
   keys: { instance: () => [], instances: [], resources: () => [] },
   useCall: () => ({ mutate: () => {}, isPending: false }),
 }));
-vi.mock("@/components/ResourcesCard", () => ({ ResourcesCard: () => null }));
+vi.mock("@/components/ResourcesCard", () => ({ ResourcesCard: () => null, RightSizeNote: () => null }));
 vi.mock("@/components/AccessRules", () => ({ AccessRulesCard: () => null }));
 vi.mock("@/components/ProductionMail", () => ({ ProductionMailCard: () => null }));
 vi.mock("@/components/app/overlay", () => ({ Modal: () => null, useToast: () => () => {} }));

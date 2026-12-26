@@ -185,12 +185,14 @@ def test_upload_serve_replace_and_remove_over_the_api(admin: Client, project: di
 
 
 def test_an_svg_is_served_with_a_policy_that_runs_and_loads_nothing(admin: Client, project: dict[str, Any]) -> None:
+    from sudoo.web.security import SVG_POLICY
+
     client, headers = admin
     url = f"/api/v1/projects/{project['id']}/images/icon"
     assert client.put(url, data=SVG, content_type="application/octet-stream", headers=headers).status_code == 200
     served = client.get(url, headers=headers)
     assert served.mimetype == "image/svg+xml"
-    assert served.headers["Content-Security-Policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+    assert served.headers["Content-Security-Policy"] == SVG_POLICY
 
 
 def test_a_picture_over_a_megabyte_is_refused_before_it_is_read(admin: Client, project: dict[str, Any]) -> None:

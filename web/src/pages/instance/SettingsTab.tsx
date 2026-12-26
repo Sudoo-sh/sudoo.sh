@@ -17,6 +17,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import refusalWords from "@/i18n/refusals";
 import { count } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 import { useCanIn } from "./permissions";
 
@@ -28,7 +29,7 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   const refusals = useT(refusalWords);
   const stageLabel = (stage: Stage) => c.stages[stage]?.label ?? stage;
   const save = useCall(
-    (body: Record<string, unknown>) => call<Instance>("PATCH", `/instances/${instance.name}`, body),
+    (body: Record<string, unknown>) => call<Instance>("PATCH", `/instances/${pathPart(instance.name)}`, body),
     [keys.instance(instance.name), keys.instances, keys.resources(instance.name)],
   );
   const set = (body: Record<string, unknown>) =>

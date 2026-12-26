@@ -26,6 +26,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/upgrades";
 import { ago, dateTime } from "@/lib/format";
+import { pathPart, pathParts } from "@/lib/path-part";
 
 const STATUS_TONE: Record<UpgradeModuleStatus, "positive" | "caution" | "negative" | undefined> = {
   ready: "positive",
@@ -58,7 +59,10 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
   const call = useCall(
     async ({ path, body, title }: { path: string; body?: Record<string, unknown>; title: string }) => {
       try {
-        const answer = await api.post<Job | Upgrade>(`/instances/${instance.name}/upgrade/${path}`, body ?? {});
+        const answer = await api.post<Job | Upgrade>(
+          `/instances/${pathPart(instance.name)}/upgrade/${pathParts(path)}`,
+          body ?? {},
+        );
         if (answer && "status" in answer && "action" in answer) {
           toast("success", `${t.started}: ${title}`);
           onJob(answer.id);
@@ -302,7 +306,7 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
               {data.staging && data.tested_at && (
                 <p className="small">
                   {t.testedOn(
-                    <Link key="s" to={`/i/${data.staging}`} viewTransition>
+                    <Link key="s" to={`/i/${pathPart(data.staging)}`} viewTransition>
                       <bdi>{data.staging}</bdi>
                     </Link>,
                     ago(data.tested_at),
@@ -569,7 +573,7 @@ export function RehearsalList({ rehearsals }: { rehearsals: UpgradeRehearsal[] }
             <span className="muted">
               {t.on}{" "}
               {r.instance_exists ? (
-                <Link to={`/i/${r.instance}`} viewTransition>
+                <Link to={`/i/${pathPart(r.instance)}`} viewTransition>
                   <bdi>{r.instance}</bdi>
                 </Link>
               ) : (
@@ -583,7 +587,7 @@ export function RehearsalList({ rehearsals }: { rehearsals: UpgradeRehearsal[] }
           {r.state !== "running" && (
             <Button asChild size="sm" icon={<Download />}>
               <a
-                href={`/api/v1/instances/${encodeURIComponent(r.source)}/upgrade/rehearsals/${r.id}/report`}
+                href={`/api/v1/instances/${encodeURIComponent(r.source)}/upgrade/rehearsals/${pathPart(r.id)}/report`}
                 download
                 title={t.downloadHint}
               >
@@ -609,7 +613,7 @@ function Rehearsals({
   const t = useT(words).rehearsals;
   const found = useQuery({
     queryKey: [...keys.instance(instance.name), "upgrade", "rehearsals"],
-    queryFn: () => api.get<UpgradeRehearsal[]>(`/instances/${instance.name}/upgrade/rehearsals`),
+    queryFn: () => api.get<UpgradeRehearsal[]>(`/instances/${pathPart(instance.name)}/upgrade/rehearsals`),
     refetchInterval: (query) => (query.state.data?.some((r) => r.state === "running") ? 10_000 : false),
   });
   return (

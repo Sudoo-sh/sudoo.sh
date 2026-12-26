@@ -106,9 +106,15 @@ on their own ports, and your proxy forwards to them:
   passthrough, plus plain http for the ACME check), or turn `MANAGED_SUBDOMAINS` off.
 
 An nginx example for the panel (one `server` block per instance name, or one per gateway port, follows the same
-pattern; WebSockets are used by the panel's live updates, its terminal and Odoo):
+pattern; WebSockets are used by the panel's live updates, its terminal and Odoo). `Connection` is set from `Upgrade`,
+never copied from the visitor: a header named in it is dropped on the way, `X-Real-IP` too:
 
 ```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      "";
+}
+
 server {
     listen 443 ssl;
     server_name panel.example.com;
@@ -120,7 +126,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $http_connection;
+        proxy_set_header Connection $connection_upgrade;
         proxy_buffering off;
         proxy_read_timeout 1h;
     }

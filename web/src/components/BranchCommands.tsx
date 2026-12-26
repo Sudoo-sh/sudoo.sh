@@ -18,6 +18,7 @@ import instanceWords from "@/i18n/instance";
 import { SubmoduleDialog, useRun } from "@/pages/Instance";
 import { MorphIcon } from "./app/motion";
 import { projectVersion, versionOf } from "@/lib/runs";
+import { shellWord } from "@/lib/shell-word";
 
 const TABS = ["clone", "fork", "merge", "ssh", "sql", "submodule", "delete"] as const;
 type Tab = (typeof TABS)[number];
@@ -154,7 +155,7 @@ export function BranchCommands({
   switch (shown) {
     case "clone":
       text = t.clone;
-      command = { value: `git clone --recurse-submodules --branch ${branch.name} ${repository}` };
+      command = { value: `git clone --recurse-submodules --branch ${shellWord(branch.name)} ${shellWord(repository)}` };
       break;
     case "fork":
       text = t.fork;
@@ -170,7 +171,7 @@ export function BranchCommands({
         />
       );
       command = {
-        value: `git checkout -b ${newBranch} origin/${branch.name} && git push -u origin ${newBranch}`,
+        value: `git checkout -b ${newBranch} ${shellWord(`origin/${branch.name}`)} && git push -u origin ${newBranch}`,
         example: true,
       };
       action = branch.on_github !== false && can("branches.create") && (
@@ -190,7 +191,10 @@ export function BranchCommands({
           ))}
         </SelectBox>
       );
-      command = { value: `git merge ${mergeFrom || "<branch>"} && git push -u origin ${branch.name}`, example: true };
+      command = {
+        value: `git merge ${mergeFrom ? shellWord(mergeFrom) : "<branch>"} && git push -u origin ${shellWord(branch.name)}`,
+        example: true,
+      };
       action = mergeFrom && branch.on_github !== false && (
         <Button
           size="sm"
@@ -207,19 +211,23 @@ export function BranchCommands({
     case "ssh":
       if (!names) break;
       text = names.host ? t.ssh : `${t.ssh} ${t.sshNoHost}`;
-      command = { value: `ssh ${names.host ?? "<server>"} docker exec -it ${names.odoo} bash` };
+      command = {
+        value: `ssh ${names.host ? shellWord(names.host) : "<server>"} docker exec -it ${shellWord(names.odoo)} bash`,
+      };
       action = shell;
       break;
     case "sql":
       if (!names) break;
       text = t.sql;
-      command = { value: `docker exec -it ${names.db} psql -U ${names.db_user} ${instance!.odoo?.database ?? ""}` };
+      command = {
+        value: `docker exec -it ${shellWord(names.db)} psql -U ${shellWord(names.db_user)} ${shellWord(instance!.odoo?.database ?? "")}`,
+      };
       action = shell;
       break;
     case "submodule":
       text = t.submodule;
       command = {
-        value: `git submodule add -b ${instance?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)} https://github.com/OCA/web.git oca/web && git commit -m "Add OCA web" && git push`,
+        value: `git submodule add -b ${shellWord(instance?.odoo?.version ?? branch.odoo_version ?? projectVersion(project))} https://github.com/OCA/web.git oca/web && git commit -m "Add OCA web" && git push`,
         example: true,
       };
       action = instance && can("instances.update") && (
@@ -230,7 +238,7 @@ export function BranchCommands({
       break;
     case "delete":
       text = instance ? t.deleteText(instance.name) : null;
-      command = { value: `git push origin --delete ${branch.name}` };
+      command = { value: `git push origin --delete ${shellWord(branch.name)}` };
       action = instance && can("instances.delete") && (
         <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => onDialog({ kind: "delete", instance })}>
           {t.deleteInstance}

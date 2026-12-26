@@ -3,6 +3,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
+import { pathPart } from "@/lib/path-part";
+import { webAddress } from "@/lib/safe-path";
 
 export type AccessMode = "countries" | "ips" | "either";
 export type AccessScope = "back_office" | "site";
@@ -74,7 +76,7 @@ export const accessKey = (name: string) => ["instance", name, "access-rules"] as
 export function useAccessRules(name: string, enabled = true) {
   return useQuery({
     queryKey: accessKey(name),
-    queryFn: () => api.get<AccessRulesState>(`/instances/${name}/access-rules`),
+    queryFn: () => api.get<AccessRulesState>(`/instances/${pathPart(name)}/access-rules`),
     enabled: enabled && !!name,
     staleTime: 30_000,
   });
@@ -85,15 +87,16 @@ export function useAccessRules(name: string, enabled = true) {
  *  Returns the tab (null when the browser held it back). */
 export function openThroughPass(name: string, fallback: string, target = "/odoo"): Window | null {
   const tab = window.open("", "_blank");
+  if (tab) tab.opener = null; // the page it goes to cannot reach the panel's
   void (async () => {
     try {
-      const { url } = await api.post<{ url: string; pass: boolean }>(`/instances/${name}/open-link`, { target });
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = url;
-      } else window.location.href = url;
+      const { url } = await api.post<{ url: string; pass: boolean }>(`/instances/${pathPart(name)}/open-link`, {
+        target,
+      });
+      if (tab) tab.location.href = webAddress(url);
+      else window.location.href = webAddress(url);
     } catch {
-      if (tab) tab.location.href = fallback;
+      if (tab) tab.location.href = webAddress(fallback);
     }
   })();
   return tab;

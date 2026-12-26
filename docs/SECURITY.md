@@ -145,6 +145,10 @@ visitor can make up:
 | `X-Forwarded-For` | Only when the request reaches the backend from `127.0.0.1`, that is from the web service, which replaces any value sent by the visitor with the address it received the request from. |
 | The connection's own address | In every other case. |
 
+The first two count only while the web service listens where `EXPOSURE` needs it (`PROXY_LISTEN` with `proxy`, else
+`127.0.0.1`). It says so itself on every request it forwards (`X-Sudoo-Listen`, replacing any copy sent), because it
+reads `EXPOSURE` from `.env` when it starts and may still listen where an earlier value said.
+
 Odoo, behind the gateway, runs in proxy mode and believes the **last** address in `X-Forwarded-For`. The gateway
 appends the address it can vouch for (the exposure's own header with `tunnel` and `proxy`, the connection's own
 address with `direct` and `host-ports`) and sets `X-Forwarded-Proto` and `X-Forwarded-Host` itself, so a visitor cannot choose the address

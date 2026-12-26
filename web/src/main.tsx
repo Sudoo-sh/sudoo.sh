@@ -9,7 +9,6 @@ import { StrictMode, startTransition, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import { ApiError } from "./api/client";
-import { keys } from "./api/queries";
 import { ToastProvider } from "./components/app/overlay";
 import { ConfirmHost } from "./components/ConfirmDialog";
 import { AppErrorBoundary } from "./components/Problems";
@@ -18,6 +17,7 @@ import { dirOf, isLocale, setLocale, signedOutChoice, useLocale } from "./i18n";
 import { followNavigationKind } from "./lib/navigation";
 import { watchRestoredPages } from "./lib/restored-page";
 import { shouldRetry } from "./lib/retry";
+import { endSession } from "./lib/session-cache";
 import { installTabsWheel } from "./lib/tabs-wheel";
 import { applyTheme, storedTheme } from "./lib/theme";
 import { router } from "./router";
@@ -32,7 +32,7 @@ followNavigationKind(router);
 installTabsWheel(); // a row of tabs too long for its width scrolls sideways with the mouse wheel
 
 const signedOut = (error: unknown) => {
-  if (error instanceof ApiError && error.status === 401) client.setQueryData(keys.session, null);
+  if (error instanceof ApiError && error.status === 401) endSession(client);
 };
 const client: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: signedOut }),

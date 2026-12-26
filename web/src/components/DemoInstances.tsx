@@ -15,6 +15,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/demo-instances";
 import { demoInstanceRows } from "@/lib/demo-instances";
 import { dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 const TONE: Record<string, "positive" | "caution" | "negative" | "accent" | undefined> = {
   online: "positive",
@@ -87,7 +88,7 @@ export function DemoInstances({ requests }: { requests: DemoRequest[] }) {
                   {product && <bdi>{request?.solution || product}</bdi>}
                   {instance?.project && (
                     <div className="xsmall faint">
-                      <Link to={`/projects/${instance.project.id}`}>
+                      <Link to={`/projects/${pathPart(instance.project.id)}`}>
                         <bdi>{instance.project.name}</bdi>
                       </Link>
                     </div>

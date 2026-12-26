@@ -12,7 +12,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { Job, ProductionSwitchOffer, ProjectBranch, ProjectDetail } from "@/api/types";
-import { branchSegment, PromotionChecklist } from "@/components/PromotionChecklist";
+import { PromotionChecklist } from "@/components/PromotionChecklist";
 import { Button, Callout, Field, Skeleton, Switch } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,10 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/branch-flows";
 import promotionWords from "@/i18n/promotion";
+import { pathParts } from "@/lib/path-part";
 
 const path = (project: string, branch: string) =>
-  `/projects/${encodeURIComponent(project)}/branches/${branchSegment(branch)}/production-switch`;
+  `/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/production-switch`;
 
 export function useProductionSwitch(project: string, branch: string, enabled = true) {
   return useQuery({

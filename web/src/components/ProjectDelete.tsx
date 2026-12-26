@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/project-delete";
+import { pathPart } from "@/lib/path-part";
 import { projectKind } from "@/lib/runs";
 import {
   deleteMode,
@@ -33,7 +34,7 @@ import {
 const usePlan = (id: string, enabled: boolean) =>
   useQuery({
     queryKey: [...keys.project(id), "deletion"],
-    queryFn: () => api.get<DeletionPlan>(`/projects/${id}/deletion`),
+    queryFn: () => api.get<DeletionPlan>(`/projects/${pathPart(id)}/deletion`),
     enabled,
   });
 
@@ -81,7 +82,7 @@ function DeleteEmpty({ project, onClose }: { project: ProjectDetail; onClose: ()
   const toast = useToast();
   const navigate = useNavigate();
   const [typed, setTyped] = useState("");
-  const remove = useCall(() => api.del(`/projects/${project.id}`, { confirm: project.id }), [keys.projects]);
+  const remove = useCall(() => api.del(`/projects/${pathPart(project.id)}`, { confirm: project.id }), [keys.projects]);
   return (
     <Modal
       title={t.title(project.name)}
@@ -138,10 +139,10 @@ function DeleteWithInstances({
   const production = productionOf(plan);
   const unfinished = plan.instances.filter((instance) => instance.unfinished).map((instance) => instance.name);
   const remove = useCall(
-    () => api.del<Job>(`/projects/${project.id}`, withInstancesBody(plan, project.name, input)),
+    () => api.del<Job>(`/projects/${pathPart(project.id)}`, withInstancesBody(plan, project.name, input)),
     [keys.project(project.id)],
   );
-  const send = useCall(() => api.post<{ sent_to: string }>(`/projects/${project.id}/deletion/code`));
+  const send = useCall(() => api.post<{ sent_to: string }>(`/projects/${pathPart(project.id)}/deletion/code`));
   const set = (change: Partial<DeletionInput>) => setInput((value) => ({ ...value, ...change }));
   return (
     <Modal

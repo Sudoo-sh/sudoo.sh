@@ -38,15 +38,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **An Odoo instance stays off until the data copied into it is ready.** When a rebuild from production, a restore of
-  another instance's backup, an import or an upgrade test stops in the middle, no visit, restart or repair starts the
-  instance. A new rebuild or restore finishes it.
-- **Copied data is neutralised and masked before the copy's own code runs**, the migration of an upgrade test included.
-- **A new instance with the name of a deleted one** neutralises the deleted one's backups, as those of any other instance.
-- **Upgrade tests and rehearsals stay in the project of their instance** when there is no upgrade branch.
-- **A preview that was moved to staging or production, or whose branch is locked, is kept** when its pull request is
-  closed, and the comment on the pull request says so.
-- **The temporary instance of a restore test follows production's rights.**
+- **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
+  file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
+  that Git itself does not allow are no longer listed.
+- **Moving from Odoo.sh over SSH works for branches with a slash** (`feature/x`).
+- **Commands to copy** put a branch name with special characters in quotes.
+- **Signing out, or a session that ended**, also clears what the browser kept of its pages, before anybody else signs in.
+- **SVG pictures** opened by their own address are only pictures, and forms or frames in them are refused on upload.
+- **The web service passes a request on once all of it has arrived**, so slow connections do not hold up other people. A
+  file of the web app that is not there answers 404 and is not cached. The visitor's address comes from a proxy's or
+  the gateway's header only while the web service listens where `EXPOSURE` needs it.
+- **The nginx example** for the panel sets `Connection` itself. Servers with a copy of the earlier example should take
+  the new `map` block and `Connection` line.
+- **Pages the panel opens in a new tab** (an instance, GitHub, a payment page) are web addresses only, and have no
+  connection back to the panel's tab.
 - **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
   under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
   of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
@@ -62,6 +67,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
   resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
   staging has the same Arabic name everywhere.
+- **An Odoo instance stays off until the data copied into it is ready.** When a rebuild from production, a restore of
+  another instance's backup, an import or an upgrade test stops in the middle, no visit, restart or repair starts the
+  instance. A new rebuild or restore finishes it.
+- **Copied data is neutralised and masked before the copy's own code runs**, the migration of an upgrade test included.
+- **A new instance with the name of a deleted one** neutralises the deleted one's backups, as those of any other instance.
+- **Upgrade tests and rehearsals stay in the project of their instance** when there is no upgrade branch.
+- **A preview that was moved to staging or production, or whose branch is locked, is kept** when its pull request is
+  closed, and the comment on the pull request says so.
+- **The temporary instance of a restore test follows production's rights.**
+- **The panel's own names always open the panel.** With `EXPOSURE=direct`, the name of the panel (`PANEL_DOMAIN`) and of the
+  client portal (`PORTAL_DOMAIN`) are answered by the panel from the moment they are set, and their certificates stay when
+  a domain is removed. A name that is a domain of an instance cannot be set as one of them: the message says which instance.
+- **Instances on another server follow the same rules for automatic updates** as those on the panel's own: a push waits for
+  the branch's deploy window, a branch that does nothing on new commits stays as it is, and the activity log says when an
+  update was skipped. The branch shows what waits.
+- **What Sudoo.sh support does ends with its access.** Support can no longer add or change a project's notification
+  channels, connect a repository, move a Workspace to another token, make an upload link for an Odoo.sh move or change the
+  public status page.
 
 ## [3.18.0] - 2026-12-25
 

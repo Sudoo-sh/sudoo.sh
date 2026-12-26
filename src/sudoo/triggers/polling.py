@@ -13,6 +13,7 @@ import logging
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 from flask import Blueprint
 
@@ -21,8 +22,8 @@ from sudoo.core import jobs
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.instances import store, update_retries
-from sudoo.repos import readings
-from sudoo.repos.gitrepo import git, head, origin_url
+from sudoo.repos import mirror, readings
+from sudoo.repos.gitrepo import git, head, origin_url, public_only
 from sudoo.triggers import arrivals
 from sudoo.triggers.base import RequestUpdate
 
@@ -85,10 +86,18 @@ class Polling:
         if not address:
             return False
         branch = env["GIT_BRANCH"]
-        found, _, error = arrivals.heads(address)
-        if error or not found:
-            return False
-        latest = found.get(branch)
+        if mirror.public_only(address) and not public_only(
+            addons
+        ):  # of a fork's project, from before: as it always read
+            own = _own_head(addons, branch)
+            if own is None:
+                return False
+            latest = own or None
+        else:
+            found, _, error = arrivals.heads(address)
+            if error or not found:
+                return False
+            latest = found.get(branch)
         if STATE.get(name).get("branch_missing") != (latest is None):
             STATE.update(name, branch_missing=latest is None)  # shown as a warning on the instance's page
         # an update to this commit failed and was rolled back (operations.update_code): not again every few minutes
@@ -102,3 +111,14 @@ class Polling:
             return False
         found_now = capture(git(addons, "rev-parse", "FETCH_HEAD"))
         return fetched.returncode == 0 and found_now != head(addons) and not update_retries.settled(name, found_now)
+
+
+def _own_head(addons: Path, branch: str) -> str | None:
+    """The latest commit of `branch`, asked with the access the instance's code has; "" when the branch is gone, None
+    when the repository could not be read."""
+    try:
+        asked = subprocess.run(git(addons, "ls-remote", "--heads", "origin", f"refs/heads/{branch}"),
+                               capture_output=True, text=True, timeout=60)  # fmt: skip
+    except subprocess.TimeoutExpired:
+        return None
+    return None if asked.returncode else (asked.stdout.split() or [""])[0]

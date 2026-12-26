@@ -18,6 +18,7 @@ from sudoo.config import live
 from sudoo.instances import store
 from sudoo.projects import branches, compare, previews
 from sudoo.repos import access_check, github, github_app, mirror, preflight, readings, submodule_guard
+from sudoo.triggers import polling
 from sudoo.upgrades import precheck
 
 FORK, OWN, PRIVATE = (f"https://github.com/{name}" for name in ("Stranger/Fpr", "Acme/Fpr", "Acme/Fpr-lib"))
@@ -107,16 +108,28 @@ def test_a_submodule_that_is_not_public_says_what_to_do(ran: Ran, monkeypatch: p
     )
 
 
-def test_instances_from_before_update_as_they_did(ran: Ran) -> None:
+def test_instances_from_before_update_as_they_did(ran: Ran, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(polling, "origin_url", lambda addons: FORK)
+    monkeypatch.setattr(polling, "head", lambda addons: "c" * 40)
+    monkeypatch.setattr(polling, "capture", lambda args: HEAD)
     live.change({"build_preflight": True})
     name = "fpr-earlier"
     store.folder(name).mkdir(parents=True, exist_ok=True)
+    (store.folder(name) / "docker-compose.yml").touch()
     try:
         for repository, asked in (("Stranger/Fpr", False), ("Acme/Fpr", True)):
             project = projects.by_repository(repository) or {}
             store.write_env(name, {"PROJECT": project["id"], "GIT_BRANCH": "main"})
             assert preflight.project_check(name) == []
             assert bool(_with_access(ran)) is asked
+        project = projects.by_repository("Stranger/Fpr") or {}
+        for public in ("true", ""):  # new commits: a preview reads as anyone, one from before as it did
+            env = {"PROJECT": project["id"], "GIT_BRANCH": "main", "AUTO_UPDATE": "true", "PUBLIC_CODE": public}
+            store.write_env(name, env)
+            readings.forget()
+            assert polling.Polling.has_new_commits(name)
+            assert _with_access(ran[:1]) == [not public]
+            ran.clear()
     finally:
         shutil.rmtree(store.folder(name))
 

@@ -86,7 +86,8 @@ def valid_domain(value: str) -> bool:
 
 def wanted_label(env: dict[str, str], stage: str, nth: int = 0) -> str:
     """The first choice for an instance: <branch>-<project>; nth 1: with the stage; nth 2 and more: with a number."""
-    branch = dns_label(env.get("GIT_BRANCH") or "")
+    # an instance that got its branch later keeps the name it had (projects/repository_app.py)
+    branch = "" if env.get("ADDRESS_WITHOUT_BRANCH") == "true" else dns_label(env.get("GIT_BRANCH") or "")
     project = dns_label(env.get("PROJECT") or "")
     base = "-".join(part for part in (branch, project) if part) or dns_label(env.get("NAME") or "") or "instance"
     if nth == 0:

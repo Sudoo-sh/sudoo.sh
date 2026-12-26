@@ -1344,6 +1344,20 @@
     "description": "How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn (also while the server's memory is at or above CAPACITY_WARNING_PERCENT)."
   },
   {
+    "key": "drift_restore_retry_minutes",
+    "env": "DRIFT_RESTORE_RETRY_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "DRIFT_ACTION=restore puts an instance back once for the same differences. When they are still there, it is tried again after this many minutes."
+  },
+  {
     "key": "enterprise_source",
     "env": "ENTERPRISE_SOURCE",
     "value": "folder",
@@ -5039,6 +5053,20 @@
     "description": "Previews of forks read their code and submodules with the panel's own access to GitHub. Off by default: they read what is public only, so a preview of a private fork is not created."
   },
   {
+    "key": "project_fork_repositories",
+    "env": "PROJECT_FORK_REPOSITORIES",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "More repositories (Owner/Repo, comma-separated) whose projects are read as the project of a fork's preview is: what is public only, unless previews of forks use the panel's access. For projects of forks that the panel could not recognise by itself."
+  },
+  {
     "key": "project_guard_checks",
     "env": "PROJECT_GUARD_CHECKS",
     "value": false,
@@ -5753,6 +5781,34 @@
     "description": "How long a sign-in may wait at the second step (60 to 1800 seconds)."
   },
   {
+    "key": "sign_in_code_max_failures",
+    "env": "SIGN_IN_CODE_MAX_FAILURES",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 3,
+    "description": "Wrong second-factor and recovery codes for one account, from all addresses together and after the first step was right, before codes wait. Passkeys and open sessions go on working."
+  },
+  {
+    "key": "sign_in_code_window_minutes",
+    "env": "SIGN_IN_CODE_WINDOW_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "For how long a wrong second-factor or recovery code counts toward that number; a sign-in that finishes forgets them."
+  },
+  {
     "key": "sign_in_confirms",
     "env": "SIGN_IN_CONFIRMS",
     "value": true,
@@ -6255,6 +6311,20 @@
     "type": "string",
     "minimum": null,
     "description": "How the panel decides that an update needs no module upgrade: safe or strict."
+  },
+  {
+    "key": "code_check_max_file_kb",
+    "env": "CODE_CHECK_MAX_FILE_KB",
+    "value": 2048,
+    "env_value": 2048,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 64,
+    "description": "The largest Python file, in KB, that the panel reads to decide whether an update needs a module upgrade; a larger one that changed counts as needing it."
   },
   {
     "key": "seamless_backup_code_only",
@@ -9781,6 +9851,20 @@
     "description": "Offer \"Restore to a new instance\" next to Restore: a backup goes into a new instance of the same branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not touched. Off: backups only go back into their instance, or into a new instance from New instance."
   },
   {
+    "key": "recreate_keep_data",
+    "env": "RECREATE_KEEP_DATA",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let a new instance that brings back a deleted one keep the data of its backup as it is, with e-mail and scheduled actions on, when the person asks for it. Only under the deleted instance's name and in its project, and never where copies are masked. Off: such a backup is always neutralised, as it is by default."
+  },
+  {
     "key": "restore_to_new_stages",
     "env": "RESTORE_TO_NEW_STAGES",
     "value": "development,staging",
@@ -10241,6 +10325,34 @@
     "type": "integer",
     "minimum": 0,
     "description": "Seconds the result of the code access check before creating is reused for the same repository and branch, so filling in the form does not ask again and again (Check again always asks anew; 0: never reused)."
+  },
+  {
+    "key": "create_repository_check",
+    "env": "CREATE_REPOSITORY_CHECK",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Creating an instance of a repository, connecting one or adding a submodule first asks once whether the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows is accepted when the repository does not answer. Off: the work starts and fails later."
+  },
+  {
+    "key": "create_repository_check_seconds",
+    "env": "CREATE_REPOSITORY_CHECK_SECONDS",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Seconds that question may take at most, waiting for other git processes included."
   },
   {
     "key": "errors_technical_details",

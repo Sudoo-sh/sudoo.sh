@@ -25,23 +25,32 @@ from pathlib import Path
 from typing import Any
 
 from sudoo.config import settings
-from sudoo.repos.gitrepo import PUBLIC_ENV
+from sudoo.repos.gitrepo import NO_SSH, PUBLIC_ENV
 
 
-def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
-    """(succeeded, standard output, standard error) of a git command, within the timeout."""
+def _git(args: list[str], cwd: Path | None = None, seconds: int | None = None) -> tuple[bool, str, str]:
+    """(succeeded, standard output, standard error) of a git command, within the timeout (`seconds`: the wait for other
+    git processes included)."""
     from sudoo.repos.mirror import run_git
     from sudoo.repos.submodule_guard import PROTOCOLS
 
     where = ["-C", str(cwd)] if cwd is not None else []
     try:
-        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=settings.build_preflight_timeout_seconds,
-                       lazy=True)  # fmt: skip
-    except subprocess.TimeoutExpired:
+        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=seconds or settings.build_preflight_timeout_seconds,
+                       lazy=True, in_all=seconds is not None)  # fmt: skip
+    except (subprocess.TimeoutExpired, TimeoutError):
         return False, "", "git ls-remote timed out."
     except OSError as error:
         return False, "", f"git could not run ({error.__class__.__name__})."
     return done.returncode == 0, done.stdout, done.stderr
+
+
+def _refused(err: str) -> bool:
+    """Whether git's error says that the repository is not there or may not be read. Anything else (a time-out, the
+    network, too many requests) says nothing about it."""
+    from sudoo.repos.github import _NO_ACCESS
+
+    return bool(_NO_ACCESS.search(err)) and "rate limit" not in err.lower()
 
 
 CODE_ACCESS = {"url": "/github", "label": "Open code access"}
@@ -92,25 +101,49 @@ def check(
     address: str, branch: str, home: str | None = None, readable_submodules: bool = False
 ) -> list[dict[str, Any]]:
     """The problems a build of `branch` of the repository at `address` would meet at once (none: [])."""
+    head, found = _head(address, branch)
+    return [found] if found else _submodules(address, head, home, readable_submodules)
+
+
+def unreachable(address: str, branch: str) -> dict[str, Any] | None:
+    """The problem when the repository at `address` cannot be read, does not answer ("unanswered") or has no `branch`:
+    one question to it, within CREATE_REPOSITORY_CHECK_SECONDS. No `branch`: its default one, whichever that is."""
+    return _head(address, branch, settings.create_repository_check_seconds)[1]
+
+
+def _head(address: str, branch: str, seconds: int | None = None) -> tuple[str, dict[str, Any] | None]:
+    """(the commit of `branch`, None), or ("", the problem). `seconds`: the time for all of it, with a problem of its own
+    when the repository did not answer, and without asking which page would give the panel access."""
     from sudoo.repos import mirror
 
     try:
-        address, branch = mirror.safe_address(address), mirror.safe_ref(branch)
+        # only the short question may leave the branch out
+        address, branch = mirror.safe_address(address), mirror.safe_ref(branch) if branch or seconds is None else ""
     except mirror.GitError as refused:
-        return [problem("access", "This repository address cannot be used. Check it and try again.",
-                        technical=str(refused))]  # fmt: skip
-    ok, out, err = _git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
+        return "", problem("access", "This repository address cannot be used. Check it and try again.",
+                           technical=str(refused))  # fmt: skip
+    question = [
+        "ls-remote",
+        *(["--heads"] if branch else []),
+        "--",
+        address,
+        f"refs/heads/{branch}" if branch else "HEAD",
+    ]
+    ok, out, err = _git(question) if seconds is None else _git(question, seconds=seconds)
+    if not ok and seconds is not None and not _refused(err):
+        return "", problem("unanswered", f"The code repository {_name(address)} did not answer.",
+                           "Try again in a few minutes.", technical=err) | {"repository": _name(address)}  # fmt: skip
     if not ok:
-        return [problem("access", f"The panel cannot read the code repository {_name(address)}.",
-                        "Give the panel access to it on the Code access page, then try again.",
-                        technical=err, fix=_fix_for(address)) | {"repository": _name(address)}]  # fmt: skip
+        return "", problem("access", f"The panel cannot read the code repository {_name(address)}.",
+                           "Give the panel access to it on the Code access page, then try again.",
+                           technical=err, fix=_fix_for(address) if seconds is None else None) | {"repository": _name(address)}  # fmt: skip
     head = out.split()[0] if out.split() else ""
-    if not head:
-        return [problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
-                        f"Check the branch name, or push the branch {branch} again.",
-                        technical=f"refs/heads/{branch} not found") | {"repository": _name(address),
-                                                                       "branch": branch}]  # fmt: skip
-    return _submodules(address, head, home, readable_submodules)
+    if not head and branch:
+        return "", problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
+                           f"Check the branch name, or push the branch {branch} again.",
+                           technical=f"refs/heads/{branch} not found") | {"repository": _name(address),
+                                                                          "branch": branch}  # fmt: skip
+    return head, None
 
 
 def _submodules(address: str, head: str, home: str | None, readable: bool = False) -> list[dict[str, Any]]:
@@ -132,8 +165,9 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
             found.append(problem("submodule", str(refused), refused.hint or str(refused)))
     if found or not subs:
         return found
+    fork = _of_a_fork(address)
     if readable:
-        found = _unreadable_submodules(address, subs)
+        found = _unreadable_submodules(address, subs, fork)
         if found:
             return found
     if not settings.build_preflight_pinned:
@@ -142,7 +176,7 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
     pinned = parse_pinned(out) if ok else {}
     for sub_path, url in subs:
         commit = pinned.get(sub_path)
-        if commit and not _fetchable(url, commit):
+        if commit and not _fetchable(url, commit, fork):
             found.append(problem("pinned", f"The submodule {sub_path} points to a version ({commit[:12]}) that its "
                                  f"repository {_name(url)} does not have.", f"Push that version to {_name(url)}, or "
                                  "point the submodule at a version it has, then try again.",
@@ -150,24 +184,39 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
     return found
 
 
-def _unreadable_submodules(address: str, subs: list[tuple[str, str]]) -> list[dict[str, Any]]:
-    """A problem for each submodule whose repository the panel cannot read with the access it has."""
+def _of_a_fork(address: str) -> bool:
+    """Whether the submodules of the repository are read without the panel's access (projects.read_as_public), also when
+    the repository itself has a deploy key."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    return projects.repository_read_as_public(github.repo_name(address) or "")
+
+
+def _unreadable_submodules(address: str, subs: list[tuple[str, str]], fork: bool = False) -> list[dict[str, Any]]:
+    """A problem for each submodule whose repository the panel cannot read with the access it has (`fork`: as anyone)."""
     from sudoo.repos import github
 
     found = []
     for sub_path, url in subs:
         whole = github._absolute(address, url)
-        ok, _, err = _git(["ls-remote", "--heads", "--", whole])
+        ok, _, err = _git([*(NO_SSH if fork else ()), "ls-remote", "--heads", "--", whole])
         if ok:
             continue
         name = _name(whole)
+        if fork:
+            why = github.not_public(name)
+            found.append(problem("submodule_access", f"The panel cannot read the repository of the submodule {sub_path} "
+                                 f"({name}).", why["message"], technical=err,
+                                 fix={"url": why["url"], "label": why["label"]}) | {"repository": name, "path": sub_path})  # fmt: skip
+            continue
         found.append(problem("submodule_access", f"The panel cannot read the repository of the submodule {sub_path} "
                              f"({name}).", f"Give the panel access to {name} on the Code access page, then check "
                              "again.", technical=err, fix=_fix_for(whole)) | {"repository": name, "path": sub_path})  # fmt: skip
     return found
 
 
-def _fetchable(url: str, commit: str) -> bool:
+def _fetchable(url: str, commit: str, fork: bool = False) -> bool:
     from sudoo.repos import mirror
 
     try:
@@ -178,7 +227,7 @@ def _fetchable(url: str, commit: str) -> bool:
         ok, _, _ = _git(["init", "-q", "--bare", tmp])
         if not ok:
             return True  # nothing can be said: not a problem of the repository
-        ok, _, _ = _git(["fetch", "-q", "--depth=1", "--", url, commit], cwd=Path(tmp))
+        ok, _, _ = _git([*(NO_SSH if fork else ()), "fetch", "-q", "--depth=1", "--", url, commit], cwd=Path(tmp))
         return ok
 
 
@@ -194,6 +243,8 @@ def project_check(name: str) -> list[dict[str, Any]]:
     if not project or not project.get("repository") or not env.get("GIT_BRANCH"):
         return []
     if env.get(PUBLIC_ENV) == "true":  # a preview of a fork: the update itself reads it, without the panel's access
+        return []
+    if projects.read_as_public(project):  # one from before: its update reads as it always did, this check would not
         return []
     address = f"https://github.com/{project['repository']}"
     return check(address, env["GIT_BRANCH"], str(project["id"]))

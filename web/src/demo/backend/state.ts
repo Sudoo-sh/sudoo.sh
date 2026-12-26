@@ -281,6 +281,8 @@ export interface DemoRepo {
   modules: string[];
   pushedAgo: number;
   commits: [subject: string, author: string][];
+  /** the one app the repository holds, when it is an app of ERPNext's framework (app-branches.ts) */
+  app?: { name: string; supports: string[]; requires: string[] };
 }
 
 export const REPOS: DemoRepo[] = [
@@ -349,6 +351,35 @@ export const REPOS: DemoRepo[] = [
     modules: ["cedar_reservations", "cedar_housekeeping"],
     pushedAgo: 6 * DAY,
     commits: [["Room types and seasonal rates", "Omar"]],
+  },
+  {
+    name: "orchard-packing",
+    description: "Orchard Foods: packing lists, pallet labels and the cold chain",
+    defaultBranch: "main",
+    branches: ["main", "staging", "pallet-labels", "cold-chain"],
+    modules: [],
+    app: { name: "orchard_packing", supports: ["16"], requires: ["erpnext"] },
+    pushedAgo: 3 * HOUR,
+    commits: [
+      ["Print a label for each pallet", "Karim"],
+      ["Packing list: weight per pallet", "Ines"],
+      ["Warn when a pallet is over its weight", "Karim"],
+      ["Record the temperature at loading", "Lena"],
+      ["Best-before date on the delivery note", "Ines"],
+    ],
+  },
+  {
+    name: "harbour-visits",
+    description: "Harbour Tools: planned visits to customers",
+    defaultBranch: "main",
+    branches: ["main", "route-map"],
+    modules: [],
+    app: { name: "harbour_visits", supports: ["15", "16"], requires: ["erpnext"] },
+    pushedAgo: 9 * DAY,
+    commits: [
+      ["Show the day's visits on a map", "Omar"],
+      ["Plan visits by region", "Lena"],
+    ],
   },
 ];
 /** The demo's projects, one per client repository (projects.ts); their names as people read them. */

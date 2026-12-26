@@ -20,6 +20,9 @@ A project is a document in the storage (collection "projects", key: the project'
     seen                the branches found on GitHub at the last look (projects/automation.py): a branch missing
                         from it is new, one that disappears was deleted
     access              who may work in it: {"mode": "panel_roles"} today (projects/access.py)
+    framework           what its instances run, when that is not the default; version and edition above are then ""
+    code                of a project of such a framework with a repository: the app the repository holds, and the
+                        version and other apps new instances get (repository_app.py)
 
 A plain project (kind "plain"): a project with a name and an Odoo version and no repository. Instances of plain Odoo
 (no repository, no branches) live in one, so no instance is ever outside a project. Like a Workspace's project it has an
@@ -210,6 +213,21 @@ def by_repository(repository: str) -> Document | None:
     """The project of a repository ("owner/repo", any case), or None."""
     wanted = repository.lower()
     return next((p for p in storage().all(COLLECTION).values() if p.get("repository_id") == wanted), None)
+
+
+def read_as_public(project: Mapping[str, Any]) -> bool:
+    """Whether the panel reads the project's repository without its own access: a fork's project, made for a preview
+    ("made_for_fork", projects/previews.py) or named in PROJECT_FORK_REPOSITORIES, while
+    PROJECT_PR_PREVIEWS_FORKS_ACCESS is off."""
+    if settings.project_pr_previews_forks_access:
+        return False
+    named = str(project.get("repository_id") or "") in settings.project_fork_repositories.split(",")
+    return bool(project.get("repository_id")) and (named or bool(project.get("made_for_fork")))
+
+
+def repository_read_as_public(repository: str) -> bool:
+    """read_as_public() for a repository ("owner/repo", any case), also before it has a project."""
+    return read_as_public(by_repository(repository) or {"repository_id": repository.lower()})
 
 
 def is_workspace(project: Mapping[str, Any]) -> bool:
@@ -486,9 +504,20 @@ def _new_id(name: str) -> str:
     return found
 
 
-def create(*, repository: str, odoo_version: str, edition: str, origin: str, user: str, name: str = "") -> Document:
+def create(
+    *,
+    repository: str,
+    origin: str,
+    user: str,
+    odoo_version: str = "",
+    edition: str = "",
+    name: str = "",
+    framework: str = frameworks.DEFAULT,
+    code: Mapping[str, Any] | None = None,
+) -> Document:
     """A new project for `repository` ("Owner/Repo"). Raises ProjectError when the repository has one already, and
-    NameTaken when `name` is another project's; without a name it gets a free one made from the repository's."""
+    NameTaken when `name` is another project's; without a name it gets a free one made from the repository's.
+    `framework`, `code`: for another framework than the default, whose repository is one app (repository_app.py)."""
     with LOCK:
         if by_repository(repository) is not None:
             raise ProjectError(f"{repository} has a project already.")
@@ -496,6 +525,7 @@ def create(*, repository: str, odoo_version: str, edition: str, origin: str, use
         project: Document = {
             "id": _new_id(shown),
             "name": shown,
+            **({} if framework == frameworks.DEFAULT else {"framework": framework, "code": dict(code or {})}),
             "repository": repository,
             "repository_id": repository.lower(),
             "odoo_version": odoo_version,

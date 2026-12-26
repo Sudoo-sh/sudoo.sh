@@ -51,13 +51,14 @@ def build(
     from_production: str | None = None,
     project: str | None = None,
     starter_data: Any = BY_RULE,
+    keep_data: bool = False,
 ) -> dict[str, Any]:
     """The plan: name, database, ports (reserved: release them if the plan is not used), and what to start from.
 
     `switches`: auto_update, auto_upgrade, auto_pause, delete_after_days. `install_modules`: the repository's
     modules (or its project branch's choice, operations._modules_to_install). `modules`: more modules (Odoo's apps,
     any other technical name) installed with them in the same first run; a repository is not needed for those.
-    `from_production`: a production instance
+    `keep_data`: the backup's data stays as it is (restore_copy.keep_refusal). `from_production`: a production instance
     whose data a new staging instance copies (neutralised). `project`: its id; for an instance of a repository
     without one, the repository's project is found or created. `starter_data`: the template picked
     (starter_data.resolve), or None: the rule of the branch's stage decides (a database started from a backup or a
@@ -109,6 +110,7 @@ def build(
         "created_by": user,
         "from_backup": from_backup,
         "from_production": from_production,
+        **({"keep_data": True} if keep_data and from_backup else {}),
         "project": project or "",
         "starter_data": starter_data,
         # the branch's products (products/apply.py); an agent of an older version on another server leaves them out
@@ -132,21 +134,26 @@ def build_with_apps(
     custom_name: str = "",
     project: str = "",
     copy_of: str = "",
+    repo: str = "",
+    branch: str = "",
+    app: str = "",
 ) -> dict[str, Any]:
     """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance). `copy_of`:
-    the production instance it is a safe copy of, with the same code."""
+    the production instance it is a safe copy of, with the same code. `repo`, `branch`, `app`: of a project's branch, with
+    the app that follows it; a copy then gets this app from the branch (projects/app_instances.py)."""
     name, _ = naming.plan_name(
-        "", "", custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
+        repo, branch, custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
     )
     return {
         "framework": framework.manifest.id,
         "name": name,
         "db_name": "",  # the framework's own, never chosen
-        "repo": "",
-        "branch": "",
+        "repo": repo,
+        "branch": branch,
         "version": version,
         "edition": "",
         "apps": apps,
+        "app": app,
         "stage": stage,
         "delete_after_days": int(switches["delete_after_days"]),
         "auto_update": False,  # nothing looks for new commits of an instance's apps yet

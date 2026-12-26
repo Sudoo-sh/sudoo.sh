@@ -376,7 +376,7 @@ def fetch_submodules(
             "Flatten the submodules (add the deep ones to the repository directly), push the change and try again.",
             path=prefix.rstrip("/") or None,
         )
-    base = _command(public, "-C", str(folder), "submodule")
+    base = command(public, "-C", str(folder), "submodule")
     options = ["--init", *(["--force"] if force else [])]
     if asked or not here:  # everything the code names, also what git would not fetch
         check_declared(folder, home, prefix, asked if here or only is not None else None)
@@ -402,11 +402,12 @@ def update(job: Any, folder: Path, **how: Any) -> None:
 def clone(job: Any, repo: str, branch: str, target: Path, public: bool | None = None) -> None:
     """`git clone --recurse-submodules -b branch repo target`, with the limits above (`public`: as fetch_submodules)."""
     public = public_only(target) if public is None else public
-    job.run(_command(public, "clone", "-b", branch, "--", repo, str(target)), timeout=1800)
+    job.run(command(public, "clone", "-b", branch, "--", repo, str(target)), timeout=1800)
     update(job, target, public=public)
 
 
-def _command(public: bool, *args: str) -> list[str]:
+def command(public: bool, *args: str) -> list[str]:
+    """The git command with the ways to a repository it may use; `public`: without the panel's access."""
     where, args = (args[:2], args[2:]) if args[0] == "-C" else ((), args)
     if public:
         return without_access(["git", *where, *PROTOCOLS, *NO_SSH, *args])

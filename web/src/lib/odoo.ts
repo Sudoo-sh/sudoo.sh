@@ -7,3 +7,8 @@ export const ODOO = { offered: true, shown: true };
 /** Given by the signed-in session (components/Session.tsx). */
 export const OdooContext = createContext(ODOO);
 export const useOdoo = () => useContext(OdooContext);
+
+/** Whether a new project can be made here of a repository that holds one app (AppProject.tsx); from the session too. */
+export const AppProjectsContext = createContext(false);
+/** Whether a project can be made on its own: of Odoo, or of an app of another framework that takes a repository. */
+export const useNewProjects = () => [useOdoo().offered, useContext(AppProjectsContext)].some(Boolean);

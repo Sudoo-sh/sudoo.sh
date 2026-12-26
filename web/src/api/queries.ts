@@ -55,12 +55,14 @@ import type {
   Permission,
   RangeCode,
   RangeHistory,
+  KeepDataOffer,
   Plan,
   PlanStatus,
   Project,
   ProjectAccess,
   ProjectDetail,
   ProjectMeta,
+  RepositoryAppInfo,
   RepositoryOwner,
   Quota,
   RoleInfo,
@@ -381,6 +383,16 @@ export const useOfferedApps = (framework: string, version: string) =>
     enabled: !!version,
     staleTime: 600_000,
   });
+/** The app a repository holds, for a new project of `framework` or for `project`; null: nothing to ask yet. */
+export const useRepositoryApp = (asked: { repository: string; framework?: string; project?: string } | null) =>
+  useQuery({
+    queryKey: ["repository-app", asked],
+    queryFn: () =>
+      api.get<RepositoryAppInfo>(`/projects/repository-app?${new URLSearchParams(asked as Record<string, string>)}`),
+    enabled: !!asked,
+    retry: false,
+    staleTime: 30_000,
+  });
 export const useCapacityQueue = () =>
   useQuery({
     queryKey: ["capacity-queue"],
@@ -572,6 +584,16 @@ export const usePlan = (
       ),
     staleTime: Infinity, // a plain instance's suggested name has a random part: keep the one shown
     placeholderData: keepPreviousData,
+  });
+
+/** Whether a new instance from backup `file` may keep its data as it is; `request`: what it would be created with. */
+export const useKeepDataOffer = (file: string | null, request: Record<string, string>) =>
+  useQuery({
+    queryKey: ["keep-data", file, request],
+    queryFn: () =>
+      api.get<KeepDataOffer>(`/instance-plan/keep-data?${new URLSearchParams({ file: file ?? "", ...request })}`),
+    enabled: !!file,
+    retry: false,
   });
 
 /** What the GitHub App may do on the project's repository, read each time the New branch dialog opens (the server

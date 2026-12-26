@@ -320,7 +320,7 @@ class Settings(BaseSettings):
         30,
         ge=1,
         le=1440,
-        description="For how long a wrong second-factor or recovery code counts toward SIGN_IN_CODE_MAX_FAILURES; a "
+        description="For how long a wrong second-factor or recovery code counts toward that number; a "
         "sign-in that finishes forgets them.",
     )
     credential_fresh_factor_seconds: int = Field(
@@ -361,6 +361,13 @@ class Settings(BaseSettings):
         le=50,
         description="How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn "
         "(also while the server's memory is at or above CAPACITY_WARNING_PERCENT).",
+    )
+    drift_restore_retry_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="DRIFT_ACTION=restore puts an instance back once for the same differences. When they are still "
+        "there, it is tried again after this many minutes.",
     )
     drift_action: Literal["warn", "restore"] = Field(
         "restore",
@@ -2125,6 +2132,12 @@ class Settings(BaseSettings):
         description="Previews of forks read their code and submodules with the panel's own access to GitHub. Off by "
         "default: they read what is public only, so a preview of a private fork is not created.",
     )
+    project_fork_repositories: str = Field(
+        "",
+        description="More repositories (Owner/Repo, comma-separated) whose projects are read as the project of a fork's "
+        "preview is: what is public only, unless previews of forks use the panel's access. For projects of forks that "
+        "the panel could not recognise by itself.",
+    )
     project_guard_checks: bool = Field(
         False,
         description="The repository guard's CI checks start turned on for a project that has not chosen (turning "
@@ -2609,7 +2622,7 @@ class Settings(BaseSettings):
         ge=64,
         le=65536,
         description="The largest Python file, in KB, that the panel reads to decide whether an update needs a module "
-        "upgrade; a larger one that changed counts as needing it.",
+        "upgrade, or for an ERPNext app a migration; a larger one that changed counts as needing it.",
     )
     seamless_backup_code_only: Literal["on", "off"] = Field(
         "off",
@@ -2825,6 +2838,12 @@ class Settings(BaseSettings):
         "branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not "
         "touched. Off: backups only go back into their instance, or into a new instance from New instance.",
     )
+    recreate_keep_data: bool = Field(
+        True,
+        description="Let a new instance that brings back a deleted one keep the data of its backup as it is, with "
+        "e-mail and scheduled actions on, when the person asks for it. Only under the deleted instance's name and in "
+        "its project, and never where copies are masked. Off: such a backup is always neutralised, as it is by default.",
+    )
     restore_to_new_stages: str = Field(
         "development,staging",
         description="The stages of the project's other branches a backup may go to as a new instance, "
@@ -3008,6 +3027,18 @@ class Settings(BaseSettings):
         "panel can read the repository, the branch exists and every submodule's repository can be read; while "
         "something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the "
         "creation itself still checks first while BUILD_PREFLIGHT is on).",
+    )
+    create_repository_check: bool = Field(
+        True,
+        description="Creating an instance of a repository, connecting one or adding a submodule first asks once whether "
+        "the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows "
+        "is accepted when the repository does not answer. Off: the work starts and fails later.",
+    )
+    create_repository_check_seconds: int = Field(
+        10,
+        ge=1,
+        le=60,
+        description="Seconds that question may take at most, waiting for other git processes included.",
     )
     create_access_check_cache_seconds: int = Field(
         60,
@@ -5135,6 +5166,17 @@ class Settings(BaseSettings):
             raise ValueError("at most 20 address ranges")
         return ",".join(dict.fromkeys(found))
 
+    @field_validator("project_fork_repositories")
+    @classmethod
+    def _repository_names(cls, value: str) -> str:
+        import re
+
+        found = [part.strip().lower().removesuffix(".git") for part in value.split(",") if part.strip()]
+        for part in found:
+            if not re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+", part):
+                raise ValueError(f"{part[:80]} is not a repository: write it as Owner/Repo")
+        return ",".join(dict.fromkeys(found))
+
     @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
@@ -5586,6 +5628,20 @@ class Settings(BaseSettings):
     frappe_build_disk_gb: int = Field(
         30, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
+    frappe_update_disk_gb: int = Field(
+        0,
+        ge=0,
+        le=1000,
+        description="Free disk space, in GB, building new code for a Frappe instance that exists needs; 0: as "
+        "FRAPPE_BUILD_DISK_GB. Not asked for while FRAPPE_CHECK_SERVER is off.",
+    )
+    frappe_build_wait_hours: float = Field(
+        6,
+        ge=0,
+        le=168,
+        description="Hours an automatic update of a Frappe instance waits for the memory and disk its build needs, before "
+        "it fails with the reason; 0: it does not wait.",
+    )
     frappe_versions: str = Field(
         "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."
     )
@@ -5611,6 +5667,12 @@ class Settings(BaseSettings):
         description="Host names or networks (comma-separated, such as git.internal or 10.0.0.0/8) the repositories of "
         "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
         "addresses are never asked.",
+    )
+    frappe_follow_default: Literal["own", "branches", "none"] = Field(
+        "own",
+        description="Which apps of a Frappe instance a push updates, unless the instance says otherwise: 'own', those "
+        "on a branch of a repository the panel has its own access to; 'branches', all on a branch; 'none'. Never "
+        "Frappe, ERPNext or an app at a release. For now nothing updates by itself after a push.",
     )
     frappe_password_signs_out: bool = Field(
         True,
@@ -5683,6 +5745,12 @@ class Settings(BaseSettings):
     )
     frappe_build_cache_gb: int = Field(
         10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
+    )
+    frappe_build_in_parts: bool = Field(
+        False,
+        description="Build a Frappe image in two parts: the apps at a release, then those that follow a branch. A new "
+        "commit of a branch then builds the second part only, while FRAPPE_BUILD_CACHE_GB has room for the first. Off: "
+        "every build makes all apps anew.",
     )
     frappe_images_keep_unused: int = Field(
         2, ge=0, le=100, description="Newest Frappe images without an instance that are kept, to go back to."
@@ -5796,6 +5864,13 @@ class Settings(BaseSettings):
         description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
         "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
     )
+    copy_stop_retry_seconds: int = Field(
+        300,
+        ge=20,
+        le=86400,
+        description="An unfinished copy of production that runs is stopped by the regular check. When that did not work, "
+        "it is tried again after this many seconds.",
+    )
     frappe_staging_keep: str = Field(
         "",
         description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "
@@ -5803,6 +5878,40 @@ class Settings(BaseSettings):
     )
     frappe_staging_mask_personal_data: bool = Field(
         False, description="Also remove contact details, bank numbers and messages from a Frappe staging copy."
+    )
+
+    frappe_import_database_max_gb: float = Field(
+        100,
+        gt=0,
+        le=10000,
+        description="Largest database, unpacked, that can be imported into an ERPNext instance (GB). IMPORT_MAX_GB is the "
+        "limit of each uploaded file.",
+    )
+    frappe_import_files_max_gb: float = Field(
+        200,
+        gt=0,
+        le=10000,
+        description="Most the public and private files of an imported ERPNext site may take together, unpacked (GB).",
+    )
+    frappe_import_files_max_count: int = Field(
+        1000000, ge=1, le=100000000, description="Most files and folders an imported ERPNext site may have."
+    )
+    frappe_import_line_max_mb: int = Field(
+        64,
+        ge=1,
+        le=1024,
+        description="Longest line of an imported ERPNext database file (MB). A line holds one row or more and is read into "
+        "the panel's memory.",
+    )
+    frappe_import_config_max_kb: int = Field(
+        256, ge=1, le=10240, description="Largest site_config backup of an imported ERPNext site (KB)."
+    )
+    frappe_import_older_versions: int = Field(
+        1,
+        ge=0,
+        le=5,
+        description="How many major versions an imported ERPNext site may be behind the instance. 0: the same major "
+        "version only.",
     )
 
     @field_validator("frappe_versions")
@@ -6307,6 +6416,7 @@ EDITABLE = (
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",
+    "recreate_keep_data",
     "restore_to_new_stages",
     "restore_to_new_name",
     "restore_to_new_date_format",
@@ -6338,6 +6448,8 @@ EDITABLE = (
     "build_preflight_timeout_seconds",
     "create_access_check",
     "create_access_check_cache_seconds",
+    "create_repository_check",
+    "create_repository_check_seconds",
     "errors_technical_details",
     "instance_owner_change",
     "project_handoff_export",
@@ -6391,6 +6503,7 @@ EDITABLE = (
     "container_log_max_files",
     "drift_action",
     "drift_restore_parallel",
+    "drift_restore_retry_minutes",
     "enterprise_path",
     "enterprise_git_url",
     "enterprise_git_branch",

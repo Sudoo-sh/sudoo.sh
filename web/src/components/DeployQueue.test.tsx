@@ -102,6 +102,37 @@ describe("DeployQueued", () => {
   });
 });
 
+describe("an update whose code is prepared on the server first", () => {
+  const apps = (over: Partial<QueuedDeploy> = {}) =>
+    item({ reason: "memory", needed_bytes: 4 * GB, can_restart: false, stage: "staging", ...over });
+
+  it("says how much memory or disk is missing, and offers no restart", () => {
+    state.deploy = { queue: apps() };
+    expect(card()).toContain("needs 4.0 GB of free memory; 1.1 GB is free");
+    expect(card()).not.toContain("with a restart");
+    expect(card()).toContain("Update now<");
+    state.deploy = { queue: apps({ reason: "disk", needed_bytes: 30 * GB }) };
+    expect(card()).toContain("needs 30.0 GB of free disk");
+  });
+
+  it("names no branch, because it has none", () => {
+    state.list = [apps({ reason: "window" }), apps({ id: "dq2", reason: "locked" })];
+    const out = renderToStaticMarkup(<WaitingUpdates instances={["shop-main"]} />);
+    expect(out).toContain("The deploy window is closed");
+    expect(out).toContain("The project is locked");
+    expect(out).not.toContain("branch");
+  });
+
+  it("is said in Arabic too", () => {
+    for (const reason of ["memory", "disk"] as const) {
+      const text = dictionary.ar.reason[reason]("4 GB", "1 GB");
+      expect(text).toContain("4 GB");
+      expect(text).toContain("1 GB");
+      expect(text).toMatch(/[\u0600-\u06ff]/);
+    }
+  });
+});
+
 describe("an update that waits for more pushes", () => {
   const settling = (over: Partial<QueuedDeploy> = {}) =>
     item({ reason: "settling", pushes: 3, needed_bytes: null, free_bytes: null, ...over });

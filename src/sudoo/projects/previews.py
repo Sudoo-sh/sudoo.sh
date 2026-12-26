@@ -37,7 +37,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from sudoo import link_deadline, projects
+from sudoo import frameworks, link_deadline, projects
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job
@@ -50,6 +50,7 @@ from sudoo.repos import github, github_app
 KEY = "previews"
 OPENING = ("opened", "reopened", "synchronize", "ready_for_review")
 MARKER = "<!-- sudoo-preview -->"
+MADE_WITHIN = 300  # seconds between a fork's project and the record of the preview it was made for, at most
 
 
 # ---------------------------------------------------------------- records
@@ -220,6 +221,32 @@ def _pull_facts(pull: Mapping[str, Any], project: Mapping[str, Any]) -> dict[str
     }
 
 
+def mark_earlier() -> list[str]:
+    """Mark the projects that previews of forks made before they were marked ("made_for_fork"), once at start; their
+    ids. Only where it is sure: the panel made the project by itself, as a preview does, and a preview of that fork
+    opened in the same moments. Any other is an administrator's to name (PROJECT_FORK_REPOSITORIES)."""
+    with projects.LOCK:
+        everything = projects.all_projects()
+        opened_at: dict[str, list[float]] = {}
+        for project in everything:
+            for found in records(project).values():
+                if found.get("fork") and not found.get("existing"):
+                    at = opened_at.setdefault(str(found.get("repository") or "").lower(), [])
+                    at.append(float(found.get("opened_at") or 0))
+        marked = []
+        for project in everything:
+            by_itself = (project.get("origin"), project.get("created_by")) == ("adopted", "system")
+            quiet = (project.get("options") or {}).get("auto_development") is False
+            made = float(project.get("created_at") or 0)
+            near = any(-2 <= at - made <= MADE_WITHIN for at in opened_at.get(str(project.get("repository_id")), ()))
+            if "made_for_fork" in project or not (by_itself and quiet and near):
+                continue
+            projects.change(project["id"], lambda p: {**p, "made_for_fork": True})
+            marked.append(str(project["id"]))
+            audit.record("system", None, "project of a fork read as anyone can read it", detail=str(project["id"]))
+    return marked
+
+
 def _create(project: Mapping[str, Any], facts: Mapping[str, Any], charged: str = charge.SYSTEM) -> str:
     """Start the creation of the preview instance; its name."""
     stage = stages.DEVELOPMENT
@@ -229,7 +256,8 @@ def _create(project: Mapping[str, Any], facts: Mapping[str, Any], charged: str =
         found = projects.for_repository(facts["repository"], project["odoo_version"], project["edition"], "system")
         fork_project = str(found["id"])
         if existed is None:  # made for this preview: it never creates instances by itself
-            projects.change(fork_project, lambda p: {**p, "seen": [], "options": {"auto_development": False}})
+            made = {"seen": [], "options": {"auto_development": False}, "made_for_fork": True}
+            projects.change(fork_project, lambda p: {**p, **made})
     plan = planning.build(
         repo=f"https://github.com/{facts['repository']}",
         branch=facts["branch"],
@@ -259,6 +287,8 @@ def opened(
     against the person linked to it (projects/charged.py)."""
     if not projects.option(project, "pr_previews"):
         return {"preview": None, "reason": "pull-request previews are off for this project"}
+    if projects.framework_of(project) != frameworks.DEFAULT:
+        return {"preview": None, "reason": "this project's instances have no pull-request previews"}
     facts = _pull_facts(pull, project)
     if facts is None:
         return {"preview": None, "reason": "not a pull request the panel can preview"}
@@ -377,7 +407,9 @@ def pull_request(payload: Mapping[str, Any]) -> dict[str, Any]:
 def poll(project: Mapping[str, Any]) -> dict[str, list[int]]:
     """Compare the project's open pull requests on GitHub with its previews (when webhooks did not arrive)."""
     report: dict[str, list[int]] = {"opened": [], "closed": []}
-    if projects.no_repository(project) or not projects.option(project, "pr_previews") or not github_app.connected():
+    if projects.framework_of(project) != frameworks.DEFAULT or projects.no_repository(project):
+        return report
+    if not projects.option(project, "pr_previews") or not github_app.connected():
         return report
     try:
         pulls = github_app.open_pulls(str(project["repository"]))

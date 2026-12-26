@@ -74,6 +74,14 @@ const en = {
     unfinishedText:
       "Its last refresh from production failed. Until it is safe, it could write e-mails and call other services for production. Refresh it again, or delete it.",
   },
+  unfinishedCopy: {
+    title: "This instance is not finished, so it stays off.",
+    text: "Data of another instance was being copied into it, and that stopped before the data was ready. If it started now, it could send e-mails and run scheduled actions with that data.",
+    finish: "To finish it, restore a backup into it. You can also delete it.",
+    finishStaging: "To finish it, rebuild it from production or restore a backup into it. You can also delete it.",
+    rebuild: "Rebuild from production",
+    backups: "Open its backups",
+  },
   jobs: {
     refreshCopy: "Refresh from production",
     changeRelease: "Change the release",
@@ -101,6 +109,8 @@ const en = {
     rollback: "Rollback to before the restore",
     updateUndone: "The last update failed and was undone",
     updateNotUndone: "The last update failed and could not be undone",
+    triedNext: "It is tried again at the next check for new code.",
+    triedAfter: (when: string) => `It is tried again after ${when}.`,
     showJob: "Show the job",
     drift: (when: string) => `Changed outside the panel ${when}.`,
     driftRestore:
@@ -239,6 +249,10 @@ const en = {
     notSaved: "Not saved",
     autoUpdate: "Get new code automatically",
     autoUpdateText: "When the branch on GitHub has new commits, update this instance.",
+    autoUpdateApps:
+      "When an app below has new commits on its branch, update this instance. Its data is backed up first.",
+    followApp: (app: string) => `Follow ${ltr(app)}`,
+    followAppText: (branch: string) => `New commits on the branch ${ltr(branch)} update this instance.`,
     autoUpgrade: "Upgrade changed modules",
     autoUpgradeText: "After an update, upgrade the modules whose code changed.",
     autoPause: "Pause when idle",
@@ -480,10 +494,14 @@ const en = {
     productionWarning: "This is the production instance.",
     productionText: " Its users lose it, and it is not created again by itself.",
     withoutBackup: "Delete even if the backup fails",
+    withoutLastState: "Delete even if its last state cannot be kept",
     unfinished: " This copy of production is not finished, so no backup is taken of what it holds now",
+    unfinishedData: " The data copied into this instance is not finished, so no backup is taken of what it holds now",
     lastStateKept: (when: string) => `; the last state it had before, from ${when}, is kept under Backups.`,
     noLastState: ", and there is no earlier state of it to keep.",
     unfinishedStarted: "No backup is taken: this copy was not finished",
+    importUnfinished: " The import into this instance is not finished, so no backup is taken of what it holds now",
+    importStarted: "No backup is taken: the import into it was not finished",
   },
   creating: {
     waiting: "Waiting to start",
@@ -600,6 +618,14 @@ const ar: typeof en = {
     unfinishedText:
       "فشل آخر تحديث لها من الإنتاج. وإلى أن تصبح آمنة قد ترسل رسائل بريد وتتصل بخدمات أخرى باسم الإنتاج. حدّثها مرة أخرى أو احذفها.",
   },
+  unfinishedCopy: {
+    title: "هذه البيئة غير مكتملة، ولذلك تبقى متوقفة.",
+    text: "كانت بيانات بيئة أخرى تُنسخ إليها، وتوقف ذلك قبل أن تصبح البيانات جاهزة. ولو بدأت الآن فقد ترسل رسائل بريد وتشغّل إجراءات مجدولة بتلك البيانات.",
+    finish: "لإكمالها استعد نسخة احتياطية إليها. ويمكنك أيضًا حذفها.",
+    finishStaging: "لإكمالها أعد بناءها من الإنتاج أو استعد نسخة احتياطية إليها. ويمكنك أيضًا حذفها.",
+    rebuild: "إعادة البناء من الإنتاج",
+    backups: "افتح نسخها الاحتياطية",
+  },
   jobs: {
     refreshCopy: "التحديث من الإنتاج",
     changeRelease: "تغيير الإصدار",
@@ -626,6 +652,8 @@ const ar: typeof en = {
     rollback: "تراجع إلى ما قبل الاستعادة",
     updateUndone: "فشل آخر تحديث وأُلغي",
     updateNotUndone: "فشل آخر تحديث وتعذّر إلغاؤه",
+    triedNext: "ستُعاد المحاولة عند الفحص التالي عن شيفرة جديدة.",
+    triedAfter: (when) => `ستُعاد المحاولة بعد ${when}.`,
     showJob: "اعرض المهمة",
     drift: (when) => `تغيّرت خارج اللوحة ${when}.`,
     driftRestore:
@@ -762,6 +790,9 @@ const ar: typeof en = {
     notSaved: "لم يُحفظ",
     autoUpdate: "اجلب الشيفرة الجديدة تلقائيًا",
     autoUpdateText: "حين تصل إيداعات جديدة إلى الفرع على GitHub، حدّث هذه البيئة.",
+    autoUpdateApps: "حين تصل إيداعات جديدة إلى فرع أحد التطبيقات أدناه، حدّث هذه البيئة. وتُنسخ بياناتها احتياطيًا أولًا.",
+    followApp: (app) => `تابِع ${ltr(app)}`,
+    followAppText: (branch) => `الإيداعات الجديدة على الفرع ${ltr(branch)} تحدّث هذه البيئة.`,
     autoUpgrade: "رقِّ الوحدات التي تغيّرت",
     autoUpgradeText: "بعد التحديث، رقِّ الوحدات التي تغيّرت شيفرتها.",
     autoPause: "أوقف مؤقتًا عند الخمول",
@@ -995,10 +1026,14 @@ const ar: typeof en = {
     productionWarning: "هذه بيئة الإنتاج.",
     productionText: " يفقدها مستخدموها، ولا تُنشأ من جديد من تلقاء نفسها.",
     withoutBackup: "احذف حتى إن فشل النسخ الاحتياطي",
+    withoutLastState: "احذف حتى إن تعذّر حفظ آخر حالة لها",
     unfinished: " هذه النسخة من الإنتاج غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    unfinishedData: " البيانات المنسوخة إلى هذه البيئة غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
     lastStateKept: (when) => `؛ وتُحفظ آخر حالة كانت لها قبل ذلك، بتاريخ ${when}، في النسخ الاحتياطية.`,
     noLastState: "، ولا توجد حالة سابقة لها لتُحفظ.",
     unfinishedStarted: "لا تُؤخذ نسخة احتياطية: لم تكتمل هذه النسخة",
+    importUnfinished: " لم يكتمل الاستيراد إلى هذه البيئة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    importStarted: "لا تُؤخذ نسخة احتياطية: لم يكتمل الاستيراد إلى هذه البيئة",
   },
   creating: {
     waiting: "في انتظار البدء",

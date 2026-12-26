@@ -204,6 +204,16 @@ def unlimited_plan(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture(autouse=True)
+def readable_repositories(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A creation first asks GitHub whether its repository and branch can be read (repos/access_check.unreachable):
+    every test but those of that check sees one that can."""
+    if request.module.__name__.rpartition(".")[2] not in ("test_preflight", "test_access_check"):
+        from sudoo.repos import preflight
+
+        monkeypatch.setattr(preflight, "unreachable", lambda address, branch: None)
+
+
+@pytest.fixture(autouse=True)
 def no_repository_copies(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """A new branch's modules are read from the panel's copy of the repository (projects/module_versions.py), which
     git would clone from GitHub: every test but that module's own sees a branch without modules."""

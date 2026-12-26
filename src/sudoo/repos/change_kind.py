@@ -155,19 +155,19 @@ def _module_of(root: Path, relative: str) -> Path | None:
     return None
 
 
-class _NotRead(Exception):
+class NotRead(Exception):
     """A file of the code that is there and is not read: a link, no regular file, or larger than the limit."""
 
 
-def _read(root: Path, relative: str) -> str | None:
+def read_file(root: Path, relative: str) -> str | None:
     """The text of `relative` in the code at `root`; None when it does not exist. Only a regular file of the code itself
-    is read: _NotRead for a link (or a file behind one), anything else that is not a file, and a file larger than
+    is read: NotRead for a link (or a file behind one), anything else that is not a file, and a file larger than
     CODE_CHECK_MAX_FILE_KB."""
     path = root / relative
     folder = path.parent
     while folder != root and root in folder.parents:
         if folder.is_symlink():
-            raise _NotRead
+            raise NotRead
         folder = folder.parent
     limit = settings.code_check_max_file_kb * 1024
     try:
@@ -175,16 +175,16 @@ def _read(root: Path, relative: str) -> str | None:
     except (FileNotFoundError, NotADirectoryError):
         return None
     except OSError as error:  # a link (ELOOP), a socket, no right to read it
-        raise _NotRead from error
+        raise NotRead from error
     with open(handle, "rb") as file:
         found = os.fstat(handle).st_mode
         if stat.S_ISDIR(found):
             return None
         if not stat.S_ISREG(found):
-            raise _NotRead
+            raise NotRead
         data = file.read(limit + 1)
     if len(data) > limit:
-        raise _NotRead
+        raise NotRead
     return data.decode("utf-8", "replace")
 
 
@@ -247,9 +247,9 @@ def classify(
         old = new = None
         try:
             if relative.endswith(".py"):  # the only files whose text counts
-                old, new = _read(old_root, relative), _read(new_root, relative)
+                old, new = read_file(old_root, relative), read_file(new_root, relative)
             reason = file_reason(inside, old, new, detection)
-        except _NotRead:
+        except NotRead:
             if reason := file_reason(inside, None, None, "strict"):
                 reason = f"{inside}: a link or a very large file, which the panel does not read"
         if reason:

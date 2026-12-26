@@ -10,6 +10,7 @@ import type { GitHubCheckResult, GitHubCheckStatus, ProjectDetail } from "@/api/
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { useT } from "@/i18n";
+import appWords from "@/i18n/app-projects";
 import words from "@/i18n/github-check";
 import { ago } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
@@ -24,6 +25,7 @@ const TONE = { ok: "positive", warning: "caution", error: "negative" } as const;
 
 export function GitHubCheckCard({ project }: { project: ProjectDetail }) {
   const t = useT(words);
+  const own = useT(appWords).settings;
   const can = useCan();
   const run = useCall(() => api.post<GitHubCheckResult>(`/projects/${pathPart(project.id)}/github/check`));
   if (!can("projects.manage")) return null;
@@ -35,7 +37,7 @@ export function GitHubCheckCard({ project }: { project: ProjectDetail }) {
         {result && <Tag tone={TONE[result.status]}>{t.overall[result.status]}</Tag>}
       </div>
       <div className="card-body stack">
-        <p className="small muted">{t.text}</p>
+        <p className="small muted">{project.code ? own.check : t.text}</p>
         {run.isPending && !result && (
           <div className="stack" aria-busy="true" aria-label={t.checking}>
             <Skeleton height={18} width="60%" />

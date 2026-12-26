@@ -19,6 +19,7 @@ from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
+from sudoo.frameworks.importing import IMPORTED
 from sudoo.instances import (
     backups,
     gateway,
@@ -31,7 +32,7 @@ from sudoo.instances import (
     store,
 )
 from sudoo.projects import access, staging
-from sudoo.repos import gitrepo, submodule_guard
+from sudoo.repos import gitrepo, mirror, submodule_guard
 from sudoo.storage import storage
 from sudoo.upgrades import run as upgrade_run
 
@@ -195,6 +196,42 @@ def test_no_backup_is_taken_of_an_unfinished_copy(job: Job) -> None:
         backups.create(job, NAME)
 
 
+@pytest.mark.parametrize("no_backup", [False, True])
+def test_an_unfinished_copy_can_be_deleted(job: Job, monkeypatch: pytest.MonkeyPatch, no_backup: bool) -> None:
+    _instance()
+    store.update_env(NAME, **{MARK: "cas_one"})
+
+    class Engine:
+        def remove(self, *a: Any, **k: Any) -> None:
+            pass
+
+    monkeypatch.setattr(operations.engines, "of", lambda name: Engine())
+    monkeypatch.setattr(operations.mail_catcher, "detach", lambda name: None)
+    monkeypatch.setattr(operations.gateway, "remove", lambda name: None)
+    monkeypatch.setattr(backups, "create", lambda *a, **k: pytest.fail("what it holds now is not backed up"))
+    operations.delete(job, NAME, no_backup=no_backup)
+    assert not store.folder(NAME).exists()
+
+
+def test_writing_the_configuration_keeps_what_the_panel_noted(job: Job, monkeypatch: pytest.MonkeyPatch) -> None:
+    noted = {MARK: "cas_one", stages.RIGHTS_ENV: "production", gitrepo.PUBLIC_ENV: "true"}
+    _instance(**noted)
+
+    class Stop(Exception):
+        pass
+
+    def stop(*args: Any) -> None:
+        raise Stop
+
+    monkeypatch.setattr(integrity, "pin_images", lambda *a: {"ODOO_IMAGE_REF": "odoo:18.0@sha256:" + "a" * 64})
+    monkeypatch.setattr(type(frameworks.of(NAME)), "prepare_inputs", lambda self, name: None)
+    monkeypatch.setattr(integrity, "render", stop)  # after the .env was written
+    with pytest.raises(Stop):
+        integrity.apply(job, NAME)
+    env = store.read_env(NAME)
+    assert env["ODOO_IMAGE_REF"].startswith("odoo:18.0@") and noted.items() <= env.items()
+
+
 def test_the_mark_changes_nothing_the_containers_are_made_from() -> None:
     _instance()
     odoo = frameworks.of(NAME)
@@ -352,7 +389,7 @@ def test_the_code_of_a_fork_is_read_without_the_panels_access(monkeypatch: pytes
     )
     assert asked(where).startswith("git@github.com:")
     assert asked(gitrepo.without_access(where)).strip() == "https://github.com/Acme/Cas"
-    over_ssh = submodule_guard._command(True, "ls-remote", "git@example.com:a/b")
+    over_ssh = submodule_guard.command(True, "ls-remote", "git@example.com:a/b")
     assert "ssh-was-used" not in asked(over_ssh) and "not allowed" in asked(over_ssh)
 
 
@@ -364,6 +401,8 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     assert gitrepo.git(store.addons_dir(OTHER), *fetch)[0] == "env"
     assert gitrepo.git(store.addons_dir(OTHER), "rev-parse", "HEAD")[0] == "git"
     assert not gitrepo.public_only(store.addons_dir(OTHER) / ".sudoo-products" / "one")
+    for part in ("addons.next", "addons.next/sub/module", "addons/sub"):  # a later update's folders too
+        assert gitrepo.public_only(store.folder(OTHER) / part) and not gitrepo.public_only(store.folder(NAME) / part)
     ran: list[list[str]] = []
 
     class Runs:
@@ -373,3 +412,126 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     submodule_guard.clone(Runs(), "https://github.com/a/b", "main", store.addons_dir(NAME) / "x", public=True)
     submodule_guard.clone(Runs(), "https://github.com/a/b", "main", store.addons_dir(NAME) / "x")
     assert [cmd[0] for cmd in ran] == ["env", "git"]
+
+    code = store.folder(OTHER) / "addons.next"  # an update that brings a submodule
+    subprocess.run(["git", "init", "-q", str(code)], check=True)
+    (code / ".gitmodules").write_text('[submodule "x"]\n\tpath = x\n\turl = https://github.com/a/x\n')
+    subprocess.run(["git", "-C", str(code), "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},x"], check=True)
+    ran.clear()
+    submodule_guard.update(Runs(), code)
+    assert ran and all(cmd[0] == "env" for cmd in ran)
+
+
+def _no_ssh(args: list[str]) -> bool:
+    return [arg for arg in args if arg.startswith("protocol.ssh.allow=")][-1:] == ["protocol.ssh.allow=never"]
+
+
+def test_the_repository_of_a_fork_made_for_a_preview_is_read_without_the_panels_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fork, own, private = (f"https://github.com/{name}" for name in ("Stranger/Cas", "Acme/Cas", "Acme/Private"))
+    for repository in ("Stranger/Cas", "Acme/Cas"):
+        projects.create(repository=repository, odoo_version="18.0", edition="community", origin="adopted", user="x")
+    fork_project = projects.by_repository("Stranger/Cas") or {}
+    projects.change(fork_project["id"], lambda p: {**p, "made_for_fork": True})
+    with_access = mirror.folder(private)  # a private repository's copy, read with the panel's access
+    with_access.mkdir(parents=True)
+    (with_access / "HEAD").write_text("ref: refs/heads/main\n")
+    (with_access / mirror.STAMP).touch()
+    ran: list[tuple[list[str], dict[str, str]]] = []
+
+    def run(args: list[str], **more: Any) -> subprocess.CompletedProcess[str]:
+        ran.append((args, more.get("env") or {}))
+        return subprocess.CompletedProcess(args, 1, "", "fatal: could not read Username")
+
+    monkeypatch.setattr(mirror.subprocess, "run", run)
+
+    def without_access() -> bool:
+        assert ran
+        found = {_no_ssh(args) and "GIT_CONFIG_COUNT" in env for args, env in ran}
+        ran.clear()
+        assert len(found) == 1, "some commands with the access, some without"
+        return found.pop()
+
+    def read(address: str, public: bool | None = None) -> bool:
+        with pytest.raises(mirror.GitError):
+            mirror.refresh(address, force=True, public=public)
+        return without_access()
+
+    try:
+        assert read(fork) and not read(own)
+        assert mirror.folder(fork).parent != mirror.folder(own).parent
+        assert mirror.refresh(private) == with_access and not ran  # fresh: nothing is fetched
+        assert read(private, public=True)  # a submodule of the fork: never from the copy read with access
+        mirror.run_git(gitrepo.git(mirror.folder(fork), "fetch", "origin"), lazy=True)  # what a merge needs, later
+        assert without_access()
+        mirror.run_git(["git", *submodule_guard.PROTOCOLS, "-C", str(mirror.folder(fork)), "fetch", "origin"])
+        assert without_access()
+        live.change({"project_pr_previews_forks_access": True})
+        assert not read(fork)
+    finally:
+        live.change({"project_pr_previews_forks_access": False})
+        shutil.rmtree(with_access)
+        for repository in ("Stranger/Cas", "Acme/Cas"):
+            projects.remove((projects.by_repository(repository) or {})["id"])
+
+
+def test_the_modules_of_a_forks_submodules_are_read_without_the_panels_access(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from sudoo.repos import modules
+
+    code = tmp_path / "fork"
+    git = ["git", "-C", str(code), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", "-b", "main", str(code)], check=True)
+    (code / ".gitmodules").write_text('[submodule "x"]\n\tpath = x\n\turl = https://github.com/Acme/Private\n')
+    subprocess.run([*git, "add", ".gitmodules"], check=True)
+    subprocess.run([*git, "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},x"], check=True)
+    subprocess.run([*git, "commit", "-qm", "one"], check=True)
+    asked: list[tuple[str, Any]] = []
+    real = mirror.refresh
+
+    def refresh(address: str, force: bool = False, public: bool | None = None) -> Path:
+        asked.append((address, public))
+        if address.endswith("Private"):
+            raise mirror.GitError("not public")
+        return real(str(code), force)
+
+    monkeypatch.setattr(mirror, "refresh", refresh)
+    made = projects.create(
+        repository="Stranger/Mods", odoo_version="18.0", edition="community", origin="adopted", user="x"
+    )
+    try:
+        modules.of_branch("https://github.com/Stranger/Mods", "main")
+        assert asked[-1] == ("https://github.com/Acme/Private", None)  # a project of people: as ever
+        projects.change(made["id"], lambda p: {**p, "made_for_fork": True})
+        found = modules.of_branch("https://github.com/Stranger/Mods", "main")  # the same commit: not the earlier answer
+        assert asked[-1] == ("https://github.com/Acme/Private", True) and found["problems"]
+    finally:
+        projects.remove(made["id"])
+        shutil.rmtree(mirror.folder(str(code)), ignore_errors=True)
+
+
+# ---------------------------------------------------------------- what the page of an unfinished copy says
+
+
+def test_the_page_says_that_a_copy_is_not_finished_and_what_finishes_it(
+    admin: Any, copying: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = admin
+
+    def shown() -> Any:
+        return client.get(f"/api/v1/instances/{NAME}").get_json()["data"]["unfinished_copy"]
+
+    _instance(NAME, stage="production")
+    assert shown() is None
+    integrity.begin_copy(NAME, "cas_one")
+    assert shown() == {"can_rebuild": False, "last_state_at": None}  # production too: only a restore finishes it
+    monkeypatch.setattr(staging, "rebuild_refusal", lambda name: None)
+    assert shown()["can_rebuild"] is True
+    integrity.copy_is_safe(NAME, ["cas_one"])  # what a restore and a rebuild end with
+    assert shown() is None
+    store.update_env(
+        NAME, **{MARK: IMPORTED}
+    )  # an import that was cut off is said in its own words (import_unfinished)
+    assert shown() is None

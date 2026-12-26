@@ -18,6 +18,14 @@ export const kindOf = (instance: Instance): string =>
 /** The version of a project's Odoo; "" for a project of another framework, whose instances have each their own. */
 export const projectVersion = (project: Pick<Project, "odoo">): string => project.odoo?.version ?? "";
 
+/** The version a branch runs, or would run: its instance's, else its own, else the project's. */
+export const branchVersion = (
+  project: Pick<Project, "odoo" | "code">,
+  branch: { odoo_version?: string | null },
+  instance: Instance | undefined,
+): string =>
+  (instance && versionOf(instance)) || branch.odoo_version || projectVersion(project) || (project.code?.version ?? "");
+
 /** What stands next to a project's version: Odoo's edition, or the other framework's name. */
 export const projectKind = (project: Pick<Project, "odoo" | "framework_name">): string =>
   project.odoo ? editionName(project.odoo.edition) : (project.framework_name ?? "");

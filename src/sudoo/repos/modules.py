@@ -3,7 +3,8 @@
 It reads the panel's own copy of the repository (repos/mirror.py: a bare clone without file contents, reached the
 usual way: the GitHub App's token, a deploy key or anonymously), lists the folders with a __manifest__.py at the
 branch's commit and fetches only those manifests, in one go. Submodules are read the same way, from their own copy, at
-the commit the branch pins (up to SUBMODULE_DEPTH levels, MAX_SUBMODULES in all). The manifests are read as Python
+the commit the branch pins (up to SUBMODULE_DEPTH levels, MAX_SUBMODULES in all). The submodules of a fork whose project
+was made for a preview are read without the panel's access, as the preview's are (projects.read_as_public). The manifests are read as Python
 literals (mirror.read_manifest), never executed.
 
 A module is listed as the instance would find it (gitrepo.module_folders): at most four folders deep, not inside
@@ -29,7 +30,7 @@ MAX_DEPTH = 4  # folders above a module, as gitrepo.module_folders looks for the
 SKIPPED = {"__pycache__", "node_modules", "setup"}
 CACHE_SIZE = 100
 
-_cache: dict[tuple[str, str], dict[str, Any]] = {}
+_cache: dict[tuple[str, str, bool], dict[str, Any]] = {}
 _lock = threading.Lock()
 
 
@@ -109,7 +110,14 @@ def _commit_present(path: Path, sha: str) -> bool:
 
 
 def _read(
-    path: Path, sha: str, address: str, prefix: str, depth: int, budget: list[int], problems: list[str]
+    path: Path,
+    sha: str,
+    address: str,
+    prefix: str,
+    depth: int,
+    budget: list[int],
+    problems: list[str],
+    public: bool | None = None,
 ) -> list[dict[str, Any]]:
     entries = _tree(path, sha)
     manifests = {
@@ -156,11 +164,11 @@ def _read(
             continue
         try:
             sub_address = https_address(github._absolute(address, url))
-            sub_mirror = mirror.refresh(sub_address)
+            sub_mirror = mirror.refresh(sub_address, public=public)
             if not _commit_present(sub_mirror, sub_sha):  # a commit no branch points to (yet)
                 light = ["--filter=blob:none"] if mirror.partial(sub_mirror) else []
                 _git(sub_mirror, "fetch", "-q", *light, "origin", "--", _commit_id(sub_sha), timeout=600)
-            found += _read(sub_mirror, sub_sha, sub_address, shown + "/", depth + 1, budget, problems)
+            found += _read(sub_mirror, sub_sha, sub_address, shown + "/", depth + 1, budget, problems, public)
         except (mirror.GitError, AssertionError) as error:
             problems.append(f"The submodule {shown} could not be read: {error}")
     return found
@@ -179,14 +187,18 @@ def of_branch(address: str, branch: str, refresh: bool = False) -> dict[str, Any
     """The modules of `branch` of the GitHub repository at `address`, its own first, then its submodules' (a name
     found twice: the first one, as Odoo's add-ons path finds it). Remembered per commit."""
     address = https_address(address)
+    from sudoo import projects
+
+    # its submodules are its author's choice: public ones only, also when the fork itself has a deploy key
+    public = True if projects.repository_read_as_public(github.repo_name(address) or "") else None
     path = mirror.refresh(address, force=refresh)
     sha = branch_commit(path, branch)
-    key = (address.lower(), sha)
+    key = (address.lower(), sha, bool(public))
     with _lock:
         cached = _cache.get(key)
     if cached is None:
         problems: list[str] = []
-        listed = _read(path, sha, address, "", 0, [MAX_SUBMODULES], problems)
+        listed = _read(path, sha, address, "", 0, [MAX_SUBMODULES], problems, public)
         unique: dict[str, dict[str, Any]] = {}
         for module in listed:
             unique.setdefault(module["name"], module)

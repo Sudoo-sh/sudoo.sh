@@ -276,9 +276,29 @@ the same name). The field says so while you type, and the panel checks again whe
 3. **Create project.** A linked repository's branches are listed at once; a new repository has none until you push
    the first branch.
 
+### An ERPNext project with a repository
+
+An ERPNext project can have a repository too: your own Frappe app, one app at the root of one repository.
+
+* **A new one:** **New project**, then **ERPNext**. Choose the repository; the page shows the app it found and the versions
+  it works with. Choose the version, and a release of Frappe, ERPNext and any other app.
+* **One that exists:** **Connect a repository** on its **Instances** tab. Instances that run your app from a branch of that
+  repository already become that branch's. They keep running with the same address. The others stay in the project, listed apart.
+
+Its page then has **Branches** and **Builds** like an Odoo project's, described below. What differs:
+
+* **Create instance** builds your app from the branch, with the project's version and apps. A **staging** instance starts from
+  a safe copy of production's data and gets the branch's code of your app; the other apps are at production's releases.
+* **A push does not update an instance yet.** Press **Get latest code** after it. A backup is made first, the data
+  is migrated when the new code needs that, and the old code comes back when something fails.
+* Tests, module lists, submodules, pull request previews and the Odoo.sh tools are not there.
+
+A private repository needs the GitHub App or a deploy key first, as for Odoo. The version and the apps are what **new**
+instances get; change them in the project's **Settings**, **Version and apps**.
+
 ### A project's page
 
-A project without a repository (plain Odoo, ERPNext) has no branches and no builds. Its first tab is **Instances**: each
+A project without a repository (plain Odoo, or ERPNext made from releases) has no branches and no builds. Its first tab is **Instances**: each
 one's stage, version, state and address, **Open**, and **New instance** for this project.
 
 **Branches** is the project's workspace. On the left, every branch of the repository (read from GitHub at most every
@@ -1064,6 +1084,46 @@ click **Upload and import**.
 * Users keep the passwords they have in the dump. Use **Connect as** to sign in as any of them.
 
 A `.dump` or `.sql` file has no filestore: attachments stored as files are not part of it.
+
+### Importing an ERPNext site
+
+**Import a site**, on the Backups card of an ERPNext instance, brings in a site from another server. It is there while an
+administrator has ERPNext turned on, for everybody who may restore backups in the instance.
+
+1. On the old server, make a backup with its files: `bench --site <site> backup --with-files`. It writes four files into
+   `sites/<site>/private/backups`: the database (`-database.sql.gz`), the public files (`-files.tar`), the private files
+   (`-private-files.tar`) and the configuration (`-site_config_backup.json`). When the old server runs ERPNext in
+   containers (frappe_docker), do it in the `backend` service, with the name of your Compose project, and copy the files out:
+
+   ```bash
+   docker compose --project-name <project> exec backend bench --site <site> backup --with-files
+   docker compose --project-name <project> cp backend:/home/frappe/frappe-bench/sites/<site>/private/backups ./backups
+   ```
+2. Create an instance here with the same apps, each in the same or a newer version, if there is none yet.
+3. Click **Import a site**, drop the four files on the dialog and click **Upload and import**.
+
+* **The files are checked first**, while the instance goes on running. An app the instance does not have, a newer version
+  than the instance's, a damaged file or one that holds something else than a backup is refused, with the reason and what
+  to do. Nothing has changed then.
+* **The configuration holds the encryption key.** Without it, passwords saved in the site, such as those of e-mail accounts,
+  cannot be read any more. When the key or one of the archives is missing, the dialog says so and asks before anything
+  begins. Of the other settings in that file only the largest upload size is taken over.
+* **What the instance holds is backed up first.** When a step fails, it is put back. Afterwards **Rollback** is offered for a
+  while, as after a restore.
+* **Outside production the imported site is made safe** exactly as a safe copy of production: e-mail, webhooks, payments,
+  timed jobs, keys and saved passwords of other services are switched off or removed, and the instance cannot reach other
+  networks. This is no choice in the dialog.
+* **Production asks you to type `production`.** There the site goes on as it was: it sends e-mail and runs its timed jobs from
+  here, when they were on there. Switch the old one off first, so that nothing is done twice.
+* **Other services know the old address.** When the site gets another address here, change it where you registered it, for
+  example the redirect address of a Dropbox or Google app, or signing in to them fails.
+* A site that is one major version older is migrated to the instance's version. People keep their passwords; the
+  administrator gets the one on the instance's **Access** tab.
+* An instance whose import was cut off, for example by a restart of the panel, stays off, because its data is not whole. Its
+  page says so: roll back, restore a backup, or import again.
+
+A backup with views, triggers or stored procedures in its database is refused. Encrypted and partial backups, and those of a
+PostgreSQL site, cannot be imported.
 
 ### Managed address
 

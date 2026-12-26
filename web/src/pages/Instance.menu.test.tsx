@@ -227,6 +227,65 @@ describe("a right click on an instance's name", () => {
   });
 });
 
+describe("an Odoo instance whose copied data is not finished", () => {
+  const u = words.en.unfinishedCopy;
+  const unfinished = (can_rebuild: boolean, permissions = EVERYTHING) => {
+    const name = choose("staging", false, permissions);
+    shown.more = { status: "stopped", unfinished_copy: { can_rebuild, last_state_at: null } };
+    return name;
+  };
+  const button = (text: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.trim() === text);
+  const away = () => {
+    act(() => root.unmount());
+    host.remove();
+    document.body.innerHTML = "";
+  };
+
+  it("says why it is off and what finishes it, for staging and for the others", async () => {
+    await show(unfinished(true));
+    await until("the banner", () => host.textContent?.includes(u.title));
+    expect(host.textContent).toContain(u.finishStaging);
+    expect(button(u.backups)).toBeTruthy();
+    expect(button(t.start)?.disabled).toBe(true);
+    await act(async () => fireEvent.click(button(u.rebuild)!));
+    const asked = await until("the question", () => document.querySelector('[role="dialog"]'));
+    expect(asked.textContent).toContain(shown.name);
+    away();
+    await show(unfinished(false));
+    await until("the banner", () => host.textContent?.includes(u.finish));
+    expect(button(u.rebuild)).toBeUndefined();
+    expect(host.textContent).not.toContain(words.en.refresh.unfinishedTitle);
+  });
+
+  it("offers nothing the reader may not do", async () => {
+    await show(unfinished(true, ["instances.view"]));
+    await until("the banner", () => host.textContent?.includes(u.title));
+    expect(button(u.rebuild) ?? button(u.backups)).toBeUndefined();
+  });
+
+  it("shows nothing on a finished one", async () => {
+    await show(choose("staging", false));
+    await settle();
+    expect(host.textContent).not.toContain(u.title);
+  });
+
+  it("is deleted without a backup, and the question says so without naming production", async () => {
+    await show(unfinished(true));
+    await settle();
+    rightClick(await name());
+    const item = await until("Delete", () =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (one) => one.textContent?.trim() === t.delete,
+      ),
+    );
+    await act(async () => fireEvent.click(item));
+    const asked = await until("the question", () => document.querySelector('[role="dialog"]'));
+    expect(asked.textContent).toContain(words.en.remove.unfinishedData.trim());
+    expect(asked.textContent).not.toContain("copy of production");
+  });
+});
+
 describe("a safe copy of production", () => {
   const copy = (unfinished: boolean, permissions = EVERYTHING) => {
     const name = choose("staging", true, permissions);
@@ -291,10 +350,33 @@ describe("a safe copy of production", () => {
       expect(dialog.textContent!.includes(words.en.remove.lastStateKept(dateTime(last)))).toBe(!!last);
       expect(dialog.textContent!.includes(words.en.remove.backupFirst)).toBe(!unfinished);
       expect(dialog.textContent!.includes(words.en.remove.withoutBackup)).toBe(!unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.withoutLastState)).toBe(!!last);
       act(() => root.unmount());
       host.remove();
       document.body.innerHTML = "";
     }
+  });
+
+  it("says so of an import that was not finished, which is no copy of production", async () => {
+    const name = copy(false);
+    shown.more = {
+      ...shown.more,
+      safe_copy: null,
+      import_unfinished: true,
+      import_last_state_at: "2026-12-20T10:00:00Z",
+    };
+    await show(name);
+    await settle();
+    await menu();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (one) => one.textContent?.trim() === t.delete,
+    )!;
+    await act(async () => fireEvent.click(item));
+    const said = (await until("the question", () => document.querySelector('[role="dialog"]'))).textContent!;
+    expect(said).toContain(words.en.remove.importUnfinished);
+    expect(said).toContain(words.en.remove.lastStateKept(dateTime("2026-12-20T10:00:00Z")));
+    expect(said).toContain(words.en.remove.withoutLastState);
+    expect(said).not.toContain("copy of production");
   });
 
   it("says that it stays off while it is unfinished", async () => {

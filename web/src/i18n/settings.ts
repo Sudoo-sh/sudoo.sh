@@ -449,6 +449,8 @@ const en = {
     build_preflight_timeout_seconds: "Time for each check (seconds)",
     create_access_check: "Check code access before creating",
     create_access_check_cache_seconds: "Remember the code access check (seconds)",
+    create_repository_check: "Ask the repository first",
+    create_repository_check_seconds: "Longest wait for that answer (seconds)",
     errors_technical_details: "Technical details under error messages",
     git_max_parallel: "Git processes at once",
     instance_owner_change: "Who may change an instance's owner",
@@ -482,6 +484,8 @@ const en = {
     submodules_of_other_projects: "Allow every project's repository as a submodule",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
     sign_in_pending_seconds: "Second step of sign-in waits, seconds",
+    sign_in_code_max_failures: "Wrong sign-in codes before a wait",
+    sign_in_code_window_minutes: "Wrong sign-in codes count for, minutes",
     sign_in_confirms: "Signing in counts as Confirm it's you",
     mail_from: "Sender",
     smtp_host: "Mail server",
@@ -804,6 +808,7 @@ const en = {
     project_pr_preview_limit: "Pull request previews per project",
     project_pr_previews_forks: "Previews for pull requests from forks",
     project_pr_previews_forks_access: "Previews of forks use the panel's access",
+    project_fork_repositories: "More repositories of forks",
     project_guard_checks: "Repository guard: CI checks on by default",
     project_guard_strictness: "Repository guard: strictness of the checks",
     project_guard_production_approvals: "Repository guard: approvals for production",
@@ -839,6 +844,7 @@ const en = {
     container_log_max_files: "Rotated log files kept",
     drift_action: "When changed outside the panel",
     drift_restore_parallel: "Restores at the same time",
+    drift_restore_retry_minutes: "Try a restore again after (minutes)",
     enterprise_path: "Folder",
     enterprise_git_url: "Git repository",
     enterprise_git_branch: "Branch of a version",
@@ -883,6 +889,7 @@ const en = {
     confirm_by_typing_actions: "Actions that ask for the name",
     confirm_production_restart: "Ask before restarting production",
     restore_to_new_instance: "Offer Restore to a new instance",
+    recreate_keep_data: "Offer to keep a deleted instance's data as it is",
     restore_to_new_stages: "Other branches it may go to, by stage",
     restore_to_new_name: "Name of a restored instance",
     restore_to_new_date_format: "Date in that name",
@@ -908,6 +915,7 @@ const en = {
     seamless_drain_seconds: "Time for running requests to finish, in seconds",
     seamless_schema_check: "Check the database columns before switching",
     seamless_upgrade_detection: "How changes are judged",
+    code_check_max_file_kb: "Largest Python file read, KB",
     seamless_backup_code_only: "Back up before seamless updates",
     seamless_keep_previous_hours: "Keep the previous code for a rollback, in hours",
     project_update_mode: "New projects: apply code updates",
@@ -1439,6 +1447,10 @@ const en = {
       "The create forms check, before Create, that the repository, the branch and every submodule's repository can be read; a problem is shown with its fix and Create waits.",
     create_access_check_cache_seconds:
       "How long the result is reused for the same repository and branch while the form is filled in; Check again always asks anew (0: never reused).",
+    create_repository_check:
+      "Before an instance is created from a repository, connected to one or given a submodule, ask once whether the repository and the branch are there, and say so at once when not. When the repository does not answer, a branch the panel knows is accepted. Off: the work starts and fails later.",
+    create_repository_check_seconds:
+      "How long that question may take at most, waiting for other work included (1 to 60).",
     errors_technical_details:
       "Messages are in plain words without tool names. On: administrators also see the original technical reason, folded under the message.",
     git_max_parallel: "Most git processes the panel runs at once to read repositories; the others wait their turn.",
@@ -1493,6 +1505,8 @@ const en = {
       'What happens when an instance\'s Odoo, database server or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
     drift_restore_parallel:
       "How many instances a restore recreates at once; the others wait their turn, also while the server's memory is short.",
+    drift_restore_retry_minutes:
+      "An instance is put back once for the same differences. When they are still there, it is tried again after this many minutes.",
     enterprise_source: 'Where Enterprise add-ons come from: "folder", "git" or "none".',
     enterprise_path:
       "folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced.",
@@ -2179,6 +2193,8 @@ const en = {
       "A fork's code is written by people outside the repository and runs on this server: keep this off unless you trust them (each project can change it).",
     project_pr_previews_forks_access:
       "Previews of forks read their code and submodules with the panel's own access to GitHub. When off, they read what is public only, so a private fork gets no preview.",
+    project_fork_repositories:
+      "Repositories (Owner/Repo, separated by commas) whose projects are read as the project of a fork's preview is: only what is public, while the setting above is off. The panel recognises the projects it makes for previews by itself; name here an older one that it could not.",
     project_guard_checks:
       "What a project that has not chosen yet starts with; nothing reaches GitHub until a project Admin saves (each project can change it).",
     project_guard_strictness:
@@ -2273,6 +2289,9 @@ const en = {
       "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
     sign_in_pending_seconds:
       "How long a sign-in may wait at the second step (60 to 1800). After that the page goes back to the start and the password is asked again.",
+    sign_in_code_max_failures:
+      "How many wrong codes of the second step one account may have, from all addresses together, before its codes have to wait (3 to 1000). A finished sign-in starts the count again; passkeys and open sessions go on working.",
+    sign_in_code_window_minutes: "How long a wrong code counts toward that number (1 to 1440).",
     sign_in_confirms:
       "A finished sign-in counts as Confirm it's you: with a second factor or a passkey, or with the password alone for an account that has nothing stronger. Off: the first sensitive change after signing in always asks.",
     admin_contact_name: "Who users are told to contact.",
@@ -2334,6 +2353,8 @@ const en = {
       "Which of them ask for the name, comma-separated: delete, upgrade, restore, rollback, rebuild, import.",
     confirm_production_restart:
       "Restart on a production instance asks first, since its users lose access for a minute. Off: one press restarts it.",
+    recreate_keep_data:
+      "When a new instance brings back a deleted one from its own backup, the person may keep the data as it is, with e-mail and scheduled actions on. Off: the data is always neutralised.",
     restore_to_new_instance:
       "Offer Restore to a new instance next to Restore: the instance the backup comes from is not touched.",
     restore_to_new_stages:
@@ -2377,6 +2398,8 @@ const en = {
       "Before switching, check that every stored field of the new code has its column. A missing column means a module upgrade is needed: the update restarts instead.",
     seamless_upgrade_detection:
       "Safe: a change to a manifest, a data, security or migration file, or to models and fields needs an upgrade; static files, tests, translations and documentation never do. Strict: every Python change needs one too.",
+    code_check_max_file_kb:
+      "The largest Python file the panel reads to judge a change (64 to 65536). A larger one that changed counts as needing an upgrade.",
     seamless_backup_code_only:
       "Take the before-update backup for seamless updates too. Off: the database does not change, and the previous code is kept for a rollback.",
     seamless_keep_previous_hours:
@@ -3099,6 +3122,8 @@ const ar: typeof en = {
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
     create_access_check: "التحقق من الوصول إلى الشيفرة قبل الإنشاء",
     create_access_check_cache_seconds: "مدة تذكّر نتيجة التحقق من الوصول إلى الشيفرة (ثوانٍ)",
+    create_repository_check: "سؤال المستودع أولًا",
+    create_repository_check_seconds: "أطول انتظار لهذه الإجابة (ثوانٍ)",
     errors_technical_details: "التفاصيل التقنية تحت رسائل الخطأ",
     git_max_parallel: "عمليات git في الوقت نفسه",
     instance_owner_change: "من يمكنه تغيير مالك النسخة",
@@ -3132,6 +3157,8 @@ const ar: typeof en = {
     submodules_of_other_projects: "السماح بمستودع أي مشروع كوحدة فرعية",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
     sign_in_pending_seconds: "مدة انتظار الخطوة الثانية من تسجيل الدخول، بالثواني",
+    sign_in_code_max_failures: "رموز الدخول الخاطئة قبل الانتظار",
+    sign_in_code_window_minutes: "مدة احتساب رموز الدخول الخاطئة، بالدقائق",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
     mail_from: "المرسل",
     smtp_host: "خادم البريد",
@@ -3454,6 +3481,7 @@ const ar: typeof en = {
     project_pr_preview_limit: "معاينات طلبات الدمج لكل مشروع",
     project_pr_previews_forks: "معاينات طلبات الدمج القادمة من النسخ المتفرعة",
     project_pr_previews_forks_access: "معاينات النسخ المتفرعة تستخدم صلاحية اللوحة",
+    project_fork_repositories: "مستودعات أخرى لنسخ متفرعة",
     project_guard_checks: "حارس المستودع: فحوصات CI مفعّلة افتراضيًا",
     project_guard_strictness: "حارس المستودع: صرامة الفحوصات",
     project_guard_production_approvals: "حارس المستودع: الموافقات للإنتاج",
@@ -3489,6 +3517,7 @@ const ar: typeof en = {
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة",
     drift_action: "عند التغيير خارج اللوحة",
     drift_restore_parallel: "الاستعادات في الوقت نفسه",
+    drift_restore_retry_minutes: "إعادة محاولة الاستعادة بعد (دقائق)",
     enterprise_path: "المجلد",
     enterprise_git_url: "مستودع Git",
     enterprise_git_branch: "فرع الإصدار",
@@ -3533,6 +3562,7 @@ const ar: typeof en = {
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
+    recreate_keep_data: "إتاحة إبقاء بيانات بيئة محذوفة كما هي",
     restore_to_new_stages: "الفروع الأخرى المسموح بها، حسب المرحلة",
     restore_to_new_name: "اسم البيئة المستعادة",
     restore_to_new_date_format: "التاريخ في ذلك الاسم",
@@ -3558,6 +3588,7 @@ const ar: typeof en = {
     seamless_drain_seconds: "مهلة إكمال الطلبات الجارية، بالثواني",
     seamless_schema_check: "فحص أعمدة قاعدة البيانات قبل التبديل",
     seamless_upgrade_detection: "طريقة الحكم على التغييرات",
+    code_check_max_file_kb: "أكبر ملف Python يُقرأ، بالكيلوبايت",
     seamless_backup_code_only: "نسخ احتياطي قبل التحديثات السلسة",
     seamless_keep_previous_hours: "حفظ الشيفرة السابقة للإرجاع، بالساعات",
     project_update_mode: "المشاريع الجديدة: تطبيق تحديثات الشيفرة",
@@ -4058,6 +4089,9 @@ const ar: typeof en = {
       "تتحقق نماذج الإنشاء، قبل زر الإنشاء، من أن المستودع والفرع ومستودع كل وحدة فرعية مقروءة؛ وتُعرض المشكلة مع طريقة حلها وينتظر زر الإنشاء.",
     create_access_check_cache_seconds:
       "المدة التي تُستعمل فيها النتيجة نفسها للمستودع والفرع نفسيهما أثناء تعبئة النموذج؛ و«تحقّق من جديد» يسأل دائمًا من جديد (0: لا تُستعمل مرة أخرى).",
+    create_repository_check:
+      "قبل إنشاء بيئة من مستودع أو ربطها به أو إضافة وحدة فرعية إليها، تسأل اللوحة مرة واحدة هل المستودع والفرع موجودان، وتخبركم فورًا إن لم يكونا كذلك. وإذا لم يُجب المستودع، يُقبل الفرع الذي تعرفه اللوحة. عند الإيقاف: يبدأ العمل ثم يفشل لاحقًا.",
+    create_repository_check_seconds: "أقصى مدة قد يستغرقها هذا السؤال، ومنها انتظار الأعمال الأخرى (من 1 إلى 60).",
     errors_technical_details:
       "الرسائل بكلمات بسيطة دون أسماء الأدوات. عند التفعيل: يرى المسؤولون أيضًا السبب التقني الأصلي مطويًا تحت الرسالة.",
     git_max_parallel: "أكبر عدد من عمليات git تشغّلها اللوحة في الوقت نفسه لقراءة المستودعات؛ وتنتظر البقية دورها.",
@@ -4109,6 +4143,8 @@ const ar: typeof en = {
       'ما يحدث حين يُغيَّر Odoo أو خادم قاعدة البيانات أو ملفات بيئة خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
     drift_restore_parallel:
       "عدد البيئات التي تعيد الاستعادة إنشاءها في الوقت نفسه؛ وتنتظر البقية دورها، وكذلك حين تكون ذاكرة الخادم قليلة.",
+    drift_restore_retry_minutes:
+      "تُستعاد البيئة مرة واحدة للاختلافات نفسها. وإن بقيت، تُعاد المحاولة بعد هذا العدد من الدقائق.",
     enterprise_source: 'مصدر إضافات Enterprise: "folder" أو "git" أو "none".',
     enterprise_path: "مصدر folder: مكان إضافات الإصدار؛ ويُستبدل {version} ‏(19.0) و{major} ‏(19).",
     enterprise_git_url: "مصدر git: المستودع الذي يضم فرعًا لكل إصدار من Odoo.",
@@ -4756,6 +4792,8 @@ const ar: typeof en = {
       "يكتب شيفرة النسخة المتفرعة أشخاص من خارج المستودع، وتعمل على هذا الخادم: أبقِ هذا معطلًا إلا إذا كنت تثق بهم (ويمكن لكل مشروع تغييره).",
     project_pr_previews_forks_access:
       "تقرأ معاينات النسخ المتفرعة شيفرتها ووحداتها الفرعية بصلاحية اللوحة على GitHub. عند تعطيله تقرأ ما هو عام فقط، ولذلك لا تُنشأ معاينة لنسخة متفرعة خاصة.",
+    project_fork_repositories:
+      "مستودعات (Owner/Repo، تفصل بينها فواصل) تُقرأ مشاريعها كما يُقرأ مشروع معاينة نسخة متفرعة: ما هو عام فقط، ما دام الإعداد السابق معطلًا. تتعرّف اللوحة بنفسها على المشاريع التي تنشئها للمعاينات؛ اذكر هنا مشروعًا أقدم لم تتعرّف عليه.",
     project_guard_checks:
       "ما يبدأ به مشروع لم يختر بعد؛ لا يصل شيء إلى GitHub حتى يحفظ مسؤول المشروع (ويمكن لكل مشروع تغييره).",
     project_guard_strictness:
@@ -4846,6 +4884,9 @@ const ar: typeof en = {
       "الغياب هذه المدة ينهيه مبكرًا (من 1 إلى 30): لا إجراء في اللوحة، أو التبويب مخفي، أو الحاسوب في وضع السكون. التحديثات في الخلفية لا تُحتسب.",
     sign_in_pending_seconds:
       "المدة التي يمكن أن ينتظرها تسجيل الدخول عند الخطوة الثانية (من 60 إلى 1800). بعدها تعود الصفحة إلى البداية ويُطلب إدخال كلمة المرور مجددًا.",
+    sign_in_code_max_failures:
+      "عدد الرموز الخاطئة في الخطوة الثانية المسموح بها للحساب الواحد، من كل العناوين معًا، قبل أن تنتظر رموزه (من 3 إلى 1000). تسجيل الدخول المكتمل يبدأ العدّ من جديد؛ وتبقى مفاتيح المرور والجلسات المفتوحة تعمل.",
+    sign_in_code_window_minutes: "المدة التي يبقى فيها الرمز الخاطئ محسوبًا ضمن هذا العدد (من 1 إلى 1440).",
     sign_in_confirms:
       "تسجيل الدخول المكتمل يُحتسب تأكيدًا للهوية: بعامل تحقق ثانٍ أو مفتاح مرور، أو بكلمة المرور وحدها لحساب لا يملك ما هو أقوى. عند الإيقاف: يطلب أول تغيير حساس بعد تسجيل الدخول التأكيد دائمًا.",
     admin_contact_name: "من يُطلب من المستخدمين التواصل معه.",
@@ -4902,6 +4943,8 @@ const ar: typeof en = {
     confirm_by_typing_actions: "أيها يطلب الاسم، مفصولة بفواصل: delete وupgrade وrestore وrollback وrebuild وimport.",
     confirm_production_restart:
       "تسأل «إعادة التشغيل» في بيئة الإنتاج أولًا، لأن مستخدميها يفقدون الوصول نحو دقيقة. عند الإيقاف: ضغطة واحدة تعيد تشغيلها.",
+    recreate_keep_data:
+      "حين تعيد بيئة جديدة بيئةً محذوفة من نسختها الاحتياطية، يمكن إبقاء البيانات كما هي مع البريد والإجراءات المجدولة. وعند الإيقاف تُحيَّد البيانات دائمًا.",
     restore_to_new_instance: "أتح «استعادة إلى بيئة جديدة» بجانب «استعادة»: لا تُمس البيئة التي أُخذت منها النسخة.",
     restore_to_new_stages:
       "مراحل فروع المشروع الأخرى التي يمكن أن تذهب إليها النسخة كبيئة جديدة، مفصولة بفواصل (development وstaging وproduction)؛ وفرعها نفسه متاح دائمًا.",
@@ -4943,6 +4986,8 @@ const ar: typeof en = {
       "قبل التبديل، تحقق من أن لكل حقل مخزّن في الشيفرة الجديدة عمودًا. العمود المفقود يعني أن ترقية وحدات مطلوبة: فيعيد التحديث التشغيل بدلًا من ذلك.",
     seamless_upgrade_detection:
       "آمن: تغيير ملف التعريف أو ملف بيانات أو أمان أو ترحيل، أو النماذج والحقول، يحتاج إلى ترقية؛ والملفات الثابتة والاختبارات والترجمات والتوثيق لا تحتاج أبدًا. صارم: كل تغيير في Python يحتاج إليها أيضًا.",
+    code_check_max_file_kb:
+      "أكبر ملف Python تقرؤه اللوحة للحكم على التغيير (من 64 إلى 65536). وإذا تغيّر ملف أكبر منه، يُعد محتاجًا إلى ترقية.",
     seamless_backup_code_only:
       "خذ النسخة الاحتياطية قبل التحديث للتحديثات السلسة أيضًا. إيقاف: قاعدة البيانات لا تتغير، والشيفرة السابقة محفوظة للإرجاع.",
     seamless_keep_previous_hours:

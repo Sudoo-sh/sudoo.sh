@@ -96,6 +96,7 @@ def request_update(name: str, reason: str) -> None:
     while the server has no room for a seamless update's second copy, the push waits in the deploy queue
     (instances/deploy_queue.py) and is applied when it can be: it is never dropped. A staging
     instance of a project that rebuilds staging on push is rebuilt from production instead (projects/automation.py).
+    An instance whose code is a set of apps goes the same way (instances/app_updates.py says which may).
     An instance of a locked branch is never updated automatically (projects/access.py), nor any instance once the days
     to link the panel to a Sudoo.sh account have passed while it is unlinked (link_deadline.py): the skip is
     audit-logged. An instance of another server follows the same rules (what its agent reported says which), and its
@@ -110,6 +111,10 @@ def request_update(name: str, reason: str) -> None:
 
     here = store.exists(name)
     if servers.env(name).get("AUTO_UPDATE") != "true":
+        return
+    from sudoo.instances import app_updates
+
+    if app_updates.refused(name):
         return
     from sudoo.projects import access, automation  # late: projects/ imports the instances package, as this does
 
@@ -190,8 +195,10 @@ def start_update(
 
     While another job of the instance is queued or running, the update waits in the deploy queue (`queue`; the
     deploy windows keep their own waiting document instead): before, such a push was dropped."""
-    from sudoo.instances import deploy_queue
+    from sudoo.instances import app_updates, deploy_queue
     from sudoo.projects import automation
+
+    title = f"Automatic update: {app_updates.PUSHED if app_updates.has_apps(name) else reason}"
 
     def waiting(why: str, found: deploy_queue.Room | None = None) -> None:
         deploy_queue.enqueue(name, reason, details, why, found, user=user, action=action, push=not from_queue)
@@ -226,7 +233,7 @@ def start_update(
             run, run_args = _checked_first(from_queue, name, operations.update_code, (name,))
             with deploy_queue.taken(name, details) as merged:
                 return jobs.start(
-                    name, action if action else f"Automatic update: {reason}", "update", run, *run_args,
+                    name, action or title, "update", run, *run_args,
                     user=user, details={**merged, **decision.extra}, holds_slot=True,
                 )  # fmt: skip
 

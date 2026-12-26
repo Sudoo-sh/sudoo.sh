@@ -815,6 +815,15 @@ def _fresh_binding(package_id: str, version: str, sha256: str) -> dict[str, str]
             "binding_key_id": str(data.get("key_id") or "")}  # fmt: skip
 
 
+def _drop_older_builds(package_id: str, version: str, platform: str) -> None:
+    """Removes the kept builds of the package's other versions for this platform. The builds for other platforms, and
+    this version's for another Python, belong to other servers, which would download them again."""
+    for kind in ("zip", "json"):
+        for kept in _agents_dir().glob(f"{package_id}-*-{platform}.{kind}"):
+            if not re.fullmatch(rf"{re.escape(f'{package_id}-{version}')}-[a-z0-9]+-{re.escape(platform)}", kept.stem):
+                kept.unlink(missing_ok=True)
+
+
 def build_for_agent(package_id: str, tag: str, platform: str) -> tuple[Path, dict[str, str]]:
     """In the panel: the build of a running package for an agent's Python and platform (a pure build when the
     panel runs one), downloaded from the hub and kept, with a binding to this panel that is renewed when it nears
@@ -838,7 +847,7 @@ def build_for_agent(package_id: str, tag: str, platform: str) -> tuple[Path, dic
     except (OSError, ValueError):
         meta, stored, same = {}, {}, False
     if not same:
-        for old in _agents_dir().glob(f"{package_id}-*"):
+        for old in (package, meta_file):
             old.unlink(missing_ok=True)
         query = urlencode({"version": rec["version"], "python_tag": tag, "platform": platform,
                            "fingerprint": fingerprint()})  # fmt: skip
@@ -851,6 +860,7 @@ def build_for_agent(package_id: str, tag: str, platform: str) -> tuple[Path, dic
         except PremiumRefused:
             package.unlink(missing_ok=True)
             raise
+        _drop_older_builds(package_id, str(rec["version"]), platform)
     renew = float(settings.premium_binding_renew_days) * 86400
     if _binding_exp(meta) - marketplace.trusted_now() < renew or binding_problem(meta):
         fresh = _fresh_binding(package_id, meta["version"], meta["sha256"])

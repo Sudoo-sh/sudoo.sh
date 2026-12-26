@@ -49,7 +49,7 @@ def _state(account: dict[str, Any] | None) -> dict[str, Any]:
     )
     return {
         "confirmed": confirmed,
-        "methods": credential_gate.methods_of(account) if account is not None and account.get("hash") else [],
+        "methods": credential_gate.methods_of(account) if account is not None else [],
         "idle_minutes": step_up.idle() // 60,
     }
 
@@ -78,7 +78,7 @@ def _refused(user: str, method: str, status: int = 400, detail: str = WRONG_CODE
 @blueprint.post("/session/confirm")
 def confirm() -> Response:
     data = check.body()
-    account = credential_gate.person(WHAT, None, password_sign_in=False)
+    account = credential_gate.person(WHAT, None, password_sign_in=False, or_factor=True)
     user = g.user["name"]
     method = check.text(data, "method", max_length=20)
     allowed = credential_gate.methods_of(account)
@@ -125,7 +125,7 @@ def confirm() -> Response:
 def send_code() -> Response:
     """E-mail a code for this check to the account's second-factor address. Asked again too soon: 429."""
     check.body()
-    account = credential_gate.person(WHAT, None, password_sign_in=False)
+    account = credential_gate.person(WHAT, None, password_sign_in=False, or_factor=True)
     plugin = auth.factor("email")
     if not isinstance(plugin, email_code.EmailCode) or "email" not in auth.enrolled(account):
         abort(400, "This account does not use a code that is sent.")
@@ -142,7 +142,7 @@ def send_code() -> Response:
 def passkey_options() -> Response:
     """Options for checking one of the account's passkeys, bound to this account and session (works once)."""
     check.body()
-    account = credential_gate.person(WHAT, None, password_sign_in=False)
+    account = credential_gate.person(WHAT, None, password_sign_in=False, or_factor=True)
     rows = passkeys.of(account)
     if not rows:
         abort(409, "This account has no passkey.")

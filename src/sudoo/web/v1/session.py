@@ -104,6 +104,8 @@ def me() -> dict[str, Any]:
         "language": accounts.language(account),
         # ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here
         "odoo": {"offered": frameworks.not_offered() is None, "shown": frameworks.has_use()},
+        # whether a project can be made here of a repository that holds one app (projects/repository_app.py)
+        "app_projects": any(one.offered() and one.supports("repository_app") for one in frameworks.loaded()),
         # what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
         # PROJECT_QUICK_ACTIONS); the API leaves out what is off, this tells the web app not to draw its place
         "project_list": {

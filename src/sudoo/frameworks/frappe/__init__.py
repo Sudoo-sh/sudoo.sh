@@ -3,7 +3,7 @@ on. Those that exist go on being managed when it is turned off."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -12,9 +12,10 @@ from sudoo.config import memory_bytes
 from sudoo.core import probe
 from sudoo.core.jobs import JobError
 
-from ..base import Framework, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
+from ..base import Framework, Heads, Image, Manifest, RepositoryApp, ServerProblem, ServiceRules, ServiceSet, Shell
 from ..copies import COPY_OF, SafeCopy
 from ..data import Backup, Restore
+from ..importing import Incoming, Missing, Versions
 from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
 from .install import address, admin_password, installation
@@ -25,7 +26,13 @@ from .needs import needs
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
 
+    from .apps import App
+
 VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
+
+
+def _app(app: App) -> dict[str, str]:
+    return {"name": app.name, "url": app.url, "ref": app.ref, "commit": app.commit}
 
 
 def _sentences(error: JobError) -> str:
@@ -68,6 +75,11 @@ class FrappeFramework(Framework):
     health_signals = Framework.health_signals | {"restore_test"}
     disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
+    import_files = (
+        "Upload the files that bench backup --with-files makes: the database (.sql.gz), the public and the private files "
+        "(.tar or .tgz) and the site_config backup (.json)."
+    )
+
     @property
     def rules(self) -> tuple[ServiceRules, ...]:
         return RULES
@@ -79,6 +91,11 @@ class FrappeFramework(Framework):
         from . import server
 
         return server.problem(self.settings)
+
+    def update_problem(self) -> ServerProblem | None:
+        from . import server
+
+        return server.update_problem(self.settings)
 
     def versions(self) -> list[str]:
         return sorted(self.settings.frappe_versions.split(","), key=VERSIONS.index)
@@ -146,6 +163,33 @@ class FrappeFramework(Framework):
 
         return code.new_code(job, env, self.version_of(env), self.settings)
 
+    def followed(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        from . import code, follow
+
+        return [_app(app) for app in follow.followed(code.from_env(env), env, self.settings)]
+
+    def followable(self, env: Mapping[str, str]) -> list[str]:
+        from . import code, follow
+
+        return [app.name for app in code.from_env(env) if follow.why_not(app) is None]
+
+    def choose_followed(self, env: Mapping[str, str], chosen: Mapping[str, bool]) -> dict[str, str]:
+        from . import code, follow
+
+        return {follow.FOLLOW: follow.choose(code.from_env(env), env, chosen)}
+
+    def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
+        from . import code
+
+        return code.pushed_target(env, self.version_of(env), self.settings, heads)
+
+    def pushed_code(
+        self, job: Job, name: str, env: Mapping[str, str], wanted: Callable[[str], bool] = lambda target: True
+    ) -> NewCode | None:
+        from . import code
+
+        return code.pushed_code(job, env, self.version_of(env), self.settings, wanted)
+
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
         from . import code
 
@@ -166,15 +210,16 @@ class FrappeFramework(Framework):
         return code.at_releases(job, env, releases, self.version_of(env), self.settings)
 
     def same_code(self, env: Mapping[str, str]) -> NewCode:
-        from . import code
+        from . import code, follow
 
         apps = code.from_env(env)
+        marks = {follow.FOLLOW: env[follow.FOLLOW]} if env.get(follow.FOLLOW) else {}
         return NewCode(
             image=env[IMAGE],
             needs=Needs(),
             target="",
             summary=", ".join(f"{app.name} {app.ref} ({app.commit[:7]})" for app in apps),
-            values={VERSION_KEY: env[VERSION_KEY], code.APPS: env[code.APPS]},
+            values={VERSION_KEY: env[VERSION_KEY], code.APPS: env[code.APPS], **marks},
         )
 
     def safe_copy(self, env: Mapping[str, str], stage: str, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
@@ -183,11 +228,51 @@ class FrappeFramework(Framework):
 
         return safe_copy([app.name for app in code.from_env(env)], stage, stamp, secrets, self.settings)
 
+    def repository_app(self, paths: Sequence[str], read: Read) -> RepositoryApp:
+        from . import repository
+
+        return repository.app_of(paths, read, reserved=self.settings.frappe_offered)
+
+    def branch_problem(self, branch: str) -> str | None:
+        from . import repository
+
+        return repository.branch_problem(branch)
+
+    def branch_code(self, job: Job, env: Mapping[str, str], app: str, branch: str) -> NewCode | None:
+        from . import code
+
+        return code.on_branch(job, env, app, branch, self.version_of(env), self.settings)
+
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("bench", "--site", SITE, "migrate"))
 
     def restore(self, name: str, stamp: str, secrets: Mapping[str, str]) -> Restore:
         return restore(stamp, secrets)
+
+    def import_part(self, file_name: str) -> str | None:
+        from . import incoming
+
+        return incoming.part(file_name)
+
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[Missing]:
+        from . import incoming
+
+        return incoming.missing(files, stage == "production", self.settings)
+
+    def code_versions(self) -> tuple[str, Step, Callable[[str], dict[str, str | None]]]:
+        from . import incoming
+
+        return incoming.code_versions()
+
+    def incoming(self, files: Mapping[str, Path], folder: Path, versions: Versions, stage: str, stamp: str) -> Incoming:
+        from . import incoming
+
+        return incoming.incoming(files, folder, versions, stage, stamp, self.settings)
+
+    def put_back(self, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+        from .copying import put_back
+
+        return put_back(stamp, secrets)
 
     def answers(self, env: Mapping[str, str]) -> bool:
         try:
@@ -207,7 +292,7 @@ class FrappeFramework(Framework):
         from . import code
 
         try:
-            return [{"name": a.name, "url": a.url, "ref": a.ref, "commit": a.commit} for a in code.from_env(env)]
+            return [_app(app) for app in code.from_env(env)]
         except JobError:  # shown only: updating says that the list cannot be read
             return []
 

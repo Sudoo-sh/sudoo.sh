@@ -199,7 +199,7 @@ def test_neutralising_a_copy_masks_it(monkeypatch: pytest.MonkeyPatch) -> None:
 
     _instance("mask-stage", "staging")
     seen: list[str] = []
-    monkeypatch.setattr(masking, "apply", lambda job, name, db: seen.append(name) or None)
+    monkeypatch.setattr(masking, "apply", lambda job, name, db, quiet=False: seen.append(name) or None)
     job = Job("mask-stage", "Rebuild", "rebuild", "ada")
     monkeypatch.setattr(job, "run", lambda cmd, **kw: None)
     monkeypatch.setattr(job, "run_unchecked", lambda cmd, **kw: 0)

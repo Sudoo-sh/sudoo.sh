@@ -900,12 +900,13 @@ def _chosen_permissions(
 
 
 def instance_stage(name: str, project: Mapping[str, Any] | None) -> str | None:
-    """The stage an instance of a project runs as (its own, which may differ from its branch's while it changes)."""
+    """The stage whose rights an instance of a project asks for: its own (which may differ from its branch's while it
+    changes), or the higher one whose data it holds as it is (projects.rights_stage)."""
     if project is None or model(project) != "project_roles":
         return None
     from sudoo import projects
 
-    return projects.stage_of_instance(name)
+    return projects.rights_stage(name)
 
 
 def allowed_instance(user: Mapping[str, Any], permission: str, name: str) -> bool:

@@ -20,6 +20,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Changing an instance's stage needs the right to manage its project**, as changing the stage of its branch does
+  (`projects.manage`; 403 with the code `stage_not_allowed` otherwise). The Settings tab says so. A new instance needs
+  the right to create instances in the stage it gets.
+- **Previews of pull requests from forks read what is public only.** `PROJECT_PR_PREVIEWS_FORKS_ACCESS` (off) lets them
+  use the panel's own access to GitHub, for private forks. Previews that exist already go on as before.
 - **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
@@ -33,6 +38,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **An Odoo instance stays off until the data copied into it is ready.** When a rebuild from production, a restore of
+  another instance's backup, an import or an upgrade test stops in the middle, no visit, restart or repair starts the
+  instance. A new rebuild or restore finishes it.
+- **Copied data is neutralised and masked before the copy's own code runs**, the migration of an upgrade test included.
+- **A new instance with the name of a deleted one** neutralises the deleted one's backups, as those of any other instance.
+- **Upgrade tests and rehearsals stay in the project of their instance** when there is no upgrade branch.
+- **A preview that was moved to staging or production, or whose branch is locked, is kept** when its pull request is
+  closed, and the comment on the pull request says so.
+- **The temporary instance of a restore test follows production's rights.**
 - **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
   under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
   of writing an address. An update that brings one that is not allowed ends with the message that names it, and the

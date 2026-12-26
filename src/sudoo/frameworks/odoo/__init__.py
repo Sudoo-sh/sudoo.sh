@@ -43,6 +43,7 @@ class OdooFramework(Framework):
         "ODOO_GEVENT_PORT",
     )  # fmt: skip
     late_inputs = ("ODOO_GEVENT_PORT",)  # reserved the first time the instance has workers
+    copying_key = "COPYING"  # the database that holds the copy; not an input: no container changes with it
     port_key = "ODOO_PORT"
     health_signals = Framework.health_signals | {  # all there are: the score was made for Odoo
         "restore_test", "code_checks", "odoo_version", "scheduled_actions",

@@ -320,6 +320,13 @@ def must_be_finished(name: str) -> None:
     """Raises JobError for a copy of production that was not made safe: starting it could write to production's
     customers."""
     if integrity.unfinished(name):
+        if not frameworks.of(name).built_image:
+            raise JobError(
+                "the copy of another instance's data was not finished here, so this instance is not started",
+                hint="It may still hold personal data, and what lets it write e-mails and call other services for the "
+                "other instance. Rebuild it from production if it is a staging instance, restore a backup into it, or "
+                "delete it.",
+            )
         raise JobError(
             "this copy of production was not finished, so it is not started",
             hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "

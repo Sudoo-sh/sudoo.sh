@@ -33,6 +33,7 @@ import time
 import uuid
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from sudoo.config import settings
@@ -104,6 +105,11 @@ class TimedOut(JobError):
     """A command was stopped because its time was over."""
 
 
+def _without(name: str, found: re.Match[str]) -> str:
+    """What stands in the log for a name that was found: `name` is hidden, the job's own instance is not."""
+    return "********" if found[0] == name else found[0]
+
+
 class Job:
     def __init__(self, instance: str, action: str, kind: str, user: str) -> None:
         self.id = uuid.uuid4().hex[:12]
@@ -129,7 +135,7 @@ class Job:
         self.details: dict[str, Any] = {}  # what the caller knows in advance (a creation's plan, without secrets)
         self.scope: list[str] | None = None  # [project id, branch] of the instance when the job started (_scope)
         self._masked: list[str] = []  # secrets never written to the log (mask)
-        self._names: list[re.Pattern[str]] = []  # instances the job's readers are not told of (mask_name)
+        self._names: list[tuple[str, re.Pattern[str]]] = []  # instances its readers are not told of (mask_name)
         self._request_key: str | None = None
         self.remote = False  # a job of another worker process, read from the shared record (_from_record)
         self.shared = False  # registered by start(): its record is kept for every worker process
@@ -201,15 +207,18 @@ class Job:
 
     def mask_name(self, name: str) -> None:
         """Never write the instance name `name` into the log, where it stands alone (NAME-db-1, NAME__data.zip):
-        whoever may read this job's log is not told of that instance."""
-        self._names.append(re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"))
+        whoever may read this job's log is not told of that instance. The name of the job's own instance stays whole
+        where it contains the other one: what is left of it would tell the rest."""
+        longest_first = sorted({name, self.instance}, key=len, reverse=True)
+        either = "|".join(re.escape(one) for one in longest_first)
+        self._names.append((name, re.compile(rf"(?<![A-Za-z0-9])(?:{either})(?![A-Za-z0-9])")))
 
     def hidden(self, text: str) -> str:
         """`text` without what mask() and mask_name() were given."""
         for secret in self._masked:
             text = text.replace(secret, "********")
-        for name in self._names:
-            text = name.sub("********", text)
+        for name, either in self._names:
+            text = either.sub(partial(_without, name), text)
         return text
 
     def write(self, text: str) -> None:

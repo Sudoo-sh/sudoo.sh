@@ -386,6 +386,29 @@ def test_drift_restores_one_instance_at_a_time(monkeypatch: pytest.MonkeyPatch) 
             STATE.remove(name)
 
 
+def test_the_same_differences_are_restored_again_after_the_time_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.instances import capacity
+
+    assert Settings().drift_restore_retry_minutes == 30
+    started: list[str] = []
+    monkeypatch.setattr(jobs, "start", lambda instance, *args, **kw: started.append(instance))
+    monkeypatch.setattr(integrity, "_notify", lambda name, items: None)
+    monkeypatch.setattr(integrity, "_ATTEMPTED", {})
+    monkeypatch.setattr(capacity, "start_admitted", lambda name, begin: (begin(), None))  # no running limit here
+    monkeypatch.setattr(integrity, "_repair_wait", lambda: None)
+    found = [integrity.Finding("odoo", "odoo: memory limit: 1 instead of 2")]
+    for _ in range(3):
+        integrity.handle(NAME, found)
+    assert started == [NAME]
+    signature, when = integrity._ATTEMPTED[NAME]
+    integrity._ATTEMPTED[NAME] = (signature, when - 10 * 60)
+    integrity.handle(NAME, found)
+    assert started == [NAME]  # ten of the 30 minutes
+    live.change({"drift_restore_retry_minutes": 10})
+    integrity.handle(NAME, found)
+    assert started == [NAME, NAME]
+
+
 def test_drift_restore_waits_while_memory_is_short(monkeypatch: pytest.MonkeyPatch) -> None:
     from sudoo.instances import capacity
 

@@ -13,6 +13,7 @@ import secrets
 import subprocess
 import tempfile
 import time
+import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -399,7 +400,7 @@ def stay_off(job: Job, name: str) -> None:
     try:
         engines.of(name).take_down(job, name)
     except Exception as error:  # noqa: BLE001 - the mark keeps it from starting; why it failed is what people need
-        job.write(f"The unfinished copy could not be stopped: {error}\n")
+        job.write(f"The instance could not be stopped: {error}\n")
     monitor.mark_stopped(name)
 
 
@@ -424,6 +425,60 @@ def must_be_finished(name: str) -> None:
             hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "
             "from production, or delete it.",
         )
+
+
+STOP_UNFINISHED = "Stop the unfinished copy"
+STOP_IMPORT = "Stop the instance of an unfinished import"
+_stopped_at: dict[str, float] = {}  # tried again after COPY_STOP_RETRY_SECONDS
+
+
+def _not_to_run(name: str) -> list[str]:
+    """What runs of an unfinished copy, or of an instance whose import was cut off, beside the services that hold its
+    data; [] for every other instance."""
+    if not integrity.unfinished(name):
+        return []
+    return sorted(engines.of(name).services_running(name) - set(frameworks.of(name).data_services))
+
+
+def stop_unfinished(name: str) -> None:
+    """Called by the regular check, the first time when the panel starts (integrity.check_all): stop an unfinished copy
+    whose application runs, as the automatic repair of versions before 3.18.0 could start it, and an instance whose
+    import was cut off (site_import.cut_off), which has the same mark."""
+    from sudoo.instances import site_import  # late: it uses this module
+
+    tried = _stopped_at.get(name)
+    if tried is not None and time.monotonic() - tried < settings.copy_stop_retry_seconds:
+        return
+    if not _not_to_run(name):
+        return
+    _stopped_at[name] = time.monotonic()
+    title = STOP_IMPORT if site_import.cut_off(name) else STOP_UNFINISHED
+    jobs.start(name, title, "pause", _stop_unfinished, name, user="system")
+
+
+def _stop_unfinished(job: Job, name: str) -> None:
+    from sudoo.instances import site_import  # late: it uses this module
+
+    services = _not_to_run(name)  # asked again: a refresh may have finished it while this waited
+    if not services:
+        return
+    job.step("Stopping the instance")
+    engines.of(name).stop(job, name, *services)
+    monitor.mark_stopped(name)
+    if site_import.cut_off(name):
+        audit.record("system", None, "instance of an unfinished import stopped", name, detail=", ".join(services))
+        job.note(
+            "The import into this instance was not finished, but it was running, so it was stopped. Its data is not "
+            "whole. Roll back to what it held before, restore a backup, or import again.",
+            "warning",
+        )
+        return
+    audit.record("system", None, "unfinished copy stopped", name, detail=", ".join(services))
+    job.note(
+        "This copy of production was not finished, but it was running, so it was stopped. It may still hold what lets "
+        "it write e-mails and call other services for production. Refresh it from production, or delete it.",
+        "warning",
+    )
 
 
 # ------------------------------------------------------------------ running
@@ -950,14 +1005,36 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     return target
 
 
-def rename_backup(name: str, file: str, new: str) -> None:
-    """Give the backup `file` of the instance another name, with its secrets and the code it was made with."""
-    code = codes(name).get(file)
-    data.rename(file, new, secrets_folder())  # first: a backup without them would look complete
+def is_whole(file: str) -> bool:
+    """Whether every file in the backup `file` is the one that was saved."""
+    try:
+        data.verify(settings.backups_dir / file)
+    except (data.BackupError, OSError, EOFError, zlib.error):
+        return False
+    return True
+
+
+def rename_backup(name: str, file: str, new: str, without_secrets: bool = False) -> bool:
+    """Give the backup `file` of the instance another name, with its secrets and the code it was made with. Secrets
+    that cannot be read stop it, unless `without_secrets`; returns whether they went along."""
+    readable = True
+    try:
+        data.rename(file, new, secrets_folder())  # first: a backup without them would look complete
+    except (vault.VaultError, ValueError) as error:
+        if not without_secrets:
+            raise JobError(f"the passwords kept apart for the backup {file} cannot be read") from error
+        readable = False
+    known, state = codes(name), STATE.get(name)
+    if file in known:  # before it has the name, too: a panel that stops in between still knows the code
+        STATE.update(name, code_then={**known, new: known[file]})
     (settings.backups_dir / file).rename(settings.backups_dir / new)
-    if code:
-        STATE.update(name, code_then={**codes(name), new: code})
-    data.forget(file, secrets_folder())
+    if file in (state.get("keep_backups") or []):
+        STATE.update(name, keep_backups=[new if one == file else one for one in state["keep_backups"]])
+    if state.get("import_saved") == file:  # an import that was cut off goes back to it (site_import.SAVED)
+        STATE.update(name, import_saved=new)
+    if readable:
+        data.forget(file, secrets_folder())
+    return readable
 
 
 def _sweep(job: Job) -> None:

@@ -46,6 +46,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
   choice it is the first by name, as before.
+- **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
+  Settings page.
 
 ### Changed
 
@@ -85,6 +87,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
 - **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
   neither, the message says whom to ask.
+- **ERPNext: an unfinished copy of production that runs is stopped by the regular check**, with a note that says why and what
+  to do. If it could not be stopped, it is tried again after `COPY_STOP_RETRY_SECONDS` (300). A finished copy is never touched.
+- **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it
+  stays until the copy is refreshed or deleted. When the copy is deleted, a damaged backup is passed over for the one before
+  it. When the state cannot be kept, only someone who may manage backups can delete the copy all the same.
+- In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
+- **An instance whose import was not finished is treated in the same way:** the regular check stops it when it runs, and its
+  last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.
 
 ## [3.18.1] - 2026-12-26
 

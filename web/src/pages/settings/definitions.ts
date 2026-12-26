@@ -333,6 +333,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "log_view_refresh_seconds",
           "drift_action",
           "drift_restore_parallel",
+          "drift_restore_retry_minutes",
         ],
       },
       {

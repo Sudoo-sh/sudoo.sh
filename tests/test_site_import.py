@@ -5,6 +5,7 @@ commands that really run."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -22,6 +23,8 @@ from tests.test_safe_copy import MARK, CopiedSample
 from tests.test_safe_copy import copies as copies
 
 from sudoo import frameworks
+from sudoo.config import settings
+from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError, Superseded
 from sudoo.core.state import STATE
 from sudoo.frameworks.copies import COPY_OF, SafeCopy
@@ -427,3 +430,69 @@ def test_a_job_that_is_asked_to_stop_does_so_before_the_instance_is_stopped(
     with pytest.raises(Superseded):
         bring(world)
     assert site.order == ["check"] and world.running() and not backups.of_instance(NAME)
+
+
+def cut_short(world: World) -> None:
+    """The panel stopped in the middle of an import."""
+    with pytest.MonkeyPatch.context() as stopped:
+        stopped.setattr(built_code, "fill", lambda *_, **__: (_ for _ in ()).throw(KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            bring(world)
+    assert site_import.cut_off(NAME)
+
+
+def test_an_instance_of_an_unfinished_import_that_runs_is_stopped_by_the_check(
+    world: World, site: ImportedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    running = set(world.engine.running[NAME])
+    cut_short(world)
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(built_code, "_stopped_at", {})
+    begun: list[Job] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, *args: Any, user: str = "") -> Job:
+        begun.append(Job(name, action, kind, user))
+        fn(begun[-1], *args)
+        return begun[-1]
+
+    monkeypatch.setattr(jobs, "start", start)
+    world.engine.running[NAME] = set(running)
+    integrity.check_all(force=True)
+    [job] = begun
+    data_services = set(frameworks.of(NAME).data_services)
+    assert running - data_services and world.engine.running[NAME] == running & data_services
+    assert job.action == built_code.STOP_IMPORT and site_import.cut_off(NAME)
+    said = " ".join(str(note) for note in job.notes)
+    assert "import into this instance was not finished" in said and "production" not in said
+
+
+def test_the_last_state_before_an_unfinished_import_is_kept_when_it_is_deleted(
+    world: World, site: ImportedSample
+) -> None:
+    cut_short(world)
+    [saved] = backups.of_instance(NAME, ("before-restore",))
+    shown = instance_resource(NAME)
+    assert shown["import_unfinished"] and shown["import_last_state_at"]
+    os.utime(settings.backups_dir / saved["file"], (1, 1))  # older than ROLLBACK_HOURS
+    assert not backups.expired_snapshots()
+    operations.delete(job := world.job(), NAME)
+    [kept] = [backup for backup in backups.all_backups() if backup["instance"] == NAME]
+    assert kept["kind"] == "deletion" and kept["stamp"] == saved["stamp"]
+    assert "the import into it, was not finished" in " ".join(str(note) for note in job.notes)
+
+
+def test_a_deletion_that_fails_leaves_the_way_back_from_an_unfinished_import(
+    world: World, site: ImportedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The backup has another name by then."""
+    cut_short(world)
+    with monkeypatch.context() as failing:
+        failing.setattr(world.engine, "remove", lambda *_: (_ for _ in ()).throw(JobError("no answer")), raising=False)
+        with pytest.raises(JobError, match="no answer"):
+            operations.delete(world.job(), NAME)
+    [kept] = backups.of_instance(NAME, ("deletion",))
+    assert STATE.get(NAME)["keep_backups"] == [kept["file"]] and STATE.get(NAME)[site_import.SAVED] == kept["file"]
+    site.breaks = "migrate"
+    with pytest.raises(JobError, match="import failed"):
+        bring(world)
+    assert rows(world) == "rows\n" and world.running()

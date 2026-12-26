@@ -722,7 +722,7 @@ def create() -> Response:
     keep_data = check.flag(data, "keep_data")
     if keep_data and not from_backup:
         abort(400, '"keep_data" goes with "from_backup".')
-    if keep_data:
+    if keep_data and from_backup:
         planned = _plan_name(repo, branch, custom_name, version, edition)[0]
         kept = _keep_data_refusal(from_backup, planned, found, branch, stage)
         if kept:

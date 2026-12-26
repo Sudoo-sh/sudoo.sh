@@ -90,7 +90,8 @@ def _orphan_refusal(backup: Mapping[str, Any], permission: str = "backups.manage
     """Why the caller may not manage a backup that is not the own backup of an instance that exists now (its instance
     was deleted, maybe replaced by another of the same name), or None: the project and branch recorded in the backup
     ("scope" when given, as for a copy in backup storage) decide; a backup that recorded none (an earlier version's)
-    is only for those from whom nothing is hidden."""
+    is only for those from whom nothing is hidden. A backup of production stays one when its branch is deleted or changes
+    its stage (access.stage_of_backup)."""
     if _owned(backup):
         return None
     missing = (404, "This backup does not exist.")
@@ -103,7 +104,8 @@ def _orphan_refusal(backup: Mapping[str, Any], permission: str = "backups.manage
     project = projects.get(project_id)
     if project is None:  # its project was deleted since
         return None if access.sees_everything(g.user) else missing
-    found = access.refusal(g.user, permission, project, branch or None)
+    then = backup["stage"] if "stage" in backup else backups.stage(backup["file"])
+    found = access.refusal(g.user, permission, project, branch or None, access.stage_of_backup(project, branch, then))
     return missing if found and found[0] == 404 else found
 
 

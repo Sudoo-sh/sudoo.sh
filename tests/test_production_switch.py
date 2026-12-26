@@ -95,7 +95,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
     monkeypatch.setattr(operations, "refresh_addons_path", lambda job, name: w.events.append("addons path"))
     monkeypatch.setattr(operations, "_start_odoo", start)
     monkeypatch.setattr(operations, "_reset_code", lambda job, addons, before: w.events.append("reset code"))
-    monkeypatch.setattr(production_switch.submodule_guard, "check_folder", lambda addons: None)
+    monkeypatch.setattr(production_switch.submodule_guard, "update", lambda job, addons: None)
     monkeypatch.setattr(production_switch.managed_names, "wake", lambda: None)
     monkeypatch.setattr(production_switch.exposure, "address", lambda name: "https://erp.example.com")
     yield w

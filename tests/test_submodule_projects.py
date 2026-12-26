@@ -140,7 +140,7 @@ def test_a_refused_submodule_becomes_the_jobs_hint_and_failure(two: tuple[str, s
 
     job = jobs.start("sp-instance", "Create instance", "create", fetch, user="t")
     deadline = time.time() + 10
-    while job.status not in ("success", "failed"):
+    while job.finished is None:  # its hint is written after its status
         assert time.time() < deadline, job.status
         time.sleep(0.01)
     found = job

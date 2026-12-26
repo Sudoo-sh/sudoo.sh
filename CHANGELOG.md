@@ -44,6 +44,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
+  under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
+  of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
+  instance goes on with the code it had.
+- **The products of an instance are copied to its new code only from the panel's own folder.** A repository that has a link
+  named `.sudoo-products` gets a message that says to remove it.
+- **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
+  for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
+  longer exists counts as one of production.
 - **An API token ends with the account that made it.** A token of a deleted account is refused, as one of a disabled
   account already was. A token made on the server's command line belongs to no account and goes on working.
 - **Open pages follow a change of rights at once.** Live updates and followed logs keep to the rules of every other
@@ -66,15 +75,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Checks of an instance's health** ask the instance itself and end after a set time, also when it answers slowly.
 - **The check whether new code needs an upgrade, and the reading of a Product**, use the repository's own files only: a
   link to somewhere else is not followed.
-- **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
-  under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
-  of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
-  instance goes on with the code it had.
-- **The products of an instance are copied to its new code only from the panel's own folder.** A repository that has a link
-  named `.sudoo-products` gets a message that says to remove it.
-- **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
-  for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
-  longer exists counts as one of production.
 - **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
   update that may have to be put back. The images are looked at again after the next update.
 - **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked

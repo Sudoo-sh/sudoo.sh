@@ -17,7 +17,8 @@ from typing import Any
 
 from sudoo import projects
 from sudoo.config import settings
-from sudoo.instances import store
+from sudoo.instances import app_updates, store
+from sudoo.projects import app_instances, repository_app
 from sudoo.repos import github, github_app, readings
 from sudoo.repos.gitrepo import commits
 
@@ -101,13 +102,13 @@ def _github_commit(project: Mapping[str, Any], sha: str) -> dict[str, str] | Non
 
 
 def plain_instances(project: Mapping[str, Any]) -> list[str]:
-    """The project's instances that run plain Odoo (SOURCE=plain, no branch): they stay in the project when a
+    """The project's instances that run plain Odoo (SOURCE=plain, no branch), or other apps than the project's: they stay in the project when a
     repository is connected to it (projects/connect.py), shown apart from the branches, and nothing that works on
     branches (the automation, the build history, the commit statuses) takes them."""
     return sorted(
         name
         for name in projects.by_branch(project["id"]).get("", [])
-        if store.exists(name) and store.plain(store.read_env(name))
+        if store.exists(name) and (store.plain(store.read_env(name)) or app_updates.has_apps(name))
     )
 
 
@@ -130,6 +131,8 @@ def listing(project: Mapping[str, Any], refresh: bool = False) -> tuple[list[dic
         if commit is None and sha and lookups < COMMIT_LOOKUPS:
             lookups += 1
             commit = _github_commit(project, sha)
+        if commit is None and sha and repository_app.framework_of(project):
+            commit = app_instances.commit(project, sha)
         if commit is None and sha:
             commit = {"sha": sha[:7], "full_sha": sha, "subject": "", "when": "", "author": ""}
         result.append(

@@ -59,6 +59,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
           runs={applicationOf(instance)}
           production={instance.stage === "production"}
           copy={heldCopy(instance)}
+          cutOffImport={instance.import_unfinished ? { last_state_at: instance.import_last_state_at } : null}
           onClose={() => setDeleting(false)}
         />
       )}

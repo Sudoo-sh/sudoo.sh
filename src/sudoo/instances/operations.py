@@ -690,9 +690,9 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     job.step("Backing up the database and files" if not (no_backup or unfinished) else "Leaving out the backup")
     kept: str | None = None
     if unfinished:
-        kept = backups.keep_last_state(job, name)
+        kept = _keep_last_state(job, name, without_backup)
         job.note(
-            "No backup of what it holds now: this copy of production was not finished."
+            "No backup of what it holds now: this copy of production, or the import into it, was not finished."
             + (f" The last state it had before is kept: {kept}" if kept else "")
         )
     elif no_backup:
@@ -740,6 +740,26 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         backups.remove_daily(name)
     if framework.built_image:
         built_code.clean_up(job, framework)
+
+
+def _keep_last_state(job: Job, name: str, without_backup: bool) -> str | None:
+    try:
+        return backups.keep_last_state(job, name, without_secrets=without_backup)
+    except Exception as error:
+        if not without_backup:
+            job.write(panel_hint(LAST_STATE_NOT_KEPT))
+            raise
+        from sudoo.core import audit
+
+        job.note(f"The last state it had could not be kept as its deletion backup: {error}", "warning")
+        audit.record(job.user, None, "instance deleted without keeping its last state", name, ok=False, detail=error)
+        return None
+
+
+LAST_STATE_NOT_KEPT = (
+    "The last state this instance had could not be kept, so the instance was not deleted. Someone who may delete instances "
+    'and manage backups can delete it all the same (Delete, then "Delete even if its last state cannot be kept").'
+)
 
 
 def _backup_before_deletion(job: Job, name: str, without_backup: bool) -> None:

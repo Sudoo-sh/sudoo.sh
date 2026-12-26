@@ -124,8 +124,10 @@ def _git_details(name: str, refresh: bool) -> tuple[str, str]:
     cached = _GIT.get(name)
     if cached and not refresh and time.time() - cached[0] < _GIT_SECONDS:
         return cached[1], cached[2]
+    from sudoo.projects import app_instances  # late: projects/ uses this package
+
     addons = store.addons_dir(name)
-    found = (
+    found = app_instances.described(name) or (
         capture(git(addons, "log", "-1", "--format=%h|%s|%cr|%an")),
         origin_url(addons),
     )

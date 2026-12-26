@@ -62,6 +62,7 @@ import type {
   ProjectAccess,
   ProjectDetail,
   ProjectMeta,
+  RepositoryAppInfo,
   RepositoryOwner,
   Quota,
   RoleInfo,
@@ -381,6 +382,16 @@ export const useOfferedApps = (framework: string, version: string) =>
       api.get<OfferedApp[]>(`/frameworks/${encodeURIComponent(framework)}/apps?version=${encodeURIComponent(version)}`),
     enabled: !!version,
     staleTime: 600_000,
+  });
+/** The app a repository holds, for a new project of `framework` or for `project`; null: nothing to ask yet. */
+export const useRepositoryApp = (asked: { repository: string; framework?: string; project?: string } | null) =>
+  useQuery({
+    queryKey: ["repository-app", asked],
+    queryFn: () =>
+      api.get<RepositoryAppInfo>(`/projects/repository-app?${new URLSearchParams(asked as Record<string, string>)}`),
+    enabled: !!asked,
+    retry: false,
+    staleTime: 30_000,
   });
 export const useCapacityQueue = () =>
   useQuery({

@@ -11,6 +11,7 @@ import pytest
 
 from sudoo.frameworks.frappe.needs import migration_hooks, needs
 from sudoo.frameworks.update import Answer, Needs, Read
+from sudoo.repos.change_kind import NotRead
 
 COMMITS = json.loads((Path(__file__).parent / "commits.json").read_text())
 
@@ -165,3 +166,21 @@ def test_the_strongest_answer_wins_when_changes_are_combined() -> None:
     assert (of("shop/hooks.py") | of("shop/patches.txt")).migration is Answer.YES
     assert of("shop/hooks.py", "shop/patches.txt").migration is Answer.YES
     assert of() == Needs()
+
+
+@pytest.mark.parametrize("unread", ["shop/sales/other.py", "shop/install.py", "shop/hooks.py"])
+def test_python_that_is_not_read_counts_as_needing_a_migration(unread: str) -> None:
+    files = {"shop/hooks.py": 'after_migrate = "shop.install.run"\n', "shop/install.py": "", "shop/sales/other.py": ""}
+
+    def read(path: str) -> str | None:
+        if path == unread:
+            raise NotRead
+        return files.get(path)
+
+    assert needs("shop", ["shop/sales/other.py"], read).migration is Answer.UNSURE
+    assert needs("shop", ["shop/public/js/large.js"], read) == Needs(assets=True, restart=True)
+
+
+def test_python_nested_too_deeply_counts_as_needing_a_migration() -> None:
+    files = {"shop/hooks.py": 'after_migrate = "shop.install.run"\n', "shop/install.py": "x = " + "-" * 100_000 + "1\n"}
+    assert of("shop/sales/other.py", files=files).migration is Answer.UNSURE

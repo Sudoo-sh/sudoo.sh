@@ -13,6 +13,15 @@ const en = {
     showOlder: "Show older",
     system: "the panel",
     stageChange: "Stage change",
+    // what the new stage does: the server's sentences word for word (projects/builds.py STAGE_MEANING)
+    stageMeaning: {
+      development:
+        "Development: for trying changes. New instances get demo data (when the project says so), catch every e-mail and are deleted when their lifetime ends.",
+      staging:
+        "Staging: for testing with real data. The instance runs on a neutralised copy of production's data (rebuilt on push when the project says so) and catches every e-mail.",
+      production:
+        "Production: the live database. The instance is kept, never paused when idle, backed up every day, and sends real e-mail.",
+    },
     restore: "Restore",
     restoreFailed: "Restore failed",
     restoreInto: (instance: string) => `into ${ltr(instance)}`,
@@ -94,6 +103,14 @@ const ar: typeof en = {
     showOlder: "عرض الأقدم",
     system: "اللوحة",
     stageChange: "تغيير المرحلة",
+    stageMeaning: {
+      development:
+        "التطوير: لتجربة التغييرات. تحصل البيئات الجديدة على بيانات تجريبية (إن حدّد المشروع ذلك)، ويُلتقط كل بريدها، وتُحذف عند انتهاء مدتها.",
+      staging:
+        "التجهيز: للاختبار ببيانات حقيقية. تعمل البيئة على نسخة محيّدة من بيانات الإنتاج (يُعاد بناؤها عند الدفع إن حدّد المشروع ذلك)، ويُلتقط كل بريدها.",
+      production:
+        "الإنتاج: قاعدة البيانات الفعلية. تبقى البيئة، ولا تتوقف مؤقتًا عند الخمول، وتُنسخ احتياطيًا كل يوم، وترسل بريدًا حقيقيًا.",
+    },
     restore: "استعادة",
     restoreFailed: "فشلت الاستعادة",
     restoreInto: (instance) => `إلى ${ltr(instance)}`,

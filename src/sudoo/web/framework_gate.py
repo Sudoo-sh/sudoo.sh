@@ -7,7 +7,7 @@ from __future__ import annotations
 from flask import Flask, abort, g, request
 
 from sudoo import frameworks
-from sudoo.instances import store
+from sudoo.instances import site_import, store
 from sudoo.projects import access
 
 from .v1.responses import PREFIX
@@ -24,13 +24,20 @@ ALLOWED = frozenset({
     ("GET", "/shell"), ("POST", "/shell/tickets"),
     ("GET", "/releases"), ("GET", "/credentials"), ("POST", "/admin-password/reveal"),
     ("GET", "/resources"),  # only the right-size advice, which says there is none
-    ("POST", "/admin-password/rotate"),
+    ("POST", "/admin-password/rotate"), ("DELETE", "/deploy/queue"),
 })  # fmt: skip
 
 ACTIONS = frozenset({
     "start", "restart", "pause", "switch-off", "update", "change-release", "backup", "restore", "rollback", "refresh-copy",
     "repair", "delete",
 })  # fmt: skip
+
+
+IMPORTS = frozenset({
+    ("POST", "/imports"), ("GET", "/imports/<upload_id>"), ("PUT", "/imports/<upload_id>"),
+    ("DELETE", "/imports/<upload_id>"), ("POST", "/imports/<upload_id>/restore"),
+})  # fmt: skip
+"""Only where data can be imported and the framework is offered (instances/site_import.py possible)."""
 
 
 def install(app: Flask) -> None:
@@ -48,6 +55,7 @@ def _refuse_what_is_not_listed() -> None:
     if framework_id == frameworks.DEFAULT or not access.sees_instance(g.user, name):
         return  # what it runs is not told to who may not see it: the endpoint refuses, as for any instance
     method = "GET" if request.method == "HEAD" else request.method
-    if (method, rule.rule.removeprefix(INSTANCE)) in ALLOWED or given.get("action") in ACTIONS:
+    asked = (method, rule.rule.removeprefix(INSTANCE))
+    if asked in ALLOWED or given.get("action") in ACTIONS or (asked in IMPORTS and site_import.possible(name)):
         return
     abort(404, f"{frameworks.title_of(name)} instances do not support this.")

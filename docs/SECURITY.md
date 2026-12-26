@@ -782,6 +782,31 @@ that container's rights. Hardening limits what such a change can do inside a con
 visible and short-lived; they do not stop it. Keep the `docker` group empty except for administrators trusted with
 root, and keep SSH access limited.
 
+### An imported ERPNext site
+
+The files of an import come from a server the panel knows nothing about, so they are treated as hostile
+(`frameworks/frappe/dump.py`, `incoming.py`, `instances/site_import.py`).
+
+* **The database file is SQL that will run here.** The panel does not pass it on: it reads it line by line and writes a new one
+  with the tables, sequences and rows it recognised. It knows every word a table may be described with, and rows may hold
+  plain values only. Everything else is refused: views, triggers, routines and events (and so every `DEFINER`), users and
+  rights, another database, queries, `LOAD DATA`, `INTO OUTFILE`, `LOAD_FILE`, `DATA DIRECTORY`, engines that read files or
+  other servers, and commands of the database client. The client also runs in its sandbox mode, and the rows are written by the
+  site's own database user, who has rights in that one database and no `FILE` right.
+* **The archives are not unpacked by the panel** but copied member by member. Absolute paths, `..`, links, devices and anything
+  outside the folder of the site's files are refused, so the site's configuration cannot be replaced or given out.
+* **Of the configuration two keys are taken over:** `encryption_key`, into production only (elsewhere the saved passwords are
+  deleted, as in a copy, unless `FRAPPE_STAGING_KEEP` names the secrets), and `max_file_size`, which is harmless. The key is
+  given to the instance on a command's standard input, and is in no log, message or answer of the API.
+* **Nothing of the application runs on data that is not whole.** From before the data is replaced until it was put in, made
+  safe, migrated and checked, the instance has the mark of an unfinished copy: the panel refuses to start it, also after it
+  was restarted itself, and the steps run on a network without a way out. Outside production it keeps such a network.
+* Unpacked sizes, the number of files and the length of a line have limits (`FRAPPE_IMPORT_*`).
+
+What it does not protect against: the imported data itself. A site's server scripts, templates and users are the old site's,
+and whoever could change them there decides what they do here, inside the instance. Into production, import only a site
+you trust as much as the instance.
+
 ---
 
 ## 11. Marketplace plugins: keys, signatures, licences

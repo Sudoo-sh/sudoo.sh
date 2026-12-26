@@ -19,6 +19,7 @@ from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
+from sudoo.frameworks.importing import IMPORTED
 from sudoo.instances import (
     backups,
     gateway,
@@ -529,4 +530,8 @@ def test_the_page_says_that_a_copy_is_not_finished_and_what_finishes_it(
     monkeypatch.setattr(staging, "rebuild_refusal", lambda name: None)
     assert shown()["can_rebuild"] is True
     integrity.copy_is_safe(NAME, ["cas_one"])  # what a restore and a rebuild end with
+    assert shown() is None
+    store.update_env(
+        NAME, **{MARK: IMPORTED}
+    )  # an import that was cut off is said in its own words (import_unfinished)
     assert shown() is None

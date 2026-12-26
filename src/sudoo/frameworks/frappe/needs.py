@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
 
 from sudoo.frameworks.update import Answer, Needs, Read, Reason
+from sudoo.repos.change_kind import NotRead
 
 # ------------------------------------------------------------------ what migrate reads
 
@@ -83,8 +84,13 @@ def needs(app: str, paths: Iterable[str], read: Read, called: Sequence[str] = ()
                 reached = _migration_code(app, read, called)
             if path in reached:
                 one |= _migrate(path, Answer.UNSURE, "a migration runs this code")
-        if one.restart and CONFLICT.search(read(path) or ""):
-            one |= Needs(unresolved=(path,))
+        if one.restart:
+            try:
+                if CONFLICT.search(read(path) or ""):
+                    one |= Needs(unresolved=(path,))
+            except NotRead:  # what the others are for is known from their place
+                if path.endswith(".py"):
+                    one |= _migrate(path, Answer.UNSURE, "a link, or too large to be read")
         result |= one
     return result
 
@@ -183,7 +189,7 @@ def _is_test(parts: tuple[str, ...]) -> bool:
 def migration_hooks(app: str, read: Read) -> tuple[str, ...] | None:
     """The functions (dotted names) an app's hooks.py names for a migration, of any app. None when hooks.py cannot be
     read as Python."""
-    tree = _parse(read(f"{app}/hooks.py"))
+    tree = _parse(read, f"{app}/hooks.py")
     if tree is None:
         return None
     found: list[str] = []
@@ -229,7 +235,7 @@ def _migration_code(app: str, read: Read, called: Sequence[str]) -> frozenset[st
         visit(name, None)
     while waiting:
         path, within = waiting.pop()
-        tree = _parse(read(path))
+        tree = _parse(read, path)
         if tree is None:
             return _Everything()
         for name in _imports(path, tree):
@@ -244,7 +250,10 @@ def _file_of(dotted: str, read: Read) -> str | None:
         base = "/".join(parts[:length])
         if length > 1:
             for path in (f"{base}.py", f"{base}/__init__.py"):
-                if read(path) is not None:
+                try:
+                    if read(path) is not None:
+                        return path
+                except NotRead:  # it is there
                     return path
     return None
 
@@ -261,9 +270,9 @@ def _imports(path: str, tree: ast.Module) -> Iterable[str]:
             yield from (f"{start}.{alias.name}" for alias in node.names)
 
 
-def _parse(text: str | None) -> ast.Module | None:
-    """None when it is not Python this interpreter reads. An app without the file has none of its code."""
+def _parse(read: Read, path: str) -> ast.Module | None:
+    """None when it is not read, or not Python this interpreter reads. An app without the file has none of its code."""
     try:
-        return ast.parse(text or "")
-    except (SyntaxError, ValueError):
+        return ast.parse(read(path) or "")
+    except (NotRead, SyntaxError, ValueError, RecursionError, MemoryError):
         return None

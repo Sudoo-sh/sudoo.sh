@@ -274,7 +274,7 @@ def test_the_step_up_code_is_mailed_with_its_own_template_and_wording(
     admin: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only the step-up check uses "step_up_code"; sign-in and set-up keep theirs. The mail says it does not sign anyone
-    in, and its subject and body carry only the code and the request details."""
+    in, and its body carries only the code and the request details."""
     from sudoo.auth.base import RequestInfo
     from sudoo.mail.catalog import code_block, details_block
     from sudoo.mail.render import compose
@@ -294,7 +294,7 @@ def test_the_step_up_code_is_mailed_with_its_own_template_and_wording(
         {"name": "sam", "code": "123456", "minutes": 10, "code_box": code_block("123456", 10),
          "request": details_block([("When", "now"), ("From", "203.0.113.9"), ("Device", "Chrome")])},
     )  # fmt: skip
-    assert message.subject == "123456 is your Sudoo.sh confirmation code"
+    assert message.subject == "Your Sudoo.sh verification code"
     assert "does not sign anyone in" in message.text.replace("\n", " ")
     assert "Sign in" not in message.text
 

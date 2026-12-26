@@ -79,6 +79,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Iterator, Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -88,9 +89,11 @@ from sudoo import accounts, addons, auth, engines, entitlements, frameworks, lin
 from sudoo.auth import email_code, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
+from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
 from sudoo.instances import (
     admin_credential,
+    app_updates,
     backups,
     built_code,
     capacity,
@@ -109,6 +112,7 @@ from sudoo.instances import (
     restore_preview,
     right_size,
     seamless,
+    site_import,
     stages,
     store,
 )
@@ -117,7 +121,7 @@ from sudoo.mail import MailError
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.premium import servers
 from sudoo.projects import access
-from sudoo.repos import github, mirror
+from sudoo.repos import access_check, github, mirror, submodule_guard
 from sudoo.repos import modules as repository_module_list
 from sudoo.repos.gitrepo import origin_url
 
@@ -128,10 +132,11 @@ from ..security import (
     client_ip,
     log,
     message_for_user,
-    refuse_repository,
     refuse_unless,
     refuse_without_feature,
     require,
+    restricted_from,
+    unseen_repository,
 )
 from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
@@ -620,17 +625,21 @@ def repository_modules() -> Response:
     without creating anything (for API users: the panel's own form offers Odoo's apps only)."""
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch", default="main"))
-    refuse_repository(address)
-    found = projects.by_repository(github.repo_name(address) or "")
+    found, unseen = _project_of_code(address)
+    unseen_branch = _unseen_branch(found, branch)
     if found is not None:  # the same access as creating an instance of that branch
-        _refuse_in_branch("instances.create", found, branch, f"list the modules of {found['id']} {branch}")
+        asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+        _refuse_in_branch("instances.create", found, asked, f"list the modules of {found['id']} {branch}")
     else:
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: list the modules of a repository outside every project", ok=False, detail=refused[1])
             abort(*refused)
     try:
-        result = repository_module_list.of_branch(address, branch, refresh=request.args.get("refresh") == "true")
+        result = access_check.as_seen(
+            address, branch, unseen, unseen_branch,
+            partial(repository_module_list.of_branch, refresh=request.args.get("refresh") == "true"),
+        )  # fmt: skip
     except repository_module_list.BranchMissing as error:
         abort(404, str(error))
     except mirror.GitError as error:
@@ -688,8 +697,7 @@ def create() -> Response:
     if framework_id != frameworks.DEFAULT:
         return _create_with_apps(framework_id, data)
     repo = check.repo_address(check.text(data, "repo"), required=False)
-    if repo:
-        refuse_repository(repo)
+    found, unseen = _project_of_code(repo) if repo else (None, False)
     branch = check.branch(check.text(data, "branch", default="main"))
     version = check.one_of(check.text(data, "version"), odoo.versions(), "Choose an Odoo version from the list.")
     edition = check.one_of(check.text(data, "edition"), ("community", "enterprise"), "Choose Community or Enterprise.")
@@ -700,7 +708,7 @@ def create() -> Response:
     from_backup = check.text(data, "from_backup", max_length=200) or None
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
-    found = projects.by_repository(github.repo_name(repo) or "") if repo else None
+    unseen_branch = _unseen_branch(found, branch)
     if found is None and (repo or not check.text(data, "project", max_length=40)):
         refuse_not_offered("create an instance")
     plain_id: str | None = None
@@ -708,12 +716,15 @@ def create() -> Response:
     if not repo:
         found, plain_id, new_project = _plain_project(data, custom_name, frameworks.DEFAULT, stage)
     elif found is not None:  # an instance of a project's branch: the caller's access in that branch
-        _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}", stage)
+        asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+        _refuse_in_branch("instances.create", found, asked, f"create an instance of {found['id']} {branch}", stage)
     else:  # a repository with no project yet: its project is made with the instance
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
             abort(*refused)
+    if repo:
+        _refuse_unreachable(repo, branch, unseen, unseen_branch, "create an instance")
     if from_backup:
         refuse_unless("instances.restore", "create an instance from a backup")
         if found is not None:
@@ -885,10 +896,12 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
             abort(400, "A copy of production is a staging or a development instance.")
         apps = framework.apps_of(store.read_env(source))  # the code production runs, which was accepted there
     else:
-        apps = _apps(data)
-        problem = framework.apps_problem(apps, version)
-        if problem:
-            abort(400, problem)
+
+        def refuse_invalid(found: list[dict[str, str]]) -> None:
+            if problem := framework.apps_problem(found, version):
+                abort(400, problem)
+
+        apps = _apps(data, refuse_invalid)
         cannot = framework.server_problem()
         if cannot:
             log("instance creation refused (this server)", ok=False, detail=cannot.text[:300])
@@ -964,24 +977,37 @@ def _refresh_of(name: str) -> tuple[Callable[..., Any], tuple[Any, ...]]:
     return built_code.refresh, (name,)
 
 
-def _apps(data: Mapping[str, Any]) -> list[dict[str, str]]:
+A_RELEASE = re.compile(r"v\d+\.\d+\.\d+")  # as frameworks/frappe/apps.py has it: a tag, not a branch
+
+
+def _apps(data: Mapping[str, Any], refuse_invalid: Callable[[list[dict[str, str]]], None]) -> list[dict[str, str]]:
     """The apps a request names. One whose repository is a project's needs the caller's access there, as an instance
     of that project does: the panel can read repositories the caller cannot. So does one of no project
-    (refuse_repository); only the apps the panel itself offers are everybody's."""
+    (refuse_repository); only the apps the panel itself offers are everybody's. `refuse_invalid`: aborts, or raises, when
+    they do not go together; asked before any repository is."""
     given = data.get("apps")
     if not isinstance(given, list) or not given or not all(isinstance(one, dict) for one in given):
         abort(400, "Send the apps as a list, each with its name, url and ref (a release or a branch).")
     offered = {github.repo_id(address) for address in settings.frappe_offered.values()}
-    found = []
+    found: list[dict[str, str]] = []
     for one in given:
         app = {key: check.text(one, key, max_length=length) for key, length in (("name", 60), ("ref", 100))}
         app["url"] = check.repo_address(check.text(one, "url"))
-        if github.repo_id(app["url"]) not in offered:
-            refuse_repository(app["url"])
-        owner = projects.by_repository(github.repo_name(app["url"]) or "")
-        if owner is not None:
-            _refuse_in_branch("instances.create", owner, app["ref"], f"use the code of {owner['id']} {app['ref']}")
         found.append(app)
+    refuse_invalid(found)
+    for app in found:
+        address, ref = app["url"], app["ref"]
+        if github.repo_id(address) in offered:
+            owner, unseen = projects.by_repository(github.repo_name(address) or ""), False
+        else:
+            owner, unseen = _project_of_code(address)
+        unseen_branch = _unseen_branch(owner, ref)
+        if owner is not None:
+            asked = access_check.UNUSED_BRANCH if unseen_branch else ref
+            _refuse_in_branch("instances.create", owner, asked, f"use the code of {owner['id']} {ref}")
+        if github.repo_id(address) not in offered:
+            branch = "" if A_RELEASE.fullmatch(ref) and not unseen_branch else ref
+            _refuse_unreachable(address, branch, unseen, unseen_branch, f"use the code of the app {app['name']}")
     return found
 
 
@@ -990,6 +1016,41 @@ def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
     the body it sends (jobs.same_request)."""
     body = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(f"{g.user['name']}\n{what}\n{name}\n{body}".encode()).hexdigest()
+
+
+def _project_of_code(address: str) -> tuple[dict[str, Any] | None, bool]:
+    """(the project whose repository this is, False); (None, True) for one of a project the caller does not see: it is
+    answered as a repository that does not exist."""
+    unseen = unseen_repository(address)
+    return None if unseen else projects.by_repository(github.repo_name(address) or ""), unseen
+
+
+def _unseen_branch(project: Mapping[str, Any] | None, branch: str) -> bool:
+    """Whether the caller does not see this branch of the project: it is answered as one that does not exist."""
+    refused = access.refusal(g.user, "instances.create", project, branch) if project is not None else None
+    return refused is not None and refused[0] == 404
+
+
+def _allowed_submodule(name: str, address: str) -> bool:
+    """Whether the code of the instance may use this repository as a submodule (Projects allowed as submodules), also
+    when it is of a project the caller does not see."""
+    addons = store.addons_dir(name)
+    try:
+        submodule_guard.check_scope(address, submodule_guard.home_of(addons))
+    except submodule_guard.SubmoduleRefused:
+        return False
+    return True
+
+
+def _refuse_unreachable(address: str, branch: str, unseen: bool, unseen_branch: bool, what: str) -> None:
+    """409 when the panel cannot read the repository or it has no such branch, with the same words when the caller does
+    not see them (repos/access_check.py unreachable)."""
+    problem = access_check.unreachable(address, branch, unseen=unseen, unseen_branch=unseen_branch)
+    if problem:
+        log(f"refused: {what}", ok=False, detail=problem[:300])
+        abort(409, problem)
+    if unseen or unseen_branch:  # the question is switched off: nothing is made of them all the same
+        abort(*access.NO_SUCH_REPOSITORY)
 
 
 def _refuse_in_branch(
@@ -1259,11 +1320,17 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
             abort(409, PRODUCTION_PAUSE)
         if "delete_after_days" in data and check.days(data, "delete_after_days") != 0:
             abort(409, PRODUCTION_LIFETIME)
+    if _built(name):
+        _refuse_auto_update(name, stage, values)
+    if "follow" in data:
+        values |= _follow(name, data["follow"])
     if stage != stage_before:
         _check_stage_change(name, stage_before, stage, data)
         values["STAGE"] = stage
         if stage == stages.PRODUCTION:
             values |= {"AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": 0}
+            if _built(name):  # production is never updated by itself (instances/app_updates.py)
+                values["AUTO_UPDATE"] = "false"
     if "delete_after_days" in data and stage != stages.PRODUCTION:
         values["DELETE_AFTER_DAYS"] = check.days(data, "delete_after_days")
     # the expiry with every change of the request applied (a stage leaving production and a lifetime together too)
@@ -1275,10 +1342,10 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     if extended:
         _check_extension(name, env, current, proposed)
     if not values and not {"delete_after_days", "stage"} & set(data):
-        abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage.")
+        abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage, follow.")
     if not values:  # the stage it has already, or a production instance's lifetime "keep": nothing changes
         return ok(figures_for_caller(instance_resource(name, full=True)))
-    if values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true":
+    if (values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true") and not _built(name):
         refuse_plain(name)
     store.update_env(name, **values)
     if "DELETE_AFTER_DAYS" in values:  # a new lifetime: automatic deletion starts counting its attempts again
@@ -1306,6 +1373,29 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     return ok(
         figures_for_caller(instance_resource(name, full=True)), meta={"restart": restart_note} if restart_note else None
     )
+
+
+def _refuse_auto_update(name: str, stage: str, values: Mapping[str, object]) -> None:
+    """409 when automatic updates are turned on for an instance whose code is a set of apps and they cannot be."""
+    title = frameworks.title_of(name)
+    if values.get("AUTO_UPGRADE") == "true":
+        abort(409, f"{title} instances do not have modules that are upgraded one by one.")
+    if values.get("AUTO_UPDATE") != "true":
+        return
+    if not app_updates.OPEN:
+        abort(409, f"{title} instances do not update by themselves yet.")
+    if stage == stages.PRODUCTION:
+        abort(409, f"{title} production instances do not update by themselves: get the newest code when it suits you.")
+
+
+def _follow(name: str, chosen: object) -> dict[str, str]:
+    """What .env gets for the apps a push updates: {"follow": {app: true or false}}."""
+    if not isinstance(chosen, dict) or not chosen or not all(isinstance(on, bool) for on in chosen.values()):
+        abort(400, 'Send the apps a push updates as "follow": {"<app>": true or false}.')
+    try:
+        return app_updates.choose(name, chosen)
+    except JobError as error:
+        abort(409, f"{str(error)[:1].upper()}{str(error)[1:]}.")
 
 
 def _extends(current: float | None, proposed: float | None) -> bool:
@@ -1405,6 +1495,9 @@ def refuse_unfinished_copy(name: str) -> None:
             f"{name} is a copy of production that is not finished, so it cannot become a production instance. "
             "Refresh or rebuild it from production first, or delete it."
         )
+        if site_import.cut_off(name):
+            detail = f"The import into {name} was not finished. Roll back, restore a backup or import again first."
+            abort(409, detail)
         abort(problem_response(409, detail, {"code": "copy_unfinished"}))
 
 
@@ -1575,11 +1668,13 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
                 f"{name} belongs to a Workspace, whose code comes from its Product: no repository can be connected.",
             )
         repo = check.repo_address(check.text(data, "repo"))
-        refuse_repository(repo)
         branch = check.branch(check.text(data, "branch", default="main"))
-        joined = projects.by_repository(github.repo_name(repo) or "")
+        joined, unseen = _project_of_code(repo)
+        unseen_branch = _unseen_branch(joined, branch)
         if joined is not None:  # the instance joins that project's branch: as creating an instance of it
-            _refuse_in_branch("instances.create", joined, branch, f"connect {name} to {joined['id']} {branch}")
+            asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+            _refuse_in_branch("instances.create", joined, asked, f"connect {name} to {joined['id']} {branch}")
+        _refuse_unreachable(repo, branch, unseen, unseen_branch, f"connect {name} to a repository")
         _refuse_joining_production(name, repo, branch)
         return operations.connect_repository, (name, repo, branch, check.flag(data, "install_modules"))
     simple: dict[str, tuple[Callable[..., Any], tuple[Any, ...]]] = {
@@ -1679,9 +1774,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     path = check.text(data, "path")
     if action == "add-submodule":
         url = check.repo_address(check.text(data, "url"))
-        refuse_repository(url)
+        unseen = unseen_repository(url) and not _allowed_submodule(name, url)
         branch = check.branch(check.text(data, "branch"), required=False)
         path = check.submodule_path(path or cast(str, github.repo_name(url)).split("/")[-1])
+        unseen_branch = not unseen and restricted_from(projects.by_repository(github.repo_name(url) or ""), branch)
+        _refuse_unreachable(url, branch, unseen, unseen_branch, f"add a submodule to {name}")
         return operations.add_submodule, (name, url, path, branch)
     return operations.remove_submodule, (name, check.submodule_path(path))
 
@@ -1855,16 +1952,20 @@ class _WindowClosed(Conflict):
 def _refuse_closed_window(name: str, action: str) -> None:
     """New code waits for the deploy window like a push (projects/deploy_windows.py): while it is closed, Get latest
     code, Update submodules and adding or removing a submodule (CODE_ACTIONS) are refused; "Apply now" on the branch
-    (deploys.force) or "Apply at" are the ways."""
+    (deploys.force) or "Apply at" are the ways. An instance whose code is a set of apps and that is of no branch has no
+    page where people could choose those, so there the window holds back only what nobody asked for."""
     from sudoo.projects import deploy_windows
 
+    if _built(name) and not projects.branch_of(name):
+        return
     closed = deploy_windows.closed_now(name)
     if closed is None:
         return
     opens = closed["next_opening"] or "not within a year"
     log(f"{action} refused (deploy window closed)", instance=name, ok=False, detail=f"opens {opens}")
+    ways = "Choose it again then." if action == "change-release" else "Use Apply now or Apply at on the branch."
     raise _WindowClosed(
-        f"The deploy window of {name} is closed (it opens {opens}). Use Apply now or Apply at on the branch.",
+        f"The deploy window of {name} is closed (it opens {opens}). {ways}",
         {"code": DEPLOY_WINDOW_CLOSED, "next_opening": closed["next_opening"], "window_status": closed["status"]},
     )
 

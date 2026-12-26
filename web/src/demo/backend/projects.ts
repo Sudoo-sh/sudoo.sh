@@ -6,7 +6,7 @@ import { seedOpenOdoo } from "./open-odoo";
 import { seedBackupSchedule } from "./backup-schedule";
 import { seedDeployWindows } from "./deploy-windows";
 import { seedChecks } from "./checks";
-import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
+import type { Build, Instance, Project, ProjectBranch, ProjectCode, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
   describeSwitch,
@@ -34,7 +34,7 @@ import { branchBuilds, resetBuilds } from "./builds";
 import { projectHealth } from "./health";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
-import { CAPABILITIES, FRAPPE } from "./erpnext";
+import { CAPABILITIES, FRAPPE, SAMPLE_CODE } from "./erpnext";
 import { projectSummary } from "./odoo-updates";
 
 /** The sample projects' logos and banners (web/src/demo/art/, drawn for the demo: fictional companies). */
@@ -75,6 +75,8 @@ export interface DemoProject {
   submodule_projects?: string[];
   /** what its instances run, when that is not Odoo (erpnext.ts) */
   framework?: string;
+  /** its repository is one app of that framework: the app, and what new instances get beside it (app-branches.ts) */
+  code?: ProjectCode;
 }
 
 export const projects = new Map<string, DemoProject>();
@@ -161,10 +163,18 @@ export function seedProjects() {
     projects.get(id)!.access.stages = stages;
     setLocks(id, projects.get(id)!.access, () => undefined);
   }
-  // the client that runs ERPNext: a project without a repository, for its instances are built from apps (erpnext.ts)
+  // the client that runs ERPNext: its repository is the client's own app, the other apps are at releases (erpnext.ts)
   const orchard = "orchard-foods";
+  const stagesThere: DemoProject["stages"] = { main: "production", staging: "staging" };
   projects.set(orchard, {
     ...plainProject(orchard, PROJECT_NAMES[orchard]!, FRAPPE),
+    plain: false,
+    repository: `${OWNER}/orchard-packing`,
+    repo: REPOS.find((r) => r.name === "orchard-packing")!,
+    code: structuredClone(SAMPLE_CODE),
+    origin: "linked",
+    stages: stagesThere,
+    access: { ...seededAccess(orchard), stages: stagesThere },
     created_at: OPENED - 46 * DAY,
     created_by: "omar",
     tags: [...SEEDED_TAGS[orchard]!],
@@ -267,7 +277,10 @@ export function branchList(project: DemoProject, everything = false): ProjectBra
     )
     .map((name) => {
       const own = members.filter((i) => i.git.branch === name);
-      const commit = own[0]?.recent_commits?.[0] ?? (project.repo ? commitsOf(project.repo, name)[0] : undefined);
+      const head = project.repo ? commitsOf(project.repo, name)[0] : undefined;
+      const newest = own[0]?.recent_commits?.[0];
+      const behind = project.code && head && newest && head.when > newest.when; // its instance does not have it yet
+      const commit = behind ? head : (newest ?? head);
       return {
         name,
         stage: stageOf(project, name),
@@ -310,7 +323,13 @@ export function projectResource(project: DemoProject): Project {
       ? null
       : { full_name: project.repository, url: `https://github.com/${project.repository}` },
     ...(project.framework
-      ? { framework: project.framework, framework_name: frameworkName(members), capabilities: CAPABILITIES, odoo: null }
+      ? {
+          framework: project.framework,
+          framework_name: frameworkName(members),
+          capabilities: CAPABILITIES,
+          odoo: null,
+          ...(project.code ? { code: project.code } : {}),
+        }
       : { framework: "odoo", framework_name: "Odoo", odoo: { version: project.version, edition: project.edition } }),
     origin: project.origin,
     created_at: iso(project.created_at),

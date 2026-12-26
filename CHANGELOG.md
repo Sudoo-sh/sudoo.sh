@@ -40,6 +40,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
+  file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
+  that Git itself does not allow are no longer listed.
+- **Moving from Odoo.sh over SSH works for branches with a slash** (`feature/x`).
+- **Commands to copy** put a branch name with special characters in quotes.
+- **Signing out, or a session that ended**, also clears what the browser kept of its pages, before anybody else signs in.
+- **SVG pictures** opened by their own address are only pictures, and forms or frames in them are refused on upload.
+- **The web service passes a request on once all of it has arrived**, so slow connections do not hold up other people. A
+  file of the web app that is not there answers 404 and is not cached. The visitor's address comes from a proxy's or
+  the gateway's header only while the web service listens where `EXPOSURE` needs it.
+- **The nginx example** for the panel sets `Connection` itself. Servers with a copy of the earlier example should take
+  the new `map` block and `Connection` line.
+- **Pages the panel opens in a new tab** (an instance, GitHub, a payment page) are web addresses only, and have no
+  connection back to the panel's tab.
 - **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
   under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
   of writing an address. An update that brings one that is not allowed ends with the message that names it, and the

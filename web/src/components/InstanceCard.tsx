@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { keys, useJob } from "@/api/queries";
 import type { Instance, Job } from "@/api/types";
 import { ago, buildTime, monogram, number, percent } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
 import { jobTitle, stepTitle } from "@/i18n/jobs";
@@ -49,7 +50,7 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
   const warm = () =>
     void client.prefetchQuery({
       queryKey: keys.instance(instance.name),
-      queryFn: () => api.get<Instance>(`/instances/${instance.name}`),
+      queryFn: () => api.get<Instance>(`/instances/${pathPart(instance.name)}`),
       staleTime: 10_000,
     });
   return (
@@ -60,7 +61,7 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
           {/* the whole card opens the instance: this link covers it (.ic-open::after), the Open button sits above */}
           {/* its name moves into the instance page's title as the page opens (useHero) */}
           <Link
-            to={`/i/${instance.name}`}
+            to={`/i/${pathPart(instance.name)}`}
             viewTransition
             className="ic-name ic-open truncate"
             onClick={() => startHero(`instance:${instance.name}`, hero.current)}

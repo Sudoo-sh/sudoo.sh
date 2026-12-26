@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Package, Plus, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
-import { branchSegment, catalogKeys, useBranchProducts, type BranchProducts as Data } from "@/api/products";
+import { catalogKeys, useBranchProducts, type BranchProducts as Data } from "@/api/products";
 import { keys } from "@/api/queries";
 import type { Job, ProjectBranch, ProjectDetail } from "@/api/types";
 import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
@@ -15,6 +15,7 @@ import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
 import words from "@/i18n/products";
+import { pathParts } from "@/lib/path-part";
 
 export function BranchProducts({
   project,
@@ -34,7 +35,7 @@ export function BranchProducts({
   const { data, isPending, error } = useBranchProducts(project.id, branch.name);
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
-  const base = `/projects/${encodeURIComponent(project.id)}/branches/${branchSegment(branch.name)}/products`;
+  const base = `/projects/${encodeURIComponent(project.id)}/branches/${pathParts(branch.name)}/products`;
   const instances = branch.instances.length;
 
   const run = async (call: () => Promise<Data & { jobs: Job[] }>, done: string) => {

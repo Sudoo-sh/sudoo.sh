@@ -3,6 +3,8 @@
 // panel under /help/<path> and on the documentation site. tests/test_mail_catcher.py checks every page and anchor
 // here against docs/ (keep each entry as ["<path>", "<anchor>"] on one line).
 
+import { pathParts } from "@/lib/path-part";
+
 export type Topic =
   | "projects"
   | "project"
@@ -136,6 +138,6 @@ export function siteAddress(base: string, path: string, anchor: string): string 
             .split("/")
             .map((part, i, all) => (i === all.length - 1 ? part.toLowerCase().replace(/_/g, "-") : part))
             .join("/");
-  const top = anchor === slug.split("/").pop() ? "" : `#${anchor}`;
-  return `${base.replace(/\/$/, "")}/${slug}${top}`;
+  const page = `${base.replace(/\/$/, "")}/${pathParts(slug)}`;
+  return anchor === slug.split("/").pop() ? page : `${page}#${anchor}`;
 }

@@ -12,6 +12,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/import-site";
 import { bytes } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { versionOf } from "@/lib/runs";
 import { addSiteFiles, SITE_PARTS, type SiteFiles, type SitePart } from "@/lib/site-files";
 import { typedReady } from "@/lib/typed-confirm";
@@ -91,8 +92,8 @@ function ImportSiteDialog({ instance, onClose }: { instance: Instance; onClose: 
         ids.push(upload.id);
       }
       setNote(t.checking);
-      const [database, ...others] = ids;
-      await api.post<Job>(`/instances/${instance.name}/imports/${database}/restore`, {
+      const [database = "", ...others] = ids;
+      await api.post<Job>(`/instances/${pathPart(instance.name)}/imports/${pathPart(database)}/restore`, {
         uploads: others,
         ...(acceptMissing ? { accept_missing: true } : {}),
         ...(production ? { confirm_production: true, confirm_stage: "production" } : {}),
@@ -121,7 +122,7 @@ function ImportSiteDialog({ instance, onClose }: { instance: Instance; onClose: 
     running.current?.abort();
     for (const part of SITE_PARTS) {
       const id = uploads.current[part];
-      if (id) api.del(`/instances/${instance.name}/imports/${id}`).catch(() => undefined);
+      if (id) api.del(`/instances/${pathPart(instance.name)}/imports/${pathPart(id)}`).catch(() => undefined);
       if (id) forgetUpload(instance.name, part);
     }
     onClose();

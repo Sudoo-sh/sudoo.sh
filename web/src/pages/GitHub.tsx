@@ -13,11 +13,13 @@ import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { away, forgetAway, postToGitHub } from "@/lib/connect-repository";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { GITHUB_TOUR } from "@/lib/tour";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import connectWords from "@/i18n/connect-repository";
 import words from "@/i18n/github";
+import { webAddress } from "@/lib/safe-path";
 
 const APP_KEY = [["github-app"]] as const;
 
@@ -135,7 +137,7 @@ function ConnectModal({ onClose }: { onClose: () => void }) {
 function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean }) {
   const toast = useToast();
   const sync = useCall(() => api.post<GitHubInstallation[]>("/github/app/installations/sync"), APP_KEY);
-  const forget = useCall((id: number) => api.del(`/github/app/installations/${id}`), APP_KEY);
+  const forget = useCall((id: number) => api.del(`/github/app/installations/${pathPart(id)}`), APP_KEY);
   const t = useT(words).installations;
   const refresh = useT(common).common.refresh;
   const [confirm, askDialog] = useConfirm();
@@ -441,7 +443,7 @@ export function GitHubReturnPage() {
         state: params.get("state") ?? "",
       });
       if (!connecting) return { title: t.created, detail: t.createdText };
-      window.location.assign(app.install_url);
+      window.location.assign(webAddress(app.install_url));
       return null;
     }
     const id = params.get("installation_id");

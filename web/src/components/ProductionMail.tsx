@@ -18,6 +18,7 @@ import type { Instance } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/production-mail";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Switch, Tag } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { Input } from "./ui/input";
@@ -112,14 +113,17 @@ function PressDialog({
     const base = { confirm_name: typed.trim(), reason: reason.trim() };
     if (press === "queue")
       return api.post<ProductionMailState & { result: ProductionMailResult }>(
-        `/instances/${name}/production-mail/send-queue`,
+        `/instances/${pathPart(name)}/production-mail/send-queue`,
         { ...base, confirm_send: true },
       );
-    return api.post<ProductionMailState & { result: ProductionMailResult }>(`/instances/${name}/production-mail`, {
-      ...base,
-      blocked: press === "block",
-      ...(press === "allow" ? { discard_stale: discard } : {}),
-    });
+    return api.post<ProductionMailState & { result: ProductionMailResult }>(
+      `/instances/${pathPart(name)}/production-mail`,
+      {
+        ...base,
+        blocked: press === "block",
+        ...(press === "allow" ? { discard_stale: discard } : {}),
+      },
+    );
   }, [productionMailKey(name)]);
   const title = press === "block" ? d.blockTitle(name) : press === "allow" ? d.allowTitle(name) : d.queueTitle(name);
   const text = press === "block" ? d.blockText : press === "allow" ? d.allowText : d.queueText;

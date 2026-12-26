@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Stage } from "./types";
+import { pathParts } from "@/lib/path-part";
 
 export type ProductWay = "linked" | "submodule";
 
@@ -275,9 +276,6 @@ export const catalogKeys = {
   choices: (project: string, branch: string) => ["starter-data", "choices", project, branch] as const,
 };
 
-/** A branch's part of a project's path, each segment of its name encoded ("feature/x" stays two segments). */
-export const branchSegment = (branch: string) => branch.split("/").map(encodeURIComponent).join("/");
-
 export const useProducts = () =>
   useQuery({
     queryKey: catalogKeys.products,
@@ -303,7 +301,7 @@ export const useBranchProducts = (project: string, branch: string) =>
     queryKey: catalogKeys.branchProducts(project, branch),
     queryFn: async () => {
       const answer = await api.page<BranchProducts>(
-        `/projects/${encodeURIComponent(project)}/branches/${branchSegment(branch)}/products`,
+        `/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/products`,
       );
       return { ...answer.data, enabled: answer.meta?.enabled !== false };
     },
@@ -328,8 +326,6 @@ export const useStarterChoices = (project: string, branch: string, enabled = tru
   useQuery({
     queryKey: catalogKeys.choices(project, branch),
     queryFn: () =>
-      api.get<StarterChoices>(
-        `/projects/${encodeURIComponent(project)}/branches/${branchSegment(branch)}/starter-data`,
-      ),
+      api.get<StarterChoices>(`/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/starter-data`),
     enabled,
   });

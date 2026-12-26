@@ -28,20 +28,29 @@ from sudoo.config import settings
 from sudoo.repos.gitrepo import PUBLIC_ENV
 
 
-def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
-    """(succeeded, standard output, standard error) of a git command, within the timeout."""
+def _git(args: list[str], cwd: Path | None = None, seconds: int | None = None) -> tuple[bool, str, str]:
+    """(succeeded, standard output, standard error) of a git command, within the timeout (`seconds`: the wait for other
+    git processes included)."""
     from sudoo.repos.mirror import run_git
     from sudoo.repos.submodule_guard import PROTOCOLS
 
     where = ["-C", str(cwd)] if cwd is not None else []
     try:
-        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=settings.build_preflight_timeout_seconds,
-                       lazy=True)  # fmt: skip
-    except subprocess.TimeoutExpired:
+        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=seconds or settings.build_preflight_timeout_seconds,
+                       lazy=True, in_all=seconds is not None)  # fmt: skip
+    except (subprocess.TimeoutExpired, TimeoutError):
         return False, "", "git ls-remote timed out."
     except OSError as error:
         return False, "", f"git could not run ({error.__class__.__name__})."
     return done.returncode == 0, done.stdout, done.stderr
+
+
+def _refused(err: str) -> bool:
+    """Whether git's error says that the repository is not there or may not be read. Anything else (a time-out, the
+    network, too many requests) says nothing about it."""
+    from sudoo.repos.github import _NO_ACCESS
+
+    return bool(_NO_ACCESS.search(err)) and "rate limit" not in err.lower()
 
 
 CODE_ACCESS = {"url": "/github", "label": "Open code access"}
@@ -97,12 +106,14 @@ def check(
 
 
 def unreachable(address: str, branch: str) -> dict[str, Any] | None:
-    """The problem when the repository at `address` cannot be read or has no `branch`: one question to it."""
-    return _head(address, branch)[1]
+    """The problem when the repository at `address` cannot be read, does not answer ("unanswered") or has no `branch`:
+    one question to it, within CREATE_REPOSITORY_CHECK_SECONDS."""
+    return _head(address, branch, settings.create_repository_check_seconds)[1]
 
 
-def _head(address: str, branch: str) -> tuple[str, dict[str, Any] | None]:
-    """(the commit of `branch`, None), or ("", the problem)."""
+def _head(address: str, branch: str, seconds: int | None = None) -> tuple[str, dict[str, Any] | None]:
+    """(the commit of `branch`, None), or ("", the problem). `seconds`: the time for all of it, with a problem of its own
+    when the repository did not answer, and without asking which page would give the panel access."""
     from sudoo.repos import mirror
 
     try:
@@ -110,11 +121,15 @@ def _head(address: str, branch: str) -> tuple[str, dict[str, Any] | None]:
     except mirror.GitError as refused:
         return "", problem("access", "This repository address cannot be used. Check it and try again.",
                            technical=str(refused))  # fmt: skip
-    ok, out, err = _git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
+    question = ["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"]
+    ok, out, err = _git(question) if seconds is None else _git(question, seconds=seconds)
+    if not ok and seconds is not None and not _refused(err):
+        return "", problem("unanswered", f"The code repository {_name(address)} did not answer.",
+                           "Try again in a few minutes.", technical=err) | {"repository": _name(address)}  # fmt: skip
     if not ok:
         return "", problem("access", f"The panel cannot read the code repository {_name(address)}.",
                            "Give the panel access to it on the Code access page, then try again.",
-                           technical=err, fix=_fix_for(address)) | {"repository": _name(address)}  # fmt: skip
+                           technical=err, fix=_fix_for(address) if seconds is None else None) | {"repository": _name(address)}  # fmt: skip
     head = out.split()[0] if out.split() else ""
     if not head:
         return "", problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",

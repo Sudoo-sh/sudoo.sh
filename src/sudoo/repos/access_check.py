@@ -17,6 +17,7 @@ branch being checked right now (dropped when its last caller is done).
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -49,11 +50,15 @@ def _run(address: str, branch: str) -> dict[str, Any]:
     return {"ok": not problems, "problems": problems, "checked_at": time.time()}
 
 
+def _key(address: str, branch: str) -> tuple[str, str]:
+    return address.strip().lower().removesuffix(".git").rstrip("/"), branch
+
+
 def check(address: str, branch: str, refresh: bool = False, trust_problems: bool = True) -> dict[str, Any]:
     """{"ok", "problems": [{"code", "message", "hint", "technical"?, "fix"?}], "checked_at"} for `branch` of the
     repository at `address`, from the cache when it is fresh enough (`refresh`: never; `trust_problems` False: only a
     result without problems is reused)."""
-    key = (address.strip().lower().removesuffix(".git").rstrip("/"), branch)
+    key = _key(address, branch)
     with _GUARD:
         held = _LOCKS.setdefault(key, [threading.Lock(), 0])
         held[1] += 1
@@ -132,12 +137,44 @@ def as_seen(address: str, branch: str, unseen: bool, unseen_branch: bool, read: 
 
 
 def unreachable(address: str, branch: str, *, unseen: bool = False, unseen_branch: bool = False) -> str | None:
-    """Why no instance can be made of `branch` of the repository: it cannot be read or has no such branch, in plain
-    words, or None."""
+    """Why no instance can be given `branch` of the repository: it cannot be read or has no such branch, in plain words,
+    or None (CREATE_REPOSITORY_CHECK). A remembered check() that could read them is enough. When the repository does
+    not answer, a branch the panel knows is let through, as a creation always was: its job asks again."""
     from sudoo.repos import preflight
 
+    hidden = unseen or unseen_branch
+    if not settings.create_repository_check or (not hidden and _read_lately(address, branch)):
+        return None
     found = as_seen(address, branch, unseen, unseen_branch, preflight.unreachable)
-    return f"{found['message']} {found['hint']}" if found else None
+    if not found or (found["code"] == "unanswered" and not hidden and _known(address, branch)):
+        return None
+    return f"{found['message']} {found['hint']}"
+
+
+def _read_lately(address: str, branch: str) -> bool:
+    """Whether a check() that is still remembered could read the branch (its submodules may have had a problem)."""
+    kept = _CACHE.get(_key(address, branch))
+    if kept is None or time.monotonic() - kept[0] >= max(0, int(settings.create_access_check_cache_seconds)):
+        return False
+    return not any(each["code"] in ("access", "branch") for each in kept[1]["problems"])
+
+
+def _known(address: str, branch: str) -> bool:
+    """Whether the panel knows the branch without asking: from its project, or its own copy of the repository."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    project = projects.by_repository(github.repo_name(address) or "")
+    if project is not None and branch in (project.get("branches") or {}):
+        return True
+    path = mirror.folder(address)
+    if not (path / "HEAD").exists():
+        return False
+    try:
+        named = mirror.git(path, "rev-parse", "--verify", "-q", f"refs/heads/{mirror.safe_ref(branch)}")
+        return mirror.run_git(named, timeout=5).returncode == 0
+    except (mirror.GitError, subprocess.TimeoutExpired, OSError):
+        return False
 
 
 def check_as_missing(address: str, branch: str, *, only_branch: bool = False, refresh: bool = False) -> dict[str, Any]:

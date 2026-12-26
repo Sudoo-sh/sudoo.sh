@@ -6,6 +6,9 @@ whether the repository exists."""
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -201,7 +204,7 @@ def git_answers(monkeypatch: pytest.MonkeyPatch, readable_repositories: None) ->
     """The repositories of HIDDEN and OWN can be read and have the branches main and quiet; what is asked for."""
     asked: list[str] = []
 
-    def git(args: list[str], cwd: Any = None) -> tuple[bool, str, str]:
+    def git(args: list[str], cwd: Any = None, seconds: int | None = None) -> tuple[bool, str, str]:
         address, ref = args[3], args[4]
         asked.append(f"{github.repo_id(address)} {ref}")
         if github.repo_id(address) not in (HIDDEN, OWN):
@@ -223,38 +226,140 @@ def git_answers(monkeypatch: pytest.MonkeyPatch, readable_repositories: None) ->
     return asked
 
 
-def _tried(client: Client, name: str, branch: str) -> list[tuple[int, str]]:
-    """What creating an instance of the branch and listing its modules answer."""
-    body = {"repo": f"https://github.com/{name}", "branch": branch, "version": "18.0", "edition": "community"}
-    made = client[0].post("/api/v1/instances", json=body, headers=client[1])
-    listed = client[0].get("/api/v1/repositories/modules", query_string={"url": body["repo"], "branch": branch})
+@pytest.fixture
+def plain(monkeypatch: pytest.MonkeyPatch, member: Client) -> Iterator[str]:
+    """An instance without a repository, in a project without one; `jobs.start` only says that it was asked."""
+    from tests.test_projects import _instance
+
+    monkeypatch.setattr(jobs, "start", lambda name, action, kind, fn, *a, user="", **k: Job(name, action, kind, user))
+    project = str(projects.create_plain(name="RP plain", odoo_version="18.0", user="admin1", origin="demo")["id"])
+    _instance("plain-one", None, None)
+    yield project
+    shutil.rmtree(store.folder("plain-one"), ignore_errors=True)
+    projects.remove(project)
+
+
+def _tried(client: Client, name: str, branch: str, plain: str) -> list[tuple[int, str]]:
+    """What the ways to use a repository answer: a new instance of the branch, giving it to an instance and to a
+    project without one, and the list of its modules."""
+    address = f"https://github.com/{name}"
+    body = {"repo": address, "branch": branch, "version": "18.0", "edition": "community"}
+    actions, headers = "/api/v1/instances/plain-one/actions", client[1]
+    answers = [
+        client[0].post("/api/v1/instances", json=body, headers=headers),
+        client[0].post(f"{actions}/connect-repository", json={"repo": address, "branch": branch}, headers=headers),
+        client[0].get("/api/v1/repositories/modules", query_string={"url": address, "branch": branch}),
+    ]
+    if name != OWN:
+        path = f"/api/v1/projects/{plain}/connect-repository"
+        answers.append(client[0].post(path, json={"repository": address}, headers=headers))
     return [
         (r.status_code, json.dumps({k: v for k, v in r.get_json().items() if k != "request_id"}, sort_keys=True))
-        for r in (made, listed)
+        for r in answers
     ]
 
 
-@pytest.mark.parametrize("choice", ["creators", "project_managers"])
-def test_a_creation_answers_a_hidden_repository_or_branch_as_a_missing_one(
-    app: Flask, member: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], choice: str
-) -> None:
-    monkeypatch.setattr(settings, "repositories_without_project", choice)
-    started: list[str] = []
-    monkeypatch.setattr(instances, "_start_creation", lambda data, repo, *a, **k: (started.append(repo), ({}, 202))[1])
+@pytest.fixture
+def maintainer(app: Flask, member: Client, plain: str, monkeypatch: pytest.MonkeyPatch) -> Client:
+    """Who sees the project of OWN without its branch quiet, and not the project of HIDDEN."""
+
+    def heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
+        return {}, None, f"{github.repo_name(address)} cannot be read."
+
+    monkeypatch.setattr(github, "heads", heads)
+    monkeypatch.setattr(instances, "_start_creation", lambda *a, **k: ({}, 202))
     project = projects.by_repository(OWN)
     assert project is not None
     closed = {"quiet": {"restricted": True, "grants": []}}
-    projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": [], "branches": closed}})
+    projects.change(project["id"], lambda p: {
+        **p, "branches": {"main": {}, "quiet": {}},
+        "access": {"mode": "panel_roles", "grants": [], "branches": closed}})  # fmt: skip
     access.forget_restrictions()
-    client = as_role(app, "maintainer")
+    access_check.forget()
+    return as_role(app, "maintainer")
+
+
+def _the_same(client: Client, plain: str) -> tuple[list[int], list[int]]:
+    """Asserts that HIDDEN answers as ABSENT and the branch quiet as one that does not exist; their statuses."""
     for branch in ("main", "nope"):
-        missing = [(status, said.replace(ABSENT, HIDDEN)) for status, said in _tried(client, ABSENT, branch)]
-        assert _tried(client, HIDDEN, branch) == missing and [status for status, _ in missing] == [409, 502]
-    missing = [(status, said.replace("nope", "quiet")) for status, said in _tried(client, OWN, "nope")]
-    assert _tried(client, OWN, "quiet") == missing and [status for status, _ in missing] == [409, 404]
+        absent = [(status, said.replace(ABSENT, HIDDEN)) for status, said in _tried(client, ABSENT, branch, plain)]
+        assert _tried(client, HIDDEN, branch, plain) == absent, branch
+    nope = [(status, said.replace("nope", "quiet")) for status, said in _tried(client, OWN, "nope", plain)]
+    assert _tried(client, OWN, "quiet", plain) == nope
+    return [status for status, _ in absent], [status for status, _ in nope]
+
+
+@pytest.mark.parametrize("choice", ["creators", "project_managers"])
+def test_a_hidden_repository_or_branch_is_answered_as_a_missing_one_wherever_it_is_used(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], choice: str
+) -> None:
+    monkeypatch.setattr(settings, "repositories_without_project", choice)
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 400], [409, 409, 404])
     assert not [each for each in git_answers if each.startswith(HIDDEN) or each.endswith("/quiet")]
-    assert started == []
-    assert _tried(client, OWN, "main")[1][0] == 200 and started == [f"https://github.com/{OWN}"]
+    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)] == [202, 202, 200]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "git ls-remote timed out.",
+        "fatal: Could not resolve host: github.com",
+        "The requested URL returned error: 429",
+        "returned error: 403 API rate limit exceeded",
+    ],
+)
+def test_a_repository_that_does_not_answer_stops_only_what_the_panel_does_not_know(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], error: str
+) -> None:
+    monkeypatch.setattr(preflight, "_git", lambda args, cwd=None, seconds=None: (False, "", error))
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 400], [409, 409, 404])
+    status, said = _tried(maintainer, HIDDEN, "main", plain)[0]
+    assert "did not answer" in said and "GitHub" not in said
+    # a branch the panel knows, from the project or from its own copy of a repository of no project: as before
+    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)[:2]] == [202, 202]
+    assert _tried(maintainer, FREE, "main", plain)[0][0] == 409
+    copy = mirror.folder(f"https://github.com/{FREE}")
+    monkeypatch.setattr(mirror, "folder", lambda address: copy if github.repo_id(address) == FREE else copy / "none")
+    subprocess.run(["git", "init", "-q", "--bare", str(copy)], check=True)
+    try:
+        assert _tried(maintainer, FREE, "main", plain)[0][0] == 409  # a copy without the branch
+        tree = subprocess.run(["git", "-C", str(copy), "mktree"], input="", capture_output=True, text=True, check=True)
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        made = subprocess.run(["git", "-C", str(copy), *who, "commit-tree", "-m", "one", tree.stdout.strip()],
+                              capture_output=True, text=True, check=True)  # fmt: skip
+        subprocess.run(["git", "-C", str(copy), "update-ref", "refs/heads/main", made.stdout.strip()], check=True)
+        assert _tried(maintainer, FREE, "main", plain)[0][0] == 202
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+def test_the_question_can_be_switched_off_and_a_remembered_check_answers_it(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str]
+) -> None:
+    address = f"https://github.com/{OWN}"
+    access_check._CACHE[access_check._key(address, "main")] = (time.monotonic(), {"ok": True, "problems": []})
+    try:
+        assert _tried(maintainer, OWN, "main", plain)[0][0] == 202
+        assert len(git_answers) == 1  # the list of modules only
+    finally:
+        access_check.forget()
+    monkeypatch.setattr(settings, "create_repository_check", False)
+    git_answers.clear()
+    created = [_tried(maintainer, name, "main", plain)[0][0] for name in (OWN, ABSENT, HIDDEN)]
+    assert created == [202, 202, 404]  # the work starts and fails later; what they do not see is refused all the same
+    assert not [each for each in git_answers if each.startswith(HIDDEN)]
+
+
+def test_the_question_ends_in_time_also_while_other_git_processes_run(
+    monkeypatch: pytest.MonkeyPatch, readable_repositories: None
+) -> None:
+    monkeypatch.setattr(settings, "create_repository_check_seconds", 1)
+    monkeypatch.setattr(settings, "git_max_parallel", 1)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("git was started"))
+    started = time.monotonic()
+    with mirror.SLOTS.held():
+        found = REAL_UNREACHABLE(f"https://github.com/{FREE}", "main")
+    assert found is not None and found["code"] == "unanswered" and time.monotonic() - started < 3
 
 
 @pytest.mark.parametrize(("action", "field"), [("connect-repository", "repo"), ("add-submodule", "url")])

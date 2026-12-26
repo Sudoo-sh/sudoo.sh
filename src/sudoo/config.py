@@ -3009,6 +3009,18 @@ class Settings(BaseSettings):
         "something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the "
         "creation itself still checks first while BUILD_PREFLIGHT is on).",
     )
+    create_repository_check: bool = Field(
+        True,
+        description="Creating an instance of a repository, or connecting one to an instance, first asks once whether "
+        "the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows "
+        "is accepted when the repository does not answer. Off: the work starts and fails later.",
+    )
+    create_repository_check_seconds: int = Field(
+        10,
+        ge=1,
+        le=60,
+        description="Seconds that question may take at most, waiting for other git processes included.",
+    )
     create_access_check_cache_seconds: int = Field(
         60,
         ge=0,
@@ -6321,6 +6333,8 @@ EDITABLE = (
     "build_preflight_timeout_seconds",
     "create_access_check",
     "create_access_check_cache_seconds",
+    "create_repository_check",
+    "create_repository_check_seconds",
     "errors_technical_details",
     "instance_owner_change",
     "project_handoff_export",

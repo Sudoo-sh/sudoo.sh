@@ -716,11 +716,8 @@ def create() -> Response:
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
             abort(*refused)
-    if repo and (problem := access_check.unreachable(repo, branch, unseen=unseen, unseen_branch=unseen_branch)):
-        log("refused: create an instance", ok=False, detail=problem[:300])
-        abort(409, problem)
-    if unseen or unseen_branch:  # whatever the reading said, nothing is made of them
-        abort(*access.NO_SUCH_REPOSITORY)
+    if repo:
+        _refuse_unreachable(repo, branch, unseen, unseen_branch, "create an instance")
     if from_backup:
         refuse_unless("instances.restore", "create an instance from a backup")
         if found is not None:
@@ -958,6 +955,17 @@ def _unseen_branch(project: Mapping[str, Any] | None, branch: str) -> bool:
     """Whether the caller does not see this branch of the project: it is answered as one that does not exist."""
     refused = access.refusal(g.user, "instances.create", project, branch) if project is not None else None
     return refused is not None and refused[0] == 404
+
+
+def _refuse_unreachable(address: str, branch: str, unseen: bool, unseen_branch: bool, what: str) -> None:
+    """409 when the panel cannot read the repository or it has no such branch, with the same words when the caller does
+    not see them (repos/access_check.py unreachable)."""
+    problem = access_check.unreachable(address, branch, unseen=unseen, unseen_branch=unseen_branch)
+    if problem:
+        log(f"refused: {what}", ok=False, detail=problem[:300])
+        abort(409, problem)
+    if unseen or unseen_branch:  # the question is switched off: nothing is made of them all the same
+        abort(*access.NO_SUCH_REPOSITORY)
 
 
 def _refuse_in_branch(
@@ -1538,11 +1546,13 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
                 f"{name} belongs to a Workspace, whose code comes from its Product: no repository can be connected.",
             )
         repo = check.repo_address(check.text(data, "repo"))
-        refuse_repository(repo)
         branch = check.branch(check.text(data, "branch", default="main"))
-        joined = projects.by_repository(github.repo_name(repo) or "")
+        joined, unseen = _project_of_code(repo)
+        unseen_branch = _unseen_branch(joined, branch)
         if joined is not None:  # the instance joins that project's branch: as creating an instance of it
-            _refuse_in_branch("instances.create", joined, branch, f"connect {name} to {joined['id']} {branch}")
+            asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+            _refuse_in_branch("instances.create", joined, asked, f"connect {name} to {joined['id']} {branch}")
+        _refuse_unreachable(repo, branch, unseen, unseen_branch, f"connect {name} to a repository")
         _refuse_joining_production(name, repo, branch)
         return operations.connect_repository, (name, repo, branch, check.flag(data, "install_modules"))
     simple: dict[str, tuple[Callable[..., Any], tuple[Any, ...]]] = {

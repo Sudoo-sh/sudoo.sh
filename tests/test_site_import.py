@@ -27,7 +27,7 @@ from sudoo.core.state import STATE
 from sudoo.frameworks.copies import COPY_OF, SafeCopy
 from sudoo.frameworks.importing import IMPORTED, ImportProblem, Incoming, Missing, Versions
 from sudoo.frameworks.update import Step
-from sudoo.instances import backups, built_code, imports, integrity, operations, site_import, store
+from sudoo.instances import backups, built_code, gateway, imports, integrity, operations, site_import, store
 from sudoo.web.v1.resources import instance_resource
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -108,8 +108,9 @@ def site(world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(integrity, "set_inputs", set_inputs)
     monkeypatch.setattr(imports, "FREE_SPACE_MARGIN", 0)
     store.update_env(NAME, STAGE="development")
+    shutil.rmtree(imports.folder(), ignore_errors=True)  # uploads other tests left
     yield found
-    shutil.rmtree(imports.folder())
+    shutil.rmtree(imports.folder(), ignore_errors=True)
 
 
 def uploaded(content: bytes = b"their rows\n", *more: str) -> dict[str, str]:
@@ -224,7 +225,7 @@ def test_when_nothing_comes_back_it_stays_off_and_rollback_tries_again(world: Wo
     assert saved["file"] in raised.value.hint and "stays off" in raised.value.hint
     assert not world.engine.running.get(NAME) and store.read_env(NAME)[MARK] == IMPORTED
     assert STATE.get(NAME)["keep_backups"] == [saved["file"]]
-    for work in (operations.wake, operations.restart, operations.update_code, operations.backup):
+    for work in (operations.wake, operations.restart, operations.update_code, operations.backup, operations.repair):
         with pytest.raises(JobError, match="import into this instance was not finished"):
             work(world.job(), NAME)
         assert not world.engine.running.get(NAME)
@@ -234,6 +235,24 @@ def test_when_nothing_comes_back_it_stays_off_and_rollback_tries_again(world: Wo
     assert rows(world).startswith("rows\n") and world.running() and origin() == ""
     assert store.read_env(NAME)[MARK] == "" and STATE.get(NAME)["keep_backups"] == []
     assert instance_resource(NAME)["import_unfinished"] is False
+
+
+def test_nothing_reaches_an_instance_whose_import_was_cut_off(
+    world: World, site: ImportedSample, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.update_env(NAME, **{MARK: IMPORTED})
+    world.engine.stop(world.job(), NAME)
+    woken: list[str] = []
+    monkeypatch.setattr(gateway, "_wake", woken.append)
+    assert gateway.wake_decision(NAME)[0] == "off" and not woken
+    changed = admin[0].patch(f"/api/v1/instances/{NAME}", json={"stage": "production"}, headers=admin[1])
+    assert changed.status_code == 409 and "was not finished" in changed.json["detail"]
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(integrity, "findings", lambda *args: [integrity.Finding("web", "web was removed")])
+    monkeypatch.setattr(integrity, "_maybe_repair", lambda name, *args: woken.append(name))
+    for _ in range(3):
+        integrity.check_all(force=True)
+    assert NAME not in woken
 
 
 def test_after_an_import_that_was_cut_off_another_one_works(world: World, site: ImportedSample) -> None:

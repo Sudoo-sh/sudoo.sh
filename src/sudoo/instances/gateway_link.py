@@ -139,11 +139,12 @@ def domain_routes(instances: set[str] | None = None) -> gateway.DomainRoutes:
     if getattr(exposure.provider(), "serves_panel", False):  # EXPOSURE=direct: the panel's address too
         from sudoo.instances import panel_address
 
+        # the panel's own names are the panel's, also when a domain is stored under the same name
         name = panel_address.domain()
-        if name and name not in hosts:
+        if name:
             hosts[name] = gateway.DomainHost("", panel_address.certificate_ready(), panel=True)
         portal = panel_address.portal_domain()  # the client portal: a second name of the panel (PORTAL_DOMAIN)
-        if portal and portal not in hosts:
+        if portal:
             hosts[portal] = gateway.DomainHost(
                 "", panel_address.certificate_ready(panel_address.PORTAL_KEY), panel=True
             )

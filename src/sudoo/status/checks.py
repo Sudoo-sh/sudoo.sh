@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import ssl
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Mapping
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.core import probe
 
 from . import (
     DAY,
@@ -101,19 +100,11 @@ def check_instance(name: str) -> Result:
     url = _gateway_address(name)
     started = time.monotonic()
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "Sudoo.sh-status"})
-        with urllib.request.urlopen(  # noqa: S310 - the panel's own gateway on this server
-            request,
-            timeout=settings.status_check_timeout_seconds,
-            context=_NO_VERIFY if url.startswith("https") else None,
-        ) as answer:
-            answer.read(4096)
-            status = int(answer.status)
-    except urllib.error.HTTPError as error:
-        status = error.code
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        reason = getattr(error, "reason", error)
-        timed_out = isinstance(reason, TimeoutError) or "timed out" in str(reason)
+        status = probe.status(
+            url, settings.status_check_timeout_seconds, {"User-Agent": "Sudoo.sh-status"}, context=_NO_VERIFY
+        )
+    except (OSError, ValueError) as error:
+        timed_out = isinstance(error, TimeoutError) or "timed out" in str(error)
         what = (
             f"No answer within {settings.status_check_timeout_seconds:g} seconds"
             if timed_out

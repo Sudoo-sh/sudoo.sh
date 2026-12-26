@@ -2609,7 +2609,7 @@ class Settings(BaseSettings):
         ge=64,
         le=65536,
         description="The largest Python file, in KB, that the panel reads to decide whether an update needs a module "
-        "upgrade; a larger one that changed counts as needing it.",
+        "upgrade, or for an ERPNext app a migration; a larger one that changed counts as needing it.",
     )
     seamless_backup_code_only: Literal["on", "off"] = Field(
         "off",
@@ -5598,6 +5598,20 @@ class Settings(BaseSettings):
     frappe_build_disk_gb: int = Field(
         30, ge=0, le=1000, description="Free disk space, in GB, a new Frappe instance needs for its image; 0: any."
     )
+    frappe_update_disk_gb: int = Field(
+        0,
+        ge=0,
+        le=1000,
+        description="Free disk space, in GB, building new code for a Frappe instance that exists needs; 0: as "
+        "FRAPPE_BUILD_DISK_GB. Not asked for while FRAPPE_CHECK_SERVER is off.",
+    )
+    frappe_build_wait_hours: float = Field(
+        6,
+        ge=0,
+        le=168,
+        description="Hours an automatic update of a Frappe instance waits for the memory and disk its build needs, before "
+        "it fails with the reason; 0: it does not wait.",
+    )
     frappe_versions: str = Field(
         "16,15", description="Frappe versions offered for new instances, the first pre-selected (15 and 16)."
     )
@@ -5623,6 +5637,12 @@ class Settings(BaseSettings):
         description="Host names or networks (comma-separated, such as git.internal or 10.0.0.0/8) the repositories of "
         "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
         "addresses are never asked.",
+    )
+    frappe_follow_default: Literal["own", "branches", "none"] = Field(
+        "own",
+        description="Which apps of a Frappe instance a push updates, unless the instance says otherwise: 'own', those "
+        "on a branch of a repository the panel has its own access to; 'branches', all on a branch; 'none'. Never "
+        "Frappe, ERPNext or an app at a release. For now nothing updates by itself after a push.",
     )
     frappe_password_signs_out: bool = Field(
         True,
@@ -5695,6 +5715,12 @@ class Settings(BaseSettings):
     )
     frappe_build_cache_gb: int = Field(
         10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
+    )
+    frappe_build_in_parts: bool = Field(
+        False,
+        description="Build a Frappe image in two parts: the apps at a release, then those that follow a branch. A new "
+        "commit of a branch then builds the second part only, while FRAPPE_BUILD_CACHE_GB has room for the first. Off: "
+        "every build makes all apps anew.",
     )
     frappe_images_keep_unused: int = Field(
         2, ge=0, le=100, description="Newest Frappe images without an instance that are kept, to go back to."

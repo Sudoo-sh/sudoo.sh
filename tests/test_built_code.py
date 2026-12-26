@@ -7,7 +7,7 @@ import json
 import shutil
 import time
 import zipfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -22,20 +22,25 @@ from sudoo.config import live, settings
 from sudoo.core import build_reasons, jobs, vault
 from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import NoRoom, ServerProblem
 from sudoo.frameworks.data import Backup, BackupFile, Restore
 from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
 from sudoo.instances import (
     admin_credential,
+    app_updates,
     backup_retention,
     backups,
     built_code,
+    deploy_queue,
     disk_use,
     integrity,
     monitor,
     operations,
     restore_preview,
     store,
+    update_retries,
 )
+from sudoo.notifications import centre
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -43,8 +48,11 @@ KEY = "SAMPLE_IMAGE_REF"
 class BuiltSample(SampleFramework):
     """Its data is the file data.txt and its secret the file key.txt; migrating adds a line to the data."""
 
+    manifest = replace(SampleFramework.manifest, capabilities=frozenset({"push_updates"}))
     built_image = KEY
     new: NewCode | None = None
+    unbuilt: JobError | None = None  # why the build of pushed code fails
+    builds = 0
     ready = True
     fails: str = ""
     removed: list[str]
@@ -56,6 +64,18 @@ class BuiltSample(SampleFramework):
 
     def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
         self.asked = dict(releases)
+        return self.new
+
+    def pushed_code(
+        self, job: Job, name: str, env: Mapping[str, str], wanted: Callable[[str], bool] = lambda target: True
+    ) -> NewCode | None:
+        if isinstance(self.new, JobError):  # its branches cannot be read
+            raise self.new
+        if self.new is None or not wanted(self.new.target):
+            return None
+        self.builds += 1
+        if self.unbuilt is not None:
+            raise self.unbuilt
         return self.new
 
     def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
@@ -204,6 +224,175 @@ def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSam
     with pytest.raises(JobError, match="failed at starting Sample; the instance was put back"):
         operations.update_code(world.job(), NAME)
     assert env()[0] == "built:1" and inside(world, "data.txt").read_text() == "rows\n"
+
+
+# ------------------------------------------------------------------ after a push
+
+
+@pytest.fixture
+def followed(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch) -> Iterator[BuiltSample]:
+    """The instance gets new code by itself, as it will once the switch is open."""
+    monkeypatch.setattr(app_updates, "OPEN", True)
+    store.update_env(NAME, AUTO_UPDATE="true", STAGE="staging")
+    live.change({"update_triggers": "polling"})
+    yield built
+    live.change(dict.fromkeys(live.overrides()))
+    deploy_queue.take(NAME)
+
+
+def pushed(world: World, **details: Any) -> Job:
+    """The job of an update after a push, as far as it gets."""
+    job = Job(NAME, "Automatic update", "update", "system")
+    job.details = {"build": "push", **details}
+    jobs._run_locked(job, operations.update_code, (NAME,))
+    return job
+
+
+def failure() -> dict[str, Any]:
+    return dict(STATE.get(NAME).get("update_failed") or {})
+
+
+def because(code: str, **values: str) -> JobError:
+    return JobError("it failed", info=build_reasons.info(build_reasons.reason(code, **values)))
+
+
+def test_a_push_brings_the_code_of_the_followed_apps(world: World, followed: BuiltSample) -> None:
+    followed.new_code = lambda *args: pytest.fail("everything was asked for")  # type: ignore[method-assign]
+    assert pushed(world).status == "success"
+    assert env() == ("built:2", "2") and followed.builds == 1
+
+
+def test_code_that_cannot_be_built_is_not_tried_again_by_itself(world: World, followed: BuiltSample) -> None:
+    followed.unbuilt = because("package_missing", app="shop (main)", package="gone")
+    job = pushed(world)
+    assert job.status == "failed" and env()[0] == "built:1" and kinds() == []
+    kept = failure()
+    assert kept["target"] == "two" and kept["job"] == job.id and kept["rolled_back"] and kept["next_try"] is None
+    assert "needs the package gone" in kept["message"] and "still has the version from before" in kept["message"]
+    again = pushed(world)
+    assert again.status == "success" and followed.builds == 1  # stopped before anything was built
+    assert "is not tried again automatically" in " ".join(note["text"] for note in again.notes)
+    assert failure() == kept  # still shown
+    followed.unbuilt = None
+    followed.new = NewCode("built:3", Needs(Answer.NO), "three", "web 1 to 3")  # a fix was pushed
+    assert pushed(world).status == "success" and env()[0] == "built:3" and not failure()
+
+
+def test_a_download_that_failed_is_tried_again(world: World, followed: BuiltSample) -> None:
+    followed.unbuilt = because("app_download", app="shop (main)")
+    first = pushed(world)
+    assert first.status == "failed" and "tried again at the next check" in str(first.hint)
+    assert not update_retries.settled(NAME, "two")
+    pushed(world)
+    assert failure()["counts"] == {"download": 2} and update_retries.settled(NAME, "two")  # after a pause
+    STATE.update(NAME, update_failed={**failure(), "next_try": 0.0})
+    followed.unbuilt = None
+    assert pushed(world).status == "success" and env()[0] == "built:2" and not failure()
+
+
+def test_a_repository_that_cannot_be_read_leaves_nothing_behind(world: World, followed: BuiltSample) -> None:
+    """Which code it was is not known, so the next check decides."""
+    followed.new = because("app_download", app="shop (main)")  # type: ignore[assignment]
+    assert pushed(world).status == "failed" and not failure()
+
+
+def test_a_backup_that_failed_is_tried_again_a_few_times(
+    world: World, followed: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fails(*args: Any, **more: Any) -> None:
+        raise JobError("no room for the backup")
+
+    monkeypatch.setattr(backups, "create", fails)
+    live.change({"update_backup_retry_times": 1})
+    for tries in (1, 2):
+        job = pushed(world)
+        assert job.status == "failed" and env()[0] == "built:1"
+        kept = failure()
+        assert kept["tries"] == tries and "backing up the data" in kept["message"]
+        assert (kept["next_try"] is None) == (tries == 2)  # the last try says so
+        STATE.update(NAME, update_failed={**kept, "next_try": kept["next_try"] and 0.0})
+    assert "not tried again automatically" in failure()["message"]
+    pushed(world)
+    assert followed.builds == 2
+
+
+def test_a_migration_that_failed_is_not_tried_again(world: World, followed: BuiltSample) -> None:
+    followed.fails = "false"
+    assert pushed(world).status == "failed" and env()[0] == "built:1"
+    assert update_retries.settled(NAME, "two") and pushed(world).status == "success" and followed.builds == 1
+
+
+def test_a_failure_by_hand_is_left_to_the_person(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(BuiltSample, "new_code", _cannot_build)
+    with pytest.raises(JobError):
+        built_code.update(world.job(), NAME, paused=False)
+    assert not failure()  # as before
+
+
+def test_a_job_that_finds_no_room_waits_again_until_the_longest_wait_is_over(
+    world: World, followed: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There was room when it started, and another build took it."""
+    monkeypatch.setattr(deploy_queue, "later", lambda fn: None)
+    followed.unbuilt = NoRoom(ServerProblem("memory", "Too little free memory.", 4 << 30, 1 << 30, 3600, "MEMORY"))
+    since = time.time() - 600
+    job = pushed(world, queued={"pushes": 3, "first_push": since, "short_since": since})
+    assert job.status == "success" and not failure() and env()[0] == "built:1"
+    assert "waits" in " ".join(note["text"] for note in job.notes)
+    waiting = deploy_queue.item_of(NAME) or {}
+    assert waiting["reason"] == "memory" and waiting["short_since"] == since and deploy_queue.pushes_of(waiting) == 3
+    assert waiting["needed"] == 4 << 30 and waiting["user"] == "system" and waiting["details"]["build"] == "push"
+    deploy_queue.take(NAME)
+    job = pushed(world, queued={"pushes": 3, "short_since": time.time() - 3700})
+    assert job.status == "failed" and deploy_queue.item_of(NAME) is None
+    assert "too little free memory" in failure()["message"] and failure()["next_try"] is None
+
+
+def test_an_instance_that_became_production_meanwhile_is_not_touched(world: World, followed: BuiltSample) -> None:
+    store.update_env(NAME, STAGE="production")
+    job = pushed(world)
+    assert job.status == "success" and followed.builds == 0 and env()[0] == "built:1"
+    assert "not updated by itself" in " ".join(note["text"] for note in job.notes)
+
+
+@pytest.mark.parametrize("why", ["build", "migration"])
+def test_the_people_of_the_project_are_told_once_for_the_same_code(
+    world: World, followed: BuiltSample, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    project = projects.create_plain(name=f"Told {why}", odoo_version="", edition="", framework="sample", user="t")
+    store.update_env(NAME, PROJECT=project["id"])
+    if why == "build":
+        followed.unbuilt = because("app_download", app="shop (main)")  # tried again, and fails again
+    else:
+        followed.fails = "false"
+    first = pushed(world)
+    pushed(world)
+    told = [one for one in centre.activity_for({"name": "admin1", "role": "admin"}) if one["project"] == project["id"]]
+    assert len(told) == 1 and told[0]["kind"] == "build_failed" and told[0]["text"] == failure_of(first)
+    assert told[0]["title"] == f"New code of {NAME} failed" and told[0]["link"] == f"/i/{NAME}/activity?job={first.id}"
+    projects.remove(project["id"])
+
+
+def failure_of(job: Job) -> str:
+    return str(job.hint)
+
+
+def test_a_newer_push_replaces_an_update_that_changed_nothing_yet(
+    world: World, followed: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = Job(NAME, "Automatic update", "update", "system")
+    job.details = {"build": "push"}
+    build = BuiltSample.pushed_code
+
+    def meanwhile(self: BuiltSample, *args: Any) -> NewCode | None:
+        assert job.ask_to_stop()
+        return build(self, *args)
+
+    monkeypatch.setattr(BuiltSample, "pushed_code", meanwhile)
+    jobs._run_locked(job, operations.update_code, (NAME,))
+    assert job.superseded and env()[0] == "built:1" and kinds() == [] and not failure()
 
 
 def _cannot_build(*_: object) -> NewCode:

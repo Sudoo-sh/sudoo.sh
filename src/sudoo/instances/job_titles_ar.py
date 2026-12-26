@@ -297,6 +297,7 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Switching to Odoo (\S+)$"), lambda v: f"التحويل إلى Odoo {ltr(v)}"),
     (re.compile(r"^Automatic update: new code on GitHub$"), lambda: "تحديث تلقائي: شيفرة جديدة على GitHub"),
     (re.compile(r"^Automatic update: new code$"), lambda: "تحديث تلقائي: شيفرة جديدة"),
+    (re.compile(r"^Automatic update: new code of its apps$"), lambda: "تحديث تلقائي: شيفرة جديدة لتطبيقاتها"),
     (re.compile(r"^Switch off (.+) \(licence ended\)$"), lambda name: f"إطفاء {ltr(name)} (انتهى الترخيص)"),
     (
         re.compile(r"^Maintenance: Update the panel to version (\S+)$"),

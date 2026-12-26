@@ -9,7 +9,7 @@ import json
 import re
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -18,12 +18,14 @@ from typing import TYPE_CHECKING, Any
 from sudoo.config import Settings
 from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
+from sudoo.frameworks.base import Heads
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
-from sudoo.repos import github, guarded_git
+from sudoo.repos import change_kind, github, guarded_git
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
 from .build_errors import code_of
+from .follow import followed
 from .manifest import version_of_branch
 from .needs import migration_hooks, needs
 
@@ -226,6 +228,39 @@ def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings)
     return _between(job, old, newest(old, settings), version, settings)
 
 
+def pushed_code(
+    job: Job,
+    env: Mapping[str, str],
+    version: str,
+    settings: Settings,
+    wanted: Callable[[str], bool] = lambda target: True,
+) -> NewCode | None:
+    old = from_env(env)
+    names = {app.name for app in followed(old, env, settings)}
+    new = tuple(replace(app, commit=_commit_of(app, settings)) if app.name in names else app for app in old)
+    if new == old or not wanted(image_key(recipe(version, settings), new)):
+        return None
+    return _between(job, old, new, version, settings)
+
+
+def pushed_target(
+    env: Mapping[str, str], version: str, settings: Settings, heads: Callable[[str, Sequence[str]], Heads]
+) -> str | None:
+    old, new = from_env(env), []
+    names = {app.name for app in followed(old, env, settings)}
+    for app in old:
+        if app.name in names:
+            try:
+                found, _, error = heads(app.url, guarded_git.options(app.url, settings.frappe_app_allowed_hosts))
+            except JobError:  # the address may not be asked, or its name could not be looked up
+                return None
+            if error or app.ref not in found:
+                return None  # an update would fail, and be asked for again at every look
+            app = replace(app, commit=found[app.ref])
+        new.append(app)
+    return None if tuple(new) == old else image_key(recipe(version, settings), new)
+
+
 def _number(release: str) -> tuple[int, ...]:
     match = RELEASE.fullmatch(release)
     return tuple(map(int, match.groups())) if match else ()
@@ -297,7 +332,7 @@ def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str,
     changed = [(a, b) for a, b in zip(old, new, strict=True) if a.commit != b.commit]
     if not changed:
         return None
-    # an image that is there already was built without looking at the changes; then nobody knows, so: migrate
+    # stays so when the image is there already and the code cannot be downloaded: then nobody knows, so: migrate
     found = [Needs(Answer.UNSURE, assets=True, packages=True, restart=True)]
 
     def inspect(sources: Path) -> None:
@@ -348,7 +383,7 @@ def needs_of(
 
 
 def reader(folder: Path) -> Read:
-    return lambda path: images.read_file(folder, path)
+    return lambda path: change_kind.read_file(folder, path)
 
 
 def changed_paths(folder: Path, old: str, new: str) -> list[str] | None:

@@ -38,7 +38,7 @@ from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
-from sudoo.instances import capacity, operations, planning, stages, store
+from sudoo.instances import app_updates, capacity, operations, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.premium import servers
 from sudoo.projects import access, branches, build_options, module_versions, previews, staging
@@ -252,6 +252,8 @@ def builds_nothing(name: str) -> bool:
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
         return False
+    if app_updates.has_apps(name):  # it has no branch, so nobody chose this for one
+        return False
     return bool(_behaviour(project, name, stage) == "nothing")
 
 
@@ -277,7 +279,7 @@ def update_for(name: str) -> tuple[str, str, Any, tuple[Any, ...]] | None:
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
-    if project is None or stage == stages.PRODUCTION:
+    if project is None or stage == stages.PRODUCTION or app_updates.has_apps(name):
         return None
     if access.held(project, projects.branch_of(name)) is not None:
         return None  # a locked branch: triggers.request_update skips it anyway

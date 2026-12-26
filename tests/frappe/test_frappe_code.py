@@ -9,10 +9,11 @@ from typing import Any
 
 import pytest
 
-from sudoo.config import Settings
+from sudoo.config import Settings, settings
+from sudoo.core import build_reasons
 from sudoo.core.hints import friendly_hint
 from sudoo.core.jobs import Job, JobError
-from sudoo.frameworks.frappe import FrappeFramework, code, images
+from sudoo.frameworks.frappe import FrappeFramework, build_errors, code, images
 from sudoo.frameworks.frappe.apps import App
 from sudoo.frameworks.frappe.manifest import SITE
 from sudoo.frameworks.update import Answer
@@ -82,6 +83,17 @@ def test_an_app_whose_hooks_cannot_be_read_is_unsure(shop: Path) -> None:
     assert needs(shop, first, commit(shop, README_dot_md="b")) is Answer.UNSURE
 
 
+def test_a_link_and_a_very_large_python_file_need_a_migration(shop: Path) -> None:
+    first = commit(shop, shop__hooks_dot_py="", shop__orders_dot_py="")
+    second = commit(shop, shop__orders_dot_py="x = 1\n")
+    assert needs(shop, first, second) is Answer.NO
+    third = commit(shop, shop__orders_dot_py="#" * (settings.code_check_max_file_kb * 1024 + 1))
+    assert needs(shop, second, third) is Answer.UNSURE
+    (shop / "shop" / "orders.py").unlink()
+    (shop / "shop" / "orders.py").symlink_to("/etc/hostname")
+    assert needs(shop, second, commit(shop)) is Answer.UNSURE
+
+
 def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": "c" * 40}, "main", None))
     old = App("shop", URL, "main", "b" * 40)
@@ -140,6 +152,74 @@ def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest
     monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": conflict}, "main", None))
     with pytest.raises(JobError, match="unresolved merge conflicts"):
         code.new_code(Job("t", "t", "t", "t"), env, "16", Settings())
+
+
+@pytest.fixture
+def ready(shop: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The image with the new code is on this server already, and the code can be downloaded."""
+
+    def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: Settings) -> None:
+        subprocess.run(["git", "clone", "-q", str(shop.parent / folder.name), str(folder)], check=True)
+        git(folder, "checkout", "-q", commit if folder.name == "shop" else "HEAD")
+
+    frappe = shop.parent / "frappe"
+    git(frappe, "init", "-q", "-b", "main")
+    commit(frappe)
+    monkeypatch.setattr(images, "fetch", fetch)
+    monkeypatch.setattr(images.docker_build, "present", lambda reference: True)
+    monkeypatch.setattr(images.docker_build, "build", lambda *args, **more: pytest.fail("built again"))
+    return shop
+
+
+def update(monkeypatch: pytest.MonkeyPatch, old: str, new: str, job: Job | None = None) -> code.NewCode:
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": new}, "main", None))
+    env = {code.APPS: code.to_env([App("shop", URL, "main", old), FRAPPE])}
+    found = code.new_code(job or Job("t", "t", "t", "t"), env, "16", Settings())
+    assert found is not None
+    return found
+
+
+def test_the_changes_are_looked_at_when_the_image_is_there_already(
+    ready: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = commit(ready, shop__hooks_dot_py="", shop__patches_dot_txt="", README_dot_md="a")
+    second = commit(ready, README_dot_md="b")
+    third = commit(ready, shop__patches_dot_txt="shop.patches.one")
+    assert update(monkeypatch, first, second).needs.migration is Answer.NO
+    assert update(monkeypatch, second, third).needs.migration is Answer.YES
+
+
+@pytest.mark.parametrize("step", ["fetch", "fetch_commit"])
+def test_an_image_that_is_there_is_used_when_the_code_cannot_be_downloaded(
+    ready: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    first = commit(ready, shop__hooks_dot_py="", README_dot_md="a")
+    second = commit(ready, README_dot_md="b")
+
+    def fails(*args: object) -> None:
+        raise images.NotDownloaded("the code of shop could not be downloaded")
+
+    monkeypatch.setattr(images, step, fails)
+    job = Job("t", "t", "t", "t")
+    found = update(monkeypatch, first, second, job)
+    assert found.needs.migration is Answer.UNSURE and found.needs.assets and found.needs.restart  # as if all changed
+    assert "its data is migrated to be safe" in "".join(job.log)
+
+
+def test_a_download_that_fails_still_says_which_app_it_was(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It stays what `images` knows as a failed download, with the app and its branch as data."""
+    app = App("shop", URL, "main", "c" * 40)
+    with pytest.raises(images.NotDownloaded) as raised, build_errors.code_of(app):
+        raise images.NotDownloaded("x", info=build_reasons.info(build_reasons.reason("app_download", app="shop")))
+    (one,) = (raised.value.info or {})["reasons"]
+    assert (one["code"], one["app"]) == ("app_download", "shop (main)")
+
+
+def test_a_ready_image_does_not_hide_a_merge_conflict(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = commit(ready, shop__hooks_dot_py="")
+    second = commit(ready, shop__a_dot_py="<<<<<<< HEAD\nx = 1\n=======\nx = 2\n>>>>>>> other\n")
+    with pytest.raises(JobError, match="unresolved merge conflicts"):
+        update(monkeypatch, first, second)
 
 
 def test_a_damaged_list_of_apps_is_said() -> None:

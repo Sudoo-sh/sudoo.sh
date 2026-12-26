@@ -15,6 +15,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
   copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
   instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+- **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
+  about a push, Instant updates and the regular check need for that is in place: one update for pushes that arrive
+  together, the deploy windows of the stage and the project, locks, waiting for free memory and disk, and trying again
+  after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
+  after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
+  `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
+  Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
+  shows it once automatic updates can be turned on.
 - **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
@@ -22,6 +32,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
+  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
+  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
+- **ERPNext app code is read within the limits of other code.** A changed Python file that is a link, or larger than
+  `CODE_CHECK_MAX_FILE_KB`, is not read and counts as one that needs a migration.
 - **E-mails with a code show it alone on its line, large and once,** in English and Arabic and in the plain-text part, so it is
   easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
   subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
@@ -34,6 +49,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
 - **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
   a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
   branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question

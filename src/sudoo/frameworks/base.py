@@ -9,12 +9,14 @@ method here has a caller and a test.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
+from sudoo.core.build_reasons import info, reason
+from sudoo.core.jobs import JobError
 
 from .copies import SafeCopy
 from .data import Backup, Restore
@@ -29,6 +31,7 @@ CAPABILITIES = frozenset(
     {
         "editions", "enterprise_sources", "modules", "tests", "upgrades", "seamless_relay", "staging_neutralise",
         "python_requirements", "starter_data", "import", "connect_as", "profiler", "mail_catcher", "odoosh_tools",
+        "push_updates",
     }
 )  # fmt: skip
 """What a framework may support beyond what every one does (docs/FRAMEWORKS.md, section 6)."""
@@ -49,12 +52,31 @@ class Image:
 
 @dataclass(frozen=True, slots=True)
 class ServerProblem:
-    """Why this server cannot make an instance now."""
+    """Why this server cannot make an instance now, or not build new code for one."""
 
     code: str  # the web app has its own words for it: "server_version", "build_tool", "memory", "disk"
     text: str  # as people read it, with what helps
     needed: int = 0  # in bytes, for "memory" and "disk"
     free: int = 0
+    wait: float = 0  # the seconds an update that nobody asked for waits until this is over, before it fails with it
+    setting: str = ""  # the one that says how much is needed, for "memory" and "disk"
+
+
+GB = 1024**3
+
+
+class NoRoom(JobError):
+    """New code cannot be built now, for a `problem` of the server ("memory" or "disk") and not of the code."""
+
+    def __init__(self, problem: ServerProblem) -> None:
+        sizes = {"needed": f"{problem.needed / GB:.1f} GB", "free": f"{problem.free / GB:.1f} GB"}
+        said = reason(f"{problem.code}_short", **sizes, setting=problem.setting)
+        super().__init__("the new code cannot be built now", hint=problem.text, info=info(said))
+        self.problem = problem
+
+
+Heads = tuple[dict[str, str], str | None, str | None]
+"""What reading a repository's branches says: each with its commit, the default branch, and why it could not be read."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,6 +344,11 @@ class Framework(ABC):
         a creation, not for a copy: that one runs the code of the other."""
         return None
 
+    def update_problem(self) -> ServerProblem | None:
+        """Why this server has no room now to build new code for an instance: "memory" or "disk". A cheap look, asked
+        every few seconds while an update waits (instances/deploy_queue.py)."""
+        return None
+
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
         """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a
         ref (a branch or tag); `values` of the answer is everything of the framework's own that .env gets."""
@@ -346,6 +373,32 @@ class Framework(ABC):
         """The newest code of the instance, in an image built now; None when it runs that already. The instance is
         not touched."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def followed(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        """The apps a push updates, as in `apps_of`; with the capability `push_updates` only."""
+        return []
+
+    def followable(self, env: Mapping[str, str]) -> list[str]:
+        """The names of the apps people may choose to have updated by a push."""
+        return []
+
+    def choose_followed(self, env: Mapping[str, str], chosen: Mapping[str, bool]) -> dict[str, str]:
+        """What .env gets for these choices (app: whether a push updates it); the other apps stay as they are. Raises
+        JobError for an app that cannot be chosen."""
+        raise JobError(f"no app of an instance of {self.manifest.name} is updated by a push")
+
+    def pushed_target(self, env: Mapping[str, str], heads: Callable[[str, Sequence[str]], Heads]) -> str | None:
+        """Which code a push would bring now (`target` of `pushed_code`), without building or downloading any; None when
+        that is what the instance runs, or while a branch it follows cannot be read. `heads`: reads the branches of the
+        repository at an address, with options for git that have to be passed on."""
+        return None
+
+    def pushed_code(
+        self, job: Job, name: str, env: Mapping[str, str], wanted: Callable[[str], bool] = lambda target: True
+    ) -> NewCode | None:
+        """As `new_code`, with the newest code of the `followed` apps only. `wanted`: asked with its `target` before
+        anything is built; when it says no, nothing is, and the answer is None."""
+        raise NotImplementedError(f"the framework {self.manifest.id} is not updated by a push")
 
     def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
         """The apps of an instance that are at a release, each with its name, its `ref`, the `releases` it can go to

@@ -17,6 +17,7 @@ from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
 from sudoo.frameworks.importing import IMPORTED
 from sudoo.instances import (
+    app_updates,
     backup_schedule,
     backups,
     gateway,
@@ -471,6 +472,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         },
         "settings": {
             "auto_update": env["AUTO_UPDATE"] == "true",
+            "auto_update_possible": app_updates.possible(name),
             "auto_upgrade": env["AUTO_UPGRADE"] == "true",
             "auto_pause": env["AUTO_PAUSE"] == "true",
             "delete_after_days": int(env["DELETE_AFTER_DAYS"]),
@@ -505,6 +507,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
 
     resource["managed_name"] = managed_names.resource(name)  # its name under Sudoo.sh's domain (every plan), or None
     if full:
+        resource["apps"] = app_updates.shown_apps(env, resource["apps"])
         recent_commits, found_submodules = code(name)
         from sudoo.instances import disk_use
 

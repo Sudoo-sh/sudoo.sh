@@ -38,7 +38,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from sudoo import limits
 from sudoo.config import settings
 from sudoo.core import jobs, vault
-from sudoo.instances import store
+from sudoo.instances import app_updates, store
 from sudoo.repos import github, readings
 from sudoo.repos.gitrepo import origin_url
 from sudoo.storage import Document, storage
@@ -288,9 +288,10 @@ def _look_again(rid: str) -> None:
     checks, busy = polling.Polling(settings), False
     arrivals.read_next(rid)
     with readings.since(time.monotonic()):
+        apps = set(app_updates.following(rid))
         for name in store.names():
             try:
-                if github.repo_id(origin_url(store.addons_dir(name))) != rid:
+                if name not in apps and github.repo_id(origin_url(store.addons_dir(name))) != rid:
                     continue
                 if jobs.unfinished(name):
                     busy = True

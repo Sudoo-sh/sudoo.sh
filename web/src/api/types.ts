@@ -533,7 +533,8 @@ export interface InstanceDeploy {
 }
 
 /** Why an update waits in the deploy queue (instances/deploy_queue.py) */
-export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit";
+export type QueueReason =
+  "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit" | "memory" | "disk";
 
 /** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
 export interface QueuedDeploy {
@@ -557,6 +558,9 @@ export interface QueuedDeploy {
   settles_at?: string | null;
   when_full: "wait" | "wait_then_restart" | "restart";
   when_full_source: "branch" | "project" | "server";
+  /** false: its code is prepared on this server first, so "Update now with a restart" is not offered (missing from
+   *  older panels) */
+  can_restart?: boolean;
   /** wait_then_restart: when it falls back to a restart */
   restart_at: string | null;
   restart_now: boolean;
@@ -896,7 +900,15 @@ export interface Instance {
     database: string | null;
   };
   /** the apps it is built from, for a framework whose code is a set of apps */
-  apps?: { name: string; url: string; ref: string; commit: string }[];
+  apps?: {
+    name: string;
+    url: string;
+    ref: string;
+    commit: string;
+    /** whether a push updates it, and whether people may choose that; on the instance's own page only */
+    followed?: boolean;
+    can_follow?: boolean;
+  }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
   capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
@@ -910,7 +922,14 @@ export interface Instance {
     branch_archived?: { at: number | null; backup: string | null } | null;
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
-  settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
+  settings: {
+    auto_update: boolean;
+    /** whether auto_update may be turned on; missing from an older panel */
+    auto_update_possible?: boolean;
+    auto_upgrade: boolean;
+    auto_pause: boolean;
+    delete_after_days: number;
+  };
   usage: Usage | null;
   uptime: string | null;
   gateway_error: string | null;

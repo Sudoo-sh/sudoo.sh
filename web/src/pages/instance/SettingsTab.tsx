@@ -21,6 +21,10 @@ import { pathPart } from "@/lib/path-part";
 
 import { useCanIn } from "./permissions";
 
+/** The apps whose pushes may update the instance; none while the panel does not offer that (instances/app_updates.py). */
+export const followable = (instance: Pick<Instance, "apps" | "settings">) =>
+  instance.settings.auto_update_possible ? (instance.apps ?? []).filter((app) => app.can_follow) : [];
+
 export function SettingsTab({ instance, plain }: { instance: Instance; plain: boolean }) {
   const toast = useToast();
   const can = useCanIn(instance);
@@ -54,7 +58,9 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   // a lifetime that ends sooner deletes the instance sooner: only roles that may delete instances choose one
   const mayShorten = can("instances.delete");
   const sooner = (days: number) => days > 0 && (s.delete_after_days === 0 || days < s.delete_after_days);
+  const apps = followable(instance);
   const rows: [keyof typeof s, string, string][] = [
+    ...(apps.length ? ([["auto_update", t.autoUpdate, t.autoUpdateApps]] as [keyof typeof s, string, string][]) : []),
     // plain Odoo has no code to update: only what applies to it
     ...(plain
       ? []
@@ -95,6 +101,14 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
             </div>
           </SettingRow>
         ))}
+        {s.auto_update &&
+          apps.map((app) => (
+            <SettingRow key={app.name} name={t.followApp(app.name)} description={t.followAppText(app.ref)}>
+              <div style={{ justifySelf: "end" }}>
+                <Switch checked={!!app.followed} onChange={(v) => set({ follow: { [app.name]: v } })} />
+              </div>
+            </SettingRow>
+          ))}
         {production ? (
           <SettingRow name={t.lifetime} description={t.productionLifetime}>
             <span className="small muted" style={{ justifySelf: "end" }}>

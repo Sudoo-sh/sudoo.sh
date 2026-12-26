@@ -19,7 +19,8 @@ class OdooFramework(Framework):
         name="Odoo",
         services=("odoo", "db"),
         editions=("community", "enterprise"),
-        capabilities=CAPABILITIES,  # the list was made from what the panel does for Odoo
+        # the list was made from what the panel does for Odoo; its code is one repository, updated by a push without this
+        capabilities=CAPABILITIES - {"push_updates"},
         code=(
             "sudoo.instances.odoo",
             "sudoo.instances.odoo_apps",

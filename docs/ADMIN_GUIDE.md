@@ -1749,7 +1749,8 @@ public addresses on ports 443 and 80, and never this server, its instances or th
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
 tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 4 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 30 GB).
-`FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
+Memory and disk are checked again before new code of an instance is built (`FRAPPE_UPDATE_DISK_GB`); an instance whose
+image is on the server already needs neither. `FRAPPE_CHECK_SERVER=false` lets a build start all the same.
 
 | Message | Reason | What to do |
 | :--- | :--- | :--- |
@@ -5038,10 +5039,11 @@ Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on.
 in its place; when that fails it stays off until it is refreshed again or deleted.
 
 **What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
-another server. There are no automatic updates after a push, a backup is not restored into
-another instance, and what is made for Odoo only is not there (modules, upgrades between versions, tools, the mail
-catcher, code checks). Try your apps and a new release in a development instance first, and keep backups outside this
-server.
+another server. There are no automatic updates after a push: **Get latest code** and newer releases are a person's
+choice, and the settings for updates after a push (`FRAPPE_FOLLOW_DEFAULT`, `FRAPPE_BUILD_WAIT_HOURS`) have no effect
+yet. A backup is not restored into another instance, and what is made for Odoo only is not there (modules, upgrades
+between versions, tools, the mail catcher, code checks). Try your apps and a new release in a development instance
+first, and keep backups outside this server.
 
 **Importing a site** needs free disk for the uploaded files, for a copy of them that the panel writes anew, and for the data
 itself; the import is refused when there is too little. The uploads wait in `BACKUPS_DIR/.imports/`, readable by the panel

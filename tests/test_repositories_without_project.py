@@ -585,6 +585,29 @@ def test_by_default_an_instance_is_made_of_it_as_before(member: Client, from_app
     assert create_from_apps(member, with_app(FREE), project=project).status_code == 202 and len(started) == 1
 
 
+@pytest.mark.parametrize("choice", ["creators", "project_managers"])
+def test_an_app_of_a_hidden_repository_or_branch_is_answered_as_a_missing_one(
+    from_apps: tuple[str, list[Any]], maintainer: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str],
+    choice: str,
+) -> None:  # fmt: skip
+    _, started = from_apps
+    monkeypatch.setattr(settings, "repositories_without_project", choice)
+
+    def ask(name: str, ref: str) -> tuple[int, str]:
+        apps = [FRAPPE, {"name": "shop", "url": f"https://github.com/{name}", "ref": ref}]
+        answer = create_from_apps(maintainer, apps)
+        return answer.status_code, answer.get_json().get("detail", "")
+
+    for ref in ("main", "nope", "v16.1.0"):
+        status, said = ask(ABSENT, ref)
+        assert status == 409 and ask(HIDDEN, ref) == (409, said.replace(ABSENT, HIDDEN)), ref
+    status, said = ask(OWN, "nope")
+    assert status == 409 and ask(OWN, "quiet") == (409, said.replace("nope", "quiet"))
+    assert started == [] and not [each for each in git_answers if each.startswith(HIDDEN) or each.endswith("/quiet")]
+    assert not [each for each in git_answers if each.startswith("frappe/")]  # what the panel offers is not asked for
+    assert ask(OWN, "main")[0] == 202 and ask(OWN, "v16.1.0")[0] == 202
+
+
 # ---------------------------------------------------------------- Code access
 
 

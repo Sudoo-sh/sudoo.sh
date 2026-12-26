@@ -16,6 +16,12 @@ const en = {
     locked: "The branch is locked, or the panel is unlinked.",
     settling: "One update with the newest code starts shortly, unless another push arrives first.",
     limit: "No more instances may run on the server now; the update starts when one may.",
+    memory: (needed: string, free: string) =>
+      `Preparing the new code needs ${needed} of free memory; ${free} is free. The update starts when there is enough.`,
+    disk: (needed: string, free: string) =>
+      `Preparing the new code needs ${needed} of free disk; ${free} is free. The update starts when there is enough.`,
+    windowNoBranch: "The deploy window is closed; the update starts when it opens.",
+    lockedNoBranch: "The project is locked, or the panel is unlinked.",
   },
   settling: "Waiting for more pushes",
   waiting: "The next update is waiting",
@@ -63,6 +69,12 @@ const ar: typeof en = {
     locked: "الفرع مقفل، أو اللوحة غير مرتبطة.",
     settling: "يبدأ بعد قليل تحديث واحد بأحدث شيفرة، ما لم تصل دفعة أخرى قبله.",
     limit: "لا يمكن تشغيل بيئات أكثر على الخادم الآن، ويبدأ التحديث حين يمكن ذلك.",
+    memory: (needed, free) =>
+      `يحتاج تجهيز الشيفرة الجديدة إلى ${needed} من الذاكرة الحرة، والمتاح ${free}. ويبدأ التحديث حين يتوفر ما يكفي.`,
+    disk: (needed, free) =>
+      `يحتاج تجهيز الشيفرة الجديدة إلى ${needed} من مساحة القرص الحرة، والمتاح ${free}. ويبدأ التحديث حين يتوفر ما يكفي.`,
+    windowNoBranch: "نافذة النشر مغلقة، ويبدأ التحديث حين تُفتح.",
+    lockedNoBranch: "المشروع مقفل، أو اللوحة غير مرتبطة.",
   },
   settling: "بانتظار دفعات أخرى",
   waiting: "التحديث التالي ينتظر",

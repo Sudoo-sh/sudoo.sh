@@ -47,6 +47,10 @@ When the server stays full (SEAMLESS_WHEN_FULL_<STAGE>, or the build option when
 "Update now with a restart" (restart_now, instances.update; production confirms) starts the waiting deploy as the
 usual restart update now, audited. Cancel takes it out of the queue.
 
+An application whose code is built into an image on this server (Framework.built_image) runs no second copy. Its
+update waits here while the server has too little memory or disk for the build ("memory", "disk"), at most the time its
+framework says.
+
 Several servers: an agent of another server runs this same code for its own instances, so each server gates its
 deploys by its own memory. A premium provider may also answer `memory_of(name)` ((total, available) bytes of the
 server of `name`), the hook server_memory() asks first.
@@ -63,20 +67,22 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from sudoo import engines
+from sudoo import engines, frameworks
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.coalesce import Coalesced
 from sudoo.core.shared import SharedLock
 from sudoo.core.state import STATE
-from sudoo.instances import metrics, monitor, stages, store
+from sudoo.frameworks.base import ServerProblem
+from sudoo.instances import app_updates, metrics, monitor, stages, store
 from sudoo.storage import Document, storage
 
 COLLECTION = "deploy_queue"
 KIND = "deploy"
 WHEN_FULL = ("wait", "wait_then_restart", "restart")
 APPLY_TO = ("all", "production")
-REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit")
+REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit", "memory", "disk")
+BUILD_REASONS = ("memory", "disk")  # what building new code on this server lacks (Framework.update_problem)
 CHECK_SECONDS = 10
 PUSHES_KEPT = 50
 FOUND = "new code on GitHub"  # why the regular check (triggers/polling.py) asks: it looked, nobody pushed
@@ -100,6 +106,8 @@ STATUS = {
     "locked": "Waiting: the branch is locked or the panel is not linked",
     "settling": "Waiting for more pushes",
     "limit": "Waiting: no more instances may run on the server now",
+    "memory": "Waiting for free memory to build the new code",
+    "disk": "Waiting for free disk to build the new code",
 }
 _WAKE = threading.Event()  # something new waits: the dispatcher looks again at when it is due
 _seq_lock = threading.Lock()
@@ -280,9 +288,22 @@ class Decision:
     reason: str | None = None
 
 
+def _decide_build(problem: ServerProblem | None, details: Mapping[str, Any]) -> Decision:
+    """The gate for an update whose code is built into an image on this server: no second copy runs, but the build
+    needs memory and disk. After the longest wait it starts all the same: its job checks again and fails with the
+    reason, which people then see as a failed update."""
+    since = (details.get("queued") or {}).get("short_since")
+    if problem is None or now() - float(since if since is not None else now()) >= problem.wait:
+        return Decision("go")
+    return Decision("wait", {}, Room(False, problem.code, problem.needed, problem.free), problem.code)
+
+
 def decide(name: str, details: Mapping[str, Any]) -> Decision:
     """The gate for an update of `name` with job details `details` (the caller holds quotas.LOCK until the job is
     registered, so two updates cannot both take the last room)."""
+    framework = frameworks.of(name)
+    if framework.built_image:
+        return _decide_build(framework.update_problem(), details)
     if details.get("update_mode") == "restart" or not seamless_wanted(name):
         return Decision("go")
     queued = details.get("queued") or {}
@@ -409,6 +430,7 @@ def enqueue(
                 if user != "system":  # someone asked: they are who it runs for
                     doc["user"], doc["action"] = user, action or doc.get("action")
             doc.update(reason=why, updated=at)
+            _count_short(doc, why, at)
             if found is not None:
                 doc.update(needed=found.needed, free=found.free)
             elif why in ("busy", "window", "locked", "settling"):
@@ -423,6 +445,15 @@ def enqueue(
     if push and user == "system":
         _supersede(name)
     return dict(stored or item_of(name) or {})
+
+
+def _count_short(doc: Document, why: str, at: float) -> None:
+    """Since when a waiting build lacks memory or disk: only that time counts for its longest wait, not what it waited
+    for a window, a lock or its busy instance. Other updates have no such note."""
+    if why in BUILD_REASONS:
+        doc["short_since"] = doc.get("short_since") or at
+    else:
+        doc.pop("short_since", None)
 
 
 def _supersede(name: str) -> bool:
@@ -471,6 +502,30 @@ def carry(job: jobs.Job) -> None:
     events.publish("deploy", job.instance, {"instance": job.instance})
 
 
+def wait_for_room(job: jobs.Job, problem: ServerProblem) -> bool:
+    """The build of `job` found too little memory or disk when its turn came, and nothing was changed: its pushes wait
+    again. False when they waited for room as long as they may: then it fails with the reason."""
+    at = now()
+    since = float((job.details.get("queued") or {}).get("short_since") or at)
+    if at - since >= problem.wait:
+        return False
+    carry(job)
+
+    def change(doc: Document | None) -> Document | None:
+        return doc and {
+            **doc,
+            "reason": problem.code,
+            "short_since": since,
+            "needed": problem.needed,
+            "free": problem.free,
+        }
+
+    with _LOCK:
+        storage().change(COLLECTION, job.instance, change)
+    _WAKE.set()
+    return True
+
+
 @contextmanager
 def taken(name: str, details: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
     """Around the start of an update of `name`: what waits for it leaves the queue, since the update takes the newest
@@ -508,7 +563,9 @@ def _note(name: str, why: str, found: Room | None = None) -> None:
             values |= {"needed": found.needed, "free": found.free}
         if all(doc.get(key) == value for key, value in values.items()):
             return doc
-        return {**doc, **values, "updated": now()}
+        changed = {**doc, **values, "updated": now()}
+        _count_short(changed, why, now())
+        return changed
 
     with _LOCK:
         storage().change(COLLECTION, name, change)
@@ -546,6 +603,8 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
     since = float(item.get("since") or now())
     restart_at = since + float(settings.seamless_queue_max_wait_minutes) * 60 if choice == "wait_then_restart" else None
     why = str(item.get("reason") or "room")
+    if why in BUILD_REASONS:  # a restart would not make room
+        choice, restart_at = "wait", None
     return {
         "id": item.get("id"),
         "kind": KIND,
@@ -565,8 +624,17 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
         "when_full_source": source,
         "restart_at": iso(restart_at),
         "restart_now": bool(item.get("restart_now")),
+        "can_restart": not _built_here(name),
         "status": STATUS[why] if why == "settling" else f"{STATUS.get(why, STATUS['room'])} (position {number})",
     }
+
+
+def _built_here(name: str) -> bool:
+    """Whether the code of `name` is built into an image: its updates always restart it, so there is no other way."""
+    try:
+        return bool(frameworks.of(name).built_image)
+    except (OSError, frameworks.UnknownFramework):
+        return False
 
 
 def queue_status(name: str) -> dict[str, Any] | None:
@@ -595,6 +663,8 @@ def _start(item: Mapping[str, Any], behind: bool) -> jobs.Job | None:
     count = pushes_of(item)
     details["queued"] = {"id": item.get("id"), "since": item.get("since"), "pushes": count, "behind": behind,
                          "waited_seconds": max(0, round(now() - float(item.get("since") or now())))}  # fmt: skip
+    if item.get("short_since"):
+        details["queued"]["short_since"] = item["short_since"]
     action = item.get("action")
     if item.get("restart_now"):
         by = str((item.get("restart_now") or {}).get("by") or "")
@@ -626,7 +696,11 @@ def dispatch() -> list[str]:
                 if not store.exists(name):
                     take(name)
                     continue
-                if not forced and item.get("user") == "system" and store.read_env(name).get("AUTO_UPDATE") != "true":
+                if (
+                    not forced
+                    and item.get("user") == "system"
+                    and (store.read_env(name).get("AUTO_UPDATE") != "true" or app_updates.refused(name))
+                ):
                     take(name)  # automatic updates were switched off since: a push is not applied by itself
                     continue
                 if _blocked(name):

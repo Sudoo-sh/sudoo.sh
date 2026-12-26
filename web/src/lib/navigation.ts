@@ -4,6 +4,7 @@
 // new one fades in.
 
 import type { createBrowserRouter } from "react-router";
+import { partOfAddress } from "@/lib/path-part";
 
 type Router = ReturnType<typeof createBrowserRouter>;
 

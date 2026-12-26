@@ -7,7 +7,6 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
-import { keys } from "@/api/queries";
 import type { InvitationPreview, Session } from "@/api/types";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";

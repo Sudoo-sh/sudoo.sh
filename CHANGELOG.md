@@ -114,6 +114,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.
 - **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
   backup.
+- **A link to one setting or place of a page keeps you there:** the page's short tour no longer starts by itself on such a
+  visit. It starts at your next ordinary visit, and the small **?** beside the title still starts it at once.
 
 ## [3.18.1] - 2026-12-26
 

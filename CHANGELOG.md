@@ -8,6 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
+
+### Changed
+
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
+
+## [3.18.1] - 2026-12-26
+
+**Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers
+1.0.0, a joined server that still runs 3.18.0 cannot take the settings of a 3.18.1 panel. Update the joined servers too: some of
+the new protections for copies, stages and the code of forks work on a joined server only when it runs 3.18.1 itself.
+
+### Added
+
 - **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
   highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
   opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
@@ -17,8 +36,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
-- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
-  choice it is the first by name, as before.
 - **A limit for wrong sign-in codes of one account**, whatever address they come from: 10 in 30 minutes
   (`SIGN_IN_CODE_MAX_FAILURES`, `SIGN_IN_CODE_WINDOW_MINUTES`). A finished sign-in starts the count again, and passkeys and
   open sessions are not affected.
@@ -47,11 +64,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
   newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
   Wider screens are unchanged.
-- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
-  it asks again after an update, what changed.
-- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
-- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
-  repository, also without quotes. Ordinary code stays readable.
 
 ### Fixed
 
@@ -3388,7 +3400,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0

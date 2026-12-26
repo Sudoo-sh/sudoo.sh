@@ -101,6 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **What Sudoo.sh support does ends with its access.** Support can no longer add or change a project's notification
   channels, connect a repository, move a Workspace to another token, make an upload link for an Odoo.sh move or change the
   public status page.
+- **An address that names a tab an instance does not have opens its first tab** instead of an empty page.
 
 ## [3.18.0] - 2026-12-25
 

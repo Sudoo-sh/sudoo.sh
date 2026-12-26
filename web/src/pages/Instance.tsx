@@ -233,7 +233,7 @@ export function InstancePage() {
  *  instance leads back to `afterDelete`. */
 export function InstanceView({
   name,
-  tab,
+  tab: asked,
   tabLink = (id: string) => `/i/${name}${id ? `/${id}` : ""}`,
   embedded = false,
   afterDelete = "/",
@@ -322,6 +322,9 @@ export function InstanceView({
       !(plain && t.id === "code") &&
       !(production && t.id === "mail"),
   );
+  // an address may name a tab this instance does not have, or the person may not open: it shows the first one
+  const has = asked === lead?.id || asked === trail?.id || allowedTabs.some((item) => item.id === asked);
+  const tab = has ? asked : (lead?.id ?? "");
   // the tabs as the interface layout orders, names and hides them; the open tab always shows
   const arrangedTabs = shownParts(
     allowedTabs.map((item) => tabPart(item.id)),

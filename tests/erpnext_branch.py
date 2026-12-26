@@ -20,15 +20,16 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import tests.erpnext_refresh as real  # first: it says how the panel is set up
-from tests.erpnext_refresh import COPY, DEV, LIVE, MARK, do, docker, expect, inside, note, notes, say, sql
+from tests.erpnext_refresh import COPY, DEV, LIVE, MARK, docker, expect, inside, note, notes, say, sql
 
 from sudoo import projects
+from sudoo.core import jobs
 from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.frappe import code, images
@@ -135,6 +136,23 @@ def play_the_branch(given: str) -> None:
     images.ensure = ensure  # type: ignore[assignment]
 
 
+def busy(action: Callable[..., Any]) -> Callable[..., Any]:
+    """`action` as the panel runs it: whoever looks at the instances meanwhile leaves this one alone."""
+
+    def run(job: Any, *args: Any) -> None:
+        jobs.ACTIVE_JOB[job.instance] = job
+        try:
+            action(job, *args)
+        finally:
+            jobs.ACTIVE_JOB.pop(job.instance, None)
+
+    return run
+
+
+def do(title: str, action: Callable[..., Any], name: str, *args: Any) -> None:
+    real.do(title, busy(action), name, *args)
+
+
 migrated: list[tuple[str, set[str], str]] = []  # at each migration: the instance, its services that ran, its mark
 
 
@@ -185,7 +203,7 @@ def fails(title: str, action: Any, name: str, *args: Any) -> None:
     job = real.job_on(name, title)
     began = time.time()
     try:
-        action(job, *args)
+        busy(action)(job, *args)
     except JobError as error:
         say(f"== {title}: failed after {time.time() - began:.0f} s: {error} | {error.hint}")
         expect(f"{title}: says it was the branch's migration", "taken to the code of the branch" in str(error), error)

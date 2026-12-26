@@ -163,14 +163,29 @@ def test_a_repository_of_a_project_somebody_does_not_see_answers_as_a_missing_on
     admin: Client, repository: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repository.app()
-    assert create(admin).status_code == 201
-    asked = f"/api/v1/projects/repository-app?framework=frappe&repository={NAME}"
-    assert admin[0].get(asked).status_code == 409  # it has a project already
     pid = plain()
-    assert create(admin).status_code == 409 and connect(admin, pid).status_code == 409
-    seen = access.sees_project
+    assert create(admin).status_code == 201 and create(admin).status_code == 409
+    seen, there, asked = access.sees_project, github.heads, []
+
+    def heads(address: str, *more: Any) -> Any:
+        asked.append(address)
+        return there(address, *more) if address == URL else ({}, None, f"{github.repo_name(address)} cannot be read.")
+
+    monkeypatch.setattr(github, "heads", heads)
     monkeypatch.setattr(access, "sees_project", lambda user, one, *more: one["id"] == pid and seen(user, one, *more))
-    assert [found.status_code for found in (admin[0].get(asked), create(admin), connect(admin, pid))] == [404] * 3
+    look, missing = "/api/v1/projects/repository-app", "Orchard-Foods/there-is-none"
+
+    def answers(name: str) -> list[tuple[int, str]]:
+        found = [
+            admin[0].get(look, query_string={"framework": "frappe", "repository": name}),
+            admin[0].get(look, query_string={"project": pid, "repository": name}),
+            create(admin, repository=name),
+            connect(admin, pid, repository=name),
+        ]
+        return [(one.status_code, one.json["detail"].replace(name, "it")) for one in found]
+
+    assert answers(NAME) == answers(missing) == [(400, "it cannot be read.")] * 4
+    assert URL not in asked
 
 
 def test_connecting_gives_the_instances_of_the_app_their_branch(

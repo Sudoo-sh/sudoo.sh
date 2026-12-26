@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,6 +17,7 @@ from plugin_helpers import plugin
 from sudoo import plugin_manager, plugin_settings, plugins, projects
 from sudoo.config import Settings
 from sudoo.core import audit
+from sudoo.core.jobs import Job
 from sudoo.storage import storage
 from sudoo.web import step_up
 
@@ -188,3 +191,91 @@ def test_uninstalling_removes_the_secrets(admin: Client, helper: dict[str, Any],
     plugin_settings.forget(HELPER)
     assert storage().all(f"{plugin_settings.SECRETS_PREFIX}:{HELPER}") == {}
     assert plugin_settings.values(helper)["short"] is False
+
+
+# ---------------------------------------------------------------- what an update changes
+
+
+def _update(helper: dict[str, Any], *outbound: dict[str, Any]) -> None:
+    """Install a new version of the plugin with these destinations in place of the one that is there."""
+    old = json.loads((plugin_manager.folder(helper) / "package" / "manifest.json").read_text())
+    document = {**old, "outbound": list(outbound)}
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("manifest.json", json.dumps(document))
+        archive.writestr("com_example_helper.py", SOURCE)
+    with zipfile.ZipFile(packed) as archive:
+        plugin_manager._unpack(Job("test", "Install", "plugin", "admin1"), archive, document, {}, "admin1")
+    plugin_settings._parsed.cache_clear()
+
+
+def _key(admin: Client) -> dict[str, Any]:
+    page = admin[0].get(f"{PATH}/settings").get_json()["data"]
+    return {**next(item for item in page["settings"] if item["key"] == "api_key"), "missing": page["missing"]}
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_a_secret_that_was_kept_back_is_not_given_after_an_update(
+    admin: Client, helper: dict[str, Any], sure: None, before: bool
+) -> None:
+    _patch(admin, api_key=KEY, model="large", salt="pepper")
+    if before:  # saved by a panel that did not write down that it was kept back
+        sealed = storage().get(f"{plugin_settings.SECRETS_PREFIX}:{HELPER}", "api_key") or {}
+        storage().put(f"{plugin_settings.SECRETS_PREFIX}:{HELPER}", "api_key", {"value": sealed["value"]})
+    assert _key(admin)["missing"] == []
+    _update(helper)
+    assert plugin_settings.values(helper)["api_key"] is None
+    assert plugin_settings.values(helper)["salt"] == "pepper"  # was the plugin's own all along
+    assert _key(admin)["ask_again"] is True and _key(admin)["missing"] == ["api_key"]
+    assert not plugin_settings.ready(helper)
+    _update(helper)  # one more update does not change that
+    assert plugin_settings.values(helper)["api_key"] is None
+    assert _patch(admin, api_key="typed-again").status_code == 200
+    assert plugin_settings.values(helper)["api_key"] == "typed-again"
+    assert _key(admin)["ask_again"] is False and _key(admin)["missing"] == []
+
+
+def test_a_secret_that_is_linked_again_is_used_after_its_approval(
+    admin: Client, helper: dict[str, Any], sure: None
+) -> None:
+    _patch(admin, api_key=KEY, model="large")
+    _update(helper)
+    _update(helper, OUTBOUND)
+    assert _key(admin)["ask_again"] is False and _key(admin)["missing"] == []
+    assert plugin_settings.values(helper)["api_key"] is None
+    assert plugin_settings.secret(HELPER, "api_key") == KEY
+
+
+def _host(admin: Client) -> dict[str, Any]:
+    found: dict[str, Any] = admin[0].get(f"{PATH}/settings").get_json()["data"]["hosts"][0]
+    return found
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_a_changed_address_shows_what_was_approved(
+    admin: Client, helper: dict[str, Any], sure: None, before: bool
+) -> None:
+    client, headers = admin
+    assert _host(admin)["was"] is None  # never approved: nothing to compare with
+    body = {"approved": True, "fingerprint": _host(admin)["fingerprint"]}
+    assert client.put(f"{PATH}/hosts/model", json=body, headers=headers).status_code == 200
+    if before:  # approved with a panel that kept only the fingerprint
+        storage().change(
+            plugin_settings.COLLECTION, HELPER, lambda doc: {**(doc or {}), "hosts": {"model": body["fingerprint"]}}
+        )
+    shown = _host(admin)
+    assert shown["approved"] is True and shown["was"] is None
+    _update(helper, {**OUTBOUND, "paths": ["/v1/messages", "/v1/files"], "header": "X-Api-Key"})
+    shown = _host(admin)
+    assert shown["approved"] is False and shown["header"] == "x-api-key"
+    assert shown["was"] == {
+        "host": "api.example.com",
+        "port": 443,
+        "paths": ["/v1/messages"],
+        "secret": "api_key",
+        "header": "authorization",
+        "prefix": "",
+    }
+    body = {"approved": True, "fingerprint": shown["fingerprint"]}
+    client.put(f"{PATH}/hosts/model", json=body, headers=headers)
+    assert _host(admin)["approved"] is True and _host(admin)["was"] is None

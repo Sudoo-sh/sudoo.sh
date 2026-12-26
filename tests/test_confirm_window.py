@@ -589,3 +589,38 @@ def test_the_idle_setting_defaults_to_five_minutes_and_is_kept_between_one_and_t
     for odd, expected in ((0, 60), (500, 1800), ("x", 300)):
         monkeypatch.setattr(config.settings, "confirm_idle_minutes", odd)
         assert step_up.idle() == expected
+
+
+def test_an_account_without_a_password_gives_a_role_with_its_second_factor_only(app: Flask) -> None:
+    from tests.credential_helpers import unconfirmed
+
+    name, client, headers = _person(app)
+    accounts.create(f"{name}b", "maintainer", PASSWORD, must_change=False)
+    path, body = f"/api/v1/users/{name}b", {"role": "admin"}
+    try:
+        with client.session_transaction() as held:
+            version = held["version"]
+
+        def without_password(account: Any) -> dict[str, Any]:
+            return {key: value for key, value in account.items() if key != "hash"} | {
+                "role": "admin", "sign_in_methods": ["github"], "session_version": version}  # fmt: skip
+
+        accounts.storage().change(accounts.USERS, name, without_password)
+        unconfirmed(client)
+        refused = client.patch(path, json=body, headers=headers)
+        assert refused.status_code == 403 and "Ask another administrator" in refused.get_json()["detail"]
+        assert _state(client)["methods"] == []
+
+        enrol_totp(name)
+        refused = client.patch(path, json=body, headers=headers)
+        assert refused.get_json()["code"] == "confirm_required" and refused.get_json()["methods"] == ["totp"]
+        assert _state(client)["methods"] == ["totp"]
+        assert _confirm(client, headers, "password", password=PASSWORD).status_code == 400
+        assert _confirm(client, headers, "totp", code=_code()).status_code == 200
+        assert client.patch(path, json=body, headers=headers).status_code == 200
+        assert (accounts.get(f"{name}b") or {})["role"] == "admin"
+        # what needs the password itself stays closed to this account
+        assert client.delete(path, json={}, headers=headers).status_code == 403
+    finally:
+        accounts.update(f"{name}b", role="viewer")
+        accounts.delete(f"{name}b")

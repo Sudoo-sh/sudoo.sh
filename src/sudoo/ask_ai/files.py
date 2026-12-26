@@ -2,7 +2,8 @@
 copy of it (repos/mirror.py), never from an instance's folder.
 
 Files that usually hold secrets are left out as if they did not exist (hidden). In every other file, text that looks
-like a key or a password is hidden before the plugin gets it (mask). Submodules and Odoo's own source are other
+like a key or a password is hidden before the plugin gets it (mask): a quoted value everywhere, an unquoted one in
+configuration, shell and text files, where it cannot be a piece of code. Submodules and Odoo's own source are other
 repositories: not included. Nothing here writes, runs or checks out anything.
 """
 
@@ -42,19 +43,90 @@ _NAMED = scrub._Bounded(
     r"[\"']?\s*[:=]\s*)([\"'])(?=[^\"'\n]{4})[^\"'\n]*\2"
 )
 
+_WORD = (
+    r"(?:pass(?:word|wd|phrase)|(?<!by|com)pass(?![a-z])|pwd|secret|token(?!iz)|credential|api[_-]?key|"
+    r"access[_-]?key|private[_-]?key)[\w.-]*[\"']?"
+)
+_REST = (  # the rest of a line, unless it only says where the value is kept, or that there is none
+    r"(?![\"']?(?:\$\{\{[^\n]*\}\}|\$\{\w+\}|(?-i:\$[A-Z_][A-Z0-9_]*)|\{\{[^\n]*\}\}|<[\w -]+>|\*[\w-]+|true|false|"
+    r"null|none|yes|no|enabled|disabled|[|>][-+0-9]*|[#;](?:[ \t][^\n]*)?)[\"']?[ \t]*(?:[,}\]#;][^\n]*)?$)"
+    r"(?=\S)[^\n]{4,}"
+)
+_WORD_ALONE = r"(?![\"'`$(\[{<])[^\s;|&()]{4,}+(?!\()"  # one word that is no variable, call or quoted text
+_IN_CONFIG = tuple(
+    scrub._Bounded(rf"(?im)({before}){_REST}")
+    for before in (
+        rf"{_WORD}(?:[ \t]*=[ \t]*|[ \t]*:[ \t]+)",
+        rf"^[ \t]*(?:-[ \t]+)?[\w.-]*{_WORD}:",
+        rf"^[ \t]*(?:-[ \t]+)?name:[ \t]*[\"']?[\w.-]*{_WORD}[ \t]*\n[ \t]*value:[ \t]*",  # a container's variables
+    )
+)
+_IN_TEXT = (
+    scrub._Bounded(rf"(?i)(?<![(,][ \t]*[\w.-]*)({_WORD}=){_WORD_ALONE}"),
+    scrub._Bounded(
+        rf"(?im)^([ \t>*$-]*(?:(?:export|env|arg|set)[ \t]+)?[\w.-]*{_WORD}[ \t]*[:=][ \t]*){_WORD_ALONE}(?=[ \t]*$)"
+    ),
+)
+_BLOCK = scrub._Bounded(rf"(?i)([ \t]*(?:-[ \t]+)*)[\"']?[\w.-]*{_WORD}[ \t]*:[ \t]*[|>][-+0-9]*[ \t]*(?:#.*)?$")
+_SAMPLES = (".example", ".sample", ".template", ".tmpl", ".dist", ".default", ".j2", ".in", ".bak", ".local")
+_CONFIG_FILES = (
+    ".yaml",
+    ".yml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".cnf",
+    ".env",
+    ".properties",
+    ".toml",
+    ".tfvars",
+    ".service",
+)
+_TEXT_FILES = (".md", ".rst", ".txt", ".sh", ".bash", ".zsh", ".fish", ".mk")
+
+
+def _kind(path: str) -> str:
+    """How a file writes an unquoted value: "config", "text" (shell, documentation), or "" (code: not at all)."""
+    name = path.rsplit("/", 1)[-1].lower()
+    while name.endswith(_SAMPLES):
+        name = name.rsplit(".", 1)[0]
+    if name == "env" or name.endswith(_CONFIG_FILES):
+        return "config"
+    return "text" if name and ("." not in name or name.endswith(_TEXT_FILES) or name.startswith("dockerfile.")) else ""
+
+
+def _hide_blocks(text: str) -> str:
+    """`text` with the lines below `password: |` hidden: a YAML text block, which ends where the indentation does."""
+    lines, inside = text.split("\n"), None
+    for number, line in enumerate(lines):
+        depth = len(line) - len(line.lstrip())
+        if inside is not None and (not line.strip() or depth > inside):
+            lines[number] = line[:depth] + (scrub.HIDDEN if line.strip() else "")
+            continue
+        found = _BLOCK.match(line) if "|" in line or ">" in line else None
+        inside = None if found is None else len(found.group(1))
+    return "\n".join(lines)
+
 
 def hidden(path: str) -> bool:
     """Whether a file may hold secrets: its own name or a folder's matches one of the patterns."""
     return any(fnmatch.fnmatchcase(part.lower(), name) for part in path.split("/") for name in _SECRET_NAMES)
 
 
-def mask(text: str) -> str:
-    """`text` with keys and passwords hidden, and every line in its place. Call it inside scrub.bounded."""
+def mask(text: str, path: str = "") -> str:
+    """`text` with keys and passwords hidden, and every line in its place. `path`: the file it is, whose kind says
+    whether a value without quotes is hidden too. Call it inside scrub.bounded."""
     text = scrub._PEM.sub(lambda m: scrub.HIDDEN + "\n" * m.group(0).count("\n"), text)
     text = scrub._JWT.sub(scrub.HIDDEN, text)
     text = scrub._KNOWN.sub(scrub.HIDDEN, text)
     text = scrub._USERINFO.sub(lambda m: f"{m.group(1)}{scrub.HIDDEN}@", text)
-    return _NAMED.sub(lambda m: f"{m.group(1)}{m.group(2)}{scrub.HIDDEN}{m.group(2)}", text)
+    text = _NAMED.sub(lambda m: f"{m.group(1)}{m.group(2)}{scrub.HIDDEN}{m.group(2)}", text)
+    kind = _kind(path)
+    if kind == "config":
+        text = _hide_blocks(text)
+    for pattern in {"config": _IN_CONFIG, "text": _IN_TEXT}.get(kind, ()):
+        text = pattern.sub(lambda m: f"{m.group(1)}{scrub.HIDDEN}", text)
+    return text
 
 
 def _refused(detail: str, status: int = 404) -> ServiceError:
@@ -113,7 +185,7 @@ class Files:
                     continue
                 try:
                     with scrub.bounded(scrub.SECONDS):
-                        self._texts[path] = [line[:LINE_MAX] for line in mask(text).splitlines()]
+                        self._texts[path] = [line[:LINE_MAX] for line in mask(text, path).splitlines()]
                 except TimeoutError:
                     continue
 

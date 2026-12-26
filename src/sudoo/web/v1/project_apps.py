@@ -18,7 +18,7 @@ another project needs the caller's access there (instances._apps).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, NoReturn
 
 from flask import Blueprint, Response, abort, g, request
@@ -29,11 +29,12 @@ from sudoo.core import events, jobs
 from sudoo.frameworks.base import Framework, RepositoryApp
 from sudoo.instances import stages
 from sudoo.limits import quotas
-from sudoo.projects import app_instances, branches, builds, repository_app, staging
+from sudoo.projects import access, app_instances, branches, builds, repository_app, staging
 from sudoo.projects import connect as repository_connect
+from sudoo.repos import access_check, github
 
 from .. import validation as check
-from ..security import log, refuse_reading_repository
+from ..security import log, unseen_repository
 from . import instances as instances_api
 from .responses import PREFIX, created, ok, problem
 
@@ -53,18 +54,39 @@ def _framework(framework_id: str) -> Framework:
     return framework
 
 
+def _refuse_unseen(data: Mapping[str, Any], repository: str, project: dict[str, Any] | None = None) -> None:
+    """The repository of a project the caller does not see is answered as one that does not exist, and is not read
+    (repos/access_check.py stand_in)."""
+    if not unseen_repository(repository):
+        return
+    named = github.repo_name(check.text(data, "repository", max_length=200)) or repository  # as it was written
+    other, said = access_check.stand_in(f"https://github.com/{named}")
+    if project is not None:
+        try:
+            repository_connect.check(project, github.repo_name(other) or "")
+        except projects.ProjectError as refused:
+            _refuse(refused)
+    _, _, error = github.heads(other)
+    abort(400, said(error)) if error else abort(*access.NO_SUCH_REPOSITORY)
+
+
 def _chosen(
     data: Mapping[str, Any], framework: Framework, found: RepositoryApp, repository: str, project_id: str = ""
 ) -> dict[str, Any]:
     """What the project keeps, from what was sent; the suggested version and apps for what was left out."""
     version, sent = check.text(data, "version", max_length=10), data.get("apps") is not None
+
+    def refuse_invalid(apps: list[dict[str, str]]) -> None:
+        repository_app.checked(framework, found, repository, version, apps)
+
     if not version or not sent:
         start = repository_app.suggested(framework, found, repository, project_id)
         if version and version != start["version"] and not sent:
             abort(400, "Send the apps for this version too, each with its release.")
-        version, apps = version or start["version"], instances_api._apps(data) if sent else start["apps"]
+        version = version or start["version"]
+        apps = instances_api._apps(data, refuse_invalid) if sent else start["apps"]
     else:
-        apps = instances_api._apps(data)
+        apps = instances_api._apps(data, refuse_invalid)
     return repository_app.checked(framework, found, repository, version, apps)
 
 
@@ -80,7 +102,7 @@ def read_repository_app() -> Response:
         projects.framework_of(project) if project else check.text(request.args, "framework", max_length=40)
     )
     repository = _repository_in(request.args)
-    refuse_reading_repository(repository)
+    _refuse_unseen(request.args, repository, project)
     try:
         if project is not None:
             repository_connect.check(project, repository)
@@ -115,7 +137,7 @@ def create_project(framework_id: str, data: Mapping[str, Any]) -> Response:
     if isinstance(data.get("create"), dict):
         abort(400, "Connect a repository that holds the app already: a new, empty one has none.")
     repository = _repository_in(data)
-    refuse_reading_repository(repository)
+    _refuse_unseen(data, repository)
     if projects.by_repository(repository) is not None:
         abort(409, f"{repository} has a project already.")
     try:
@@ -176,22 +198,29 @@ def changed_code(project: Mapping[str, Any], raw: Any) -> dict[str, Any]:
         if found.name != now["app"]:
             abort(409, f"The repository holds another app now ({found.name}) than the project's ({now['app']}).")
         version = check.text(raw, "version", max_length=10) or str(now["version"])
-        apps = _apps_kept(project, raw) if raw.get("apps") is not None else now["apps"]
+
+        def refuse_invalid(apps: list[dict[str, str]]) -> None:
+            repository_app.checked(framework, found, repository, version, apps)
+
+        apps = _apps_kept(project, raw, refuse_invalid) if raw.get("apps") is not None else now["apps"]
         return repository_app.checked(framework, found, repository, version, apps)
     except projects.ProjectError as error:
         _refuse(error)
 
 
-def _apps_kept(project: Mapping[str, Any], raw: Mapping[str, Any]) -> list[dict[str, str]]:
+def _apps_kept(
+    project: Mapping[str, Any], raw: Mapping[str, Any], refuse_invalid: Callable[[list[dict[str, str]]], None]
+) -> list[dict[str, str]]:
     """The apps sent. One the project has already at that very place is kept without asking for access to it again."""
     known = [{key: one[key] for key in ("name", "url", "ref")} for one in repository_app.code_of(project)["apps"]]
     sent = raw["apps"]
     if isinstance(sent, list) and sent and all(isinstance(one, dict) for one in sent):
         fresh = [one for one in sent if {key: one.get(key) for key in ("name", "url", "ref")} not in known]
         if fresh:
-            instances_api._apps({"apps": fresh})
+            kept = [one for one in sent if one not in fresh]
+            instances_api._apps({"apps": fresh}, lambda apps: refuse_invalid([*kept, *apps]))
         return [{key: check.text(one, key, max_length=200) for key in ("name", "url", "ref")} for one in sent]
-    return instances_api._apps(raw)
+    return instances_api._apps(raw, refuse_invalid)
 
 
 # ---------------------------------------------------------------- instances of a branch

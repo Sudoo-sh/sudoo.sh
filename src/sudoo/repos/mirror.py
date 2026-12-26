@@ -97,10 +97,13 @@ class _Slots:
         self._running = 0
 
     @contextlib.contextmanager
-    def held(self) -> Iterator[None]:
+    def held(self, until: float | None = None) -> Iterator[None]:
+        """A slot, or TimeoutError when there is none by `until` (time.monotonic())."""
         with self._changed:
             while self._running >= max(1, int(settings.git_max_parallel)):
-                self._changed.wait(timeout=1)
+                if until is not None and time.monotonic() >= until:
+                    raise TimeoutError("no free slot for git")
+                self._changed.wait(timeout=1 if until is None else max(0.01, min(1, until - time.monotonic())))
             self._running += 1
         try:
             yield
@@ -122,17 +125,21 @@ def run_git(
     text: bool = True,
     lazy: bool = False,
     env: dict[str, str] | None = None,
+    in_all: bool = False,
 ) -> subprocess.CompletedProcess[Any]:
     """Run a git command (an argument list starting with "git") and return what it did: within GIT_MAX_PARALLEL, and
     without fetching a missing object on its own unless `lazy` (a merge needs the contents it compares; git fetches
     those in batches). The program is always git itself, never taken from the arguments; the callers check the
-    addresses and refs they pass (safe_address, safe_ref) and put "--" before them."""
+    addresses and refs they pass (safe_address, safe_ref) and put "--" before them. `in_all`: `timeout` counts the wait
+    for a free slot too (TimeoutError when there is none in time)."""
     if not args or args[0] != "git":
         raise GitError("Only git runs here.")
     extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
-    with SLOTS.held():
+    until = time.monotonic() + timeout if in_all else None
+    with SLOTS.held(until):
+        left = timeout if until is None else max(0.1, until - time.monotonic())
         return subprocess.run(
-            ["git", *args[1:]], input=stdin, capture_output=True, text=text, timeout=timeout,
+            ["git", *args[1:]], input=stdin, capture_output=True, text=text, timeout=left,
             env={**os.environ, **extra} if extra else None,
         )  # fmt: skip
 

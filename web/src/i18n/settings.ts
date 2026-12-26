@@ -449,6 +449,8 @@ const en = {
     build_preflight_timeout_seconds: "Time for each check (seconds)",
     create_access_check: "Check code access before creating",
     create_access_check_cache_seconds: "Remember the code access check (seconds)",
+    create_repository_check: "Ask the repository first",
+    create_repository_check_seconds: "Longest wait for that answer (seconds)",
     errors_technical_details: "Technical details under error messages",
     git_max_parallel: "Git processes at once",
     instance_owner_change: "Who may change an instance's owner",
@@ -482,6 +484,8 @@ const en = {
     submodules_of_other_projects: "Allow every project's repository as a submodule",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
     sign_in_pending_seconds: "Second step of sign-in waits, seconds",
+    sign_in_code_max_failures: "Wrong sign-in codes before a wait",
+    sign_in_code_window_minutes: "Wrong sign-in codes count for, minutes",
     sign_in_confirms: "Signing in counts as Confirm it's you",
     mail_from: "Sender",
     smtp_host: "Mail server",
@@ -544,6 +548,7 @@ const en = {
     plugin_http_request_kb: "Largest outbound request (KB)",
     plugin_http_answer_kb: "Largest answer (KB)",
     mcp_enabled: "Allow MCP",
+    mcp_plugin: "Plugin that answers",
     mcp_requests_per_minute: "Requests per minute, per token",
     mcp_stream_seconds: "Longest streamed answer (seconds)",
     mcp_max_streams: "Streamed answers open at once",
@@ -907,6 +912,7 @@ const en = {
     seamless_drain_seconds: "Time for running requests to finish, in seconds",
     seamless_schema_check: "Check the database columns before switching",
     seamless_upgrade_detection: "How changes are judged",
+    code_check_max_file_kb: "Largest Python file read, KB",
     seamless_backup_code_only: "Back up before seamless updates",
     seamless_keep_previous_hours: "Keep the previous code for a rollback, in hours",
     project_update_mode: "New projects: apply code updates",
@@ -1438,6 +1444,10 @@ const en = {
       "The create forms check, before Create, that the repository, the branch and every submodule's repository can be read; a problem is shown with its fix and Create waits.",
     create_access_check_cache_seconds:
       "How long the result is reused for the same repository and branch while the form is filled in; Check again always asks anew (0: never reused).",
+    create_repository_check:
+      "Before an instance is created from a repository, connected to one or given a submodule, ask once whether the repository and the branch are there, and say so at once when not. When the repository does not answer, a branch the panel knows is accepted. Off: the work starts and fails later.",
+    create_repository_check_seconds:
+      "How long that question may take at most, waiting for other work included (1 to 60).",
     errors_technical_details:
       "Messages are in plain words without tool names. On: administrators also see the original technical reason, folded under the message.",
     git_max_parallel: "Most git processes the panel runs at once to read repositories; the others wait their turn.",
@@ -1732,6 +1742,8 @@ const en = {
     plugin_http_answer_kb: "From 1 to 16384.",
     mcp_enabled:
       "Answers at /mcp once an MCP plugin is installed and on. Off: the address does not exist. Changes to production that need a confirmation are always refused there.",
+    mcp_plugin:
+      "For when several MCP plugins are installed. While the chosen one does not run, no other takes its place and /mcp does not exist.",
     mcp_requests_per_minute: "More than this is refused until the minute passes (1 to 10000).",
     mcp_stream_seconds: "The panel closes a streamed answer after this time (1 to 600).",
     mcp_max_streams: "In each of the panel's processes (1 to 64).",
@@ -2270,6 +2282,9 @@ const en = {
       "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
     sign_in_pending_seconds:
       "How long a sign-in may wait at the second step (60 to 1800). After that the page goes back to the start and the password is asked again.",
+    sign_in_code_max_failures:
+      "How many wrong codes of the second step one account may have, from all addresses together, before its codes have to wait (3 to 1000). A finished sign-in starts the count again; passkeys and open sessions go on working.",
+    sign_in_code_window_minutes: "How long a wrong code counts toward that number (1 to 1440).",
     sign_in_confirms:
       "A finished sign-in counts as Confirm it's you: with a second factor or a passkey, or with the password alone for an account that has nothing stronger. Off: the first sensitive change after signing in always asks.",
     admin_contact_name: "Who users are told to contact.",
@@ -2374,6 +2389,8 @@ const en = {
       "Before switching, check that every stored field of the new code has its column. A missing column means a module upgrade is needed: the update restarts instead.",
     seamless_upgrade_detection:
       "Safe: a change to a manifest, a data, security or migration file, or to models and fields needs an upgrade; static files, tests, translations and documentation never do. Strict: every Python change needs one too.",
+    code_check_max_file_kb:
+      "The largest Python file the panel reads to judge a change (64 to 65536). A larger one that changed counts as needing an upgrade.",
     seamless_backup_code_only:
       "Take the before-update backup for seamless updates too. Off: the database does not change, and the previous code is kept for a rollback.",
     seamless_keep_previous_hours:
@@ -2523,6 +2540,8 @@ const en = {
     secretSet: "Set. Type to replace it",
     secretNotSet: "Not set",
     pickColour: "Pick a colour",
+    firstByName: "First by name",
+    notInstalled: (id: string) => `${id} (not installed)`,
   },
   /** the switch of what new instances can be made with, while it is the only one that is on */
   lastOffer: {
@@ -3094,6 +3113,8 @@ const ar: typeof en = {
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
     create_access_check: "التحقق من الوصول إلى الشيفرة قبل الإنشاء",
     create_access_check_cache_seconds: "مدة تذكّر نتيجة التحقق من الوصول إلى الشيفرة (ثوانٍ)",
+    create_repository_check: "سؤال المستودع أولًا",
+    create_repository_check_seconds: "أطول انتظار لهذه الإجابة (ثوانٍ)",
     errors_technical_details: "التفاصيل التقنية تحت رسائل الخطأ",
     git_max_parallel: "عمليات git في الوقت نفسه",
     instance_owner_change: "من يمكنه تغيير مالك النسخة",
@@ -3127,6 +3148,8 @@ const ar: typeof en = {
     submodules_of_other_projects: "السماح بمستودع أي مشروع كوحدة فرعية",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
     sign_in_pending_seconds: "مدة انتظار الخطوة الثانية من تسجيل الدخول، بالثواني",
+    sign_in_code_max_failures: "رموز الدخول الخاطئة قبل الانتظار",
+    sign_in_code_window_minutes: "مدة احتساب رموز الدخول الخاطئة، بالدقائق",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
     mail_from: "المرسل",
     smtp_host: "خادم البريد",
@@ -3189,6 +3212,7 @@ const ar: typeof en = {
     plugin_http_request_kb: "أكبر طلب خارجي (كيلوبايت)",
     plugin_http_answer_kb: "أكبر إجابة (كيلوبايت)",
     mcp_enabled: "السماح بـ MCP",
+    mcp_plugin: "الإضافة التي تجيب",
     mcp_requests_per_minute: "الطلبات في الدقيقة لكل رمز",
     mcp_stream_seconds: "أطول إجابة متدفقة (بالثواني)",
     mcp_max_streams: "الإجابات المتدفقة المفتوحة معًا",
@@ -3552,6 +3576,7 @@ const ar: typeof en = {
     seamless_drain_seconds: "مهلة إكمال الطلبات الجارية، بالثواني",
     seamless_schema_check: "فحص أعمدة قاعدة البيانات قبل التبديل",
     seamless_upgrade_detection: "طريقة الحكم على التغييرات",
+    code_check_max_file_kb: "أكبر ملف Python يُقرأ، بالكيلوبايت",
     seamless_backup_code_only: "نسخ احتياطي قبل التحديثات السلسة",
     seamless_keep_previous_hours: "حفظ الشيفرة السابقة للإرجاع، بالساعات",
     project_update_mode: "المشاريع الجديدة: تطبيق تحديثات الشيفرة",
@@ -4052,6 +4077,9 @@ const ar: typeof en = {
       "تتحقق نماذج الإنشاء، قبل زر الإنشاء، من أن المستودع والفرع ومستودع كل وحدة فرعية مقروءة؛ وتُعرض المشكلة مع طريقة حلها وينتظر زر الإنشاء.",
     create_access_check_cache_seconds:
       "المدة التي تُستعمل فيها النتيجة نفسها للمستودع والفرع نفسيهما أثناء تعبئة النموذج؛ و«تحقّق من جديد» يسأل دائمًا من جديد (0: لا تُستعمل مرة أخرى).",
+    create_repository_check:
+      "قبل إنشاء بيئة من مستودع أو ربطها به أو إضافة وحدة فرعية إليها، تسأل اللوحة مرة واحدة هل المستودع والفرع موجودان، وتخبركم فورًا إن لم يكونا كذلك. وإذا لم يُجب المستودع، يُقبل الفرع الذي تعرفه اللوحة. عند الإيقاف: يبدأ العمل ثم يفشل لاحقًا.",
+    create_repository_check_seconds: "أقصى مدة قد يستغرقها هذا السؤال، ومنها انتظار الأعمال الأخرى (من 1 إلى 60).",
     errors_technical_details:
       "الرسائل بكلمات بسيطة دون أسماء الأدوات. عند التفعيل: يرى المسؤولون أيضًا السبب التقني الأصلي مطويًا تحت الرسالة.",
     git_max_parallel: "أكبر عدد من عمليات git تشغّلها اللوحة في الوقت نفسه لقراءة المستودعات؛ وتنتظر البقية دورها.",
@@ -4326,6 +4354,8 @@ const ar: typeof en = {
     plugin_http_answer_kb: "من 1 إلى 16384.",
     mcp_enabled:
       "تجيب اللوحة على ‎/mcp متى كانت إضافة MCP مثبّتة وتعمل. عند الإيقاف: لا وجود لهذا العنوان. وتُرفض هناك دائمًا تغييرات الإنتاج التي تحتاج إلى تأكيد.",
+    mcp_plugin:
+      "عندما تكون عدة إضافات MCP مثبّتة. وما دامت الإضافة المختارة لا تعمل، لا تحل أخرى محلها ولا وجود لـ ‎/mcp.",
     mcp_requests_per_minute: "يُرفض ما يزيد على ذلك حتى تنتهي الدقيقة (من 1 إلى 10000).",
     mcp_stream_seconds: "تغلق اللوحة الإجابة المتدفقة بعد هذه المدة (من 1 إلى 600).",
     mcp_max_streams: "في كل عملية من عمليات اللوحة (من 1 إلى 64).",
@@ -4838,6 +4868,9 @@ const ar: typeof en = {
       "الغياب هذه المدة ينهيه مبكرًا (من 1 إلى 30): لا إجراء في اللوحة، أو التبويب مخفي، أو الحاسوب في وضع السكون. التحديثات في الخلفية لا تُحتسب.",
     sign_in_pending_seconds:
       "المدة التي يمكن أن ينتظرها تسجيل الدخول عند الخطوة الثانية (من 60 إلى 1800). بعدها تعود الصفحة إلى البداية ويُطلب إدخال كلمة المرور مجددًا.",
+    sign_in_code_max_failures:
+      "عدد الرموز الخاطئة في الخطوة الثانية المسموح بها للحساب الواحد، من كل العناوين معًا، قبل أن تنتظر رموزه (من 3 إلى 1000). تسجيل الدخول المكتمل يبدأ العدّ من جديد؛ وتبقى مفاتيح المرور والجلسات المفتوحة تعمل.",
+    sign_in_code_window_minutes: "المدة التي يبقى فيها الرمز الخاطئ محسوبًا ضمن هذا العدد (من 1 إلى 1440).",
     sign_in_confirms:
       "تسجيل الدخول المكتمل يُحتسب تأكيدًا للهوية: بعامل تحقق ثانٍ أو مفتاح مرور، أو بكلمة المرور وحدها لحساب لا يملك ما هو أقوى. عند الإيقاف: يطلب أول تغيير حساس بعد تسجيل الدخول التأكيد دائمًا.",
     admin_contact_name: "من يُطلب من المستخدمين التواصل معه.",
@@ -4935,6 +4968,8 @@ const ar: typeof en = {
       "قبل التبديل، تحقق من أن لكل حقل مخزّن في الشيفرة الجديدة عمودًا. العمود المفقود يعني أن ترقية وحدات مطلوبة: فيعيد التحديث التشغيل بدلًا من ذلك.",
     seamless_upgrade_detection:
       "آمن: تغيير ملف التعريف أو ملف بيانات أو أمان أو ترحيل، أو النماذج والحقول، يحتاج إلى ترقية؛ والملفات الثابتة والاختبارات والترجمات والتوثيق لا تحتاج أبدًا. صارم: كل تغيير في Python يحتاج إليها أيضًا.",
+    code_check_max_file_kb:
+      "أكبر ملف Python تقرؤه اللوحة للحكم على التغيير (من 64 إلى 65536). وإذا تغيّر ملف أكبر منه، يُعد محتاجًا إلى ترقية.",
     seamless_backup_code_only:
       "خذ النسخة الاحتياطية قبل التحديث للتحديثات السلسة أيضًا. إيقاف: قاعدة البيانات لا تتغير، والشيفرة السابقة محفوظة للإرجاع.",
     seamless_keep_previous_hours:
@@ -5080,6 +5115,8 @@ const ar: typeof en = {
     secretSet: "معيّن. اكتب لاستبداله",
     secretNotSet: "غير معيّن",
     pickColour: "اختر لونًا",
+    firstByName: "الأولى حسب الاسم",
+    notInstalled: (id) => `${id} (غير مثبّتة)`,
   },
   lastOffer: {
     odoo_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل ERPNext أولًا.",

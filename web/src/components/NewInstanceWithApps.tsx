@@ -404,7 +404,7 @@ export function NewInstanceWithApps({
 }
 
 /** One more app, by the address of its repository: its branches are read, and its name is suggested from it. */
-function ExtraAppFields({
+export function ExtraAppFields({
   app,
   taken,
   onChange,

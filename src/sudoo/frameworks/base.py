@@ -31,7 +31,7 @@ CAPABILITIES = frozenset(
     {
         "editions", "enterprise_sources", "modules", "tests", "upgrades", "seamless_relay", "staging_neutralise",
         "python_requirements", "starter_data", "import", "connect_as", "profiler", "mail_catcher", "odoosh_tools",
-        "push_updates",
+        "push_updates", "repository_app",
     }
 )  # fmt: skip
 """What a framework may support beyond what every one does (docs/FRAMEWORKS.md, section 6)."""
@@ -73,6 +73,15 @@ class NoRoom(JobError):
         said = reason(f"{problem.code}_short", **sizes, setting=problem.setting)
         super().__init__("the new code cannot be built now", hint=problem.text, info=info(said))
         self.problem = problem
+
+
+@dataclass(frozen=True, slots=True)
+class RepositoryApp:
+    """The app a repository holds, as its code says (Framework.repository_app)."""
+
+    name: str
+    supports: tuple[str, ...] = ()  # the versions it says it works with, oldest first; () when it does not say
+    requires: tuple[str, ...] = ()  # the other apps it needs, by name
 
 
 Heads = tuple[dict[str, str], str | None, str | None]
@@ -422,6 +431,22 @@ class Framework(ABC):
         """How a new instance takes the data of another without being able to act for it. `env`: the .env of the other
         one, `stage`: the new one's; `stamp`, `secrets`: as for `restore`."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not make copies")
+
+    # A project whose repository is one app, which the instances of its branches run (capability "repository_app").
+
+    def repository_app(self, paths: Sequence[str], read: Read) -> RepositoryApp:
+        """The one app at the root of a repository with these files; `read`: the text of one. Nothing of it is run.
+        Raises JobError, for people, when it is none that can be used."""
+        raise JobError(f"a project of {self.manifest.name} has no repository")
+
+    def branch_problem(self, branch: str) -> str | None:
+        """Why no instance can follow a branch with this name, as people read it; None: it can."""
+        return None
+
+    def branch_code(self, job: Job, env: Mapping[str, str], app: str, branch: str) -> NewCode | None:
+        """The code of the instance with this .env, with its `app` at the newest commit of `branch` and everything else
+        as it is, in an image built now; None when it runs exactly that."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not run branches")
 
     def migration(self) -> tuple[str, Step]:
         """The service that migrates the data to new code, and how."""

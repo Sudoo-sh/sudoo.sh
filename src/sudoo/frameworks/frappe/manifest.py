@@ -21,7 +21,9 @@ sends it with every request (layout.py)."""
 VERSIONS = ("15", "16")
 """The versions this package was written for, oldest first. FRAPPE_VERSIONS chooses among them."""
 
-CAPABILITIES = frozenset({"import", "mail_catcher", "push_updates", "seamless_relay", "staging_neutralise", "tests"})
+CAPABILITIES = frozenset(
+    {"import", "mail_catcher", "push_updates", "repository_app", "seamless_relay", "staging_neutralise", "tests"}
+)
 """What Frappe can support (docs/FRAMEWORKS.md, section 6). Not among them: editions and Enterprise sources (Frappe
 has none), upgrades between major versions, starter data, the profiler, the hosting tools, and signing in as another
 user, which Frappe allows in developer mode only."""
@@ -112,6 +114,20 @@ def satisfies(version: str, condition: str) -> bool:
         }[sign]:  # fmt: skip
             return False
     return True
+
+
+def supported(condition: str) -> tuple[str, ...]:
+    """Those of VERSIONS that have a release in a range such as ">=16.0.0,<17.0.0". Raises ValueError for a range it
+    cannot read."""
+    named = [text for _, text in _CONDITION.findall(condition.replace(",", " , "))]
+
+    def fits(version: str) -> bool:
+        edges = [text.lstrip("v") for text in named if str(_number(text)[0][0]) == version]
+        # just after an edge too, for ">16.4.0"
+        tried = [f"{version}.0.0", f"{version}.9999.0", *edges, *(f"{edge}.1" for edge in edges)]
+        return any(satisfies(one, condition) for one in tried)
+
+    return tuple(version for version in VERSIONS if fits(version))
 
 
 def problems(apps: Mapping[str, AppInfo]) -> list[str]:

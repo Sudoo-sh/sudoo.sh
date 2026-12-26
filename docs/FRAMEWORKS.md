@@ -210,6 +210,7 @@ reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-
 | `mail_catcher` | sending the e-mail of non-production instances to the mail catcher |
 | `odoosh_tools` | the Odoo.sh comparison and move |
 | `push_updates` | updates after a push for an instance whose code is several apps in one image ([below](#7-the-engine-after-the-change), New code after a push; the switch is still closed) |
+| `repository_app` | a project whose repository is one app: its branches run as instances, each with the other apps the project chooses ([ERPNext projects with branches](ERPNEXT_BRANCHES.md)) |
 
 Creating, starting, stopping, backing up, restoring, updating and deleting are not capabilities: every framework has
 them.

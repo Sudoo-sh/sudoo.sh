@@ -4,6 +4,7 @@
 import type { BranchCompare, CheckItem, ModuleChanges, Preview, PromotionCheck, StagingRefresh } from "@/api/types";
 import { branchList, membersOf, productionInstance, type DemoProject } from "./projects";
 import { backups, commitsOf, setting } from "./state";
+import { changeOf, checkItems, isAppProject } from "./app-branches";
 import { DAY, HOUR, iso, MINUTE, OPENED } from "./util";
 import { promotionItem as guardItem } from "./repo-guard";
 
@@ -33,57 +34,10 @@ function productionBranch(project: DemoProject, branch: string): string | null {
   return branchList(project, true).find((b) => b.stage === "production" && b.name !== branch)?.name ?? null;
 }
 
-export function promotionCheck(project: DemoProject, branch: string, merge = false): PromotionCheck {
-  const production = productionInstance(project);
-  const base = productionBranch(project, branch);
-  const hours = Number(setting("project_promotion_backup_hours") ?? 24);
-  const newest = production
-    ? backups.filter((b) => b.instance === production.name).sort((a, b) => b.created - a.created)[0]
-    : undefined;
-  const age = newest ? (Date.now() - newest.created * 1000) / HOUR : null;
+/** The items about the modules, their migrations and Odoo's version: not for a project whose repository is one app. */
+function odooItems(project: DemoProject, branch: string): CheckItem[] {
   const { modules, migrations } = moduleChanges(project, branch);
-  const commit =
-    membersOf(project.id).find((i) => i.git.branch === branch)?.recent_commits?.[0] ??
-    (project.repo ? commitsOf(project.repo, branch)[0] : undefined);
-  const items: CheckItem[] = [
-    {
-      key: "build",
-      status: "ok",
-      text: `The latest build of ${branch} succeeded and its tests passed.`,
-      build: {
-        id: "demo-build",
-        status: "success",
-        at: iso(OPENED - 2 * HOUR),
-        commit: commit ? { sha: commit.sha.slice(0, 7), subject: commit.subject } : null,
-        tests: { status: "success", tests: 148, failed: 0 },
-      },
-    },
-    ...[guardItem(project, commit?.sha)].filter((item): item is NonNullable<typeof item> => item !== null),
-    production
-      ? age === null || (hours && age > hours)
-        ? {
-            key: "backup",
-            status: "warning",
-            instance: production.name,
-            max_hours: hours,
-            backup: newest ? { file: newest.file, created: newest.created } : null,
-            text: newest
-              ? `The newest backup of ${production.name} is ${Math.round(age!)} hours old (more than ${hours}). Back it up now.`
-              : `${production.name} (production) has no backup. Back it up before the change.`,
-          }
-        : {
-            key: "backup",
-            status: "ok",
-            instance: production.name,
-            max_hours: hours,
-            backup: { file: newest!.file, created: newest!.created },
-            text: `${production.name} (production) was backed up ${age! < 1 ? "less than an hour ago" : Math.round(age!) === 1 ? "1 hour ago" : `${Math.round(age!)} hours ago`}.`,
-          }
-      : {
-          key: "backup",
-          status: "ok",
-          text: "There is no production instance yet, so there is no production data to protect.",
-        },
+  return [
     {
       key: "modules",
       status: "ok",
@@ -110,6 +64,61 @@ export function promotionCheck(project: DemoProject, branch: string, merge = fal
       production_series: [series(project.version)],
       text: `${branch} and production both run Odoo ${series(project.version)}.`,
     },
+  ];
+}
+
+export function promotionCheck(project: DemoProject, branch: string, merge = false): PromotionCheck {
+  const production = productionInstance(project);
+  const base = productionBranch(project, branch);
+  const hours = Number(setting("project_promotion_backup_hours") ?? 24);
+  const newest = production
+    ? backups.filter((b) => b.instance === production.name).sort((a, b) => b.created - a.created)[0]
+    : undefined;
+  const age = newest ? (Date.now() - newest.created * 1000) / HOUR : null;
+  const commit =
+    membersOf(project.id).find((i) => i.git.branch === branch)?.recent_commits?.[0] ??
+    (project.repo ? commitsOf(project.repo, branch)[0] : undefined);
+  const app = isAppProject(project) ? project : null;
+  const items: CheckItem[] = [
+    {
+      key: "build",
+      status: "ok",
+      text: `The latest build of ${branch} succeeded${app ? "" : " and its tests passed"}.`,
+      build: {
+        id: "demo-build",
+        status: "success",
+        at: iso(OPENED - 2 * HOUR),
+        commit: commit ? { sha: commit.sha.slice(0, 7), subject: commit.subject } : null,
+        tests: app ? null : { status: "success", tests: 148, failed: 0 },
+      },
+    },
+    ...[app ? null : guardItem(project, commit?.sha)].filter((item): item is NonNullable<typeof item> => item !== null),
+    production
+      ? age === null || (hours && age > hours)
+        ? {
+            key: "backup",
+            status: "warning",
+            instance: production.name,
+            max_hours: hours,
+            backup: newest ? { file: newest.file, created: newest.created } : null,
+            text: newest
+              ? `The newest backup of ${production.name} is ${Math.round(age!)} hours old (more than ${hours}). Back it up now.`
+              : `${production.name} (production) has no backup. Back it up before the change.`,
+          }
+        : {
+            key: "backup",
+            status: "ok",
+            instance: production.name,
+            max_hours: hours,
+            backup: { file: newest!.file, created: newest!.created },
+            text: `${production.name} (production) was backed up ${age! < 1 ? "less than an hour ago" : Math.round(age!) === 1 ? "1 hour ago" : `${Math.round(age!)} hours ago`}.`,
+          }
+      : {
+          key: "backup",
+          status: "ok",
+          text: "There is no production instance yet, so there is no production data to protect.",
+        },
+    ...(app ? checkItems(app, branch) : odooItems(project, branch)),
     project.access.locks[branch]
       ? {
           key: "lock",
@@ -152,6 +161,7 @@ export function promotionCheck(project: DemoProject, branch: string, merge = fal
 export function compare(project: DemoProject, base: string, head: string): BranchCompare {
   const commits = project.repo ? commitsOf(project.repo, head).slice(0, 3) : [];
   const { modules, migrations } = moduleChanges(project, head === project.repo?.defaultBranch ? base : head);
+  const app = isAppProject(project) ? changeOf(project, head) : null;
   return {
     ahead: commits.length,
     behind: head === project.repo?.defaultBranch ? 0 : 1,
@@ -165,6 +175,7 @@ export function compare(project: DemoProject, base: string, head: string): Branc
     files_changed: 6 + commits.length * 3,
     modules,
     migrations,
+    ...(app ? { app } : {}),
     source: "git",
     base: { branch: base, sha: (project.repo ? commitsOf(project.repo, base)[0]?.sha : "") ?? "" },
     head: { branch: head, sha: commits[0]?.sha ?? "" },

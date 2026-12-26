@@ -1891,19 +1891,20 @@ class _WindowClosed(Conflict):
 def _refuse_closed_window(name: str, action: str) -> None:
     """New code waits for the deploy window like a push (projects/deploy_windows.py): while it is closed, Get latest
     code, Update submodules and adding or removing a submodule (CODE_ACTIONS) are refused; "Apply now" on the branch
-    (deploys.force) or "Apply at" are the ways. An instance whose code is a set of apps has no branch where people could
-    choose those, so there the window holds back only what nobody asked for."""
+    (deploys.force) or "Apply at" are the ways. An instance whose code is a set of apps and that is of no branch has no
+    page where people could choose those, so there the window holds back only what nobody asked for."""
     from sudoo.projects import deploy_windows
 
-    if _built(name):
+    if _built(name) and not projects.branch_of(name):
         return
     closed = deploy_windows.closed_now(name)
     if closed is None:
         return
     opens = closed["next_opening"] or "not within a year"
     log(f"{action} refused (deploy window closed)", instance=name, ok=False, detail=f"opens {opens}")
+    ways = "Choose it again then." if action == "change-release" else "Use Apply now or Apply at on the branch."
     raise _WindowClosed(
-        f"The deploy window of {name} is closed (it opens {opens}). Use Apply now or Apply at on the branch.",
+        f"The deploy window of {name} is closed (it opens {opens}). {ways}",
         {"code": DEPLOY_WINDOW_CLOSED, "next_opening": closed["next_opening"], "window_status": closed["status"]},
     )
 

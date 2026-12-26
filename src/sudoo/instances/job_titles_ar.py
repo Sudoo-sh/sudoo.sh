@@ -123,6 +123,8 @@ AR_EXACT: dict[str, str] = {
     "Preparing the instance": "تجهيز البيئة",
     "Preparing the copy": "تجهيز النسخة",
     "Closing the network": "إغلاق الشبكة",
+    "Building the code of the branch": "بناء شيفرة الفرع",
+    "Taking the copy to the code of its branch": "نقل النسخة إلى شيفرة فرعها",
     "Restoring the data": "استعادة البيانات",
     "Switching off what reaches out": "إيقاف ما يتصل بالخارج",
     "Checking that everything is off": "التحقق من أن كل شيء متوقف",

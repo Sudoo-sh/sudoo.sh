@@ -3,11 +3,14 @@
 // instance and a staging one, with an app of the client's own. The releases' names are real ones; the client and its
 // app are made up. Its logs are in erpnext-log.ts, its terminal in erpnext-shell.ts.
 
-import type { AppReleases, FrameworkInfo, Instance, OfferedApp, Stage } from "@/api/types";
+import type { AppReleases, BuildFailure, FrameworkInfo, Instance, OfferedApp, Stage } from "@/api/types";
 import { runsOdoo, versionOf } from "@/lib/runs";
 import {
   addBackup,
+  ageText,
   audit,
+  commitsOf,
+  findRepo,
   instances,
   managedName,
   pastJob,
@@ -23,9 +26,16 @@ export const FRAPPE = "frappe";
 /** What stands for the database in the names of its backups. */
 export const SITE = "site";
 export const VERSIONS = ["16", "15"];
-export const CAPABILITIES = ["import", "mail_catcher", "seamless_relay", "staging_neutralise", "tests"];
+export const CAPABILITIES = [
+  "import",
+  "mail_catcher",
+  "repository_app",
+  "seamless_relay",
+  "staging_neutralise",
+  "tests",
+];
 
-type App = NonNullable<Instance["apps"]>[number];
+export type App = NonNullable<Instance["apps"]>[number];
 type Choice = Pick<App, "name" | "url" | "ref">;
 
 // ---------------------------------------------------------------- releases
@@ -43,7 +53,6 @@ const RELEASES: Record<string, string[]> = {
     ...["v16.64.0", "v16.63.0", "v16.62.0", "v16.61.0", "v16.60.0", "v16.55.0", "v16.54.0", "v16.53.0"],
     ...["v15.129.4", "v15.129.3", "v15.129.2", "v15.129.1", "v15.129.0", "v15.128.0", "v15.127.0", "v15.126.0"],
   ],
-  [OWN_APP]: ["v1.5.0", "v1.4.0", "v1.3.2"],
 };
 const RELEASE = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const numbers = (ref: string) => (RELEASE.exec(ref) ?? []).slice(1).map(Number);
@@ -55,9 +64,19 @@ const newer = (a: string, b: string) => {
 const releasesOf = (url: string, major: number | string) =>
   (RELEASES[url] ?? []).filter((ref) => String(numbers(ref)[0]) === String(major));
 
-const commitOf = (url: string, ref: string) =>
-  [0, 1, 2, 3, 4].map((i) => hash(`${url}@${ref}#${i}`).toString(16).padStart(8, "0")).join("");
-const at = (app: Choice): App => ({ name: app.name, url: app.url, ref: app.ref, commit: commitOf(app.url, app.ref) });
+/** The commit of an app at a release or on a branch; `sha`: how the one of a branch begins, when it is known. */
+export function commitOf(url: string, ref: string, sha?: string): string {
+  const repo = findRepo(url);
+  const begin = sha ?? (repo?.branches.includes(ref) ? commitsOf(repo, ref)[0]!.sha : "");
+  const all = [0, 1, 2, 3, 4].map((i) => hash(`${url}@${ref}#${i}${begin}`).toString(16).padStart(8, "0")).join("");
+  return begin + all.slice(begin.length);
+}
+export const at = (app: Choice): App => ({
+  name: app.name,
+  url: app.url,
+  ref: app.ref,
+  commit: commitOf(app.url, app.ref),
+});
 const sentence = (apps: App[]) => apps.map((app) => `${app.name} ${app.ref} (${app.commit.slice(0, 7)})`).join(", ");
 
 export const offered = () => setting("frappe_enabled") === true;
@@ -203,17 +222,20 @@ export const STEPS = {
     "Creating the public link",
     ...START,
   ],
-  copy: (source: string) => [
+  copy: (source: string, branch = false) => [
+    ...(branch ? ["Building the code"] : []),
     `Copying the data of ${source} (production)`,
     "Preparing the instance",
     "Starting the database",
     "Preparing the copy",
     "Restoring the data",
     "Switching off what reaches out",
+    ...(branch ? ["Taking the copy to the code of its branch", "Migrating the data to the new code"] : []),
     "Creating the public link",
     ...START,
   ],
-  refresh: (source: string, keeps: boolean) => [
+  refresh: (source: string, keeps: boolean, branch = false) => [
+    ...(branch ? ["Building the code"] : []),
     `Copying the data of ${source} (production)`,
     ...(keeps ? ["Saving the current state first"] : []),
     "Preparing the instance",
@@ -221,7 +243,20 @@ export const STEPS = {
     "Preparing the copy",
     "Restoring the data",
     "Switching off what reaches out",
+    ...(branch ? ["Taking the copy to the code of its branch", "Migrating the data to the new code"] : []),
     "Creating the public link",
+    ...START,
+  ],
+  latest: [
+    "Building the newest code",
+    "Backing up the data before the update",
+    "Migrating the data to the new code",
+    ...START,
+  ],
+  switched: [
+    "Building the code of the branch",
+    "Backing up the data before the update",
+    "Migrating the data to the new code",
     ...START,
   ],
   release: [
@@ -305,12 +340,13 @@ export function blank(
   };
 }
 
-/** It has its code and its address, and answers: the end of its creation. */
-export function ready(instance: Instance, apps: App[]) {
+/** It has its code and its address, and answers: the end of its creation. `named`: the branch its address is named
+ *  after; an instance that got its branch later keeps the address it had. */
+export function ready(instance: Instance, apps: App[], named: string | null = null) {
   instance.status = "online";
   instance.apps = apps;
   if (!apps.some((app) => app.name === "erpnext")) instance.runtime!.name = "Frappe";
-  instance.managed_name = managedName(instance.name, null, instance.stage);
+  instance.managed_name = managedName(instance.name, named, instance.stage);
   instance.url = instance.managed_name?.url ?? null;
 }
 
@@ -319,6 +355,7 @@ export function ready(instance: Instance, apps: App[]) {
 const PROJECT = "orchard-foods";
 const PRODUCTION = "orchard-foods";
 const STAGING = "orchard-foods-staging";
+const TRIAL = "orchard-packing-pallet-labels";
 const GIB = 1024 ** 3;
 const MIB = 1024 ** 2;
 
@@ -328,6 +365,30 @@ const set = (frappe: string, erpnext: string, own: string) =>
     { name: "erpnext", url: OFFERED.erpnext, ref: erpnext },
     { name: "orchard_packing", url: OWN_APP, ref: own },
   ].map(at);
+/** What new instances of the sample project get, beside its own app. */
+export const SAMPLE_CODE = {
+  app: "orchard_packing",
+  supports: ["16"],
+  version: "16",
+  apps: [
+    { name: "frappe", url: OFFERED.frappe, ref: "v16.68.0" },
+    { name: "erpnext", url: OFFERED.erpnext, ref: "v16.64.0" },
+  ],
+};
+
+/** The instance runs `branch` of its project's repository, `behind` commits before its newest. */
+export function onBranch(instance: Instance, url: string, branch: string, behind = 0) {
+  const commits = commitsOf(findRepo(url)!, branch).slice(behind);
+  const head = commits[0]!;
+  instance.source = "repository";
+  instance.git = {
+    repository: url,
+    branch,
+    branch_deleted_on_github: false,
+    commit: { sha: head.sha, subject: head.subject, author: head.author, age: ageText(Date.parse(head.when)) },
+  };
+  instance.recent_commits = commits;
+}
 
 function add(
   instance: Instance,
@@ -346,13 +407,46 @@ function add(
 
 const info = (text: string) => ({ text, level: "info" as const });
 
-/** The client that runs ERPNext: production, one release behind, and a safe copy of it where the next one is tried. */
+/** Get latest code that failed an hour ago, because the app asks for a package that does not exist: the instance goes on
+ *  with the code it had, and the build says why. */
+function failedBuild(instance: Instance) {
+  const what = "The app orchard_packing needs the package zebra-labels==9.1, and that version does not exist.";
+  const kept = "The instance was not changed: it still has the version from before.";
+  const build: BuildFailure = {
+    kept: "version",
+    reasons: [{ code: "package_version", app: "orchard_packing", package: "zebra-labels==9.1" }],
+  };
+  const job = pastJob(instance, "Get latest code", "update", ["Building the newest code"], HOUR, 34, "karim", {
+    status: "failed",
+    error: `${what} ${kept}`,
+    failure: {
+      step: "Building the newest code",
+      reason: what,
+      kind: "other",
+      details: [],
+      repository: null,
+      build,
+    },
+  });
+  instance.update_failure = {
+    message: job.error!,
+    failed_at: job.finished_at,
+    rolled_back: true,
+    job: `/api/v1/jobs/${job.id}`,
+    build,
+    next_try: null,
+  };
+}
+
+/** The client that runs ERPNext: production, one release behind, a safe copy of it where the next one is tried, and the
+ *  instance of a branch in development, whose newest commit could not be built. */
 export function seedErpnext() {
   PROJECT_NAMES[PROJECT] = "Orchard Foods";
-  const first = set("v16.64.0", "v16.61.0", "v1.3.2");
-  const live = set("v16.66.0", "v16.63.0", "v1.4.0");
-  const next = set("v16.68.0", "v16.64.0", "v1.4.0");
-  const made = { production: 46 * DAY, staging: 3 * DAY };
+  const first = set("v16.64.0", "v16.61.0", "main");
+  const live = set("v16.66.0", "v16.63.0", "main");
+  const copied = set("v16.66.0", "v16.63.0", "staging");
+  const next = set("v16.68.0", "v16.64.0", "staging");
+  const made = { production: 46 * DAY, staging: 3 * DAY, development: 2 * DAY };
 
   const production = blank(PRODUCTION, "16", "production", PROJECT, "omar", OPENED - made.production, {
     auto_pause: false,
@@ -375,7 +469,25 @@ export function seedErpnext() {
     disk: { database_bytes: Math.round(1.4 * GIB), files_bytes: 604 * MIB },
   });
 
+  onBranch(production, OWN_APP, "main");
+  onBranch(staging, OWN_APP, "staging");
   markCopy(staging, PRODUCTION, OPENED - made.staging);
+
+  const trial = blank(TRIAL, "16", "development", PROJECT, "karim", OPENED - made.development, {
+    auto_pause: true,
+    delete_after_days: 30,
+  });
+  const small = { cpu: 0.6, memory: 0.81 * GIB, rpm: 3, ms: 104, errors: 0 };
+  add(trial, set("v16.68.0", "v16.64.0", "pallet-labels"), small, 5 * HOUR, 18 * MINUTE, {
+    built_seconds: 171,
+    pauses_at: iso(OPENED - 18 * MINUTE + Number(setting("idle_hours") ?? 6) * HOUR),
+    expires_at: iso(OPENED - made.development + 30 * DAY),
+    disk: { database_bytes: 284 * MIB, files_bytes: 9 * MIB },
+  });
+  onBranch(trial, OWN_APP, "pallet-labels", 1);
+  trial.apps = trial.apps?.map((app) =>
+    app.url === OWN_APP ? { ...app, commit: commitOf(app.url, app.ref, trial.git.commit!.sha) } : app,
+  );
 
   pastJob(production, "Create instance", "create", STEPS.create, made.production, 186, "omar", {
     notes: [info(codeNote(first))],
@@ -385,10 +497,23 @@ export function seedErpnext() {
   });
   pastJob(production, "Back up", "backup", ["Backing up the database and files"], 4 * DAY, 7, "lena");
   pastJob(staging, "Create instance", "create", STEPS.copy(PRODUCTION), made.staging, 154, "lena", {
-    notes: [info(copyNote(PRODUCTION)), info(codeNote(live))],
+    notes: [info(copyNote(PRODUCTION)), info(codeNote(copied))],
   });
+  pastJob(production, "Get latest code", "update", STEPS.latest, 6 * DAY, 74, "omar", {
+    notes: [info("New code: orchard_packing (main).")],
+  });
+  pastJob(staging, "Get latest code", "update", STEPS.latest, 5 * HOUR, 69, "lena", {
+    notes: [info("New code: orchard_packing (staging).")],
+  });
+  pastJob(trial, "Create instance", "create", STEPS.create, made.development, 171, "karim", {
+    notes: [info(codeNote(trial.apps ?? []))],
+  });
+  pastJob(trial, "Get latest code", "update", STEPS.latest, 5 * HOUR, 71, "karim", {
+    notes: [info("New code: orchard_packing (pallet-labels).")],
+  });
+  failedBuild(trial);
   pastJob(staging, "Change the release", "update", STEPS.release, 26 * HOUR, 81, "lena", {
-    notes: [info(changedNote(live, next))],
+    notes: [info(changedNote(copied, next))],
   });
 
   const midnight = new Date(OPENED);
@@ -397,7 +522,10 @@ export function seedErpnext() {
   addBackup(production, "daily", lastNight, 214 * MIB);
   addBackup(production, "manual", OPENED - 4 * DAY, 209 * MIB, "Before the yearly stock count");
   addBackup(production, "before-update", OPENED - 9 * DAY + 20 * SECOND, 203 * MIB);
+  addBackup(production, "before-update", OPENED - 6 * DAY + 20 * SECOND, 205 * MIB);
   addBackup(staging, "before-update", OPENED - 26 * HOUR + 20 * SECOND, 207 * MIB);
+  addBackup(staging, "before-update", OPENED - 5 * HOUR + 20 * SECOND, 207 * MIB);
+  addBackup(trial, "before-update", OPENED - 5 * HOUR + 20 * SECOND, 3 * MIB);
 
   const entry = (ago: number, user: string, event: string, instance: string, detail?: string) =>
     audit.push({ ts: (OPENED - ago) / 1000, user, ip: "198.51.100.24", event, ok: true, instance, detail });
@@ -405,6 +533,7 @@ export function seedErpnext() {
   entry(9 * DAY, "omar", "instance action: Change the release", PRODUCTION);
   entry(made.staging, "lena", "Create instance", STAGING, `ERPNext 16, staging, a safe copy of ${PRODUCTION}`);
   entry(26 * HOUR, "lena", "instance action: Change the release", STAGING);
+  entry(made.development, "karim", "Create instance", TRIAL, `ERPNext 16, development: ${sentence(trial.apps ?? [])}`);
   audit.sort((a, b) => b.ts - a.ts);
 }
 

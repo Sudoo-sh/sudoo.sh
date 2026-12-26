@@ -33,18 +33,20 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
-from pathlib import Path
+from collections.abc import Callable, Iterator
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sudoo.config import settings
 from sudoo.core.shared import KeyedLocks
+from sudoo.repos import change_kind
 from sudoo.repos.gitrepo import git
 
 FETCH_SECONDS = 30
 LOG_LIMIT = 50
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST_MAX_BYTES = 200_000
+LINK = "120000"  # the mode git gives a symbolic link
 _SKIP = ("/setup/", "/node_modules/", "/__pycache__/")
 
 # one lock per copy for every worker process (a flock): a first clone and a fetch never run twice at once, and the
@@ -264,8 +266,9 @@ def _run_input(args: list[str], stdin: str, timeout: float) -> str:
     return str(result.stdout)
 
 
-def contents(path: Path, oids: list[str]) -> dict[str, str]:
-    """{object id: text} of the given files that are here (one `git cat-file --batch`; a missing one is left out)."""
+def contents(path: Path, oids: list[str], most: int = MANIFEST_MAX_BYTES) -> dict[str, str]:
+    """{object id: text} of the given files that are here (one `git cat-file --batch`; a missing one is left out), of
+    each its first `most` bytes."""
     if not oids:
         return {}
     try:
@@ -281,7 +284,7 @@ def contents(path: Path, oids: list[str]) -> dict[str, str]:
         at = end + 1
         if len(header) == 3 and header[2].isdigit():
             size = int(header[2])
-            found[header[0]] = data[at : at + size][:MANIFEST_MAX_BYTES].decode(errors="replace")
+            found[header[0]] = data[at : at + size][:most].decode(errors="replace")
             at += size + 1
     return found
 
@@ -413,6 +416,31 @@ def migrations(files: list[str], module_path: str, version: str, odoo_series: st
             if len(parts) == 2 and parts[0] in wanted and parts[1].endswith(".py"):
                 found.append(file)
     return sorted(found)
+
+
+def reader(path: Path, sha: str) -> Callable[[str], str | None]:
+    """The text of a file at commit `sha`, by its path; None when there is none. Each is fetched when it is asked for.
+    With the rules of change_kind.read_file: NotRead for a link, a file behind one, and one that is too large."""
+    listed: dict[str, tuple[str, str]] = {}  # path: its mode and object id
+    for item in _run(git(path, "ls-tree", "-r", "-z", "--full-tree", _sha(sha)), timeout=60).split("\0"):
+        info, _, name = item.partition("\t")
+        if len(parts := info.split()) == 3:
+            listed[name] = (parts[0], parts[2])
+
+    def read(file: str) -> str | None:
+        for one in (file, *(str(folder) for folder in PurePosixPath(file).parents)):
+            if listed.get(one, ("",))[0] == LINK:
+                raise change_kind.NotRead
+        mode, oid = listed.get(file, ("", ""))
+        if not mode.startswith("100"):  # none, or a submodule
+            return None
+        prefetch(path, [oid])
+        limit = settings.code_check_max_file_kb * 1024
+        if int(_run(git(path, "cat-file", "-s", oid), timeout=60)) > limit:
+            raise change_kind.NotRead
+        return contents(path, [oid], limit).get(oid)
+
+    return read
 
 
 def files_at(path: Path, sha: str) -> list[str]:

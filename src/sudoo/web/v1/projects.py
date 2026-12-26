@@ -155,6 +155,7 @@ from sudoo.projects import (
     notices,
     people,
     project_roles,
+    repository_app,
     staging,
     submodule_projects,
 )
@@ -177,7 +178,7 @@ from ..security import (
 )
 from . import instances as instances_api
 from . import masking as masking_api
-from . import project_build_history, project_health
+from . import project_apps, project_build_history, project_health
 from .project_build_history import build_event as build_event
 from .project_build_history import checks_summary
 from .resources import job_resource
@@ -334,6 +335,8 @@ def project_resource(
             if projects.framework_of(project) == frameworks.DEFAULT
             else None
         ),
+        # of a project whose repository is one app: that app, and the version and other apps new instances get
+        **({"code": code} if (code := repository_app.describe(project)) else {}),
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
         "created_by": project.get("created_by") or None,
@@ -789,8 +792,12 @@ def _create_repository(data: Mapping[str, Any]) -> tuple[str, list[str]]:
 @blueprint.post("/projects")
 def create_project() -> Response:
     _refuse_unless("projects.manage", None, "create a project")
-    instances_api.refuse_not_offered("create a project")
     data = check.body()
+    framework_id = check.text(data, "framework", default=frameworks.DEFAULT, max_length=40)
+    if framework_id != frameworks.DEFAULT:
+        adopt.adopt_once()
+        return project_apps.create_project(framework_id, data)
+    instances_api.refuse_not_offered("create a project")
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
     if data.get("kind") == projects.PLAIN:  # a project with a name and an Odoo version, no repository
@@ -992,6 +999,8 @@ def change_project(project_id: str) -> Response:
             found["edition"],
         ):  # the order recorded this version and edition: a later edit would no longer match it
             abort(409, "A Workspace's Odoo version and edition are fixed by its order and cannot be edited.")
+    if "code" in data:  # the version and the other apps of new instances (projects/repository_app.py)
+        values["code"] = project_apps.changed_code(found, data["code"])
     options = _options(data["options"]) if "options" in data else {}
     if "odoo_auto_update" in options:
         refuse_another_framework(found)
@@ -1000,7 +1009,7 @@ def change_project(project_id: str) -> Response:
 
         values["default_server"] = servers.default_server(check.text(data, "default_server", max_length=20) or None)
     if not values and not options:
-        abort(400, "Send at least one of: name, odoo_version, edition, options, default_server.")
+        abort(400, "Send at least one of: name, odoo_version, edition, code, options, default_server.")
 
     def update(project: dict[str, Any]) -> dict[str, Any]:
         own = {**(project.get("options") or {}), **options}
@@ -1044,6 +1053,8 @@ def connect_repository(project_id: str) -> Response:
         repository_connect.check(found, github.repo_name(other) or "" if unseen else repository)
     except projects.ProjectError as refusal:
         abort(refusal.status, str(refusal))
+    if projects.framework_of(found) != frameworks.DEFAULT and not unseen:
+        return project_apps.connect(found, repository, data)
     heads, default, error = github.heads(other if unseen else address)
     if error:
         abort(400, said(error) if unseen else error)
@@ -1459,6 +1470,8 @@ def _start_staging_instance(project: Mapping[str, Any], branch: str) -> dict[str
     production's data, neutralised as for every staging instance, when it may be copied, else an empty instance like a
     development one. Returns {"instance", "note"}; a refusal (limits, capacity, an unlinked panel) leaves the branch
     as it is, with the sentence in "note", and Try again starts it. The branch's history says what was used."""
+    if repository_app.framework_of(project) is not None:
+        return project_apps.start_staging(project, branch)
     project_id, user = str(project["id"]), g.user["name"]
     version, edition = projects.branch_version(project, branch), str(project["edition"])
     production, why_not = _staging_source(project, branch, version, edition)
@@ -1573,6 +1586,8 @@ def create_instance(project_id: str, branch: str) -> Response:
         instances_api.refuse_developer_token(
             f"create a {stage} instance of {project_id} {branch}", "only instances of development branches."
         )
+    if repository_app.framework_of(found) is not None:
+        return project_apps.create_instance(found, branch, stage, heads[branch], data)
     chosen = check.text(data, "odoo_version", max_length=10)
     if chosen and workspace and chosen != found["odoo_version"]:
         abort(409, "A Workspace's instance runs the Odoo version of its order.")
@@ -1707,14 +1722,15 @@ def branch_options_resource(project: Mapping[str, Any], branch: str) -> dict[str
     stage = projects.branch_stage(project, branch)
     found = build_options.effective(project, branch, stage)
     entry = (project.get("branches") or {}).get(branch) or {}
+    keys = build_options.keys_of(project)
     return {
         "project": project["id"],
         "branch": branch,
         "stage": stage,
-        "options": {key: found[key] for key in build_options.KEYS},
-        "sources": found["sources"],
-        "own": build_options.own(project, branch),
-        "project_defaults": {key: build_options.project_default(project, key, stage) for key in build_options.KEYS},
+        "options": {key: found[key] for key in keys},
+        "sources": {key: found["sources"][key] for key in keys},
+        "own": {key: value for key, value in build_options.own(project, branch).items() if key in keys},
+        "project_defaults": {key: build_options.project_default(project, key, stage) for key in keys},
         "changed_by": entry.get("options_changed_by"),
         "changed_at": iso(entry.get("options_changed_at")),
         "commit_statuses": {
@@ -1741,9 +1757,9 @@ def change_branch_options(project_id: str, branch: str) -> Response:
     branch = _branch(branch)
     _refuse_unless("projects.manage", found, f"change the build options of {project_id} {branch}", branch)
     data = check.body()
-    unknown = sorted(set(data) - set(build_options.KEYS))
+    unknown = sorted(set(data) - set(build_options.keys_of(found)))
     if unknown or not data:
-        known = ", ".join(build_options.KEYS)
+        known = ", ".join(build_options.keys_of(found))
         abort(400, f"Send one or more of: {known}" + (f" (unknown: {unknown[0][:40]!r})." if unknown else "."))
     try:
         values = {key: build_options.clean(key, value) for key, value in data.items()}

@@ -41,6 +41,7 @@ from sudoo.instances import (
     update_retries,
 )
 from sudoo.notifications import centre
+from sudoo.web.v1.resources import update_failure
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -269,6 +270,10 @@ def test_code_that_cannot_be_built_is_not_tried_again_by_itself(world: World, fo
     kept = failure()
     assert kept["target"] == "two" and kept["job"] == job.id and kept["rolled_back"] and kept["next_try"] is None
     assert "needs the package gone" in kept["message"] and "still has the version from before" in kept["message"]
+    shown = update_failure(kept)  # the web app says it in the reader's language
+    assert shown is not None and shown["next_try"] is None and shown["build"] == {
+        "kept": "version", "reasons": [{"code": "package_missing", "app": "shop (main)", "package": "gone"}],
+    }  # fmt: skip
     again = pushed(world)
     assert again.status == "success" and followed.builds == 1  # stopped before anything was built
     assert "is not tried again automatically" in " ".join(note["text"] for note in again.notes)
@@ -283,6 +288,8 @@ def test_a_download_that_failed_is_tried_again(world: World, followed: BuiltSamp
     first = pushed(world)
     assert first.status == "failed" and "tried again at the next check" in str(first.hint)
     assert not update_retries.settled(NAME, "two")
+    shown = update_failure(failure())
+    assert shown is not None and shown["next_try"] <= shown["failed_at"] and shown["build"]
     pushed(world)
     assert failure()["counts"] == {"download": 2} and update_retries.settled(NAME, "two")  # after a pause
     STATE.update(NAME, update_failed={**failure(), "next_try": 0.0})
@@ -309,6 +316,7 @@ def test_a_backup_that_failed_is_tried_again_a_few_times(
         assert job.status == "failed" and env()[0] == "built:1"
         kept = failure()
         assert kept["tries"] == tries and "backing up the data" in kept["message"]
+        assert (update_failure(kept) or {})["build"] is None  # nothing the web app has other words for
         assert (kept["next_try"] is None) == (tries == 2)  # the last try says so
         STATE.update(NAME, update_failed={**kept, "next_try": kept["next_try"] and 0.0})
     assert "not tried again automatically" in failure()["message"]

@@ -25,6 +25,7 @@ role (roles.py), and the same permission checks apply.
     projects.py    projects (one GitHub repository each), their branches and stages, access and locked branches
     project_resources.py  a project's and a branch's resources: workers, timeouts, memory per stage; storage
     promotion.py   the pre-promotion checklist, comparing branches, the scheduled staging refresh, PR previews
+    project_apps.py  projects whose repository is one app (ERPNext): connecting one, version and apps of new instances
     branch_flows.py  the merge review, the production branch switch and a project's production address
     project_status.py  a project's Status tab (uptime, incidents) and its public status page
     repo_guard.py  a project's repository guard: CI checks through a pull request, their results, branch rules
@@ -130,6 +131,7 @@ from . import (  # selling (sales/)
     production_mail,
     products,
     profiler,
+    project_apps,
     project_resources,
     project_status,
     projects,
@@ -199,6 +201,7 @@ def register(app: Flask) -> None:
         odoosh_ssh,
         profiler,
         projects,
+        project_apps,
         project_resources,
         open_odoo,
         backup_schedule,

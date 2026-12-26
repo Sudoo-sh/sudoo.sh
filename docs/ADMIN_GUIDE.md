@@ -5038,11 +5038,18 @@ Manual](USER_MANUAL.md#importing-an-erpnext-site)), and a safe copy of productio
 Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on. It can be refreshed from production
 in its place; when that fails it stays off until it is refreshed again or deleted.
 
+**Branches.** An ERPNext project can have a repository with your own app: one Frappe app at its root. Its branches
+then work as an Odoo project's do: each can run as an instance with your app at the branch's commit, a staging instance starts
+from a safe copy of production, and a change goes from development to staging to production with the project's locks,
+access and deploy windows, a backup first and a way back. Version and other apps of new instances are chosen in the project's settings. A project
+without a repository stays as it is.
+
 **What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
 another server. There are no automatic updates after a push: **Get latest code** and newer releases are a person's
 choice, and the settings for updates after a push (`FRAPPE_FOLLOW_DEFAULT`, `FRAPPE_BUILD_WAIT_HOURS`) have no effect
 yet. A backup is not restored into another instance, and what is made for Odoo only is not there (modules, upgrades
-between versions, tools, the mail catcher, code checks). Try your apps and a new release in a development instance
+between versions, tools, the mail catcher, code checks, submodules, updates without a restart, previews of pull
+requests, running an app's tests, automatic restore tests). Try your apps and a new release in a development instance
 first, and keep backups outside this server.
 
 **Importing a site** needs free disk for the uploaded files, for a copy of them that the panel writes anew, and for the data

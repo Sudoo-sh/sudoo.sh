@@ -35,7 +35,7 @@ import {
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useCapacity, useFrameworks, useInstance } from "@/api/queries";
-import { type Permission } from "@/api/types";
+import { type Instance, type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
@@ -73,6 +73,7 @@ import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
+import buildWords, { buildText } from "@/i18n/build-reasons";
 import importWords from "@/i18n/import-site";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
 import { isHidden, renamed, shown as shownParts } from "@/lib/ui-layout";
@@ -217,6 +218,20 @@ function InstanceTourButton() {
   );
 }
 
+/** What the failed update said: in the reader's language where the reason came as data, else the server's sentence. */
+function UpdateFailureText({ failure }: { failure: NonNullable<Instance["update_failure"]> }) {
+  const b = useT(words).banners;
+  const found = useT(buildWords);
+  const why = failure.build && buildText(found, failure.build);
+  if (!why) return failure.message;
+  const next = failure.next_try;
+  // no pause after the first failed download: due from the moment it failed
+  const now = !!next && !!failure.failed_at && next <= failure.failed_at;
+  return [why.reason, why.kept, why.todo, next && (now ? b.triedNext : b.triedAfter(dateTime(next)))]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function InstancePage() {
   const { name = "", tab = "" } = useParams();
   const tabs = useT(words).tabs;
@@ -234,7 +249,7 @@ export function InstancePage() {
  *  instance leads back to `afterDelete`. */
 export function InstanceView({
   name,
-  tab,
+  tab: asked,
   tabLink = (id: string) => `/i/${pathPart(name)}${id ? `/${pathPart(id)}` : ""}`,
   embedded = false,
   afterDelete = "/",
@@ -323,6 +338,9 @@ export function InstanceView({
       !(plain && t.id === "code") &&
       !(production && t.id === "mail"),
   );
+  // an address may name a tab this instance does not have, or the person may not open: it shows the first one
+  const has = asked === lead?.id || asked === trail?.id || allowedTabs.some((item) => item.id === asked);
+  const tab = has ? asked : (lead?.id ?? "");
   // the tabs as the interface layout orders, names and hides them; the open tab always shows
   const arrangedTabs = shownParts(
     allowedTabs.map((item) => tabPart(item.id)),
@@ -390,7 +408,7 @@ export function InstanceView({
                   <RefreshCw /> {t.refreshCopy}
                 </MenuItem>
               )}
-              {!plain && (
+              {odoo && !plain && (
                 <MenuItem
                   disabled={busy || !instance.git.repository}
                   onSelect={item(() => act("update-submodules", j.updateSubmodules))}
@@ -510,7 +528,15 @@ export function InstanceView({
                 )}
                 {!odoo ? (
                   <span className="row mono xsmall" style={{ gap: 4 }}>
-                    <Box size={14} strokeWidth={1.5} /> <bdi dir="ltr">{appNames(instance)}</bdi>
+                    {instance.git.branch ? (
+                      <>
+                        <GitBranch size={14} strokeWidth={1.5} /> <bdi dir="ltr">{instance.git.branch}</bdi>
+                      </>
+                    ) : (
+                      <>
+                        <Box size={14} strokeWidth={1.5} /> <bdi dir="ltr">{appNames(instance)}</bdi>
+                      </>
+                    )}
                   </span>
                 ) : plain ? (
                   <span className="row xsmall" style={{ gap: 4 }}>
@@ -667,7 +693,7 @@ export function InstanceView({
             {instance.update_failure.rolled_back ? b.updateUndone : b.updateNotUndone}
             {instance.update_failure.failed_at ? ` ${ago(instance.update_failure.failed_at)}` : ""}.
           </b>{" "}
-          {instance.update_failure.message}
+          <UpdateFailureText failure={instance.update_failure} />
           {instance.update_failure.job && (
             <div>
               <Button
@@ -684,10 +710,10 @@ export function InstanceView({
       {instance.update_failure && instance.project && (
         <AskAi project={instance.project.id} kind="instance" target={instance.name} />
       )}
-      {!plain && (
+      {odoo && !plain && (
         <DeployQueued name={instance.name} production={production} canUpdate={can("instances.update")} busy={busy} />
       )}
-      {!plain && (
+      {odoo && !plain && (
         <ReadyToApply
           name={instance.name}
           production={production}

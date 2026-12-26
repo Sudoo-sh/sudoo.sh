@@ -61,8 +61,8 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   const apps = followable(instance);
   const rows: [keyof typeof s, string, string][] = [
     ...(apps.length ? ([["auto_update", t.autoUpdate, t.autoUpdateApps]] as [keyof typeof s, string, string][]) : []),
-    // plain Odoo has no code to update: only what applies to it
-    ...(plain
+    // plain Odoo has no code to update: only what applies to it; an instance of apps has its own row above
+    ...(plain || !instance.odoo
       ? []
       : ([
           ["auto_update", t.autoUpdate, t.autoUpdateText],

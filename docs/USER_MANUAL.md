@@ -276,9 +276,29 @@ the same name). The field says so while you type, and the panel checks again whe
 3. **Create project.** A linked repository's branches are listed at once; a new repository has none until you push
    the first branch.
 
+### An ERPNext project with a repository
+
+An ERPNext project can have a repository too: your own Frappe app, one app at the root of one repository.
+
+* **A new one:** **New project**, then **ERPNext**. Choose the repository; the page shows the app it found and the versions
+  it works with. Choose the version, and a release of Frappe, ERPNext and any other app.
+* **One that exists:** **Connect a repository** on its **Instances** tab. Instances that run your app from a branch of that
+  repository already become that branch's. They keep running with the same address. The others stay in the project, listed apart.
+
+Its page then has **Branches** and **Builds** like an Odoo project's, described below. What differs:
+
+* **Create instance** builds your app from the branch, with the project's version and apps. A **staging** instance starts from
+  a safe copy of production's data and gets the branch's code of your app; the other apps are at production's releases.
+* **A push does not update an instance yet.** Press **Get latest code** after it. A backup is made first, the data
+  is migrated when the new code needs that, and the old code comes back when something fails.
+* Tests, module lists, submodules, pull request previews and the Odoo.sh tools are not there.
+
+A private repository needs the GitHub App or a deploy key first, as for Odoo. The version and the apps are what **new**
+instances get; change them in the project's **Settings**, **Version and apps**.
+
 ### A project's page
 
-A project without a repository (plain Odoo, ERPNext) has no branches and no builds. Its first tab is **Instances**: each
+A project without a repository (plain Odoo, or ERPNext made from releases) has no branches and no builds. Its first tab is **Instances**: each
 one's stage, version, state and address, **Open**, and **New instance** for this project.
 
 **Branches** is the project's workspace. On the left, every branch of the repository (read from GitHub at most every

@@ -2,6 +2,7 @@
 // ApiError built from the RFC 9457 problem details the API answers with.
 
 import { words } from "@/i18n";
+import appProjects from "@/i18n/app-projects";
 import common from "@/i18n/common";
 import refusals from "@/i18n/refusals";
 import subAddress from "@/i18n/sub-address";
@@ -154,6 +155,9 @@ function ownWords(error: ApiError): string | null {
   if (error.code === "sub_address_tag") return t.sub_address_tag(String(error.extra.base ?? ""));
   if (error.code === "sub_address_shared") return t.sub_address_shared;
   if (error.code === "copy_unfinished") return words(refusals).copy_unfinished;
+  const own = words(appProjects).refusals;
+  if (error.code && Object.hasOwn(own, error.code))
+    return own[error.code as keyof typeof own]((error.extra.values ?? {}) as Record<string, string>);
   if (error.code === "stage_not_allowed") return words(refusals).stage_not_allowed;
   return null;
 }

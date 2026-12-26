@@ -101,6 +101,8 @@ const en = {
     rollback: "Rollback to before the restore",
     updateUndone: "The last update failed and was undone",
     updateNotUndone: "The last update failed and could not be undone",
+    triedNext: "It is tried again at the next check for new code.",
+    triedAfter: (when: string) => `It is tried again after ${when}.`,
     showJob: "Show the job",
     drift: (when: string) => `Changed outside the panel ${when}.`,
     driftRestore:
@@ -630,6 +632,8 @@ const ar: typeof en = {
     rollback: "تراجع إلى ما قبل الاستعادة",
     updateUndone: "فشل آخر تحديث وأُلغي",
     updateNotUndone: "فشل آخر تحديث وتعذّر إلغاؤه",
+    triedNext: "ستُعاد المحاولة عند الفحص التالي عن شيفرة جديدة.",
+    triedAfter: (when) => `ستُعاد المحاولة بعد ${when}.`,
     showJob: "اعرض المهمة",
     drift: (when) => `تغيّرت خارج اللوحة ${when}.`,
     driftRestore:

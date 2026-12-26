@@ -166,6 +166,7 @@ def review(
         "files_changed": result["files_changed"],
         "modules": result["modules"],
         "migrations": result["migrations"],
+        **({"app": result["app"]} if result.get("app") else {}),
         "mergeable": _mergeable(project, result),
         "target_build": promotion.build_item(str(project["id"]), target),
         "production": production,

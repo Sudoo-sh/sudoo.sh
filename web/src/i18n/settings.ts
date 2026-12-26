@@ -837,6 +837,7 @@ const en = {
     container_log_max_files: "Rotated log files kept",
     drift_action: "When changed outside the panel",
     drift_restore_parallel: "Restores at the same time",
+    drift_restore_retry_minutes: "Try a restore again after (minutes)",
     enterprise_path: "Folder",
     enterprise_git_url: "Git repository",
     enterprise_git_branch: "Branch of a version",
@@ -1491,6 +1492,8 @@ const en = {
       'What happens when an instance\'s Odoo, database server or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
     drift_restore_parallel:
       "How many instances a restore recreates at once; the others wait their turn, also while the server's memory is short.",
+    drift_restore_retry_minutes:
+      "An instance is put back once for the same differences. When they are still there, it is tried again after this many minutes.",
     enterprise_source: 'Where Enterprise add-ons come from: "folder", "git" or "none".',
     enterprise_path:
       "folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced.",
@@ -3479,6 +3482,7 @@ const ar: typeof en = {
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة",
     drift_action: "عند التغيير خارج اللوحة",
     drift_restore_parallel: "الاستعادات في الوقت نفسه",
+    drift_restore_retry_minutes: "إعادة محاولة الاستعادة بعد (دقائق)",
     enterprise_path: "المجلد",
     enterprise_git_url: "مستودع Git",
     enterprise_git_branch: "فرع الإصدار",
@@ -4099,6 +4103,8 @@ const ar: typeof en = {
       'ما يحدث حين يُغيَّر Odoo أو خادم قاعدة البيانات أو ملفات بيئة خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
     drift_restore_parallel:
       "عدد البيئات التي تعيد الاستعادة إنشاءها في الوقت نفسه؛ وتنتظر البقية دورها، وكذلك حين تكون ذاكرة الخادم قليلة.",
+    drift_restore_retry_minutes:
+      "تُستعاد البيئة مرة واحدة للاختلافات نفسها. وإن بقيت، تُعاد المحاولة بعد هذا العدد من الدقائق.",
     enterprise_source: 'مصدر إضافات Enterprise: "folder" أو "git" أو "none".',
     enterprise_path: "مصدر folder: مكان إضافات الإصدار؛ ويُستبدل {version} ‏(19.0) و{major} ‏(19).",
     enterprise_git_url: "مصدر git: المستودع الذي يضم فرعًا لكل إصدار من Odoo.",

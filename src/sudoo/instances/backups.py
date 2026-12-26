@@ -407,12 +407,20 @@ def last_state(name: str) -> dict[str, Any] | None:
     )
 
 
-def keep_last_state(job: Job, name: str) -> str | None:
-    """Before the instance is deleted without a new backup: its last state, as a "deletion" backup, which stays when
-    remove_daily removes the safety copies. Returns the file's name; None when it has none."""
+def keep_last_state(job: Job, name: str, without_secrets: bool = False) -> str | None:
+    """Before the instance is deleted without a new backup: its last state that is whole, as a "deletion" backup, which
+    stays when remove_daily removes the safety copies. Returns the file's name; None when it has none.
+    `without_secrets`: also when the passwords kept apart for it cannot be read."""
     from sudoo.instances import built_code
 
-    found = last_state(name)
+    found = None
+    for backup in own_backups(name):
+        if undone(backup["file"]):
+            continue
+        if built_code.is_whole(backup["file"]):
+            found = backup
+            break
+        job.note(f"The backup {backup['file']} is damaged, so it was passed over.", "warning")
     if found is None:
         return None
     file = str(found["file"])
@@ -421,7 +429,8 @@ def keep_last_state(job: Job, name: str) -> str | None:
     new = settings.backups_dir / f"{name}__{found['db']}__{found['stamp']}__deletion.zip"
     if new.exists():
         raise JobError(f"{new.name} exists already, so the last state of {name} could not be kept")
-    built_code.rename_backup(name, file, new.name)
+    if not built_code.rename_backup(name, file, new.name, without_secrets):
+        job.note(f"The passwords kept apart for {new.name} cannot be read: they are missing from it.", "warning")
     _tell_created(job, name, "deletion", [new])
     return new.name
 
@@ -571,9 +580,14 @@ def rollback_until(name: str) -> float | None:
 
 
 def expired_snapshots(now: float | None = None) -> list[dict[str, Any]]:
-    """Safety backups (before-restore, before-rollback) older than ROLLBACK_HOURS."""
+    """Safety backups (before-restore, before-rollback) older than ROLLBACK_HOURS. Those of an unfinished copy stay:
+    the last state it had is all that is left of the work in it until it is refreshed or deleted."""
+    from sudoo.instances import integrity
+
     cutoff = (time.time() if now is None else now) - settings.rollback_hours * 3600
-    return [b for b in all_backups() if b["kind"] in SNAPSHOTS and b["created"] < cutoff]
+    old = [b for b in all_backups() if b["kind"] in SNAPSHOTS and b["created"] < cutoff]
+    held = {name for name in {b["instance"] for b in old} if store.exists(name) and integrity.unfinished(name)}
+    return [b for b in old if b["instance"] not in held or not belongs_to(b["instance"], b)]
 
 
 # ---------------------------------------------------------------- daily backups

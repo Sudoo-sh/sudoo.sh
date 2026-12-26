@@ -182,6 +182,17 @@ class DockerEngine(Engine):
 
         return bool(_listed("ps", "-q", "--filter", f"label=com.docker.compose.project={store.project(name)}"))
 
+    def services_running(self, name: str) -> frozenset[str]:
+        from sudoo.instances import store
+
+        return frozenset(
+            _listed(
+                "ps", "--filter", f"label=com.docker.compose.project={store.project(name)}",
+                "--filter", "label=com.docker.compose.oneoff=False",
+                "--format", '{{.Label "com.docker.compose.service"}}',
+            )
+        )  # fmt: skip
+
     # ------------------------------------------------------------ commands
 
     def exec_cmd(self, name: str, service: str, *args: str, stdin: bool = False) -> list[str]:

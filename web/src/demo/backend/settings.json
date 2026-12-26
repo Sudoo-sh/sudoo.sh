@@ -1344,6 +1344,20 @@
     "description": "How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn (also while the server's memory is at or above CAPACITY_WARNING_PERCENT)."
   },
   {
+    "key": "drift_restore_retry_minutes",
+    "env": "DRIFT_RESTORE_RETRY_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "DRIFT_ACTION=restore puts an instance back once for the same differences. When they are still there, it is tried again after this many minutes."
+  },
+  {
     "key": "enterprise_source",
     "env": "ENTERPRISE_SOURCE",
     "value": "folder",

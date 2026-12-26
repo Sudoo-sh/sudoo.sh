@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
+- **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
+  Settings page.
 
 ### Changed
 
@@ -48,6 +50,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
   resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
   staging has the same Arabic name everywhere.
+- **ERPNext: an unfinished copy of production that runs is stopped by the regular check**, with a note that says why and what
+  to do. If it could not be stopped, it is tried again after `COPY_STOP_RETRY_SECONDS` (300). A finished copy is never touched.
+- **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it
+  stays until the copy is refreshed or deleted. When the copy is deleted, a damaged backup is passed over for the one before
+  it. When the state cannot be kept, only someone who may manage backups can delete the copy all the same.
+- In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
 
 ## [3.18.0] - 2026-12-25
 

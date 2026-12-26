@@ -355,8 +355,12 @@ export function DeleteDialog({
           </Callout>
         )}
         {typed.field}
-        {can("backups.manage") && !unfinished && (
-          <Switch checked={withoutBackup} onChange={setWithoutBackup} label={t.withoutBackup} />
+        {can("backups.manage") && (!unfinished || copy?.last_state_at) && (
+          <Switch
+            checked={withoutBackup}
+            onChange={setWithoutBackup}
+            label={unfinished ? t.withoutLastState : t.withoutBackup}
+          />
         )}
       </div>
     </Modal>

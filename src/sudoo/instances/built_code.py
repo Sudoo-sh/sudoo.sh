@@ -13,6 +13,7 @@ import secrets
 import subprocess
 import tempfile
 import time
+import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -325,6 +326,44 @@ def must_be_finished(name: str) -> None:
             hint="It may still hold what lets it write e-mails and call other services for production. Refresh it "
             "from production, or delete it.",
         )
+
+
+STOP_UNFINISHED = "Stop the unfinished copy"
+_stopped_at: dict[str, float] = {}  # tried again after COPY_STOP_RETRY_SECONDS
+
+
+def _not_to_run(name: str) -> list[str]:
+    """What runs of an unfinished copy beside the services that hold its data; [] for every other instance."""
+    if not integrity.unfinished(name):
+        return []
+    return sorted(engines.of(name).services_running(name) - set(frameworks.of(name).data_services))
+
+
+def stop_unfinished(name: str) -> None:
+    """Called by the regular check, the first time when the panel starts (integrity.check_all): stop an unfinished copy
+    whose application runs, as the automatic repair of versions before 3.18.0 could start it."""
+    tried = _stopped_at.get(name)
+    if tried is not None and time.monotonic() - tried < settings.copy_stop_retry_seconds:
+        return
+    if not _not_to_run(name):
+        return
+    _stopped_at[name] = time.monotonic()
+    jobs.start(name, STOP_UNFINISHED, "pause", _stop_unfinished, name, user="system")
+
+
+def _stop_unfinished(job: Job, name: str) -> None:
+    services = _not_to_run(name)  # asked again: a refresh may have finished it while this waited
+    if not services:
+        return
+    job.step("Stopping the instance")
+    engines.of(name).stop(job, name, *services)
+    monitor.mark_stopped(name)
+    audit.record("system", None, "unfinished copy stopped", name, detail=", ".join(services))
+    job.note(
+        "This copy of production was not finished, but it was running, so it was stopped. It may still hold what lets "
+        "it write e-mails and call other services for production. Refresh it from production, or delete it.",
+        "warning",
+    )
 
 
 # ------------------------------------------------------------------ running
@@ -747,14 +786,32 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
     return target
 
 
-def rename_backup(name: str, file: str, new: str) -> None:
-    """Give the backup `file` of the instance another name, with its secrets and the code it was made with."""
-    code = _codes(name).get(file)
-    data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+def is_whole(file: str) -> bool:
+    """Whether every file in the backup `file` is the one that was saved."""
+    try:
+        data.verify(settings.backups_dir / file)
+    except (data.BackupError, OSError, EOFError, zlib.error):
+        return False
+    return True
+
+
+def rename_backup(name: str, file: str, new: str, without_secrets: bool = False) -> bool:
+    """Give the backup `file` of the instance another name, with its secrets and the code it was made with. Secrets
+    that cannot be read stop it, unless `without_secrets`; returns whether they went along."""
+    readable = True
+    try:
+        data.rename(file, new, _secrets_folder())  # first: a backup without them would look complete
+    except (vault.VaultError, ValueError) as error:
+        if not without_secrets:
+            raise JobError(f"the passwords kept apart for the backup {file} cannot be read") from error
+        readable = False
+    codes = _codes(name)
+    if file in codes:  # before it has the name, too: a panel that stops in between still knows the code
+        STATE.update(name, code_then={**codes, new: codes[file]})
     (settings.backups_dir / file).rename(settings.backups_dir / new)
-    if code:
-        STATE.update(name, code_then={**_codes(name), new: code})
-    data.forget(file, _secrets_folder())
+    if readable:
+        data.forget(file, _secrets_folder())
+    return readable
 
 
 def _sweep(job: Job) -> None:

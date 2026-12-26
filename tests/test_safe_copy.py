@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import time
+import zipfile
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
@@ -463,6 +464,103 @@ def test_the_log_of_a_copys_job_does_not_name_production(
     assert NAME not in "".join(job.log) and NAME not in str((job.failure, job.hint, job.steps, job.notes))
 
 
+def left_unfinished(world: World, copies: CopiedSample) -> tuple[Any, Any]:
+    """An unfinished copy with a daily backup and a newer kept state: both, newest first."""
+    make(world)
+    operations.backup(world.job(OTHER), OTHER, "daily")
+    time.sleep(1.1)  # the names of backups count seconds
+    refreshed(world, copies)
+    store.update_env(OTHER, **{MARK: NAME})
+    newest, before = backups.own_backups(OTHER)
+    assert (newest["kind"], before["kind"]) == ("before-restore", "daily")
+    return newest, before
+
+
+def test_the_last_state_of_an_unfinished_copy_does_not_expire(world: World, copies: CopiedSample) -> None:
+    """It is all that is left of people's work until the copy is refreshed or deleted, days later."""
+    newest, _ = left_unfinished(world, copies)
+    later = time.time() + (settings.rollback_hours + 1) * 3600
+    assert newest["file"] not in [found["file"] for found in backups.expired_snapshots(later)]
+    store.update_env(OTHER, **{MARK: ""})
+    assert newest["file"] in [found["file"] for found in backups.expired_snapshots(later)]
+
+
+def test_a_damaged_state_is_not_taken_for_the_last_good_one(world: World, copies: CopiedSample) -> None:
+    newest, before = left_unfinished(world, copies)
+    path = settings.backups_dir / newest["file"]
+    content = bytearray(path.read_bytes())
+    with zipfile.ZipFile(path) as archive:
+        first = archive.infolist()[0]
+    content[first.header_offset + 30 + len(first.filename) + 20] ^= 0xFF  # in what it holds; its directory is whole
+    path.write_bytes(content)
+    assert zipfile.is_zipfile(path)
+    job = world.job(OTHER)
+    operations.delete(job, OTHER)
+    [left] = backups.of_instance(OTHER)
+    assert (left["kind"], left["created"]) == ("deletion", before["created"])
+    assert left["file"] in notes_of(job) and "damaged" in notes_of(job)
+
+
+def test_when_every_state_is_damaged_nothing_is_removed(world: World, copies: CopiedSample) -> None:
+    states = left_unfinished(world, copies)
+    for state in states:
+        path = settings.backups_dir / state["file"]
+        path.write_bytes(path.read_bytes()[:100])
+    job = world.job(OTHER)
+    operations.delete(job, OTHER)
+    assert {found["file"] for found in backups.of_instance(OTHER)} == {state["file"] for state in states}
+    assert "is kept" not in notes_of(job)
+
+
+def test_a_last_state_whose_passwords_cannot_be_read(world: World, copies: CopiedSample) -> None:
+    """Deleted only by somebody who says so and may; the state is kept all the same, and the job says what it lacks."""
+    newest, _ = left_unfinished(world, copies)
+    data._sealed_file(newest["file"], built_code._secrets_folder()).write_text("not what was sealed")
+    job = world.job(OTHER)
+    with pytest.raises(JobError, match="passwords"):
+        operations.delete(job, OTHER)
+    assert store.exists(OTHER) and backups.path_of(newest["file"])
+    assert "Sudoo.sh: " in "".join(job.log)
+    job = world.job(OTHER)
+    operations.delete(job, OTHER, True)
+    [left] = backups.of_instance(OTHER)
+    assert not store.exists(OTHER) and (left["kind"], left["created"]) == ("deletion", newest["created"])
+    assert left["file"] in notes_of(job) and "passwords" in notes_of(job)
+
+
+def test_the_code_of_the_kept_state_is_known_before_it_has_its_new_name(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    newest, _ = left_unfinished(world, copies)
+    code = built_code._codes(OTHER)[newest["file"]]
+
+    def cut_off(path: Any, target: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(type(settings.backups_dir), "rename", cut_off)
+    with pytest.raises(KeyboardInterrupt):
+        backups.keep_last_state(world.job(OTHER), OTHER)
+    known = STATE.get(OTHER)["code_then"]
+    assert code and known[newest["file"]] == code
+    assert known[newest["file"].replace("__before-restore", "__deletion")] == code
+
+
+@pytest.mark.parametrize("own", ["live-test", "test-live", "live-live"])
+def test_the_jobs_own_name_stays_when_productions_is_in_it(own: str) -> None:
+    """A masked "********-test" would tell the name to whoever knows the instance."""
+    job = Job(own, "Test", "test", "tests")
+    job.mask_name("live")
+    job.write(f"odoo-{own}-db-1 {own}__data.zip odoo-live-db-1 live__data.zip")
+    assert "".join(job.log) == f"odoo-{own}-db-1 {own}__data.zip odoo-********-db-1 ********__data.zip"
+
+
+def test_productions_name_is_hidden_whole_when_the_jobs_own_is_in_it() -> None:
+    job = Job("live", "Test", "test", "tests")
+    job.mask_name("live-shop")
+    job.write("live-shop__data.zip live__data.zip")
+    assert "".join(job.log) == "********__data.zip live__data.zip"
+
+
 def test_a_masked_name_is_hidden_only_where_it_stands_alone() -> None:
     job = Job(OTHER, "Test", "test", "tests")
     job.mask_name("live")
@@ -526,6 +624,53 @@ def test_the_automatic_repair_does_not_start_an_unfinished_copy(
     for _ in range(3):
         integrity.check_all(force=True)
     assert begun  # a finished one is repaired as any other instance
+
+
+def test_an_unfinished_copy_that_runs_is_stopped_by_the_check(
+    world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The automatic repair of versions before 3.18.0 could start one; the update alone does not stop it."""
+    make(world)
+    monkeypatch.setattr(integrity, "_inspect_all", lambda full=True: {})
+    monkeypatch.setattr(integrity, "findings", lambda name, containers=None: [])
+    monkeypatch.setattr(built_code, "_stopped_at", {})
+    begun: list[Job] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, *args: Any, user: str = "") -> Job:
+        begun.append(Job(name, action, kind, user))
+        fn(begun[-1], *args)
+        return begun[-1]
+
+    monkeypatch.setattr(jobs, "start", start)
+    running, others = set(world.engine.running[OTHER]), set(world.engine.running[NAME])
+    integrity.check_all(force=True)
+    assert not begun and world.engine.running[OTHER] == running  # a finished copy is never touched
+
+    store.update_env(OTHER, **{MARK: NAME})
+    integrity.check_all(force=True)
+    [job] = begun
+    assert (job.instance, job.action) == (OTHER, built_code.STOP_UNFINISHED)
+    assert "Refresh it from production, or delete it" in notes_of(job) and NAME not in notes_of(job)
+    data_services = set(frameworks.of(OTHER).data_services)
+    assert running - data_services and world.engine.running[OTHER] == running & data_services
+    assert store.read_env(OTHER)[MARK] == NAME and world.engine.running[NAME] == others
+    integrity.check_all(force=True)
+    assert len(begun) == 1
+
+    world.engine.running[OTHER] = set(running)  # it runs again: not asked at every check, but after the time set
+    integrity.check_all(force=True)
+    assert len(begun) == 1
+    built_code._stopped_at[OTHER] -= settings.copy_stop_retry_seconds
+    integrity.check_all(force=True)
+    assert len(begun) == 2 and world.engine.running[OTHER] == running & data_services
+
+
+def test_a_copy_that_was_finished_meanwhile_is_not_stopped(world: World, copies: CopiedSample) -> None:
+    """The job waits for a refresh that is under way."""
+    make(world)
+    running = set(world.engine.running[OTHER])
+    built_code._stop_unfinished(job := world.job(OTHER), OTHER)
+    assert world.engine.running[OTHER] == running and not job.notes
 
 
 @pytest.mark.parametrize("action", [operations.update_code, operations.wake, operations.restart, operations.backup])

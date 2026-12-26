@@ -291,6 +291,7 @@ describe("a safe copy of production", () => {
       expect(dialog.textContent!.includes(words.en.remove.lastStateKept(dateTime(last)))).toBe(!!last);
       expect(dialog.textContent!.includes(words.en.remove.backupFirst)).toBe(!unfinished);
       expect(dialog.textContent!.includes(words.en.remove.withoutBackup)).toBe(!unfinished);
+      expect(dialog.textContent!.includes(words.en.remove.withoutLastState)).toBe(!!last);
       act(() => root.unmount());
       host.remove();
       document.body.innerHTML = "";

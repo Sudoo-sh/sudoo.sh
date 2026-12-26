@@ -1216,7 +1216,8 @@ Project, branch and order access:
   production's data, so production's rights apply to it (`RIGHTS_STAGE` in its `.env`). An upgrade's test or rehearsal
   always belongs to the project of the instance it copies, also when it has no upgrade branch.
 - **Previews of forks** read the fork's code and submodules without the panel's GitHub App and deploy keys
-  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off).
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off). The module lists of the project made for a fork's preview are read the
+  same way, from a copy kept apart (`mirrors/public`).
 - **Locked and closed branches.** Installing an order, ending a subscription and reactivating one leave a branch alone
   while a lock or the client's lock or closure holds it. An order install or reactivation is refused (409); an end
   waits and runs once the branch is open. A hand-made subscription must name an instance of its own branch.

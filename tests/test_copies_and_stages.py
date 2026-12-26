@@ -31,7 +31,7 @@ from sudoo.instances import (
     store,
 )
 from sudoo.projects import access, staging
-from sudoo.repos import gitrepo, submodule_guard
+from sudoo.repos import gitrepo, mirror, submodule_guard
 from sudoo.storage import storage
 from sudoo.upgrades import run as upgrade_run
 
@@ -419,3 +419,87 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     ran.clear()
     submodule_guard.update(Runs(), code)
     assert ran and all(cmd[0] == "env" for cmd in ran)
+
+
+def test_the_repository_of_a_fork_made_for_a_preview_is_read_without_the_panels_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fork, own, private = (f"https://github.com/{name}" for name in ("Stranger/Cas", "Acme/Cas", "Acme/Private"))
+    for repository in ("Stranger/Cas", "Acme/Cas"):
+        projects.create(repository=repository, odoo_version="18.0", edition="community", origin="adopted", user="x")
+    fork_project = projects.by_repository("Stranger/Cas") or {}
+    projects.change(fork_project["id"], lambda p: {**p, "made_for_fork": True})
+    with_access = mirror.folder(private)  # a private repository's copy, read with the panel's access
+    with_access.mkdir(parents=True)
+    (with_access / "HEAD").write_text("ref: refs/heads/main\n")
+    (with_access / mirror.STAMP).touch()
+    ran: list[tuple[list[str], dict[str, str]]] = []
+
+    def run(args: list[str], **more: Any) -> subprocess.CompletedProcess[str]:
+        ran.append((args, more.get("env") or {}))
+        return subprocess.CompletedProcess(args, 1, "", "fatal: could not read Username")
+
+    monkeypatch.setattr(mirror.subprocess, "run", run)
+
+    def without_access() -> bool:
+        assert ran
+        found = {"protocol.ssh.allow=never" in args and "GIT_CONFIG_COUNT" in env for args, env in ran}
+        ran.clear()
+        assert len(found) == 1, "some commands with the access, some without"
+        return found.pop()
+
+    def read(address: str, public: bool | None = None) -> bool:
+        with pytest.raises(mirror.GitError):
+            mirror.refresh(address, force=True, public=public)
+        return without_access()
+
+    try:
+        assert read(fork) and not read(own)
+        assert mirror.folder(fork).parent != mirror.folder(own).parent
+        assert mirror.refresh(private) == with_access and not ran  # fresh: nothing is fetched
+        assert read(private, public=True)  # a submodule of the fork: never from the copy read with access
+        mirror.run_git(gitrepo.git(mirror.folder(fork), "fetch", "origin"), lazy=True)  # what a merge needs, later
+        assert without_access()
+        live.change({"project_pr_previews_forks_access": True})
+        assert not read(fork)
+    finally:
+        live.change({"project_pr_previews_forks_access": False})
+        shutil.rmtree(with_access)
+        for repository in ("Stranger/Cas", "Acme/Cas"):
+            projects.remove((projects.by_repository(repository) or {})["id"])
+
+
+def test_the_modules_of_a_forks_submodules_are_read_without_the_panels_access(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from sudoo.repos import modules
+
+    code = tmp_path / "fork"
+    git = ["git", "-C", str(code), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", "-b", "main", str(code)], check=True)
+    (code / ".gitmodules").write_text('[submodule "x"]\n\tpath = x\n\turl = https://github.com/Acme/Private\n')
+    subprocess.run([*git, "add", ".gitmodules"], check=True)
+    subprocess.run([*git, "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},x"], check=True)
+    subprocess.run([*git, "commit", "-qm", "one"], check=True)
+    asked: list[tuple[str, Any]] = []
+    real = mirror.refresh
+
+    def refresh(address: str, force: bool = False, public: bool | None = None) -> Path:
+        asked.append((address, public))
+        if address.endswith("Private"):
+            raise mirror.GitError("not public")
+        return real(str(code), force)
+
+    monkeypatch.setattr(mirror, "refresh", refresh)
+    made = projects.create(
+        repository="Stranger/Mods", odoo_version="18.0", edition="community", origin="adopted", user="x"
+    )
+    try:
+        modules.of_branch("https://github.com/Stranger/Mods", "main")
+        assert asked[-1] == ("https://github.com/Acme/Private", None)  # a project of people: as ever
+        projects.change(made["id"], lambda p: {**p, "made_for_fork": True})
+        found = modules.of_branch("https://github.com/Stranger/Mods", "main")  # the same commit: not the earlier answer
+        assert asked[-1] == ("https://github.com/Acme/Private", True) and found["problems"]
+    finally:
+        projects.remove(made["id"])
+        shutil.rmtree(mirror.folder(str(code)), ignore_errors=True)

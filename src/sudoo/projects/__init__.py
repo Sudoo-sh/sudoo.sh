@@ -212,6 +212,12 @@ def by_repository(repository: str) -> Document | None:
     return next((p for p in storage().all(COLLECTION).values() if p.get("repository_id") == wanted), None)
 
 
+def read_as_public(project: Mapping[str, Any]) -> bool:
+    """Whether the panel reads the project's repository without its own access: a fork's project, made for a preview
+    ("made_for_fork", projects/previews.py), while PROJECT_PR_PREVIEWS_FORKS_ACCESS is off."""
+    return bool(project.get("made_for_fork")) and not settings.project_pr_previews_forks_access
+
+
 def is_workspace(project: Mapping[str, Any]) -> bool:
     """A Workspace's project of the store (kind "workspace"): no GitHub operation belongs to it."""
     return project.get("kind") == WORKSPACE

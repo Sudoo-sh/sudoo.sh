@@ -3571,6 +3571,8 @@ development instance of its branch:
   mixes with your branches. It reads the fork and its submodules as anyone can, without the panel's GitHub App and
   deploy keys, so a private fork gets no preview unless **Previews of forks use the panel's access**
   (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`) is on. Previews made before this setting existed keep reading as they did.
+  The panel's own copy of the fork (its module lists and branch comparisons) follows the same setting for every project
+  that a preview made; a fork with a deploy key of its own is read with that key, its submodules without any.
 
 The project's Settings tab lists the previews with their status. Each creation, refusal and deletion is in the audit
 log.

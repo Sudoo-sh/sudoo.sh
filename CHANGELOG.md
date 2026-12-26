@@ -104,6 +104,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **An address that names a tab an instance does not have opens its first tab** instead of an empty page.
 - **The notice about a failed ERPNext update gives the reason in the reader's language**, as the build below it does. In
   the API, `update_failure` of an instance has `build` and `next_try`.
+- **What a branch's new stage does is said in Arabic too**, in the branch's history.
 
 ## [3.18.0] - 2026-12-25
 

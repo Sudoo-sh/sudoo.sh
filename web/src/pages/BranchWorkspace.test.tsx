@@ -83,4 +83,11 @@ describe("a branch's page", () => {
       failed.update_failure = before;
     }
   });
+
+  it("says in Arabic what the branch's new stage does", async () => {
+    setLocale("ar", false);
+    const pane = await branch("staging");
+    expect(pane.textContent).toContain(builds.ar.history.stageMeaning.staging);
+    expect(pane.textContent).not.toContain("for testing with real data");
+  });
 });

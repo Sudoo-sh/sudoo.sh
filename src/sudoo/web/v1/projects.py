@@ -161,7 +161,7 @@ from sudoo.projects import (
 from sudoo.projects import (
     connect as repository_connect,
 )
-from sudoo.repos import github, github_app
+from sudoo.repos import access_check, github, github_app
 from sudoo.sales import placement
 
 from .. import credential_gate, grant_gate, signin
@@ -169,11 +169,11 @@ from .. import validation as check
 from ..security import (
     client_ip,
     log,
-    refuse_repository,
     refuse_support,
     refuse_unless,
     refuse_without_feature,
     refuse_without_premium,
+    unseen_repository,
 )
 from . import instances as instances_api
 from . import masking as masking_api
@@ -1035,14 +1035,20 @@ def connect_repository(project_id: str) -> Response:
     refuse_support(f"connect a repository to {project_id}")
     data = check.body()
     repository = _repository_in(data)
-    refuse_repository(repository)
+    address = f"https://github.com/{repository}"
+    unseen = unseen_repository(address)  # answered as one that does not exist: neither read nor named
+    if unseen:  # named as it was written, not as the panel knows it
+        address = f"https://github.com/{github.repo_name(check.text(data, 'repository', max_length=200))}"
+    other, said = access_check.stand_in(address)
     try:
-        repository_connect.check(found, repository)
+        repository_connect.check(found, github.repo_name(other) or "" if unseen else repository)
     except projects.ProjectError as refusal:
         abort(refusal.status, str(refusal))
-    heads, default, error = github.heads(f"https://github.com/{repository}")
+    heads, default, error = github.heads(other if unseen else address)
     if error:
-        abort(400, error)
+        abort(400, said(error) if unseen else error)
+    if unseen:
+        abort(*access.NO_SUCH_REPOSITORY)
     try:
         repository_connect.check_version(found, heads, repository)
         changed = repository_connect.connect(project_id, repository, g.user["name"])

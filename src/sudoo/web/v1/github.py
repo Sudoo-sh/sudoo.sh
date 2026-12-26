@@ -53,7 +53,7 @@ from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, refuse_reading_repository, refuse_repository, require, shows_technical_details
+from ..security import can, log, refuse_reading_repository, require, shows_technical_details, unseen_repository
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -543,8 +543,11 @@ def panel_address_for_messages() -> str:
 @require("instances.view")
 def branches() -> Response:
     address = check.repo_address(check.text(request.args, "url"))
-    refuse_reading_repository(address)
-    names, default, error = gh.branches(address)
+    if unseen_repository(address):
+        other, said = access_check.stand_in(address)
+        names, default, error = said(list(gh.branches(other)))
+    else:
+        names, default, error = gh.branches(address)
     if error:
         abort(400, error)
     home = projects.by_repository(gh.repo_name(address) or "")
@@ -559,12 +562,18 @@ def branches() -> Response:
 def access() -> Response:
     branch = check.branch(check.text(request.args, "branch"), required=False)
     address = check.repo_address(check.text(request.args, "url"))
-    refuse_reading_repository(address)
-    home = projects.by_repository(gh.repo_name(address) or "")
-    if home is not None and branch and not project_access.sees_branch(g.user, home, branch):
-        log("refused: read a repository", detail=f"{home['id']} {branch}"[:200], ok=False)
-        abort(*project_access.NO_SUCH_REPOSITORY)
-    report = gh.access_report(address, branch)
+    if unseen_repository(address):
+        other, said = access_check.stand_in(address)
+        report = said(gh.access_report(other, branch))
+    else:
+        home = projects.by_repository(gh.repo_name(address) or "")
+        named = branch
+        if home is not None and not branch and project_access.access_of(home).get("branches"):
+            named = gh.branches(address)[1] or ""  # the default branch is read: it may be one they do not see
+        if home is not None and named and not project_access.sees_branch(g.user, home, named):
+            log("refused: read a repository", detail=f"{home['id']} {named}"[:200], ok=False)
+            branch = access_check.unused_branch(address, branch)  # as a branch that does not exist
+        report = gh.access_report(address, branch)
     return ok(
         {"repositories": report, "all_ok": all(entry["ok"] for entry in report)},
         meta={"can_manage_keys": can("github.manage"), "github_app": app.connected()},
@@ -588,18 +597,11 @@ def access_before_create() -> Response:
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
-    name = gh.repo_name(address) or ""
-    home, missing, only_branch = projects.by_repository(name), False, False
-    if (
-        home is not None
-        and project_access.uses_free_repositories(g.user)
-        and project_access.repository_reading_refusal(g.user, name)
-    ):
-        home, missing = None, True
-    else:
-        refuse_repository(address)
+    missing, only_branch = unseen_repository(address), False
+    home = None if missing else projects.by_repository(gh.repo_name(address) or "")
     refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
     if home is not None and refused is not None and refused[0] == 404:  # a branch they do not see
+        log("refused: check the code access of a repository", ok=False, detail=f"{address} {branch}"[:200])
         missing = only_branch = True
         refused = project_access.refusal(g.user, "instances.create", home, access_check.UNUSED_BRANCH)
     if refused is not None:
@@ -609,7 +611,6 @@ def access_before_create() -> Response:
         return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
     refresh = request.args.get("refresh") == "true"
     if missing:
-        log("refused: check the code access of a repository", ok=False, detail=f"{address} {branch}"[:200])
         found = access_check.check_as_missing(address, branch, only_branch=only_branch, refresh=refresh)
     else:
         found = access_check.check(address, branch, refresh=refresh)

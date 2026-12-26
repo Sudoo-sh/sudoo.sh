@@ -5,6 +5,10 @@ whether the repository exists."""
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -28,12 +32,13 @@ from sudoo.core.jobs import Job
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import store
 from sudoo.projects import access
-from sudoo.repos import access_check, github, github_app, modules
+from sudoo.repos import access_check, github, github_app, mirror, modules, preflight
 from sudoo.web.v1 import instances
 from sudoo.web.v1 import products as products_api
 
 FREE, ABSENT, HIDDEN, OWN = "rp/by-app", "rp/there-is-none", "rp/app-of-secret-project", "rp/of-open-project"
 NO_PROJECT = {"rp/by-app", "rp/by-key", "rp/half"}
+REAL_UNREACHABLE = preflight.unreachable
 SAID = "This repository does not exist, or you may not use it."
 
 
@@ -192,6 +197,220 @@ def test_no_instance_is_created_from_it(
         assert (answer.status_code, answer.get_json()["detail"]) == (404, SAID), name
     assert started == []
     assert create(member, OWN).status_code == 202 and create(as_role(app, "maintainer"), FREE).status_code == 202
+
+
+@pytest.fixture
+def git_answers(monkeypatch: pytest.MonkeyPatch, readable_repositories: None) -> list[str]:
+    """The repositories of HIDDEN and OWN can be read and have the branches main and quiet; what is asked for."""
+    asked: list[str] = []
+
+    def git(args: list[str], cwd: Any = None, seconds: int | None = None) -> tuple[bool, str, str]:
+        address, ref = args[-2], args[-1]
+        asked.append(f"{github.repo_id(address)} {ref}")
+        if github.repo_id(address) not in (HIDDEN, OWN):
+            return False, "", "remote: Repository not found."
+        return True, f"{'1' * 40}\t{ref}\n" if ref in ("refs/heads/main", "refs/heads/quiet", "HEAD") else "", ""
+
+    def of_branch(address: str, branch: str, refresh: bool = False) -> dict[str, Any]:
+        ok, head, _ = git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
+        if not ok:
+            raise mirror.GitError(f"The repository {github.repo_name(address)} cannot be read.")
+        if not head:
+            raise modules.BranchMissing(f"The repository has no branch {branch}.")
+        return {"modules": []}
+
+    monkeypatch.setattr(preflight, "_git", git)
+    monkeypatch.setattr(preflight, "unreachable", REAL_UNREACHABLE)
+    monkeypatch.setattr(modules, "of_branch", of_branch)
+    monkeypatch.setattr(github_app, "sync_if_stale", lambda *a, **k: None)
+    return asked
+
+
+@pytest.fixture
+def plain(monkeypatch: pytest.MonkeyPatch, member: Client) -> Iterator[str]:
+    """An instance without a repository, in a project without one; `jobs.start` only says that it was asked."""
+    from tests.test_projects import _instance
+
+    monkeypatch.setattr(jobs, "start", lambda name, action, kind, fn, *a, user="", **k: Job(name, action, kind, user))
+    project = str(projects.create_plain(name="RP plain", odoo_version="18.0", user="admin1", origin="demo")["id"])
+    _instance("plain-one", None, None)
+    _instance("erp-old", "development", OWN)
+    yield project
+    own = store.read_env("plain-one").get("PROJECT") if store.exists("plain-one") else None
+    for name in ("plain-one", "erp-old"):
+        shutil.rmtree(store.folder(name), ignore_errors=True)
+    projects.remove(project)
+    if own and projects.get(own):  # the project it got by itself: other files start without it
+        projects.remove(own)
+
+
+def _tried(client: Client, name: str, branch: str, plain: str) -> list[tuple[int, str]]:
+    """What the ways to use a repository answer: a new instance of the branch, giving it to an instance and to a
+    project without one, the list of its modules, and adding it as a submodule."""
+    address = f"https://github.com/{name}"
+    body = {"repo": address, "branch": branch, "version": "18.0", "edition": "community"}
+    actions, headers = "/api/v1/instances/plain-one/actions", client[1]
+    answers = [
+        client[0].post("/api/v1/instances", json=body, headers=headers),
+        client[0].post(f"{actions}/connect-repository", json={"repo": address, "branch": branch}, headers=headers),
+        client[0].get("/api/v1/repositories/modules", query_string={"url": address, "branch": branch}),
+    ]
+    submodule = client[0].post(
+        "/api/v1/instances/erp-old/actions/add-submodule", json={"url": address, "branch": branch}, headers=headers
+    )
+    answers.append(submodule)
+    if name != OWN:
+        path = f"/api/v1/projects/{plain}/connect-repository"
+        answers.append(client[0].post(path, json={"repository": address}, headers=headers))
+    return [
+        (r.status_code, json.dumps({k: v for k, v in r.get_json().items() if k != "request_id"}, sort_keys=True))
+        for r in answers
+    ]
+
+
+@pytest.fixture
+def maintainer(app: Flask, member: Client, plain: str, monkeypatch: pytest.MonkeyPatch) -> Client:
+    """Who sees the project of OWN without its branch quiet, and not the project of HIDDEN."""
+
+    def heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
+        return {}, None, f"{github.repo_name(address)} cannot be read."
+
+    monkeypatch.setattr(github, "heads", heads)
+    monkeypatch.setattr(instances, "_start_creation", lambda *a, **k: ({}, 202))
+    project = projects.by_repository(OWN)
+    assert project is not None
+    closed = {"quiet": {"restricted": True, "grants": []}}
+    projects.change(project["id"], lambda p: {
+        **p, "branches": {"main": {}, "quiet": {}},
+        "access": {"mode": "panel_roles", "grants": [], "branches": closed}})  # fmt: skip
+    access.forget_restrictions()
+    access_check.forget()
+    return as_role(app, "maintainer")
+
+
+def _the_same(client: Client, plain: str) -> tuple[list[int], list[int]]:
+    """Asserts that HIDDEN answers as ABSENT and the branch quiet as one that does not exist; their statuses."""
+    for branch in ("main", "nope"):
+        absent = [(status, said.replace(ABSENT, HIDDEN)) for status, said in _tried(client, ABSENT, branch, plain)]
+        assert _tried(client, HIDDEN, branch, plain) == absent, branch
+    nope = [(status, said.replace("nope", "quiet")) for status, said in _tried(client, OWN, "nope", plain)]
+    assert _tried(client, OWN, "quiet", plain) == nope
+    return [status for status, _ in absent], [status for status, _ in nope]
+
+
+@pytest.mark.parametrize("choice", ["creators", "project_managers"])
+def test_a_hidden_repository_or_branch_is_answered_as_a_missing_one_wherever_it_is_used(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], choice: str
+) -> None:
+    monkeypatch.setattr(settings, "repositories_without_project", choice)
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 409, 400], [409, 409, 404, 409])
+    assert not [each for each in git_answers if each.startswith(HIDDEN) or each.endswith("/quiet")]
+    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)] == [202, 202, 200, 202]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "git ls-remote timed out.",
+        "fatal: Could not resolve host: github.com",
+        "The requested URL returned error: 429",
+        "returned error: 403 API rate limit exceeded",
+    ],
+)
+def test_a_repository_that_does_not_answer_stops_only_what_the_panel_does_not_know(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], error: str
+) -> None:
+    monkeypatch.setattr(preflight, "_git", lambda args, cwd=None, seconds=None: (False, "", error))
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 409, 400], [409, 409, 404, 409])
+    status, said = _tried(maintainer, HIDDEN, "main", plain)[0]
+    assert "did not answer" in said and "GitHub" not in said
+    # a branch the panel knows, from the project or from its own copy of a repository of no project: as before
+    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)[:2]] == [202, 202]
+    assert _tried(maintainer, FREE, "main", plain)[0][0] == 409
+    copy = mirror.folder(f"https://github.com/{FREE}")
+    monkeypatch.setattr(mirror, "folder", lambda address: copy if github.repo_id(address) == FREE else copy / "none")
+    subprocess.run(["git", "init", "-q", "--bare", str(copy)], check=True)
+    try:
+        assert _tried(maintainer, FREE, "main", plain)[0][0] == 409  # a copy without the branch
+        tree = subprocess.run(["git", "-C", str(copy), "mktree"], input="", capture_output=True, text=True, check=True)
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        made = subprocess.run(["git", "-C", str(copy), *who, "commit-tree", "-m", "one", tree.stdout.strip()],
+                              capture_output=True, text=True, check=True)  # fmt: skip
+        subprocess.run(["git", "-C", str(copy), "update-ref", "refs/heads/main", made.stdout.strip()], check=True)
+        assert _tried(maintainer, FREE, "main", plain)[0][0] == 202
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+def test_the_question_can_be_switched_off_and_a_remembered_check_answers_it(
+    maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str]
+) -> None:
+    address = f"https://github.com/{OWN}"
+    access_check._CACHE[access_check._key(address, "main")] = (time.monotonic(), {"ok": True, "problems": []})
+    try:
+        assert _tried(maintainer, OWN, "main", plain)[0][0] == 202
+        assert len(git_answers) == 1  # the list of modules only
+    finally:
+        access_check.forget()
+    monkeypatch.setattr(settings, "create_repository_check", False)
+    git_answers.clear()
+    created = [_tried(maintainer, name, "main", plain)[0][0] for name in (OWN, ABSENT, HIDDEN)]
+    assert created == [202, 202, 404]  # the work starts and fails later; what they do not see is refused all the same
+    assert not [each for each in git_answers if each.startswith(HIDDEN)]
+
+
+def test_a_project_allowed_as_a_submodule_is_added_by_who_does_not_see_it(
+    maintainer: Client, plain: str, git_answers: list[str]
+) -> None:
+    def add(**named: str) -> int:
+        body = {"url": f"https://github.com/{HIDDEN}", **named}
+        path = "/api/v1/instances/erp-old/actions/add-submodule"
+        return int(maintainer[0].post(path, json=body, headers=maintainer[1]).status_code)
+
+    assert add() == 409 and git_answers and not any(each.startswith(HIDDEN) for each in git_answers)
+    own, hidden = projects.by_repository(OWN), projects.by_repository(HIDDEN)
+    assert own is not None and hidden is not None
+    projects.change(own["id"], lambda p: {**p, "submodule_projects": [hidden["id"]]})
+    assert add() == 202 and add(branch="main") == 202
+
+
+@pytest.mark.parametrize(("action", "field"), [("connect-repository", "repo"), ("add-submodule", "url")])
+def test_an_instance_of_another_server_is_not_given_a_hidden_one(
+    app: Flask, maintainer: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], action: str, field: str
+) -> None:
+    from sudoo.premium import servers
+
+    def pass_on() -> Any:
+        from flask import request
+
+        return ("", 202) if request.path.startswith("/api/v1/instances/far-away/") else None
+
+    monkeypatch.setattr(servers, "remote", lambda name: {"server": "srv-a", "env": {}} if name == "far-away" else None)
+    monkeypatch.setitem(app.before_request_funcs, None, [*app.before_request_funcs[None], pass_on])
+
+    def ask(name: str, branch: str) -> tuple[int, str]:
+        body = {field: f"https://github.com/{name}", "branch": branch}
+        answer = maintainer[0].post(f"/api/v1/instances/far-away/actions/{action}", json=body, headers=maintainer[1])
+        return answer.status_code, (answer.get_json(silent=True) or {}).get("detail", "")
+
+    def of_a_missing_one(name: str, branch: str) -> tuple[int, str]:  # what the agent says
+        return 409, access_check.unreachable(f"https://github.com/{name}", branch) or ""
+
+    assert ask(OWN, "main")[0] == ask(ABSENT, "main")[0] == 202  # passed on
+    assert ask(HIDDEN, "main") == (409, of_a_missing_one(ABSENT, "main")[1].replace(ABSENT, HIDDEN))
+    assert ask(OWN, "quiet") == (409, of_a_missing_one(OWN, "nope")[1].replace("nope", "quiet"))
+
+
+def test_the_question_ends_in_time_also_while_other_git_processes_run(
+    monkeypatch: pytest.MonkeyPatch, readable_repositories: None
+) -> None:
+    monkeypatch.setattr(settings, "create_repository_check_seconds", 1)
+    monkeypatch.setattr(settings, "git_max_parallel", 1)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("git was started"))
+    started = time.monotonic()
+    with mirror.SLOTS.held():
+        found = REAL_UNREACHABLE(f"https://github.com/{FREE}", "main")
+    assert found is not None and found["code"] == "unanswered" and time.monotonic() - started < 3
 
 
 @pytest.mark.parametrize(("action", "field"), [("connect-repository", "repo"), ("add-submodule", "url")])
@@ -436,14 +655,41 @@ def test_a_product_does_not_tell_its_repository(
 
 
 @pytest.mark.parametrize("choice", ["creators", "project_managers"])
-def test_a_projects_repository_is_read_only_by_who_sees_the_project(
-    app: Flask, member: Client, reads: list[str], monkeypatch: pytest.MonkeyPatch, choice: str
+def test_a_projects_repository_is_answered_as_a_missing_one_to_who_does_not_see_the_project(
+    app: Flask, member: Client, monkeypatch: pytest.MonkeyPatch, choice: str
 ) -> None:
     monkeypatch.setattr(settings, "repositories_without_project", choice)
-    for client in (as_role(app, "maintainer"), as_role(app, "viewer")):
-        answers = readings(client, HIDDEN)[:2]
-        assert [(r.status_code, r.get_json()["detail"]) for r in answers] == [(404, SAID)] * 2
-    assert HIDDEN not in reads
+    there, asked = {HIDDEN, OWN}, []
+
+    def missing(address: str) -> str:
+        asked.append(github.repo_id(address))
+        return "" if github.repo_id(address) in there else f"{github.repo_name(address)} was not found."
+
+    def branches(address: str) -> tuple[list[str], str | None, str | None]:
+        return ([], None, said) if (said := missing(address)) else (["main"], "main", None)
+
+    monkeypatch.setattr(github, "branches", branches)
+    monkeypatch.setattr(github_app, "sync_if_stale", lambda *a, **k: None)
+    monkeypatch.setattr(github, "_readable", lambda address: (not (said := missing(address)), said))
+
+    def answers(client: Client, name: str) -> list[tuple[int, str]]:
+        found = []
+        for answer in readings(client, name)[:2]:
+            body = {key: value for key, value in answer.get_json().items() if key != "request_id"}
+            found.append((answer.status_code, json.dumps(body, sort_keys=True)))
+        return found
+
+    for role in ("maintainer", "viewer"):
+        client = as_role(app, role)
+        for hidden in (HIDDEN, "RP/App-Of-Secret-Project", f"{HIDDEN}.git"):
+            absent = hidden.replace("app-of-secret-project", "none").replace("App-Of-Secret-Project", "None")
+            expected = [
+                (status, said.replace("rp/none", HIDDEN).replace("RP/None", "RP/App-Of-Secret-Project"))
+                for status, said in answers(client, absent)
+            ]
+            assert answers(client, hidden) == expected, (role, hidden)
+    assert HIDDEN not in asked
+    monkeypatch.setattr(github, "access_report", lambda address, branch="": [])
     assert [r.status_code for r in readings(as_role(app, "maintainer"), OWN)[:2]] == [200] * 2
 
 
@@ -453,15 +699,18 @@ def test_the_branches_listed_are_those_the_caller_sees(
     project = projects.by_repository(OWN)
     assert project is not None
     monkeypatch.setattr(github, "branches", lambda address: (["main", "quiet"], "quiet", None))
-    monkeypatch.setattr(github, "access_report", lambda address, branch="": [])
+    asked: list[str] = []
+    monkeypatch.setattr(github, "access_report", lambda address, branch="": (asked.append(branch), [])[1])
     closed = {"quiet": {"restricted": True, "grants": []}}
     projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": [], "branches": closed}})
     access.forget_restrictions()
     maintainer = as_role(app, "maintainer")
     shown = readings(maintainer, OWN)[0].get_json()["data"]
     assert shown == {"branches": ["main"], "default": None}
-    asked = {"url": f"https://github.com/{OWN}", "branch": "quiet"}
-    assert maintainer[0].get("/api/v1/repositories/access", query_string=asked).status_code == 404
+    for named in ({"branch": "quiet"}, {}):  # by its name, and as the default branch
+        query = {"url": f"https://github.com/{OWN}", **named}
+        assert maintainer[0].get("/api/v1/repositories/access", query_string=query).status_code == 200
+    assert "quiet" not in asked and "" not in asked  # a branch that does not exist was read in its place
 
 
 def test_the_access_key_of_a_project_is_for_who_manages_it(app: Flask, member: Client) -> None:

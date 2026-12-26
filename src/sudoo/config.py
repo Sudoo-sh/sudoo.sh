@@ -320,7 +320,7 @@ class Settings(BaseSettings):
         30,
         ge=1,
         le=1440,
-        description="For how long a wrong second-factor or recovery code counts toward SIGN_IN_CODE_MAX_FAILURES; a "
+        description="For how long a wrong second-factor or recovery code counts toward that number; a "
         "sign-in that finishes forgets them.",
     )
     credential_fresh_factor_seconds: int = Field(
@@ -3016,6 +3016,18 @@ class Settings(BaseSettings):
         "something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the "
         "creation itself still checks first while BUILD_PREFLIGHT is on).",
     )
+    create_repository_check: bool = Field(
+        True,
+        description="Creating an instance of a repository, connecting one or adding a submodule first asks once whether "
+        "the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows "
+        "is accepted when the repository does not answer. Off: the work starts and fails later.",
+    )
+    create_repository_check_seconds: int = Field(
+        10,
+        ge=1,
+        le=60,
+        description="Seconds that question may take at most, waiting for other git processes included.",
+    )
     create_access_check_cache_seconds: int = Field(
         60,
         ge=0,
@@ -3815,6 +3827,22 @@ class Settings(BaseSettings):
         description="Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was "
         "allowed for MCP. Off: /mcp does not exist.",
     )
+    mcp_plugin: str = Field(
+        "",
+        description="The MCP plugin that answers at /mcp when several are installed, by its id such as com.sudoo.mcp. "
+        "Empty: the first by name. While the chosen one does not run, /mcp does not exist.",
+    )
+
+    @field_validator("mcp_plugin")
+    @classmethod
+    def _mcp_plugin(cls, value: str) -> str:
+        import re
+
+        value = value.strip()
+        if value and (len(value) > 128 or not re.fullmatch(r"[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){2,6}", value)):
+            raise ValueError("must be a plugin's id such as com.sudoo.mcp, or empty")
+        return value
+
     mcp_requests_per_minute: int = Field(
         60, ge=1, le=10_000, description="MCP requests one API token may send per minute."
     )
@@ -5803,6 +5831,40 @@ class Settings(BaseSettings):
         False, description="Also remove contact details, bank numbers and messages from a Frappe staging copy."
     )
 
+    frappe_import_database_max_gb: float = Field(
+        100,
+        gt=0,
+        le=10000,
+        description="Largest database, unpacked, that can be imported into an ERPNext instance (GB). IMPORT_MAX_GB is the "
+        "limit of each uploaded file.",
+    )
+    frappe_import_files_max_gb: float = Field(
+        200,
+        gt=0,
+        le=10000,
+        description="Most the public and private files of an imported ERPNext site may take together, unpacked (GB).",
+    )
+    frappe_import_files_max_count: int = Field(
+        1000000, ge=1, le=100000000, description="Most files and folders an imported ERPNext site may have."
+    )
+    frappe_import_line_max_mb: int = Field(
+        64,
+        ge=1,
+        le=1024,
+        description="Longest line of an imported ERPNext database file (MB). A line holds one row or more and is read into "
+        "the panel's memory.",
+    )
+    frappe_import_config_max_kb: int = Field(
+        256, ge=1, le=10240, description="Largest site_config backup of an imported ERPNext site (KB)."
+    )
+    frappe_import_older_versions: int = Field(
+        1,
+        ge=0,
+        le=5,
+        description="How many major versions an imported ERPNext site may be behind the instance. 0: the same major "
+        "version only.",
+    )
+
     @field_validator("frappe_versions")
     @classmethod
     def _frappe_versions(cls, value: str) -> str:
@@ -6077,6 +6139,7 @@ EDITABLE = (
     "plugin_log_lines",
     "plugin_wait_seconds",
     "mcp_enabled",
+    "mcp_plugin",
     "ask_ai_enabled",
     "ask_ai_who",
     "ask_ai_questions_per_month",
@@ -6335,6 +6398,8 @@ EDITABLE = (
     "build_preflight_timeout_seconds",
     "create_access_check",
     "create_access_check_cache_seconds",
+    "create_repository_check",
+    "create_repository_check_seconds",
     "errors_technical_details",
     "instance_owner_change",
     "project_handoff_export",

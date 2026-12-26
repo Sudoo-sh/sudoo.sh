@@ -270,9 +270,11 @@ Statement = tuple[str, tuple[Value, ...]]
 
 
 class Cleaning:
-    """The SQL for one copy. A DocType the copy does not have is skipped: apps and versions differ."""
+    """The SQL for one copy. A DocType the copy does not have is skipped: apps and versions differ. `older`: the data has
+    yet to be migrated, so a field it does not have is skipped too; it is cleaned once more when it is."""
 
-    def __init__(self, fields: Iterable[tuple[str, str]]) -> None:
+    def __init__(self, fields: Iterable[tuple[str, str]], older: bool = False) -> None:
+        self._older = older
         self._fields: dict[str, set[str]] = {}
         for doctype, name in fields:
             self._fields.setdefault(doctype, set()).add(name)
@@ -282,7 +284,7 @@ class Cleaning:
     def statements(self, step: Step) -> list[Statement]:
         """What `step` does to the database."""
         result: list[Statement] = []
-        for action in step.actions:
+        for action in self._actions(step):
             match action:
                 case Forget():
                     result.append(("DELETE FROM `__Auth` WHERE encrypted = 1", ()))
@@ -306,7 +308,7 @@ class Cleaning:
     def checks(self, step: Step) -> list[Statement]:
         """Counts that must all be 0 once `step` has run."""
         result: list[Statement] = []
-        for action in step.actions:
+        for action in self._actions(step):
             match action:
                 case Forget():
                     result.append(("SELECT COUNT(*) FROM `__Auth` WHERE encrypted = 1", ()))
@@ -328,6 +330,16 @@ class Cleaning:
                                 f"SELECT COUNT(*) FROM `tab{doctype}` WHERE `{name}` IS NULL OR `{name}` <> %s", (value,)
                             ))  # fmt: skip
         return result
+
+    def _actions(self, step: Step) -> Iterable[Action]:
+        for action in step.actions:
+            if self._older and isinstance(action, Turn):
+                known = self._fields.get(action.doctype, set())
+                values = {name: value for name, value in action.values.items() if name in known}
+                if values:
+                    yield Turn(action.doctype, values, action.single)
+            else:
+                yield action
 
     def _has(self, doctype: str, values: Iterable[str]) -> bool:
         """Whether the copy has this DocType. Raises CannotClean when it has it without one of the fields."""

@@ -8,11 +8,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
+  public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
+  replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
+  instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
+  passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
+  copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
+  instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
+- **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
+  creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
 - **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
   Settings page.
 
+### Changed
+
+- **E-mails with a code show it alone on its line, large and once,** in English and Arabic and in the plain-text part, so it is
+  easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
+  subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
+- The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
+
 ### Fixed
 
+- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
+  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
+  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
+  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
+- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
+  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
+- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
+  neither, the message says whom to ask.
 - **ERPNext: an unfinished copy of production that runs is stopped by the regular check**, with a note that says why and what
   to do. If it could not be stopped, it is tried again after `COPY_STOP_RETRY_SECONDS` (300). A finished copy is never touched.
 - **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it

@@ -941,6 +941,10 @@ export interface Instance {
     keeps_state: boolean;
     last_state_at?: string | null;
   } | null;
+  /** whether data made elsewhere can be imported (missing from older panels) */
+  importable?: boolean;
+  /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
+  import_unfinished?: boolean;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */
@@ -2797,6 +2801,21 @@ export interface PluginSetting {
   default: string | number | boolean | null;
   value: string | number | boolean | null;
   is_set: boolean | null;
+  /** a secret whose saved value was only for requests to an address: the plugin does not get it until it is entered
+   *  again (missing from older panels) */
+  ask_again?: boolean;
+}
+
+/** Where a plugin's requests go, and with which credential: what an administrator approves. */
+export interface PluginDestination {
+  host: string;
+  port: number;
+  paths: string[];
+  /** the key of the secret setting that is sent with each request */
+  secret: string | null;
+  /** the header it is sent in, and the text before it (missing from older panels) */
+  header?: string;
+  prefix?: string;
 }
 
 /** GET /plugins/<id>/settings: everything an administrator decides about an installed plugin. */
@@ -2805,17 +2824,16 @@ export interface PluginSettingsPage {
   name: string;
   settings: PluginSetting[];
   projects: { all: boolean; projects: string[] };
-  hosts: {
+  hosts: (PluginDestination & {
     name: string;
-    host: string;
-    port: number;
-    paths: string[];
-    secret: string | null;
     purpose: string;
     purpose_ar: string;
     approved: boolean;
     fingerprint: string;
-  }[];
+    /** it was approved, and changed since; `was` is what was approved, null when that is not known */
+    changed?: boolean;
+    was?: PluginDestination | null;
+  })[];
   missing: string[];
   ready: boolean;
 }

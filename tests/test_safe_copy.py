@@ -397,7 +397,7 @@ def test_deleting_an_unfinished_copy_keeps_the_last_state_it_had(
     refreshed(world, copies)
     [kept] = backups.of_instance(OTHER, ("before-restore",))
     held = (settings.backups_dir / kept["file"]).read_bytes()
-    secrets_folder = built_code._secrets_folder()
+    secrets_folder = built_code.secrets_folder()
     secret = data.unseal(kept["file"], secrets_folder)
     assert secret
     store.update_env(OTHER, **{MARK: NAME})
@@ -515,7 +515,7 @@ def test_when_every_state_is_damaged_nothing_is_removed(world: World, copies: Co
 def test_a_last_state_whose_passwords_cannot_be_read(world: World, copies: CopiedSample) -> None:
     """Deleted only by somebody who says so and may; the state is kept all the same, and the job says what it lacks."""
     newest, _ = left_unfinished(world, copies)
-    data._sealed_file(newest["file"], built_code._secrets_folder()).write_text("not what was sealed")
+    data._sealed_file(newest["file"], built_code.secrets_folder()).write_text("not what was sealed")
     job = world.job(OTHER)
     with pytest.raises(JobError, match="passwords"):
         operations.delete(job, OTHER)
@@ -532,7 +532,7 @@ def test_the_code_of_the_kept_state_is_known_before_it_has_its_new_name(
     world: World, copies: CopiedSample, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     newest, _ = left_unfinished(world, copies)
-    code = built_code._codes(OTHER)[newest["file"]]
+    code = built_code.codes(OTHER)[newest["file"]]
 
     def cut_off(path: Any, target: Any) -> Any:
         raise KeyboardInterrupt
@@ -682,5 +682,5 @@ def test_work_on_an_unfinished_copy_never_ends_with_it_running(world: World, cop
     store.update_env(OTHER, **{MARK: NAME})
     with pytest.raises(JobError, match="was not finished"):
         action(world.job(OTHER), OTHER)
-    built_code._as_it_was(world.job(OTHER), OTHER)
+    built_code.as_it_was(world.job(OTHER), OTHER)
     assert not world.engine.running.get(OTHER)

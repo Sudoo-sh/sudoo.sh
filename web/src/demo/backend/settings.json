@@ -5767,6 +5767,34 @@
     "description": "How long a sign-in may wait at the second step (60 to 1800 seconds)."
   },
   {
+    "key": "sign_in_code_max_failures",
+    "env": "SIGN_IN_CODE_MAX_FAILURES",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 3,
+    "description": "Wrong second-factor and recovery codes for one account, from all addresses together and after the first step was right, before codes wait. Passkeys and open sessions go on working."
+  },
+  {
+    "key": "sign_in_code_window_minutes",
+    "env": "SIGN_IN_CODE_WINDOW_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "For how long a wrong second-factor or recovery code counts toward that number; a sign-in that finishes forgets them."
+  },
+  {
     "key": "sign_in_confirms",
     "env": "SIGN_IN_CONFIRMS",
     "value": true,
@@ -6269,6 +6297,20 @@
     "type": "string",
     "minimum": null,
     "description": "How the panel decides that an update needs no module upgrade: safe or strict."
+  },
+  {
+    "key": "code_check_max_file_kb",
+    "env": "CODE_CHECK_MAX_FILE_KB",
+    "value": 2048,
+    "env_value": 2048,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 64,
+    "description": "The largest Python file, in KB, that the panel reads to decide whether an update needs a module upgrade; a larger one that changed counts as needing it."
   },
   {
     "key": "seamless_backup_code_only",
@@ -10257,6 +10299,34 @@
     "description": "Seconds the result of the code access check before creating is reused for the same repository and branch, so filling in the form does not ask again and again (Check again always asks anew; 0: never reused)."
   },
   {
+    "key": "create_repository_check",
+    "env": "CREATE_REPOSITORY_CHECK",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Creating an instance of a repository, connecting one or adding a submodule first asks once whether the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows is accepted when the repository does not answer. Off: the work starts and fails later."
+  },
+  {
+    "key": "create_repository_check_seconds",
+    "env": "CREATE_REPOSITORY_CHECK_SECONDS",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Seconds that question may take at most, waiting for other git processes included."
+  },
+  {
     "key": "errors_technical_details",
     "env": "ERRORS_TECHNICAL_DETAILS",
     "value": false,
@@ -10661,6 +10731,20 @@
     "type": "boolean",
     "minimum": null,
     "description": "Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was allowed for MCP. Off: /mcp does not exist."
+  },
+  {
+    "key": "mcp_plugin",
+    "env": "MCP_PLUGIN",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The MCP plugin that answers at /mcp when several are installed, by its id such as com.sudoo.mcp. Empty: the first by name. While the chosen one does not run, /mcp does not exist."
   },
   {
     "key": "mcp_requests_per_minute",

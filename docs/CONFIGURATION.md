@@ -753,6 +753,8 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `BUILD_PREFLIGHT_TIMEOUT_SECONDS` | int | `20` | **live** | Seconds each check before a build may take. |
 | `CREATE_ACCESS_CHECK` | bool | `true` | **live** | The New instance form and a branch's Create instance dialog check, as soon as a repository and branch are chosen, that the panel can read the repository, the branch exists and every submodule's repository (private ones included) can be read with the access the panel has. A problem is shown in the form with its fix (the Code access page) and Create waits until it is solved (**Check again**). The creation itself also runs the check first while `BUILD_PREFLIGHT` is on, so API and command-line creations fail at once with the same message. Off: the forms do not check. |
 | `CREATE_ACCESS_CHECK_CACHE_SECONDS` | int | `60` | **live** | Seconds the result of that check is reused for the same repository and branch, so filling in the form does not ask again and again (0 to 3600; 0: never reused). **Check again** always asks anew, and a creation re-checks a remembered problem before it fails. |
+| `CREATE_REPOSITORY_CHECK` | bool | `true` | **live** | Creating an instance of a repository, connecting a repository to an instance, or adding a submodule to one, first asks once whether the panel can read the repository and whether it has the branch; if not, the request is refused at once with what to do. A result of `CREATE_ACCESS_CHECK` that is still remembered is used instead of asking. When the repository does not answer (a time-out, a network problem, too many requests), a branch the panel knows, from its project or its own copy, is accepted as before; any other is refused with the advice to try again. Off: nothing is asked, and the work starts and fails later. A repository or branch that the person does not see is refused all the same, so with this off the answer differs from the one for a repository that does not exist. |
+| `CREATE_REPOSITORY_CHECK_SECONDS` | int | `10` | **live** | Seconds that question may take at most, the wait for other git processes included (1 to 60). |
 | `ERRORS_TECHNICAL_DETAILS` | bool | `false` | **live** | Failure and problem messages (why a job failed, the checks before a build or a creation, failure e-mails) are written in plain words, without the names of the tools behind them. On: administrators (`settings.manage`, or a super admin) also see a folded **Technical details** line with the original technical reason under the message. The error details and log lines someone opens on purpose are unchanged. |
 | `GIT_MAX_PARALLEL` | int | `4` | **live** | Most git processes the panel runs at once to read repositories (its own copies of them, the module lists, the checks before a build; 1 to 64); the others wait their turn. A git server without partial clone support gets a complete copy, and git never fetches missing files one by one. |
 | `INSTANCE_OWNER_CHANGE` | choice: `off`, `owner_and_admins`, `admins` | `owner_and_admins` | **live** | Who may change the owner of a staging or development instance: owner_and_admins (its owner and the project's administrators), admins (the project's administrators only), or off. |
@@ -1269,6 +1271,8 @@ copied, and e-mail, notifications, webhooks, automations, payments, integrations
 switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
 The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STAGING_OUTGOING` also opens staging instances that are not copies. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it held before is kept.
+The `FRAPPE_IMPORT_*` settings are the limits of importing a site from another server
+([User Manual](USER_MANUAL.md#importing-an-erpnext-site)); the `FRAPPE_STAGING_*` ones hold for an imported site too, outside production.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1330,6 +1334,12 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `COPY_STOP_RETRY_SECONDS` | int | `300` | `.env` only | An unfinished copy of production that runs is stopped by the regular check. When that did not work, it is tried again after this many seconds (20 to 86400). |
 | `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
 | `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
+| `FRAPPE_IMPORT_DATABASE_MAX_GB` | float | `100` | `.env` only | Largest database, unpacked, that can be imported into an ERPNext instance (GB). `IMPORT_MAX_GB` is the limit of each uploaded file. |
+| `FRAPPE_IMPORT_FILES_MAX_GB` | float | `200` | `.env` only | Most the public and private files of an imported ERPNext site may take together, unpacked (GB). |
+| `FRAPPE_IMPORT_FILES_MAX_COUNT` | int | `1000000` | `.env` only | Most files and folders an imported ERPNext site may have. |
+| `FRAPPE_IMPORT_LINE_MAX_MB` | int | `64` | `.env` only | Longest line of an imported ERPNext database file (MB). A line holds one row or more and is read into the panel's memory. |
+| `FRAPPE_IMPORT_CONFIG_MAX_KB` | int | `256` | `.env` only | Largest site_config backup of an imported ERPNext site (KB). |
+| `FRAPPE_IMPORT_OLDER_VERSIONS` | int | `1` | `.env` only | How many major versions an imported ERPNext site may be behind the instance. 0: the same major version only. |
 
 ---
 
@@ -1394,6 +1404,7 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | `PUBLIC_IPV6` | text | empty | **live** | The same for IPv6. |
 | `HUB_PUBLIC_KEYS` | text | empty | `.env` only | The hub's root public keys (Ed25519, base64url, comma-separated). Every answer, lease, command and package must be signed by one of them, or by a newer key one of them endorsed. Empty: the keys this release ships for `hub.sudoo.sh`; for another hub (while testing), the keys it lists the first time the panel reaches it. |
 | `MCP_ENABLED` | bool | `false` | **live** | Answer assistant programs at `/mcp`, through an installed MCP plugin, with an API token that was allowed for MCP. `false`: `/mcp` does not exist. See [MCP](PLUGINS.md#mcp). |
+| `MCP_PLUGIN` | str | empty | **live** | The MCP plugin that answers at `/mcp` when several are installed, by its id such as `com.sudoo.mcp`. Empty: the first by name. While the chosen one does not run, no other takes its place and `/mcp` does not exist. |
 | `MCP_REQUESTS_PER_MINUTE` | int | `60` | **live** | MCP requests one API token may send per minute (1 to 10000). More are refused with 429. |
 | `MCP_STREAM_SECONDS` | int | `60` | **live** | How long one streamed MCP answer may stay open, in seconds (1 to 600). |
 | `MCP_MAX_STREAMS` | int | `4` | **live** | Streamed MCP answers open at once, in each of the panel's processes (1 to 64). |

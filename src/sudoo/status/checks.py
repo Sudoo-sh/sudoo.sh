@@ -85,9 +85,15 @@ def _gateway_address(name: str) -> str:
     return f"{scheme}://{host}:{port}/web/health"
 
 
-_NO_VERIFY = ssl.create_default_context()
-_NO_VERIFY.check_hostname = False
-_NO_VERIFY.verify_mode = ssl.CERT_NONE  # the gateway's certificate names the public address, not 127.0.0.1
+def _without_verification() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE  # the gateway's certificate names the public address, not 127.0.0.1
+    return context
+
+
+_NO_VERIFY = _without_verification()
 
 
 def check_instance(name: str) -> Result:

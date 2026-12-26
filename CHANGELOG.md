@@ -17,7 +17,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
-
 - **A limit for wrong sign-in codes of one account**, whatever address they come from: 10 in 30 minutes
   (`SIGN_IN_CODE_MAX_FAILURES`, `SIGN_IN_CODE_WINDOW_MINUTES`). A finished sign-in starts the count again, and passkeys and
   open sessions are not affected.
@@ -26,11 +25,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, as a role that shows
-  instance passwords already does.
-- **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
-  encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
-  and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.
 - **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
@@ -38,6 +32,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, as a role that shows
+  instance passwords already does.
+- **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
+  encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
+  and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.
 - **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
   newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
   Wider screens are unchanged.
@@ -66,8 +65,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A notification channel sends the news of the branches that its creator sees.** A channel whose creator has no account any
   more sends the news of what everybody sees: make it again for a restricted branch.
 - **The right to lock a whole project** is the one held in that project.
-- **A request that waits in the capacity queue** starts for an instance of a project too, and keeps to the rights of the
-  moment it starts, also for the backup or the production data it was asked for.
+- **A request that waits in the capacity queue** also starts when its instance belongs to a project, for people whose role
+  in the panel allows it. It keeps to the rights of the moment it starts, also for the backup or the production data it was
+  asked for.
 - **Access to production: "Back office only" knows the website's languages** (`/fr/web/login` is `/web/login`), and a change
   of the rules counts at once for browsers that are already connected.
 - **A new branch starts at a commit of the repository's own branches.**

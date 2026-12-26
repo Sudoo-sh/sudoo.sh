@@ -44,9 +44,8 @@ def status(
     try:
         if secure:
             conn.settimeout(left())
-            if context is None:
-                context = ssl.create_default_context()
-                context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context = context or ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             conn = context.wrap_socket(conn, server_hostname=host)
         conn.settimeout(left())
         conn.sendall("\r\n".join(lines).encode("latin-1"))

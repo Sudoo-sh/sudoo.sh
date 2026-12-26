@@ -463,6 +463,23 @@ def unfinished(name: str) -> bool:
     return bool(key and (env.get(key) or inputs(name).get(key)))
 
 
+def begin_copy(name: str, db: str) -> None:
+    """Before the data of another instance goes into database `db` of the instance: until copy_is_safe, nothing starts it,
+    whatever happens to the job or the panel meanwhile."""
+    store.update_env(name, **{frameworks.of(name).copying_key: db})
+
+
+def copy_is_safe(name: str, databases: Iterable[str]) -> None:
+    """Take the mark of begin_copy away: the marked database, one of `databases`, holds data the instance may run with."""
+    key, held = frameworks.of(name).copying_key, set(databases)
+    if store.read_env(name).get(key) in held:
+
+        def clear(env: dict[str, str]) -> None:
+            env.pop(key, None)
+
+        store.modify_env(name, clear)
+
+
 def render(name: str, values: dict[str, str], kept: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The compose document for `values`, checked against the most its framework's rules allow; `kept`: the inputs of
     the panel's record, which say what folders the panel chose for the instance."""

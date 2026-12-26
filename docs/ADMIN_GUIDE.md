@@ -1335,14 +1335,20 @@ maintainer only restores an instance's own backups), and creating also needs `in
 
 The backup's database is loaded under the target instance's database name (the dump has no database name or owner
 in it), and its filestore goes to the target's `filestore/<database>`. Then, because the data comes from another
-instance, the job neutralises it: on Odoo 16 and later it runs `odoo neutralize -d <database>` in a temporary
-copy of the instance's Odoo, which switches off mail servers, scheduled actions, payment providers and the other
-integrations each installed app declares; on older versions, or if that command fails, it switches off
-`ir_mail_server`, incoming mail servers and every scheduled action except Odoo's database cleanup directly in SQL.
-In both cases the copy gets a new `database.uuid` and `database.secret`, so it is not taken for the original and
+instance, the job neutralises it, before any code of the instance runs on the data: it switches off
+`ir_mail_server`, incoming mail servers, payment providers and every scheduled action except Odoo's database cleanup
+directly in SQL, and masks personal data where that is on ([Personal data in copies](#personal-data-in-copies)). Then,
+on Odoo 16 and later, it runs `odoo neutralize -d <database>` in a temporary copy of the instance's Odoo, which
+switches off the other integrations each installed app declares. The copy gets a new `database.uuid` and `database.secret`, so it is not taken for the original and
 sessions of the original do not work in it. The job's notes say it was neutralised. Finally web.base.url is set to
-the instance's own address, as for every restore. The instance's own backups are not neutralised. A backup of an
-earlier, deleted instance with the same name is not the instance's own: each instance has a random `INSTANCE_ID`
+the instance's own address, as for every restore. The instance's own backups are not neutralised.
+
+Until all of this is done, nothing starts the instance: when a step fails, or the panel stops in the middle, it stays
+off, no visit, restart or repair starts it, no shell opens in it and no backup of it is taken. Rebuild it from
+production (staging), restore a backup into it, or delete it. The same holds for a rebuild from production, a repeated
+upgrade test and an import that is neutralised.
+
+A backup of an earlier, deleted instance with the same name is not the instance's own: each instance has a random `INSTANCE_ID`
 (in its `.env`, and in the `manifest.json` of every backup taken from it), so such a backup needs `backups.manage`,
 is never picked by **Restore the latest backup**, and is neutralised like any other instance's data. Instances and
 backups from before `INSTANCE_ID` was recorded are told apart by time: a backup without an id is the instance's own
@@ -1506,8 +1512,8 @@ choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps t
 
 When production's data is copied into a staging or development instance (a new staging instance, a rebuild from
 production, a restore of another instance's backup, an import, an upgrade's test or rehearsal), the panel can mask
-the copy's personal data right after neutralising it, with Odoo still stopped, so nobody can open the copy before
-it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
+the copy's personal data with Odoo still stopped and before any code of the copy runs, the migration of an upgrade
+included, so nobody can open the copy before it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
 server decides**, **On** or **Off** on its **Settings** tab, card **Personal data in copies**. A copy into a
 production instance is never changed.
 
@@ -3558,12 +3564,15 @@ development instance of its branch:
   pull requests: with **Pull requests: Read** alone previews work without the comment; without it, there are no
   previews.
 * When the pull request is closed or merged, a preview the panel created is deleted **without a backup** (its data is
-  throw-away).
+  throw-away). A preview that was moved to staging or production, or whose branch is locked or closed by its client, is
+  kept, and the comment says so.
 * **Forks.** Pull requests from forks get no preview unless the project's **Previews of forks**
   (`PROJECT_PR_PREVIEWS_FORKS`) is on: a fork's code is written by people outside your repository, and a preview runs
   it on your server, with the server's resources and network. When it is on, a fork's preview follows the fork's
   branch and belongs to a project of its own for the fork's repository (it creates nothing by itself), so it never
-  mixes with your branches.
+  mixes with your branches. It reads the fork and its submodules as anyone can, without the panel's GitHub App and
+  deploy keys, so a private fork gets no preview unless **Previews of forks use the panel's access**
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`) is on. Previews made before this setting existed keep reading as they did.
 
 The project's Settings tab lists the previews with their status. Each creation, refusal and deletion is in the audit
 log.

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.repos.gitrepo import PUBLIC_ENV
 
 
 def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
@@ -191,6 +192,8 @@ def project_check(name: str) -> list[dict[str, Any]]:
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT") or "") if env.get("PROJECT") else None
     if not project or not project.get("repository") or not env.get("GIT_BRANCH"):
+        return []
+    if env.get(PUBLIC_ENV) == "true":  # a preview of a fork: the update itself reads it, without the panel's access
         return []
     address = f"https://github.com/{project['repository']}"
     return check(address, env["GIT_BRANCH"], str(project["id"]))

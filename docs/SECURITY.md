@@ -1214,6 +1214,13 @@ Project, branch and order access:
 - **The Odoo.sh move and production.** Making a branch production through the move (the stage step, and the import of a
   production step) needs what changing the stage needs: `instances.restore` judged in production, `projects.manage`
   and the production limits of the project and the plan. The check is made again right before the import.
+- **The stage of an instance.** Changing it (`PATCH /instances/<name>`) needs `projects.manage` in the stage it has and
+  the one it gets, as changing its branch's stage does. A new instance needs `instances.create` in the stage it gets.
+- **Copies of production.** The temporary instance of a restore test has a development instance's lifetime, but it holds
+  production's data, so production's rights apply to it (`RIGHTS_STAGE` in its `.env`). An upgrade's test or rehearsal
+  always belongs to the project of the instance it copies, also when it has no upgrade branch.
+- **Previews of forks** read the fork's code and submodules without the panel's GitHub App and deploy keys
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off).
 - **Locked and closed branches.** Installing an order, ending a subscription and reactivating one leave a branch alone
   while a lock or the client's lock or closure holds it. An order install or reactivation is refused (409); an end
   waits and runs once the branch is open. A hand-made subscription must name an instance of its own branch.

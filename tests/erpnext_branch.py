@@ -140,11 +140,12 @@ def busy(action: Callable[..., Any]) -> Callable[..., Any]:
     """`action` as the panel runs it: whoever looks at the instances meanwhile leaves this one alone."""
 
     def run(job: Any, *args: Any) -> None:
-        jobs.ACTIVE_JOB[job.instance] = job
-        try:
-            action(job, *args)
-        finally:
-            jobs.ACTIVE_JOB.pop(job.instance, None)
+        with jobs.INSTANCE_LOCKS[job.instance]:
+            jobs.ACTIVE_JOB[job.instance] = job
+            try:
+                action(job, *args)
+            finally:
+                jobs.ACTIVE_JOB.pop(job.instance, None)
 
     return run
 

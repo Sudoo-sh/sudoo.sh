@@ -278,6 +278,10 @@ def validate(draft: dict[str, Any]) -> dict[str, Any]:
         raise DraftError(f"These settings can only be changed in .env: {', '.join(refused)}.")
     if draft["exposure"] == "proxy" and draft["name"]["kind"] != "domain" and not settings.public_host:
         raise DraftError("Proxy needs the name your proxy serves the panel under: choose My own name.")
+    from sudoo.instances import panel_address
+
+    if problem := panel_address.name_refusal("panel_domain", changes.get("panel_domain")):
+        raise DraftError(problem)
     try:
         odoo, erpnext = RUNS[draft["runs"]]  # both, although only what differs is changed: .env may have both off
         config.Settings(**{**live.overrides(), **changes, "odoo_enabled": odoo, "frappe_enabled": erpnext})

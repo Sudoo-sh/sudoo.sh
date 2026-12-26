@@ -331,6 +331,14 @@ def set_fields(domain: str, **values: Any) -> dict[str, Any] | None:
     return stored
 
 
+def _remove_certificate(domain: str) -> None:
+    """The domain is no instance's any more: its certificate goes, unless the panel is served with it."""
+    from . import panel_address
+
+    if not panel_address.serves(domain):
+        vault.remove_private(cert_file(domain), within=settings.gateway_dir)
+
+
 def remove(domain: str, managed: bool = False) -> dict[str, Any]:
     """Remove a domain and its certificate; another domain of the instance becomes primary if this one was. A managed
     name is removed only by managed_names.py (`managed`): it follows its instance."""
@@ -346,7 +354,7 @@ def remove(domain: str, managed: bool = False) -> dict[str, Any]:
             )
         storage().delete(COLLECTION, domain)
         forget_cache()
-        vault.remove_private(cert_file(domain), within=settings.gateway_dir)
+        _remove_certificate(domain)
         if record.get("primary"):
             rest = for_instance(record["instance"])
             if rest:
@@ -366,7 +374,7 @@ def forget_instance(name: str) -> None:
             if record.get("managed") and managed_names.kept_on_delete(record):
                 continue
             storage().delete(COLLECTION, record["domain"])
-            vault.remove_private(cert_file(record["domain"]), within=settings.gateway_dir)
+            _remove_certificate(record["domain"])
             if record.get("managed"):
                 released.append(record["domain"])
         forget_cache()

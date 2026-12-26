@@ -99,18 +99,18 @@ def request_update(name: str, reason: str) -> None:
     An instance whose code is a set of apps goes the same way (instances/app_updates.py says which may).
     An instance of a locked branch is never updated automatically (projects/access.py), nor any instance once the days
     to link the panel to a Sudoo.sh account have passed while it is unlinked (link_deadline.py): the skip is
-    audit-logged. Every call tells the notification centre that new code arrived (notifications/centre.py)."""
+    audit-logged. An instance of another server follows the same rules (what its agent reported says which), and its
+    agent is asked for the update instead of a job here. Every call tells the notification centre that new code arrived (notifications/centre.py).
+    """
     from sudoo.instances import deploy_queue  # late: it imports the jobs' side of this package
 
     if reason == deploy_queue.FOUND and deploy_queue.item_of(name) is not None:
         return  # the regular check found what already waits: the waiting update takes the newest code anyway
     _tell_centre(name, reason)
-    if not store.exists(name):
-        from sudoo.premium import servers
+    from sudoo.premium import servers
 
-        servers.request_update(name, reason)  # an instance of another server: its agent gets the new code
-        return
-    if store.read_env(name)["AUTO_UPDATE"] != "true":
+    here = store.exists(name)
+    if servers.env(name).get("AUTO_UPDATE") != "true":
         return
     from sudoo.instances import app_updates
 
@@ -138,6 +138,9 @@ def request_update(name: str, reason: str) -> None:
 
     pusher = _take_pusher(name)
     if deploy_windows.hold(name, reason, pusher):  # outside its deploy window: applied when the window opens
+        return
+    if not here:  # an instance of another server: its agent gets the new code
+        servers.request_update(name, reason)
         return
     details: dict[str, Any] = {"build": "push"}
     if pusher:  # who to tell if it fails (projects/push_failed.py); polling: the commit's author, read then

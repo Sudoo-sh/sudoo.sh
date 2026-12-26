@@ -19,6 +19,7 @@ import { Button, Callout, Field, Segmented, Skeleton, Tag } from "@/components/a
 import { GitHubMark } from "@/components/app/GitHubMark";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ago } from "@/lib/format";
+import { pathPart, pathParts } from "@/lib/path-part";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -138,7 +139,12 @@ function AccessSummary({ project, data }: { project: ProjectDetail; data: Projec
   const rules: [string, Rules[string]][] = Object.entries(data.branches);
   const restricted = data.mode === "restricted" || data.grants.length > 0 || rules.length > 0;
   const clear = useCall(
-    () => api.put<ProjectAccess>(`/projects/${project.id}/access`, { mode: "panel_roles", grants: [], branches: {} }),
+    () =>
+      api.put<ProjectAccess>(`/projects/${pathPart(project.id)}/access`, {
+        mode: "panel_roles",
+        grants: [],
+        branches: {},
+      }),
     [keys.projectAccess(project.id), keys.project(project.id), keys.projects, keys.instances],
   );
   const grantNames = (grants: Grant[]) => grants.map((g) => `${g.name ?? g.id} (${all.levels[g.level]})`).join(", ");
@@ -206,7 +212,7 @@ function GitHubAccessCard({
   const github = data.github;
   const toast = useToast();
   const change = useCall(
-    (role: string) => api.put<ProjectAccess>(`/projects/${project.id}/access/github-read-role`, { role }),
+    (role: string) => api.put<ProjectAccess>(`/projects/${pathPart(project.id)}/access/github-read-role`, { role }),
     [keys.projectAccess(project.id), keys.project(project.id), keys.projects, keys.instances],
   );
   if (!github) return null;
@@ -374,7 +380,7 @@ export function LockDialog({
   const [allow, setAllow] = useState<AccessSubject[]>(branch.lock?.allow ?? []);
   const save = useCall(
     () =>
-      api.put<BranchLock>(`/projects/${project.id}/branches/${branch.name}/lock`, {
+      api.put<BranchLock>(`/projects/${pathPart(project.id)}/branches/${pathParts(branch.name)}/lock`, {
         reason: reason.trim(),
         allow: allow.map(({ type, id }) => ({ type, id })),
       }),
@@ -453,7 +459,7 @@ export function UnlockDialog({
   const c = useT(common).common;
   const toast = useToast();
   const unlock = useCall(
-    () => api.del(`/projects/${project.id}/branches/${branch.name}/lock`),
+    () => api.del(`/projects/${pathPart(project.id)}/branches/${pathParts(branch.name)}/lock`),
     [keys.project(project.id), keys.projects, keys.instances, keys.projectAccess(project.id)],
   );
   return (

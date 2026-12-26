@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
+import { pathPart } from "@/lib/path-part";
 
 export interface ProductionMailState {
   available: boolean;
@@ -42,7 +43,7 @@ export const productionMailKey = (name: string) => ["instance", name, "productio
 export function useProductionMail(name: string, enabled = true) {
   return useQuery({
     queryKey: productionMailKey(name),
-    queryFn: () => api.get<ProductionMailState>(`/instances/${name}/production-mail`),
+    queryFn: () => api.get<ProductionMailState>(`/instances/${pathPart(name)}/production-mail`),
     enabled: enabled && !!name,
     staleTime: 30_000,
   });

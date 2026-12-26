@@ -21,10 +21,12 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import toolWords from "@/i18n/tools";
 import { afterRefusal } from "@/lib/open-odoo";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
 import { Input } from "./ui/input";
 import { runsOdoo } from "@/lib/runs";
+import { webAddress } from "@/lib/safe-path";
 
 interface OdooUser {
   id: number;
@@ -66,7 +68,10 @@ export function ConnectButton({
   const [open, setOpen] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const [ready, setReady] = useState<ConnectLink | null>(null);
-  const signIn = useCall(() => api.post<ConnectLink>(`/instances/${instance.name}/connect`, { default: true }), []);
+  const signIn = useCall(
+    () => api.post<ConnectLink>(`/instances/${pathPart(instance.name)}/connect`, { default: true }),
+    [],
+  );
   const client = useQueryClient();
   const [waking, setWaking] = useState(false);
   const mounted = useRef(true);
@@ -101,10 +106,10 @@ export function ConnectButton({
     signIn.mutate(undefined, {
       onSuccess: (link) => {
         if (woken && !woken.closed) {
-          woken.location.href = link.url;
+          woken.location.href = webAddress(link.url);
           return;
         }
-        const tab = window.open(link.url, "_blank");
+        const tab = window.open(webAddress(link.url), "_blank");
         if (tab) tab.opener = null;
         else setReady(link); // the browser held the new tab back: the person opens the link from a dialog
       },
@@ -126,7 +131,7 @@ export function ConnectButton({
       try {
         const now = await client.fetchQuery({
           queryKey: keys.instance(instance.name),
-          queryFn: () => api.get<Instance>(`/instances/${instance.name}`),
+          queryFn: () => api.get<Instance>(`/instances/${pathPart(instance.name)}`),
           staleTime: 0,
         });
         if (now.status === "online") return true;
@@ -144,7 +149,7 @@ export function ConnectButton({
       event.preventDefault();
       tab = openThroughPass(instance.name, url);
     } else {
-      tab = window.open(url, "_blank");
+      tab = window.open(webAddress(url), "_blank");
       // opened: the link itself does nothing more; held back: the link opens the address as before
       if (tab) {
         event.preventDefault();
@@ -312,7 +317,7 @@ export function ConnectDialog({
   const production = instance.stage === "production";
   const users = useQuery({
     queryKey: ["odoo-users", instance.name],
-    queryFn: () => api.get<OdooUser[]>(`/instances/${instance.name}/odoo-users`),
+    queryFn: () => api.get<OdooUser[]>(`/instances/${pathPart(instance.name)}/odoo-users`),
     staleTime: 30_000,
   });
   const radios = useRef<HTMLDivElement>(null);
@@ -334,7 +339,7 @@ export function ConnectDialog({
   };
   const give = useCall(
     (user: OdooUser) =>
-      api.post<ConnectLink>(`/instances/${instance.name}/connect`, {
+      api.post<ConnectLink>(`/instances/${pathPart(instance.name)}/connect`, {
         uid: user.id,
         ...(production ? { confirm_stage: "production" } : {}),
       }),

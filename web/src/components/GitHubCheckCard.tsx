@@ -12,6 +12,7 @@ import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/github-check";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 const ICON: Record<GitHubCheckStatus, React.ReactNode> = {
   ok: <CircleCheck size={18} color="var(--positive)" />,
@@ -24,7 +25,7 @@ const TONE = { ok: "positive", warning: "caution", error: "negative" } as const;
 export function GitHubCheckCard({ project }: { project: ProjectDetail }) {
   const t = useT(words);
   const can = useCan();
-  const run = useCall(() => api.post<GitHubCheckResult>(`/projects/${project.id}/github/check`));
+  const run = useCall(() => api.post<GitHubCheckResult>(`/projects/${pathPart(project.id)}/github/check`));
   if (!can("projects.manage")) return null;
   const result = run.data;
   return (

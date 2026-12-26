@@ -123,6 +123,32 @@ def portal_domain() -> str:
     return name if name and name != domain() else ""
 
 
+def reserved_names() -> set[str]:
+    """Every name that is the panel's, whether or not it has a certificate yet: no instance has one of them as a
+    custom domain."""
+    found = {settings.panel_domain, settings.portal_domain, owner_domain(), domain()}
+    return {str(name).lower().rstrip(".") for name in found if name}
+
+
+def serves(name: str) -> bool:
+    """Whether the panel itself is answered under this name here, with the certificate stored for it."""
+    return direct() and name in reserved_names()
+
+
+def name_refusal(key: str, value: Any) -> str | None:
+    """Why the setting `key` (panel_domain, portal_domain) cannot be this name: an instance has it; else None."""
+    from sudoo.instances import custom_domains
+
+    name = str(value or "").strip().lower().rstrip(".")
+    record = custom_domains.get(name) if name and name != getattr(settings, key) else None
+    if record is None:
+        return None
+    return (
+        f"{key.upper()}: {name} is a domain of the instance {record['instance']}. Remove it there first, or choose "
+        "another name."
+    )
+
+
 def _name_of(key: str) -> str:
     return portal_domain() if key == PORTAL_KEY else domain()
 

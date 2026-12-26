@@ -54,7 +54,7 @@ from sudoo.core.events import BUS, Event
 from sudoo.instances import gateway
 from sudoo.projects import access
 
-from ..security import api_caller, audience, client_ip_of, user_of_session
+from ..security import api_caller, audience, client_ip_of, stream_refusal, user_of_session
 from . import log_stream, resources, shell_socket
 
 PATH = "/api/v1/events"
@@ -144,8 +144,11 @@ def _session_of(request: web.Request) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def _caller(request: web.Request) -> tuple[dict[str, str] | None, dict[str, Any] | None, web.Response | None]:
-    """(user, session, refusal). Exactly one of user and refusal is set."""
+def _caller(
+    request: web.Request, client_events: bool = False
+) -> tuple[dict[str, str] | None, dict[str, Any] | None, web.Response | None]:
+    """(user, session, refusal). Exactly one of user and refusal is set. `client_events`: the stream serves client
+    accounts itself (security.stream_refusal)."""
     ip = client_ip_of(request.headers, request.remote or "")
     if "Authorization" in request.headers:
         try:
@@ -161,6 +164,8 @@ def _caller(request: web.Request) -> tuple[dict[str, str] | None, dict[str, Any]
     user = user_of_session(session, audience=audience(request.host)) if session else None
     if user is None:
         return None, None, _problem(401, "Unauthorized", "Your session has ended. Please sign in again.")
+    if refused := stream_refusal(user, session, request.path, client_events):
+        return None, None, _problem(403, "Forbidden", refused)
     return user, session, None
 
 
@@ -212,6 +217,8 @@ def _same_for_everyone(user: dict[str, str], event: Event) -> bool:
         return False
     if event.topic in PERSONAL_TOPICS:
         return False
+    if event.topic in RESTRICTED:
+        return False
     return access.sees_everything(user)
 
 
@@ -224,9 +231,11 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
         return data if not user.get("token_id") and event.key == user.get("name") else None
     if event.topic in access.FIGURE_TOPICS and not access.figures_allowed(user):
         data = access.without_figures(event.topic, data)  # figures only for administrators, and only while enabled
+    topic, key = event.topic, event.key
+    if topic in RESTRICTED and RESTRICTED[topic] not in access.reach_permissions(user):
+        return None  # lost since the stream was opened (_topics)
     if access.sees_everything(user):
         return data
-    topic, key = event.topic, event.key
     if topic in ("instance", "instance.deleted", "domains", "deploy"):
         return data if access.sees_instance(user, key) else None
     if topic == "job":
@@ -239,6 +248,8 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
         if not jobs.is_panel_job(str(instance)) and not access.sees_instance(user, str(instance)):
             return None
         return resources.job_for(user, data) if isinstance(data, dict) else data
+    if topic == "alert" and isinstance(data, dict):  # as in the list of alerts
+        return None if access.entry_shut(user, data) else data
     if topic == "inbox" and isinstance(data, dict):  # a notification of the bell: as the build of its branch
         from sudoo import projects as model
 
@@ -301,11 +312,13 @@ def _last_id(request: web.Request) -> int | None:
 
 def _still_allowed(user: dict[str, str], session: dict[str, Any] | None) -> bool:
     """Whether an open stream's caller may still receive events: its session was not signed out or ended (password
-    changed, account deleted), or its API token was not revoked."""
+    changed, account disabled or deleted) and its role is the one the stream was opened with (the client opens a new
+    one), or its API token still works (not revoked, its owner neither disabled nor deleted)."""
     if session is not None:
-        return user_of_session(session, check_idle=False) is not None
+        now = user_of_session(session, check_idle=False)
+        return now is not None and now["role"] == user["role"]
     token_id = user.get("token_id")
-    return token_id is None or api_tokens.exists(token_id)
+    return token_id is None or api_tokens.usable(token_id)
 
 
 def _caller_key(user: dict[str, str]) -> str:
@@ -314,7 +327,7 @@ def _caller_key(user: dict[str, str]) -> str:
 
 
 async def stream(request: web.Request) -> web.StreamResponse:
-    user, session, refusal = _caller(request)
+    user, session, refusal = _caller(request, client_events=True)
     if refusal is not None or user is None:
         return refusal or _problem(401, "Unauthorized", "Your session has ended. Please sign in again.")
     key = _caller_key(user)

@@ -78,6 +78,8 @@ const en = {
   taken: "Taken",
   verify: "Check",
   verifyOk: "The copy matches its checksum and decrypts.",
+  verifyUnrecorded:
+    "This copy was made before the panel kept its own record of copies, so it was checked only against the checksum stored beside it.",
   delete: "Delete",
   deleteTitle: "Delete this copy?",
   deleteText: (file: string) =>
@@ -164,6 +166,8 @@ const ar: typeof en = {
   taken: "أُخذت",
   verify: "تحقّق",
   verifyOk: "النسخة مطابقة لمجموعها الاختباري وتُفك شفرتها.",
+  verifyUnrecorded:
+    "أُخذت هذه النسخة قبل أن تحتفظ اللوحة بسجلها الخاص للنسخ، لذلك جرى التحقق منها فقط مقابل المجموع الاختباري المحفوظ بجانبها.",
   delete: "احذف",
   deleteTitle: "أتحذف هذه النسخة؟",
   deleteText: (file: string) => `تُحذف النسخة ${ltr(file)} ومجموعها الاختباري من الوجهة. لا يمكن التراجع عن ذلك.`,

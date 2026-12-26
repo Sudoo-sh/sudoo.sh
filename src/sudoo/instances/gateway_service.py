@@ -497,8 +497,10 @@ class Service:
         self._control: web.AppRunner | None = None
 
     async def refresh(self, force: bool = False) -> None:
-        before = self.host.routes.instances
+        before, rules = self.host.routes.instances, access_gate.CONFIG
         self.host.read_routes(force)
+        for name in access_gate.tightened(rules, access_gate.CONFIG):
+            await gateway.retire(name, set())  # who is still let in connects again at once
         await gateway.reconcile(self.host.routes.wanted(), self.host.routes.served_domains())
         for name, (_, route) in self.host.routes.instances.items():
             earlier = before.get(name)

@@ -36,6 +36,7 @@ class FakeGitHub:
         self.calls: list[tuple[str, str, dict[str, Any] | None]] = []
         self.token_requests: list[dict[str, Any]] = []
         self.refusal: GitHubError | None = None
+        self.elsewhere: set[str] = set()  # commits no branch of the repository has
 
     def request(self, method: str, path: str, *, bearer: str | None = None, body: dict[str, Any] | None = None,
                 timeout: float = 20) -> Any:  # fmt: skip
@@ -52,6 +53,9 @@ class FakeGitHub:
             if sha == "f" * 40:
                 raise GitHubError("GitHub answered 422.", 422)
             return {"sha": sha}
+        if path.startswith(f"/repos/{REPOSITORY}/compare/"):
+            sha = path.rsplit("...", 1)[1].partition("?")[0]
+            return {"status": "ahead" if sha in self.elsewhere else "behind"}
         if path == f"/repos/{REPOSITORY}/git/refs" and method == "POST":
             assert body is not None
             if self.refusal:
@@ -328,6 +332,13 @@ def test_the_base_is_a_branch_of_the_project_or_a_full_commit_never_a_tag(fake: 
     with pytest.raises(branch_create.BranchCreateError) as refused:
         _create(fake, "from-missing", "f" * 40)
     assert refused.value.status == 404
+
+
+def test_a_commit_that_is_in_no_branch_is_not_a_base(fake: FakeGitHub) -> None:
+    fake.elsewhere = {"d" * 40}
+    with pytest.raises(branch_create.BranchCreateError) as refused:
+        _create(fake, "from-a-copy", "d" * 40)
+    assert refused.value.status == 404 and "not in a branch" in str(refused.value) and fake.writes() == []
 
 
 def test_a_refusal_by_github_is_plain_and_leaves_nothing_recorded(fake: FakeGitHub) -> None:

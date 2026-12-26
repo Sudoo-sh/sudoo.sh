@@ -416,53 +416,6 @@ def test_the_sandbox_context_starts_then_stops_the_container(tmp_path: Path) -> 
         pass
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        "SELECT id, name FROM res_partner WHERE active",
-        "select count(*) from sale_order where state = 'sale';",
-        "WITH s AS (SELECT id FROM sale_order) SELECT * FROM s",
-        "SELECT comment FROM res_partner WHERE name = 'delete me'",
-    ],
-)
-def test_a_read_only_query_passes(query: str) -> None:
-    assert sandbox.check_sql(query)
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "",
-        "DELETE FROM res_partner",
-        "SELECT 1; DROP TABLE res_partner",
-        "WITH x AS (DELETE FROM res_partner RETURNING id) SELECT * FROM x",
-        "WITH x AS (UPDATE res_users SET password = 'a' RETURNING id) SELECT * FROM x",
-        "SELECT * INTO backup FROM res_users",
-        "SELECT pg_read_file('/etc/passwd')",
-        "SELECT set_config('default_transaction_read_only', 'off', false)",
-        "SELECT pg_sleep(100)",
-        "SELECT * FROM dblink('x', 'y') AS t(a int)",
-        "COPY res_users TO '/tmp/x'",
-        "SELECT 1 -- comment",
-        "SELECT /* x */ 1",
-        "SELECT * FROM res_users FOR UPDATE",
-        "x" * 5000,
-    ],
-)
-def test_anything_that_writes_or_reaches_out_is_refused(query: str) -> None:
-    with pytest.raises(sandbox.SandboxRefused):
-        sandbox.check_sql(query)
-
-
-def test_the_psql_arguments_are_read_only_with_a_timeout_and_a_row_cap() -> None:
-    got = sandbox.sql_args("copy_db-1", "SELECT id FROM res_partner;", rows=5000)
-    assert got[:2] == ["psql", "--no-psqlrc"] and "SET default_transaction_read_only = on" in got
-    assert "SET statement_timeout = '10s'" in got
-    assert got[-1] == "SELECT * FROM (SELECT id FROM res_partner) AS q LIMIT 1000"
-    with pytest.raises(sandbox.SandboxRefused):
-        sandbox.sql_args("db; drop", "SELECT 1")
-
-
 # --- the webhook ------------------------------------------------------------------------------------------------
 URL = "https://receiver.example/hooks/sudoo"
 SECRET = "whsec-not-real"

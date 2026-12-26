@@ -86,6 +86,7 @@ def _gateway_address(name: str) -> str:
 
 
 _NO_VERIFY = ssl.create_default_context()
+_NO_VERIFY.minimum_version = ssl.TLSVersion.TLSv1_2
 _NO_VERIFY.check_hostname = False
 _NO_VERIFY.verify_mode = ssl.CERT_NONE  # the gateway's certificate names the public address, not 127.0.0.1
 

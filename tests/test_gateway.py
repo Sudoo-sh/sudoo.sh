@@ -380,3 +380,32 @@ def test_with_workers_the_bus_goes_to_odoos_gevent_server() -> None:
             shutil.rmtree(folder)
 
     asyncio.run(main())
+
+
+@pytest.mark.parametrize("target", ["@127.0.0.1:{other}/", "127.0.0.1:{other}", "*"])
+@pytest.mark.parametrize("method", ["CONNECT", "GET", "OPTIONS"])
+def test_only_a_path_of_the_instance_is_passed_on(method: str, target: str) -> None:
+    async def scenario(client: TestClient[web.Request, web.Application]) -> None:
+        asked: list[str] = []
+
+        async def elsewhere(request: web.Request) -> web.Response:
+            asked.append(request.raw_path)
+            return web.Response(text="another server")
+
+        app = web.Application()
+        app.router.add_route("*", "/{tail:.*}", elsewhere)
+        other = TestServer(app)
+        await other.start_server()
+        try:
+            reader, writer = await asyncio.open_connection("127.0.0.1", client.port)
+            line = f"{method} {target.format(other=other.port)} HTTP/1.1\r\nHost: shop.example.com\r\n"
+            writer.write(f"{line}Connection: close\r\n\r\n".encode())
+            await writer.drain()
+            status = (await asyncio.wait_for(reader.read(65536), 10)).split(b"\r\n", 1)[0]
+            writer.close()
+            assert b" 400 " in status, status
+            assert not asked
+        finally:
+            await other.close()
+
+    _run(scenario)

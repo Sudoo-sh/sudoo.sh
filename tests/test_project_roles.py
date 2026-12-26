@@ -558,3 +558,25 @@ def test_temporary_access_never_opens_a_restricted_branch_to_someone_it_leaves_o
     assert not access.allowed(
         member, "instances.logs", found, "main"
     )  # approved, still not in a branch that shuts them out
+
+
+def test_the_project_lock_is_for_people_who_manage_this_project(app: Flask, project: dict[str, Any]) -> None:
+    other = projects.create(repository=f"Acme/other-{time.time_ns()}", odoo_version="18.0", edition="community",
+                            origin="linked", user="admin1")  # fmt: skip
+    person = _person("member")
+    _grant(project, person["name"], "developer")
+    _grant(other, person["name"], "admin")
+    web = app.test_client()
+    assert web.post("/api/v1/session", json={"username": person["name"], "password": PASSWORD},
+                    headers=ORIGIN).status_code == 201  # fmt: skip
+    headers = {**ORIGIN, "X-CSRF-Token": web.get("/api/v1/session").get_json()["data"]["csrf_token"]}
+    lock = {"json": {"reason": "Migration in progress"}, "headers": headers}
+    refused = web.put(f"/api/v1/projects/{project['id']}/lock", **lock)
+    assert refused.status_code == 403, refused.get_json()
+    assert not (projects.get(project["id"]) or {})["access"].get("locks")
+    may = "projects.manage" in access.permissions(person, projects.get(other["id"]) or {})
+    made = web.put(f"/api/v1/projects/{other['id']}/lock", **lock)
+    assert made.status_code == (200 if may else 403)
+    if may:  # its own lock never stops who may remove it
+        assert web.delete(f"/api/v1/projects/{other['id']}/lock", headers=headers).status_code == 204
+    projects.remove(other["id"])

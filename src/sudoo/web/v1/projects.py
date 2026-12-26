@@ -170,6 +170,7 @@ from .. import validation as check
 from ..security import (
     client_ip,
     log,
+    refuse_reading_repository,
     refuse_repository,
     refuse_support,
     refuse_unless,
@@ -1044,7 +1045,10 @@ def connect_repository(project_id: str) -> Response:
     refuse_support(f"connect a repository to {project_id}")
     data = check.body()
     repository = _repository_in(data)
-    refuse_repository(repository)
+    if projects.framework_of(found) == frameworks.DEFAULT:
+        refuse_repository(repository)
+    else:  # what it holds is told before it is connected
+        refuse_reading_repository(repository)
     try:
         repository_connect.check(found, repository)
     except projects.ProjectError as refusal:

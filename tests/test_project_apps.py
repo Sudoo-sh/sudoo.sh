@@ -159,6 +159,20 @@ def test_a_repository_somebody_may_not_use_is_not_revealed(
     assert admin[0].get(f"/api/v1/projects/repository-app?framework=frappe&repository={NAME}").status_code == 403
 
 
+def test_a_repository_of_a_project_somebody_does_not_see_answers_as_a_missing_one(
+    admin: Client, repository: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository.app()
+    assert create(admin).status_code == 201
+    asked = f"/api/v1/projects/repository-app?framework=frappe&repository={NAME}"
+    assert admin[0].get(asked).status_code == 409  # it has a project already
+    pid = plain()
+    assert create(admin).status_code == 409 and connect(admin, pid).status_code == 409
+    seen = access.sees_project
+    monkeypatch.setattr(access, "sees_project", lambda user, one, *more: one["id"] == pid and seen(user, one, *more))
+    assert [found.status_code for found in (admin[0].get(asked), create(admin), connect(admin, pid))] == [404] * 3
+
+
 def test_connecting_gives_the_instances_of_the_app_their_branch(
     admin: Client, repository: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:

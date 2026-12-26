@@ -33,7 +33,7 @@ from sudoo.projects import app_instances, branches, builds, repository_app, stag
 from sudoo.projects import connect as repository_connect
 
 from .. import validation as check
-from ..security import log, refuse_repository
+from ..security import log, refuse_reading_repository
 from . import instances as instances_api
 from .responses import PREFIX, created, ok, problem
 
@@ -80,7 +80,7 @@ def read_repository_app() -> Response:
         projects.framework_of(project) if project else check.text(request.args, "framework", max_length=40)
     )
     repository = _repository_in(request.args)
-    refuse_repository(repository)
+    refuse_reading_repository(repository)
     try:
         if project is not None:
             repository_connect.check(project, repository)
@@ -115,7 +115,7 @@ def create_project(framework_id: str, data: Mapping[str, Any]) -> Response:
     if isinstance(data.get("create"), dict):
         abort(400, "Connect a repository that holds the app already: a new, empty one has none.")
     repository = _repository_in(data)
-    refuse_repository(repository)
+    refuse_reading_repository(repository)
     if projects.by_repository(repository) is not None:
         abort(409, f"{repository} has a project already.")
     try:

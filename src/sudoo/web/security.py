@@ -432,19 +432,57 @@ REPOSITORY_ACTIONS = {"connect-repository": "repo", "add-submodule": "url"}  # t
 
 def _repository_guard() -> None:
     """The actions that name a repository, for an instance of another server: they are passed on before their view
-    runs, and the server's agent does not know the projects, so the panel decides here (refuse_repository)."""
-    if settings.repositories_without_project == "creators" or request.method != "POST" or not g.get("user"):
+    runs, and the server's agent does not know the projects, so the panel decides here (refuse_repository). A repository or a
+    branch the caller does not see gets the answer the agent gives for one that does not exist."""
+    if request.method != "POST" or not g.get("user"):
         return
+    from sudoo import projects
     from sudoo.premium import servers
+    from sudoo.repos import access_check, github
 
     args = request.view_args or {}
     field = REPOSITORY_ACTIONS.get(str(args.get("action")))
     if field is None or not args.get("name") or servers.is_agent() or servers.remote(str(args["name"])) is None:
         return
     data = request.get_json(silent=True, force=True)
-    named = data.get(field) if isinstance(data, dict) else None
-    if isinstance(named, str) and named.strip():
-        refuse_repository(named.strip())
+    data = data if isinstance(data, dict) else {}
+    named = data.get(field)
+    if not isinstance(named, str) or not named.strip():
+        return
+    named, asked = named.strip(), data.get("branch")
+    if not github.repo_name(named):
+        refuse_repository(named)
+        return  # not a repository address: the agent says so
+    unseen = unseen_repository(named)
+    if unseen and args.get("action") == "add-submodule":
+        unseen = not _submodule_allowed(str(args["name"]), named)
+    branch = asked if isinstance(asked, str) else ""
+    unseen_branch = not unseen and restricted_from(projects.by_repository(github.repo_name(named) or ""), branch)
+    if unseen or unseen_branch:
+        problem = access_check.unreachable(
+            named, branch or ("main" if args.get("action") == "connect-repository" else ""),
+            unseen=unseen, unseen_branch=unseen_branch,
+        )  # fmt: skip
+        abort(409, problem) if problem else abort(*access.NO_SUCH_REPOSITORY)
+
+
+def _submodule_allowed(name: str, address: str) -> bool:
+    """Whether the instance's project may use the repository as a submodule (Projects allowed as submodules)."""
+    from sudoo.repos import submodule_guard
+
+    project = access.scope_of_instance(name)[0]
+    try:
+        submodule_guard.check_scope(address, str(project["id"]) if project is not None else None)
+    except submodule_guard.SubmoduleRefused:
+        return False
+    return True
+
+
+def restricted_from(project: Mapping[str, Any] | None, branch: str) -> bool:
+    """Whether this branch of the project is a restricted one that the caller does not see."""
+    if project is None or not access.branch_access(project, branch).get("restricted"):
+        return False
+    return not access.sees_branch(g.user, project, branch)
 
 
 UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/imports/[A-Za-z0-9_-]{16,40}$")

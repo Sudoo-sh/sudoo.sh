@@ -114,7 +114,7 @@ from sudoo.mail import MailError
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.premium import servers
 from sudoo.projects import access
-from sudoo.repos import access_check, github, mirror
+from sudoo.repos import access_check, github, mirror, submodule_guard
 from sudoo.repos import modules as repository_module_list
 from sudoo.repos.gitrepo import origin_url
 
@@ -129,6 +129,7 @@ from ..security import (
     refuse_unless,
     refuse_without_feature,
     require,
+    restricted_from,
     unseen_repository,
 )
 from .backups import refusal as backup_refusal
@@ -957,6 +958,17 @@ def _unseen_branch(project: Mapping[str, Any] | None, branch: str) -> bool:
     return refused is not None and refused[0] == 404
 
 
+def _allowed_submodule(name: str, address: str) -> bool:
+    """Whether the code of the instance may use this repository as a submodule (Projects allowed as submodules), also
+    when it is of a project the caller does not see."""
+    addons = store.addons_dir(name)
+    try:
+        submodule_guard.check_scope(address, submodule_guard.home_of(addons))
+    except submodule_guard.SubmoduleRefused:
+        return False
+    return True
+
+
 def _refuse_unreachable(address: str, branch: str, unseen: bool, unseen_branch: bool, what: str) -> None:
     """409 when the panel cannot read the repository or it has no such branch, with the same words when the caller does
     not see them (repos/access_check.py unreachable)."""
@@ -1652,9 +1664,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     path = check.text(data, "path")
     if action == "add-submodule":
         url = check.repo_address(check.text(data, "url"))
-        refuse_repository(url)
+        unseen = unseen_repository(url) and not _allowed_submodule(name, url)
         branch = check.branch(check.text(data, "branch"), required=False)
         path = check.submodule_path(path or cast(str, github.repo_name(url)).split("/")[-1])
+        unseen_branch = not unseen and restricted_from(projects.by_repository(github.repo_name(url) or ""), branch)
+        _refuse_unreachable(url, branch, unseen, unseen_branch, f"add a submodule to {name}")
         return operations.add_submodule, (name, url, path, branch)
     return operations.remove_submodule, (name, check.submodule_path(path))
 

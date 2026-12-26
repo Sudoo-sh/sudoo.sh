@@ -107,7 +107,7 @@ def check(
 
 def unreachable(address: str, branch: str) -> dict[str, Any] | None:
     """The problem when the repository at `address` cannot be read, does not answer ("unanswered") or has no `branch`:
-    one question to it, within CREATE_REPOSITORY_CHECK_SECONDS."""
+    one question to it, within CREATE_REPOSITORY_CHECK_SECONDS. No `branch`: its default one, whichever that is."""
     return _head(address, branch, settings.create_repository_check_seconds)[1]
 
 
@@ -117,11 +117,17 @@ def _head(address: str, branch: str, seconds: int | None = None) -> tuple[str, d
     from sudoo.repos import mirror
 
     try:
-        address, branch = mirror.safe_address(address), mirror.safe_ref(branch)
+        address, branch = mirror.safe_address(address), mirror.safe_ref(branch) if branch else ""
     except mirror.GitError as refused:
         return "", problem("access", "This repository address cannot be used. Check it and try again.",
                            technical=str(refused))  # fmt: skip
-    question = ["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"]
+    question = [
+        "ls-remote",
+        *(["--heads"] if branch else []),
+        "--",
+        address,
+        f"refs/heads/{branch}" if branch else "HEAD",
+    ]
     ok, out, err = _git(question) if seconds is None else _git(question, seconds=seconds)
     if not ok and seconds is not None and not _refused(err):
         return "", problem("unanswered", f"The code repository {_name(address)} did not answer.",
@@ -131,7 +137,7 @@ def _head(address: str, branch: str, seconds: int | None = None) -> tuple[str, d
                            "Give the panel access to it on the Code access page, then try again.",
                            technical=err, fix=_fix_for(address) if seconds is None else None) | {"repository": _name(address)}  # fmt: skip
     head = out.split()[0] if out.split() else ""
-    if not head:
+    if not head and branch:
         return "", problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
                            f"Check the branch name, or push the branch {branch} again.",
                            technical=f"refs/heads/{branch} not found") | {"repository": _name(address),

@@ -165,11 +165,13 @@ def _known(address: str, branch: str) -> bool:
     from sudoo.repos import github
 
     project = projects.by_repository(github.repo_name(address) or "")
-    if project is not None and branch in (project.get("branches") or {}):
+    if project is not None and (not branch or branch in (project.get("branches") or {})):
         return True
     path = mirror.folder(address)
     if not (path / "HEAD").exists():
         return False
+    if not branch:
+        return True
     try:
         named = mirror.git(path, "rev-parse", "--verify", "-q", f"refs/heads/{mirror.safe_ref(branch)}")
         return mirror.run_git(named, timeout=5).returncode == 0

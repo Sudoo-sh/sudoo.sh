@@ -3011,7 +3011,7 @@ class Settings(BaseSettings):
     )
     create_repository_check: bool = Field(
         True,
-        description="Creating an instance of a repository, or connecting one to an instance, first asks once whether "
+        description="Creating an instance of a repository, connecting one or adding a submodule first asks once whether "
         "the panel can read it and whether it has the branch, and says so at once when not. A branch the panel knows "
         "is accepted when the repository does not answer. Off: the work starts and fails later.",
     )

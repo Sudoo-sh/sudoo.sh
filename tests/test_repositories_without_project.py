@@ -205,11 +205,11 @@ def git_answers(monkeypatch: pytest.MonkeyPatch, readable_repositories: None) ->
     asked: list[str] = []
 
     def git(args: list[str], cwd: Any = None, seconds: int | None = None) -> tuple[bool, str, str]:
-        address, ref = args[3], args[4]
+        address, ref = args[-2], args[-1]
         asked.append(f"{github.repo_id(address)} {ref}")
         if github.repo_id(address) not in (HIDDEN, OWN):
             return False, "", "remote: Repository not found."
-        return True, f"{'1' * 40}\t{ref}\n" if ref in ("refs/heads/main", "refs/heads/quiet") else "", ""
+        return True, f"{'1' * 40}\t{ref}\n" if ref in ("refs/heads/main", "refs/heads/quiet", "HEAD") else "", ""
 
     def of_branch(address: str, branch: str, refresh: bool = False) -> dict[str, Any]:
         ok, head, _ = git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
@@ -234,14 +234,19 @@ def plain(monkeypatch: pytest.MonkeyPatch, member: Client) -> Iterator[str]:
     monkeypatch.setattr(jobs, "start", lambda name, action, kind, fn, *a, user="", **k: Job(name, action, kind, user))
     project = str(projects.create_plain(name="RP plain", odoo_version="18.0", user="admin1", origin="demo")["id"])
     _instance("plain-one", None, None)
+    _instance("erp-old", "development", OWN)
     yield project
-    shutil.rmtree(store.folder("plain-one"), ignore_errors=True)
+    own = store.read_env("plain-one").get("PROJECT") if store.exists("plain-one") else None
+    for name in ("plain-one", "erp-old"):
+        shutil.rmtree(store.folder(name), ignore_errors=True)
     projects.remove(project)
+    if own and projects.get(own):  # the project it got by itself: other files start without it
+        projects.remove(own)
 
 
 def _tried(client: Client, name: str, branch: str, plain: str) -> list[tuple[int, str]]:
     """What the ways to use a repository answer: a new instance of the branch, giving it to an instance and to a
-    project without one, and the list of its modules."""
+    project without one, the list of its modules, and adding it as a submodule."""
     address = f"https://github.com/{name}"
     body = {"repo": address, "branch": branch, "version": "18.0", "edition": "community"}
     actions, headers = "/api/v1/instances/plain-one/actions", client[1]
@@ -250,6 +255,10 @@ def _tried(client: Client, name: str, branch: str, plain: str) -> list[tuple[int
         client[0].post(f"{actions}/connect-repository", json={"repo": address, "branch": branch}, headers=headers),
         client[0].get("/api/v1/repositories/modules", query_string={"url": address, "branch": branch}),
     ]
+    submodule = client[0].post(
+        "/api/v1/instances/erp-old/actions/add-submodule", json={"url": address, "branch": branch}, headers=headers
+    )
+    answers.append(submodule)
     if name != OWN:
         path = f"/api/v1/projects/{plain}/connect-repository"
         answers.append(client[0].post(path, json={"repository": address}, headers=headers))
@@ -294,9 +303,9 @@ def test_a_hidden_repository_or_branch_is_answered_as_a_missing_one_wherever_it_
     maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], choice: str
 ) -> None:
     monkeypatch.setattr(settings, "repositories_without_project", choice)
-    assert _the_same(maintainer, plain) == ([409, 409, 502, 400], [409, 409, 404])
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 409, 400], [409, 409, 404, 409])
     assert not [each for each in git_answers if each.startswith(HIDDEN) or each.endswith("/quiet")]
-    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)] == [202, 202, 200]
+    assert [status for status, _ in _tried(maintainer, OWN, "main", plain)] == [202, 202, 200, 202]
 
 
 @pytest.mark.parametrize(
@@ -312,7 +321,7 @@ def test_a_repository_that_does_not_answer_stops_only_what_the_panel_does_not_kn
     maintainer: Client, plain: str, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], error: str
 ) -> None:
     monkeypatch.setattr(preflight, "_git", lambda args, cwd=None, seconds=None: (False, "", error))
-    assert _the_same(maintainer, plain) == ([409, 409, 502, 400], [409, 409, 404])
+    assert _the_same(maintainer, plain) == ([409, 409, 502, 409, 400], [409, 409, 404, 409])
     status, said = _tried(maintainer, HIDDEN, "main", plain)[0]
     assert "did not answer" in said and "GitHub" not in said
     # a branch the panel knows, from the project or from its own copy of a repository of no project: as before
@@ -348,6 +357,48 @@ def test_the_question_can_be_switched_off_and_a_remembered_check_answers_it(
     created = [_tried(maintainer, name, "main", plain)[0][0] for name in (OWN, ABSENT, HIDDEN)]
     assert created == [202, 202, 404]  # the work starts and fails later; what they do not see is refused all the same
     assert not [each for each in git_answers if each.startswith(HIDDEN)]
+
+
+def test_a_project_allowed_as_a_submodule_is_added_by_who_does_not_see_it(
+    maintainer: Client, plain: str, git_answers: list[str]
+) -> None:
+    def add(**named: str) -> int:
+        body = {"url": f"https://github.com/{HIDDEN}", **named}
+        path = "/api/v1/instances/erp-old/actions/add-submodule"
+        return int(maintainer[0].post(path, json=body, headers=maintainer[1]).status_code)
+
+    assert add() == 409 and git_answers and not any(each.startswith(HIDDEN) for each in git_answers)
+    own, hidden = projects.by_repository(OWN), projects.by_repository(HIDDEN)
+    assert own is not None and hidden is not None
+    projects.change(own["id"], lambda p: {**p, "submodule_projects": [hidden["id"]]})
+    assert add() == 202 and add(branch="main") == 202
+
+
+@pytest.mark.parametrize(("action", "field"), [("connect-repository", "repo"), ("add-submodule", "url")])
+def test_an_instance_of_another_server_is_not_given_a_hidden_one(
+    app: Flask, maintainer: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], action: str, field: str
+) -> None:
+    from sudoo.premium import servers
+
+    def pass_on() -> Any:
+        from flask import request
+
+        return ("", 202) if request.path.startswith("/api/v1/instances/far-away/") else None
+
+    monkeypatch.setattr(servers, "remote", lambda name: {"server": "srv-a", "env": {}} if name == "far-away" else None)
+    monkeypatch.setitem(app.before_request_funcs, None, [*app.before_request_funcs[None], pass_on])
+
+    def ask(name: str, branch: str) -> tuple[int, str]:
+        body = {field: f"https://github.com/{name}", "branch": branch}
+        answer = maintainer[0].post(f"/api/v1/instances/far-away/actions/{action}", json=body, headers=maintainer[1])
+        return answer.status_code, (answer.get_json(silent=True) or {}).get("detail", "")
+
+    def of_a_missing_one(name: str, branch: str) -> tuple[int, str]:  # what the agent says
+        return 409, access_check.unreachable(f"https://github.com/{name}", branch) or ""
+
+    assert ask(OWN, "main")[0] == ask(ABSENT, "main")[0] == 202  # passed on
+    assert ask(HIDDEN, "main") == (409, of_a_missing_one(ABSENT, "main")[1].replace(ABSENT, HIDDEN))
+    assert ask(OWN, "quiet") == (409, of_a_missing_one(OWN, "nope")[1].replace("nope", "quiet"))
 
 
 def test_the_question_ends_in_time_also_while_other_git_processes_run(

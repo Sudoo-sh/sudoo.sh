@@ -49,11 +49,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
-  a repository is connected to one, before anything is prepared. Until now the work started and then failed. A branch the
-  panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question off, and
-  `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
+  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
+  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
+  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
 - **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
-  its branches, access or modules are read, when an instance is created and when a repository is connected.
+  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
 - **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
   neither, the message says whom to ask.
 - **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a

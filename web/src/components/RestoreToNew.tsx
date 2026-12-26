@@ -15,6 +15,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/restore-to-new";
 import { dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import type { RowAction } from "./app/row-actions";
@@ -60,7 +61,7 @@ export function RestoreToNewDialog({
     error,
   } = useQuery({
     queryKey: ["restore-to-new", instance],
-    queryFn: () => api.get<RestoreTargets>(`/instances/${instance}/restore-to-new`),
+    queryFn: () => api.get<RestoreTargets>(`/instances/${pathPart(instance)}/restore-to-new`),
   });
   const [branch, setBranch] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -68,7 +69,7 @@ export function RestoreToNewDialog({
   const production = chosen?.stage === "production";
   const create = useCall(
     () =>
-      api.post<Job>(`/instances/${instance}/restore-to-new`, {
+      api.post<Job>(`/instances/${pathPart(instance)}/restore-to-new`, {
         file,
         ...(chosen && chosen.name !== targets?.branch ? { branch: chosen.name } : {}),
         ...(name.trim() ? { name: name.trim() } : {}),
@@ -96,7 +97,7 @@ export function RestoreToNewDialog({
                 onSuccess: (job) => {
                   toast("success", t.started, t.startedText);
                   onClose();
-                  if (job?.instance) navigate(`/i/${job.instance}`, { viewTransition: true });
+                  if (job?.instance) navigate(`/i/${pathPart(job.instance)}`, { viewTransition: true });
                 },
                 onError: (e) => toast("error", t.notStarted, errorText(e)),
               })

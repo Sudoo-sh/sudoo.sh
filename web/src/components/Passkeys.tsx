@@ -11,6 +11,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import passkeyWords from "@/i18n/passkeys";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { createPasskey, PasskeyPromptError, passkeysSupported } from "@/lib/webauthn";
 
 const LIST_KEY = ["account", "passkeys"];
@@ -61,7 +62,7 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
 
   const remove = async (row: Passkey) => {
     try {
-      await api.del(`/account/passkeys/${row.id}`);
+      await api.del(`/account/passkeys/${pathPart(row.id)}`);
       toast("success", t.removed(row.name));
       setRemoving(null);
       await changed();
@@ -239,7 +240,7 @@ function RenamePasskey({ row, onClose, onDone }: { row: Passkey; onClose: () => 
   const save = async () => {
     setBusy(true);
     try {
-      await api.patch(`/account/passkeys/${row.id}`, { name: name.trim() });
+      await api.patch(`/account/passkeys/${pathPart(row.id)}`, { name: name.trim() });
       toast("success", t.renamed);
       onDone();
     } catch (e) {

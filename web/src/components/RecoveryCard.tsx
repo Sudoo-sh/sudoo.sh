@@ -9,6 +9,7 @@ import type { Instance, RestorePreview, RestoreTests } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/readiness";
 import { ago, bytes, dateTime, fullDateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Loading } from "./app/basics";
 import { useToast } from "./app/overlay";
 
@@ -22,7 +23,7 @@ export function RestorePreviewPanel({ instance, file }: { instance: string; file
     queryKey: previewKey(instance, file),
     queryFn: () =>
       api.get<RestorePreview>(
-        `/instances/${instance}/restore-preview${file ? `?file=${encodeURIComponent(file)}` : ""}`,
+        `/instances/${pathPart(instance)}/restore-preview${file ? `?file=${encodeURIComponent(file)}` : ""}`,
       ),
     staleTime: 30_000,
   });
@@ -86,10 +87,10 @@ export function RecoveryCard({ instance, canRestore }: { instance: Instance; can
   const toast = useToast();
   const { data } = useQuery({
     queryKey: testsKey(instance.name),
-    queryFn: () => api.get<RestoreTests>(`/instances/${instance.name}/restore-tests`),
+    queryFn: () => api.get<RestoreTests>(`/instances/${pathPart(instance.name)}/restore-tests`),
   });
   const start = useCall(
-    () => api.post(`/instances/${instance.name}/restore-tests`),
+    () => api.post(`/instances/${pathPart(instance.name)}/restore-tests`),
     [testsKey(instance.name), keys.instance(instance.name)],
   );
   if (!data || !data.production) return null;

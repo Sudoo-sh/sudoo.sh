@@ -21,6 +21,7 @@ import { useT } from "@/i18n";
 import appWords from "@/i18n/app-projects";
 import common from "@/i18n/common";
 import words from "@/i18n/branch-flows";
+import { pathPart } from "@/lib/path-part";
 
 export const mergeReviewKey = (project: string, source: string, target: string) =>
   ["project", project, "merge-review", source, target] as const;
@@ -82,12 +83,15 @@ export function MergeReviewDialog({
   const refresh = [keys.project(project.id), mergeReviewKey(project.id, source.name, target)];
   const openPr = useCall(
     () =>
-      api.post<PullRequestOpened>(`/projects/${project.id}/merge-review/pull-request`, { source: source.name, target }),
+      api.post<PullRequestOpened>(`/projects/${pathPart(project.id)}/merge-review/pull-request`, {
+        source: source.name,
+        target,
+      }),
     refresh,
   );
   const merge = useCall(
     () =>
-      api.post<MergeDone>(`/projects/${project.id}/merge-review/merge`, {
+      api.post<MergeDone>(`/projects/${pathPart(project.id)}/merge-review/merge`, {
         source: source.name,
         target,
         head_sha: review?.source.sha,

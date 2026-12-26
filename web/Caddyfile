@@ -16,15 +16,32 @@
 	}
 }
 
+(page_headers) {
+	# form-action allows github.com: Connect GitHub posts the GitHub App manifest there (App Manifest flow)
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Cross-Origin-Opener-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	}
+}
+
 http://:{$PANEL_PORT} {
 	bind {$WEB_BIND}
 	encode zstd gzip
 
 	header -Server
 
+	# X-Sudoo-Listen tells the backend where this service listens (web/security.py: whose word on the visitor's address
+	# counts). request_buffers: a request is passed on once its body is here, so a slow sender never holds one of the
+	# backend's threads
+
 	# live events: long-lived, every event passed on at once
 	handle /api/v1/events {
 		reverse_proxy 127.0.0.1:{$EVENTS_PORT} {
+			header_up X-Sudoo-Listen {$WEB_BIND}
 			flush_interval -1
 		}
 	}
@@ -33,6 +50,7 @@ http://:{$PANEL_PORT} {
 	@shell path_regexp ^/api/v1/instances/[a-z0-9-]+/shell/socket$
 	handle @shell {
 		reverse_proxy 127.0.0.1:{$EVENTS_PORT} {
+			header_up X-Sudoo-Listen {$WEB_BIND}
 			flush_interval -1
 		}
 	}
@@ -41,6 +59,7 @@ http://:{$PANEL_PORT} {
 	@logstream path_regexp ^/api/v1/instances/[a-z0-9-]+/logs/stream$
 	handle @logstream {
 		reverse_proxy 127.0.0.1:{$EVENTS_PORT} {
+			header_up X-Sudoo-Listen {$WEB_BIND}
 			flush_interval -1
 		}
 	}
@@ -54,13 +73,17 @@ http://:{$PANEL_PORT} {
 		request_body {
 			max_size 9MB
 		}
-		reverse_proxy 127.0.0.1:{$API_PORT}
+		reverse_proxy 127.0.0.1:{$API_PORT} {
+			request_buffers 9MB
+			header_up X-Sudoo-Listen {$WEB_BIND}
+		}
 	}
 
 	# with several servers (premium): the channels of other servers' agents, WebSockets signed frame by frame,
 	# served next to the live events
 	handle /api/v1/servers/channel {
 		reverse_proxy 127.0.0.1:{$EVENTS_PORT} {
+			header_up X-Sudoo-Listen {$WEB_BIND}
 			flush_interval -1
 		}
 	}
@@ -71,7 +94,10 @@ http://:{$PANEL_PORT} {
 		request_body {
 			max_size 27MB
 		}
-		reverse_proxy 127.0.0.1:{$API_PORT}
+		reverse_proxy 127.0.0.1:{$API_PORT} {
+			request_buffers 27MB
+			header_up X-Sudoo-Listen {$WEB_BIND}
+		}
 	}
 
 	# the backend: API, webhooks, documentation pages and their files, health check. /api itself is the backend's too,
@@ -83,25 +109,31 @@ http://:{$PANEL_PORT} {
 		request_body {
 			max_size 1MB
 		}
-		reverse_proxy 127.0.0.1:{$API_PORT}
+		reverse_proxy 127.0.0.1:{$API_PORT} {
+			request_buffers 1MB
+			header_up X-Sudoo-Listen {$WEB_BIND}
+		}
+	}
+
+	# the web app's own files, each under a name that changes with its content: kept for a year; one that is not there
+	# (a page from before an update asks for it) is a 404 that nobody keeps
+	handle /assets/* {
+		root * /srv
+		import page_headers
+		@there file
+		header @there Cache-Control "public, max-age=31536000, immutable"
+		@gone not file
+		header @gone Cache-Control "no-store"
+		file_server {
+			precompressed br gzip
+		}
 	}
 
 	# the web app
 	handle {
 		root * /srv
-		# form-action allows github.com: Connect GitHub posts the GitHub App manifest there (App Manifest flow)
-		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'"
-			X-Content-Type-Options nosniff
-			X-Frame-Options DENY
-			Referrer-Policy no-referrer
-			Cross-Origin-Opener-Policy same-origin
-			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-		}
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@pages not path /assets/*
-		header @pages Cache-Control "no-cache"
+		import page_headers
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		# the .br and .gz copies made when the app was built (scripts/precompress.mjs): no compressing per answer
 		file_server {

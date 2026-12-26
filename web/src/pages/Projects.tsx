@@ -113,6 +113,7 @@ import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
 import appWords from "@/i18n/app-projects";
 import { cleanName, friendlyName } from "@/lib/naming";
+import { pathPart } from "@/lib/path-part";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
 import { ProjectAddress } from "@/components/ProjectAddress";
 import { ProjectPictures } from "@/components/ProjectPictures";
@@ -540,7 +541,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const nameHint = useT(words).names;
   const editable = can("projects.manage");
   const save = useCall(
-    (body: Record<string, unknown>) => api.patch<Project>(`/projects/${project.id}`, body),
+    (body: Record<string, unknown>) => api.patch<Project>(`/projects/${pathPart(project.id)}`, body),
     [keys.project(project.id), keys.projects],
   );
   const send = (body: Record<string, unknown>) =>
@@ -768,7 +769,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           <h2 className="spacer">{s.access}</h2>
           {can("projects.access") && (
             <Button asChild size="sm">
-              <Link to={`/projects/${project.id}/access`} viewTransition>
+              <Link to={`/projects/${pathPart(project.id)}/access`} viewTransition>
                 <ShieldCheck /> {s.manageAccess}
               </Link>
             </Button>
@@ -816,7 +817,7 @@ function useLastTab(
         clients: Boolean(data.project.client_access) || can("clients.manage"),
       };
       if (branch === undefined && pageTab === "" && saved && open[saved]) {
-        void navigate(`/projects/${id}/${saved}`, { replace: true });
+        void navigate(`/projects/${pathPart(id)}/${pathPart(saved)}`, { replace: true });
         return;
       }
     }
@@ -892,7 +893,7 @@ export function ProjectPage() {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await api.page(`/projects/${project.id}?refresh=1`);
+      await api.page(`/projects/${pathPart(project.id)}?refresh=1`);
       await refetch();
     } finally {
       setRefreshing(false);
@@ -954,7 +955,7 @@ export function ProjectPage() {
           show
             ? [
                 {
-                  to: `/projects/${project.id}${key ? `/${key}` : ""}`,
+                  to: `/projects/${pathPart(project.id)}${key ? `/${pathPart(key)}` : ""}`,
                   label,
                   icon,
                   current: tab === key,
@@ -1300,7 +1301,7 @@ function NewProjectForm({ choice }: { choice: ReactNode }) {
                 create.mutate(undefined, {
                   onSuccess: (project) => {
                     toast("success", t.createdToast(project.name));
-                    navigate(`/projects/${project.id}`, { viewTransition: true });
+                    navigate(`/projects/${pathPart(project.id)}`, { viewTransition: true });
                   },
                   onError: (e) => toast("error", t.notCreated, errorText(e)),
                 })

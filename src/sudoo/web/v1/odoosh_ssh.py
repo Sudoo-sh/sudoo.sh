@@ -64,7 +64,7 @@ def key(project_id: str) -> Response:
     return ok(ssh.public_view(project_id), status=201)
 
 
-@blueprint.put(BASE + "/branches/<branch>")
+@blueprint.put(BASE + "/branches/<path:branch>")
 def put_address(project_id: str, branch: str) -> Response:
     _project(project_id, "projects.manage")
     name = _branch(branch)
@@ -76,7 +76,7 @@ def put_address(project_id: str, branch: str) -> Response:
     return ok(ssh.public_view(project_id))
 
 
-@blueprint.delete(BASE + "/branches/<branch>")
+@blueprint.delete(BASE + "/branches/<path:branch>")
 def delete_address(project_id: str, branch: str) -> Response:
     _project(project_id, "projects.manage")
     try:
@@ -95,7 +95,7 @@ def _restorer(project_id: str, branch: str) -> dict[str, object]:
     return project
 
 
-@blueprint.post(BASE + "/branches/<branch>/test")
+@blueprint.post(BASE + "/branches/<path:branch>/test")
 def test(project_id: str, branch: str) -> Response:
     _restorer(project_id, branch)
     try:
@@ -104,7 +104,7 @@ def test(project_id: str, branch: str) -> Response:
         _refuse(error)
 
 
-@blueprint.post(BASE + "/branches/<branch>/pull")
+@blueprint.post(BASE + "/branches/<path:branch>/pull")
 def pull(project_id: str, branch: str) -> Response:
     _restorer(project_id, branch)
     name = _branch(branch)
@@ -118,7 +118,7 @@ def pull(project_id: str, branch: str) -> Response:
         _refuse(error)
 
 
-@blueprint.get(BASE + "/branches/<branch>/pull")
+@blueprint.get(BASE + "/branches/<path:branch>/pull")
 def pull_progress(project_id: str, branch: str) -> Response:
     _restorer(project_id, branch)
     found = ssh.pull_status(project_id, _branch(branch))

@@ -33,6 +33,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/resources";
 import { ago, bytes, number } from "@/lib/format";
+import { pathParts } from "@/lib/path-part";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const STEPPED: ResourceKnob[] = ["odoo_workers", "odoo_cron_threads"];
@@ -57,7 +58,7 @@ export const resourceKeys = {
   branch: (id: string, branch: string) => ["branch-resources", id, branch] as const,
 };
 const branchPath = (id: string, branch: string) =>
-  `/projects/${encodeURIComponent(id)}/branches/${branch.split("/").map(encodeURIComponent).join("/")}/resources`;
+  `/projects/${encodeURIComponent(id)}/branches/${pathParts(branch)}/resources`;
 
 type T = (typeof words)["en"];
 const zero = (value: unknown) => value == null || value === "" || value === 0 || value === "0";

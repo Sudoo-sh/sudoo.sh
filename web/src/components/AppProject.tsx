@@ -34,6 +34,7 @@ import projectWords from "@/i18n/projects";
 import { useDebounced } from "@/lib/debounced";
 import { cleanName, friendlyName } from "@/lib/naming";
 import type { ExtraApp } from "@/lib/new-apps";
+import { pathPart, pathParts } from "@/lib/path-part";
 
 /** The capability of a framework whose projects can have one app as their repository. */
 export const REPOSITORY_APP = "repository_app";
@@ -393,7 +394,7 @@ export function BranchCode({
         ) : (
           !instance?.settings.auto_update && <p className="small muted">{t.manual}</p>
         )}
-        <Link to={`/projects/${project.id}/settings`} viewTransition className="small">
+        <Link to={`/projects/${pathPart(project.id)}/settings`} viewTransition className="small">
           {t.projectCode}
         </Link>
       </div>
@@ -425,7 +426,7 @@ export function CreateAppInstance({
   const staging = branch.stage === "staging";
   const create = useCall(
     () =>
-      api.post<Job | WaitingRequest>(`/projects/${project.id}/branches/${branch.name}/instances`, {
+      api.post<Job | WaitingRequest>(`/projects/${pathPart(project.id)}/branches/${pathParts(branch.name)}/instances`, {
         ...(typed?.trim() ? { name: typed.trim() } : {}),
       }),
     [keys.project(project.id), keys.instances],
@@ -491,7 +492,7 @@ export function ProjectCode({ project, editable }: { project: ProjectDetail; edi
   const { data: frameworks } = useFrameworks();
   const [edited, setEdited] = useState<CodeChoice | null>(null);
   const save = useCall(
-    (code: CodeChoice) => api.patch<Project>(`/projects/${project.id}`, { code }),
+    (code: CodeChoice) => api.patch<Project>(`/projects/${pathPart(project.id)}`, { code }),
     [keys.project(project.id), keys.projects],
   );
   const code = project.code;
@@ -617,7 +618,7 @@ export function NewAppProject({ framework }: { framework: FrameworkInfo }) {
               loading={create.isPending}
               onClick={() =>
                 create.mutate(undefined, {
-                  onSuccess: (project) => navigate(`/projects/${project.id}`, { viewTransition: true }),
+                  onSuccess: (project) => navigate(`/projects/${pathPart(project.id)}`, { viewTransition: true }),
                   onError: (error) => toast("error", all.found.cannot, errorText(error)),
                 })
               }

@@ -92,6 +92,10 @@ def test_a_banner_must_be_wide_and_at_most_a_megabyte_and_never_an_svg() -> None
         b'<image href="https://evil.example/x.png"/>',
         b'<image xlink:href="http://evil.example/x.png"/>',
         b"<foreignObject><div/></foreignObject>",
+        b"<svg:foreignObject><div/></svg:foreignObject>",
+        b'<x:script xmlns:x="http://www.w3.org/2000/svg">alert(1)</x:script>',
+        b'<h:form xmlns:h="http://www.w3.org/1999/xhtml" action="/x"><h:input name="password"/></h:form>',
+        b"<h:iframe/>",
         b"<!DOCTYPE svg [<!ENTITY a 'b'>]>",
         b'<!ENTITY a SYSTEM "file:///etc/passwd">',
         b'<a href="&#106;avascript:alert(1)"><rect/></a>',  # a character reference spells the scheme
@@ -116,13 +120,27 @@ def test_an_svg_with_local_references_and_plain_styles_is_still_accepted() -> No
     assert images.check("icon", svg)[0] == "svg"
 
 
+def test_an_svg_with_prefixed_drawing_is_still_accepted() -> None:
+    """Drawing programs write prefixes: <svg:g>, <sodipodi:namedview>, <inkscape:grid>."""
+    body = b'<svg:g><svg:rect id="formula"/></svg:g><sodipodi:namedview id="base"/><title>Script and form</title>'
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' + body + b"</svg>"
+    assert images.check("icon", svg)[0] == "svg"
+
+
+def test_an_svg_opened_by_its_address_acts_on_nothing() -> None:
+    from sudoo.web.security import SVG_POLICY
+
+    rules = {rule.strip() for rule in SVG_POLICY.split(";")}
+    assert {"default-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "sandbox"} <= rules
+
+
 def test_the_svg_check_stays_fast_on_long_runs_of_spaces() -> None:
     """A long run of spaces after href= or url( once made the check take minutes for one upload."""
     import time
 
     from sudoo.products.manifest_check import SVG_UNSAFE
 
-    for start in (b"href=", b"url("):
+    for start in (b"href=", b"url(", b"<"):
         started = time.monotonic()
         SVG_UNSAFE.search(b"<svg>" + start + b"\t" * 200_000)
         assert time.monotonic() - started < 1
@@ -167,12 +185,14 @@ def test_upload_serve_replace_and_remove_over_the_api(admin: Client, project: di
 
 
 def test_an_svg_is_served_with_a_policy_that_runs_and_loads_nothing(admin: Client, project: dict[str, Any]) -> None:
+    from sudoo.web.security import SVG_POLICY
+
     client, headers = admin
     url = f"/api/v1/projects/{project['id']}/images/icon"
     assert client.put(url, data=SVG, content_type="application/octet-stream", headers=headers).status_code == 200
     served = client.get(url, headers=headers)
     assert served.mimetype == "image/svg+xml"
-    assert served.headers["Content-Security-Policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+    assert served.headers["Content-Security-Policy"] == SVG_POLICY
 
 
 def test_a_picture_over_a_megabyte_is_refused_before_it_is_read(admin: Client, project: dict[str, Any]) -> None:

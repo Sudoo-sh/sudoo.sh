@@ -7,6 +7,7 @@ import common from "@/i18n/common";
 import refusals from "@/i18n/refusals";
 import subAddress from "@/i18n/sub-address";
 import { noteError } from "@/lib/diagnostics";
+import { resolvesElsewhere } from "@/lib/path-part";
 import { isActivity } from "@/lib/presence";
 import type { Envelope } from "./types";
 
@@ -81,6 +82,8 @@ async function send<T>(
   signal?: AbortSignal,
   retried = false,
 ): Promise<Envelope<T>> {
+  // a path is sent as it is written, or not at all (lib/path-part.ts)
+  if (resolvesElsewhere(path)) throw new ApiError(0, words(common).common.error);
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;

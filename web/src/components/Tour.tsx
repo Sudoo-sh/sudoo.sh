@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { useLocale, useT } from "@/i18n";
 import tourWords from "@/i18n/tour";
 import {
@@ -7,6 +8,7 @@ import {
   TOUR_RESTART_EVENT,
   mayAutoStartTour,
   place,
+  pointsAtPlace,
   bringIntoView,
   settle,
   shouldStart,
@@ -38,6 +40,17 @@ const clearHighlight = () =>
 /** The id of the one tour that is open now. Set in the same step that opens it, so two starts cannot both pass. */
 let running: string | null = null;
 export const runningTour = () => running;
+
+/** Whether this visit of the page came for one place of it. It stays so until the person goes to another page: Settings
+ *  takes "focus" out of the address as soon as it has scrolled there. */
+function useCameForPlace(): boolean {
+  const location = useLocation();
+  const points = pointsAtPlace(location);
+  const [visit, setVisit] = useState({ pathname: location.pathname, points });
+  if (visit.pathname !== location.pathname || (points && !visit.points))
+    setVisit({ pathname: location.pathname, points });
+  return visit.points;
+}
 
 /**
  * The first-visit tour of the panel's frame: one popover at a time, no dimming, Skip and Esc always work. It looks at
@@ -71,6 +84,9 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   const life = useRef(0);
   const open = useRef(false);
   const welcomeSeen = me.tours.seen.includes(PANEL_TOUR_ID);
+  // a page tour would scroll away from the place a link led to: it waits, unseen, for the next ordinary visit
+  const cameForPlace = useCameForPlace();
+  const held = cameForPlace && def.id !== PANEL_TOUR_ID;
 
   /** `asked`: the person asked for it (Help), so tips and "seen" do not count, and a screen too narrow says why. */
   const begin = useCallback(
@@ -160,6 +176,7 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   // the first visit: wait for the frame to draw, then decide. A page tour also waits for the welcome tour to be
   // seen (this runs again then), and tries a few times more while its items are still loading.
   useEffect(() => {
+    if (held) return;
     let timer = 0;
     let tries = 0;
     let stale = false;
@@ -174,7 +191,7 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
       window.clearTimeout(timer);
     };
     // once per person (and when the welcome tour is done): a later language change must not start it
-  }, [me.user, welcomeSeen]);
+  }, [me.user, welcomeSeen, held]);
 
   // "Show the tour again" on the Help page
   useEffect(() => {

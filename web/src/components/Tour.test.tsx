@@ -4,15 +4,17 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter, useNavigate, type NavigateFunction } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PANEL_TOUR_ID, PROJECTS_TOUR } from "@/lib/tour";
+import { askTour, PANEL_TOUR_ID, PROJECTS_TOUR } from "@/lib/tour";
 
 const tours = { seen: [PANEL_TOUR_ID], tips: true, enabled: true };
 vi.mock("./Session", () => ({ useMe: () => ({ user: "amal", tours }) }));
 vi.mock("@/api/client", () => ({ api: { get: async () => ({ tours }) } }));
 vi.mock("./app/overlay", () => ({ useToast: () => () => {} }));
-vi.mock("./useTours", () => ({ useSaveTours: () => async () => true }));
+const saveTours = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("./useTours", () => ({ useSaveTours: () => saveTours }));
 vi.mock("./app/effects", () => ({
   LearnMore: ({ children, onClick }: { children: React.ReactNode; onClick: () => void }) => (
     <a href="#learn" onClick={onClick}>
@@ -53,18 +55,34 @@ const press = (key: string) =>
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
   });
 
-async function openTour() {
-  opener.focus();
+let navigate: NavigateFunction;
+function Navigator() {
+  navigate = useNavigate();
+  return null;
+}
+const wait = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const go = (to: string, replace = false) => act(async () => navigate(to, { replace }));
+
+function visit(address: string) {
   act(() =>
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <Tour def={PROJECTS_TOUR} />
+        <MemoryRouter initialEntries={[address]}>
+          <Navigator />
+          <Tour def={PROJECTS_TOUR} />
+        </MemoryRouter>
       </QueryClientProvider>,
     ),
   );
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(1300);
-  });
+}
+
+async function openTour() {
+  opener.focus();
+  visit("/projects");
+  await wait(1300);
   expect(popover()).not.toBeNull();
 }
 
@@ -109,5 +127,58 @@ describe("a page tour and the keyboard focus", () => {
     });
     expect(popover()).not.toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe("a page tour and a link to one place of the page", () => {
+  beforeEach(() => saveTours.mockClear());
+
+  it.each(["/settings?tab=instances&focus=odoo_admin_password", "/projects/acme#submodule-projects"])(
+    "does not start by itself at %s, and is not marked as seen",
+    async (address) => {
+      visit(address);
+      await wait(20_000);
+      expect(popover()).toBeNull();
+      expect(saveTours).not.toHaveBeenCalled();
+    },
+  );
+
+  it("stays away for the whole visit when the page takes the place out of the address", async () => {
+    visit("/settings?tab=instances&focus=odoo_admin_password");
+    await wait(500);
+    await go("/settings?tab=instances", true);
+    await wait(20_000);
+    expect(popover()).toBeNull();
+  });
+
+  it("does not start when a button of the page leads to a place before the tour began", async () => {
+    visit("/settings");
+    await wait(500);
+    await go("/settings?tab=instances&focus=odoo_admin_password");
+    await go("/settings?tab=instances", true);
+    await wait(20_000);
+    expect(popover()).toBeNull();
+  });
+
+  it("starts at the next ordinary visit", async () => {
+    visit("/projects/acme#submodule-projects");
+    await wait(5000);
+    await go("/projects/nile");
+    await wait(1300);
+    expect(popover()).not.toBeNull();
+  });
+
+  it("starts as usual at an address that only chooses a tab", async () => {
+    visit("/settings?tab=instances");
+    await wait(1300);
+    expect(popover()).not.toBeNull();
+  });
+
+  it("still starts when the person asks for it", async () => {
+    visit("/settings?tab=instances&focus=odoo_admin_password");
+    await wait(5000);
+    await act(async () => askTour(PROJECTS_TOUR.id));
+    await wait(50);
+    expect(popover()).not.toBeNull();
   });
 });

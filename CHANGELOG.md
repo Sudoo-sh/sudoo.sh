@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
   repository, also without quotes. Ordinary code stays readable.
 
+### Fixed
+
+- **A link to one setting or place of a page keeps you there:** the page's short tour no longer starts by itself on such a
+  visit. It starts at your next ordinary visit, and the small **?** beside the title still starts it at once.
+
 ## [3.18.1] - 2026-12-26
 
 **Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers

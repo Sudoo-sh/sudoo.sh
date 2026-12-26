@@ -117,26 +117,35 @@ NO_LAZY_FETCH = {"GIT_NO_LAZY_FETCH": "1"}
 def run_git(
     args: list[str],
     *,
+    public: bool = False,
     stdin: str | bytes | None = None,
     timeout: float = 120,
     text: bool = True,
     lazy: bool = False,
     env: dict[str, str] | None = None,
-    public: bool = False,
 ) -> subprocess.CompletedProcess[Any]:
     """Run a git command (an argument list starting with "git") and return what it did: within GIT_MAX_PARALLEL, and
     without fetching a missing object on its own unless `lazy` (a merge needs the contents it compares; git fetches
-    those in batches). In a copy read without the panel's access, git has none either. The program is always git itself, never taken from the arguments; the callers check the
+    those in batches). The program is always git itself, never taken from the arguments; the callers check the
     addresses and refs they pass (safe_address, safe_ref) and put "--" before them."""
     if not args or args[0] != "git":
         raise GitError("Only git runs here.")
-    public = public or _in_public_copy(args)
-    extra = {**({} if lazy else NO_LAZY_FETCH), **(public_env() if public else {}), **(env or {})}
+    if public or _in_public_copy(args):  # without the panel's access, as the copy was read
+        args, env = _without_ssh(args), {**public_env(), **(env or {})}
+    extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
     with SLOTS.held():
         return subprocess.run(
-            ["git", *(NO_SSH if public else ()), *args[1:]], input=stdin, capture_output=True, text=text, timeout=timeout,
+            ["git", *args[1:]], input=stdin, capture_output=True, text=text, timeout=timeout,
             env={**os.environ, **extra} if extra else None,
         )  # fmt: skip
+
+
+def _without_ssh(args: list[str]) -> list[str]:
+    """The git command with NO_SSH as the last of its options: a later one counts."""
+    end = 1
+    while end < len(args) and args[end] in ("-c", "-C"):
+        end += 2
+    return [*args[:end], *NO_SSH, *args[end:]]
 
 
 def _public_folder() -> Path:

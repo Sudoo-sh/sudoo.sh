@@ -421,6 +421,10 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     assert ran and all(cmd[0] == "env" for cmd in ran)
 
 
+def _no_ssh(args: list[str]) -> bool:
+    return [arg for arg in args if arg.startswith("protocol.ssh.allow=")][-1:] == ["protocol.ssh.allow=never"]
+
+
 def test_the_repository_of_a_fork_made_for_a_preview_is_read_without_the_panels_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -443,7 +447,7 @@ def test_the_repository_of_a_fork_made_for_a_preview_is_read_without_the_panels_
 
     def without_access() -> bool:
         assert ran
-        found = {"protocol.ssh.allow=never" in args and "GIT_CONFIG_COUNT" in env for args, env in ran}
+        found = {_no_ssh(args) and "GIT_CONFIG_COUNT" in env for args, env in ran}
         ran.clear()
         assert len(found) == 1, "some commands with the access, some without"
         return found.pop()
@@ -459,6 +463,8 @@ def test_the_repository_of_a_fork_made_for_a_preview_is_read_without_the_panels_
         assert mirror.refresh(private) == with_access and not ran  # fresh: nothing is fetched
         assert read(private, public=True)  # a submodule of the fork: never from the copy read with access
         mirror.run_git(gitrepo.git(mirror.folder(fork), "fetch", "origin"), lazy=True)  # what a merge needs, later
+        assert without_access()
+        mirror.run_git(["git", *submodule_guard.PROTOCOLS, "-C", str(mirror.folder(fork)), "fetch", "origin"])
         assert without_access()
         live.change({"project_pr_previews_forks_access": True})
         assert not read(fork)

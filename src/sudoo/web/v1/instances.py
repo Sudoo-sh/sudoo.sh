@@ -714,15 +714,15 @@ def create() -> Response:
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
             abort(*refused)
-    keep_data = check.flag(data, "keep_data")
-    if keep_data and not from_backup:
-        abort(400, '"keep_data" goes with "from_backup".')
     if from_backup:
         refuse_unless("instances.restore", "create an instance from a backup")
         if found is not None:
             _refuse_in_branch("instances.restore", found, branch, "create an instance from a backup", stage)
         from_backup = _usable_backup(from_backup, version, edition)
-    if keep_data and from_backup:
+    keep_data = check.flag(data, "keep_data")
+    if keep_data and not from_backup:
+        abort(400, '"keep_data" goes with "from_backup".')
+    if keep_data:
         planned = _plan_name(repo, branch, custom_name, version, edition)[0]
         kept = _keep_data_refusal(from_backup, planned, found, branch, stage)
         if kept:

@@ -231,12 +231,12 @@ def small_disk(name: str, megabytes: int, holder: Service) -> str:
 def secret_file(name: str, file: str, text: str, like: Service) -> str:
     """A volume with one file that only the recorder's user can read."""
     volume = f"{PREFIX}-{name}"
-    local = folder / file
-    local.write_text(text)
-    with local.open("rb") as content:
+    ours, theirs = os.pipe()  # so the text is in no file of the runner; a pipe holds far more than these few lines
+    with open(theirs, "wb") as into:
+        into.write(text.encode())
+    with open(ours, "rb") as content:
         once(replace(like, mounts=(Mount(volume, "/secret"),)),
              "sh", "-c", 'umask 077; cat > "/secret/$0"', file, stdin=content)  # fmt: skip
-    local.unlink()
     return volume
 
 

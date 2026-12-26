@@ -7,10 +7,12 @@ folder, or a fake plugin in memory; no real S3, SFTP or cloud service is reached
 from __future__ import annotations
 
 import errno
+import hashlib
 import io
 import json
 import os
 import shutil
+import struct
 import time
 import zipfile
 from collections.abc import Iterator
@@ -30,6 +32,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.instances import backups, operations, store
 from sudoo.projects import access, elevation
+from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
 FILE = "bst-shop__bst_shop__20261116-000000__daily.zip"
@@ -110,45 +113,52 @@ def test_sealing_round_trips_and_needs_the_key() -> None:
     key = os.urandom(32)
     plain = os.urandom(10_000)
     out = io.BytesIO()
-    sealed.seal(io.BytesIO(plain), out, key, chunk=4096)
+    sealed.seal(io.BytesIO(plain), out, key, FILE, chunk=4096)
     assert plain not in out.getvalue() and out.getvalue().startswith(sealed.MAGIC)
     back = io.BytesIO()
-    sealed.unseal(io.BytesIO(out.getvalue()), back, key)
+    sealed.unseal(io.BytesIO(out.getvalue()), back, key, FILE)
     assert back.getvalue() == plain
     with pytest.raises(sealed.SealError):
-        sealed.unseal(io.BytesIO(out.getvalue()), io.BytesIO(), os.urandom(32))
+        sealed.unseal(io.BytesIO(out.getvalue()), io.BytesIO(), os.urandom(32), FILE)
 
 
 def test_a_changed_or_cut_sealed_file_is_refused() -> None:
     key = os.urandom(32)
     out = io.BytesIO()
-    sealed.seal(io.BytesIO(os.urandom(9000)), out, key, chunk=4096)
+    sealed.seal(io.BytesIO(os.urandom(9000)), out, key, FILE, chunk=4096)
     data = out.getvalue()
     changed = bytearray(data)
     changed[len(data) // 2] ^= 1
     for broken in (bytes(changed), data[: len(data) - 100], data[:-4200], data + b"more", b"not sealed at all"):
         with pytest.raises(sealed.SealError):
-            sealed.unseal(io.BytesIO(broken), io.BytesIO(), key)
+            sealed.unseal(io.BytesIO(broken), io.BytesIO(), key, FILE)
     for wrong in (b"x" * 16 + data[16:], data[:10]):
         with pytest.raises(sealed.SealError, match="not an encrypted copy"):
-            sealed.unseal(io.BytesIO(wrong), io.BytesIO(), key)
+            sealed.unseal(io.BytesIO(wrong), io.BytesIO(), key, FILE)
     with pytest.raises(sealed.SealError, match="incomplete"):
-        sealed.unseal(io.BytesIO(data[:16]), io.BytesIO(), key)
+        sealed.unseal(io.BytesIO(data[:16]), io.BytesIO(), key, FILE)
     with pytest.raises(sealed.SealError, match="damaged"):
-        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x05\x01" + b"x" * 5), io.BytesIO(), key)
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x05\x01" + b"x" * 5), io.BytesIO(), key, FILE)
     with pytest.raises(sealed.SealError, match="damaged"):
-        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x40\x07" + b"x" * 64), io.BytesIO(), key)
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x40\x07" + b"x" * 64), io.BytesIO(), key, FILE)
     with pytest.raises(sealed.SealError, match="after its end"):
-        sealed.unseal(io.BytesIO(data + b"x"), io.BytesIO(), key)
+        sealed.unseal(io.BytesIO(data + b"x"), io.BytesIO(), key, FILE)
     with pytest.raises(sealed.SealError, match="changed"):
-        sealed.unseal(io.BytesIO(bytes(changed)), io.BytesIO(), key)
+        sealed.unseal(io.BytesIO(bytes(changed)), io.BytesIO(), key, FILE)
+
+
+def test_an_encrypted_copy_opens_only_under_the_name_of_its_backup() -> None:
+    key, out = os.urandom(32), io.BytesIO()
+    sealed.seal(io.BytesIO(b"monday"), out, key, FILE)
+    with pytest.raises(sealed.SealError, match="another file"):
+        sealed.unseal(io.BytesIO(out.getvalue()), io.BytesIO(), key, FILE.replace("20261116", "20261117"))
 
 
 def test_an_empty_file_seals_too() -> None:
     key = os.urandom(32)
     out, back = io.BytesIO(), io.BytesIO()
-    sealed.seal(io.BytesIO(b""), out, key)
-    sealed.unseal(io.BytesIO(out.getvalue()), back, key)
+    sealed.seal(io.BytesIO(b""), out, key, FILE)
+    sealed.unseal(io.BytesIO(out.getvalue()), back, key, FILE)
     assert back.getvalue() == b""
 
 
@@ -282,6 +292,64 @@ def test_a_copy_changed_at_the_destination_fails_its_checksum(nas: Path) -> None
     with pytest.raises(base.DestinationError, match="checksum"):
         backup_storage.fetch("local", FILE, back)
     assert not back.exists() and not list(settings.backups_dir.glob("*.part"))
+
+
+def _checksum(path: Path) -> None:
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    path.with_name(path.name + ".sha256").write_text(f"{digest}  {path.name}\n")
+
+
+def test_a_copy_is_checked_against_what_the_panel_recorded(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    backup_storage.put("local", source)
+    stored = nas / (FILE + ".sealed")
+    kept = stored.read_bytes()
+    # another file, with a checksum beside it that fits
+    stored.write_bytes(kept + b"more")
+    _checksum(stored)
+    with pytest.raises(base.DestinationError, match="does not match its checksum"):
+        backup_storage.verify("local", FILE)
+    # the same backup, not encrypted
+    stored.unlink()
+    shutil.copyfile(source, nas / FILE)
+    _checksum(nas / FILE)
+    with pytest.raises(base.DestinationError, match="not the one the panel stored"):
+        backup_storage.verify("local", FILE)
+    # what the panel stored is used, whatever lies beside it
+    stored.write_bytes(kept)
+    (nas / (FILE + ".sealed.sha256")).unlink()
+    assert backup_storage.verify("local", FILE)["ok"] is True
+
+
+def test_a_copy_from_before_the_record_is_restored_with_a_notice(
+    nas: Path, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copies encrypted before their name was part of it, or not encrypted, with only the checksum beside them."""
+    _instance()
+    source = _zip(settings.backups_dir)
+    content = source.read_bytes()
+    monkeypatch.setattr(sealed, "MAGIC", sealed.MAGIC_UNNAMED)
+    monkeypatch.setattr(sealed, "_aad", lambda magic, name, index, last: magic + struct.pack(">IB", index, int(last)))
+    result = backup_storage.put("local", source)
+    monkeypatch.undo()
+    assert (nas / result["stored"]).read_bytes().startswith(b"SUDOOBK1")
+    storage().change(
+        backup_storage.COLLECTION,
+        f"origin:local:{FILE}",
+        lambda doc: {k: v for k, v in (doc or {}).items() if k not in ("sha256", "encrypted")},
+    )
+    client, headers = admin
+    checked = client.post(f"/api/v1/backup-storage/local/copies/{FILE}/verify", headers=headers).get_json()["data"]
+    assert checked["ok"] is True and "before the panel kept its own record" in checked["notice"]
+    source.unlink()
+    seen: list[bytes] = []
+    monkeypatch.setattr(
+        operations, "restore", lambda job, name, file: seen.append((settings.backups_dir / file).read_bytes())
+    )
+    job = Job("bst-shop", "Restore", "restore", "t")
+    backup_storage.restore_from(job, "bst-shop", "local", FILE)
+    assert seen == [content]
+    assert [note["level"] for note in job.notes] == ["warning"]
 
 
 def test_a_missing_copy_is_told(nas: Path) -> None:

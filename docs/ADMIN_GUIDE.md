@@ -1293,8 +1293,11 @@ What the panel does for every destination:
 * **Encrypts** each copy before it leaves the server (AES-256-GCM, `BACKUP_STORAGE_ENCRYPT`, on by default). The key is
   made once and kept encrypted with the vault key: keep a copy of the vault key, or the copies cannot be read on a
   rebuilt server.
-* Keeps a **SHA-256** beside each copy (`<copy>.sha256`) and checks it whenever the copy is read back (**Check**, and
-  before a restore). A copy that does not match is never used.
+* Records the **SHA-256** of each copy, and whether it is encrypted, in the panel and checks both whenever the copy is
+  read back (**Check**, and before a restore). A copy that does not match, or that is not in the form it was stored in,
+  is never used; an encrypted copy also opens only under the name of its own backup. The SHA-256 is written beside the
+  copy too (`<copy>.sha256`), for checking it without the panel. Copies made before the panel recorded this stay
+  restorable: they are checked against the file beside them, and the check and the restore say so.
 * Limits each upload and download to `BACKUP_STORAGE_BANDWIDTH_KBPS` (0: no limit).
 * Copies the kinds in `BACKUP_STORAGE_KINDS` (`manual,daily,hourly,deletion`) after each backup, in the background.
   The last result of each destination is shown on the Backups page; a failed copy says whether the destination was

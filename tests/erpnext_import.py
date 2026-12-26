@@ -18,26 +18,32 @@ erpnext_refresh.py.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 import secrets
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import tests.erpnext_refresh as real  # first: it says how the panel is set up
 from tests.erpnext_refresh import DEV, LIVE, SITE, do, docker, expect, inside, say, sql, web
 
+from sudoo import engines
 from sudoo.config import settings
+from sudoo.core.jobs import JOBS, Job
 from sudoo.frameworks import frappe
 from sudoo.frameworks.copies import COPY_OF
+from sudoo.frameworks.data import unseal
 from sudoo.frameworks.frappe import layout
 from sudoo.frameworks.importing import IMPORTED
 from sudoo.frameworks.update import Step
-from sudoo.instances import backups, imports, integrity, operations, site_import, store
+from sudoo.instances import backups, built_code, gateway, imports, integrity, monitor, operations, site_import, store
 
 real.APPS.pop("payments")
 OLD = "old"
@@ -186,12 +192,14 @@ def check(older: str) -> None:
             given = Path(older).is_dir()
             from_an_older_version(Path(older) if given else older_backup(older, folder / "older"), made_here=not given)
 
+        passwords = store.admin_password(DEV), store.admin_password(LIVE)
+        stopped_and_deleted(files)
+
     written = "".join("".join(log) for log in real.logs)
-    secrets_ = (CARD, MAIL, PASSWORD, key, store.admin_password(DEV), store.admin_password(LIVE))
+    secrets_ = (CARD, MAIL, PASSWORD, key, *passwords)
     expect("no secret in the logs of the jobs", not any(value in written for value in secrets_))
     expect("no upload is left", not list(imports.folder().iterdir()))
-    for name in (LIVE, DEV):
-        do(f"delete {name}", operations.delete, name, name, False, True)
+    do("delete production", operations.delete, LIVE, LIVE, False, True)
 
 
 def into_development(files: dict[str, Path], folder: Path) -> None:
@@ -229,7 +237,7 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     expect("its configuration is back", config(DEV) == had, set(config(DEV)) ^ set(had))
     real.reaches(DEV, True, "after a failed import")
 
-    cut_off(files, held, had)
+    back_after_a_cut(files, held, had)
 
     bring("import into development", DEV, files)
     real.find_database(DEV)
@@ -263,7 +271,7 @@ def into_development(files: dict[str, Path], folder: Path) -> None:
     real.reaches(DEV, True, "after the rollback")
 
 
-def cut_off(files: dict[str, Path], held: str, had: dict[str, Any]) -> None:
+def cut_off(files: dict[str, Path]) -> None:
     """The panel is stopped when the data was replaced and not yet migrated."""
     framework = frappe.FrappeFramework
     migration = framework.migration
@@ -278,6 +286,10 @@ def cut_off(files: dict[str, Path], held: str, had: dict[str, Any]) -> None:
         pass
     finally:
         framework.migration = migration  # type: ignore[method-assign]
+
+
+def back_after_a_cut(files: dict[str, Path], held: str, had: dict[str, Any]) -> None:
+    cut_off(files)
     for what, work in (("start", operations.wake), ("restart", operations.restart), ("backup", operations.backup)):
         try:
             work(real.job_on(DEV, what), DEV)
@@ -285,14 +297,71 @@ def cut_off(files: dict[str, Path], held: str, had: dict[str, Any]) -> None:
             expect(f"after an import that was cut off: no {what}", "not finished" in str(error), error)
         else:
             expect(f"after an import that was cut off: no {what}", False, "it was done")
-    services = docker(
-        "ps", "--filter", f"label=com.docker.compose.project={real.PROJECTS[DEV]}", "--format", "{{.Names}}"
-    )
-    ran = {name.removeprefix(f"{real.PROJECTS[DEV]}-").rpartition("-")[0] for name in services.stdout.split()}
-    expect("only what holds the data runs", ran <= {"db", "cache", "queue"}, ran)
+    ran = real.services_of(DEV)
+    expect("only what holds the data runs", ran <= real.DATA, ran)
     do("roll back what was cut off", operations.rollback, DEV, DEV)
     real.find_database(DEV)
     expect("it is as it was before", real.notes(DEV) == held and config(DEV) == had)
+
+
+def stopped_and_deleted(files: dict[str, Path]) -> None:
+    """An import that was cut off, of an instance that runs all the same: the regular check stops it, and what it held
+    before outlives its deletion."""
+    say("---- an instance of an unfinished import runs, and is deleted")
+    real.note(DEV, "the last state")
+    do("a daily backup", operations.backup, DEV, DEV, "daily")
+    cut_off(files)
+    last = backups.last_state(DEV)
+    assert last and last["kind"] == "before-restore", last
+    path, secrets_folder = settings.backups_dir / last["file"], built_code.secrets_folder()
+    content, kept_apart = hashlib.sha256(path.read_bytes()).hexdigest(), unseal(last["file"], secrets_folder)
+    expect("the last state has secrets", bool(kept_apart))
+    later = time.time() + (settings.rollback_hours + 1) * 3600
+    expired = [backup["file"] for backup in backups.expired_snapshots(later)]
+    expect("the last state does not expire", last["file"] not in expired, expired)
+
+    # as the automatic repair of versions before 3.18.0 could start it: past the panel's own refusal
+    up = real.busy(lambda job, name: engines.of(name).up(job, name, timeout=900))
+    up(real.job_on(DEV, "start it all the same"), DEV)
+    ran = real.services_of(DEV)
+    expect("its application runs", "web" in ran and "scheduler" in ran, ran)
+    threading.Thread(target=monitor.run_forever, daemon=True).start()
+    began = time.time()
+    while time.time() - began < 120 and not any(job.finished for job in stops()):
+        time.sleep(1)
+    say(f"    stopped after {time.time() - began:.0f} s")
+    done = [(job.status, " ".join(str(note) for note in job.notes)) for job in stops()]
+    expect("the regular check stopped it, and says why", len(done) == 1 and done[0][0] == "success"
+           and "import into this instance was not finished" in done[0][1], done)  # fmt: skip
+    ran = real.services_of(DEV)
+    expect("what holds its data runs on, and nothing else", ran == real.DATA, ran)
+    time.sleep(50)  # two more looks
+    expect("it stays so", real.services_of(DEV) == real.DATA and len(stops()) == 1, real.services_of(DEV))
+    expect("it has its mark", site_import.cut_off(DEV) and integrity.unfinished(DEV))
+    expect("a visit is told that it is off", gateway.wake_decision(DEV)[0] == "off")
+
+    by_hand = {found["file"] for found in backups.of_instance(DEV, ("manual", "deletion"))}
+    title = "delete the instance of the unfinished import"
+    job = real.job_on(DEV, title)
+    real.busy(operations.delete)(job, DEV)
+    left = [found for found in backups.of_instance(DEV) if found["file"] not in by_hand]
+    names = [(found["kind"], found["file"]) for found in left]
+    expect("one backup is left, as its deletion backup", [kind for kind, _ in names] == ["deletion"], names)
+    file = left[0]["file"]
+    path = settings.backups_dir / file
+    expect("it is the last state, to the byte", hashlib.sha256(path.read_bytes()).hexdigest() == content
+           and left[0]["created"] == last["created"])  # fmt: skip
+    expect("it is whole, and its secrets can be read", built_code.is_whole(file)
+           and unseal(file, secrets_folder) == kept_apart and not unseal(last["file"], secrets_folder))  # fmt: skip
+    with zipfile.ZipFile(path) as archive:
+        database = gzip.decompress(archive.read("database.sql.gz"))
+    expect("it has what was written last before the import", b"the last state" in database)
+    expect("the job names it", file in str(job.notes), job.notes)
+    expect("nothing of the instance runs", not store.exists(DEV) and not real.containers(DEV), real.containers(DEV))
+
+
+def stops() -> list[Job]:
+    return [job for job in list(JOBS.values()) if job.instance == DEV and job.action == built_code.STOP_IMPORT]
 
 
 def into_production(files: dict[str, Path], key: str) -> None:

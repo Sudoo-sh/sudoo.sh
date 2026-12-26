@@ -26,10 +26,9 @@ from pathlib import Path
 from typing import Any
 
 import tests.erpnext_refresh as real  # first: it says how the panel is set up
-from tests.erpnext_refresh import COPY, DEV, LIVE, MARK, docker, expect, inside, note, notes, say, sql
+from tests.erpnext_refresh import COPY, DEV, LIVE, MARK, busy, docker, expect, inside, note, notes, say, sql
 
 from sudoo import projects
-from sudoo.core import jobs
 from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.frappe import code, images
@@ -135,20 +134,6 @@ def play_the_branch(given: str) -> None:
 
     code._commit_of = commit_of
     images.ensure = ensure  # type: ignore[assignment]
-
-
-def busy(action: Callable[..., Any]) -> Callable[..., Any]:
-    """`action` as the panel runs it: whoever looks at the instances meanwhile leaves this one alone."""
-
-    def run(job: Any, *args: Any) -> None:
-        with jobs.INSTANCE_LOCKS[job.instance]:
-            jobs.ACTIVE_JOB[job.instance] = job
-            try:
-                action(job, *args)
-            finally:
-                jobs.ACTIVE_JOB.pop(job.instance, None)
-
-    return run
 
 
 def do(title: str, action: Callable[..., Any], name: str, *args: Any) -> None:

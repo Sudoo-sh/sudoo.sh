@@ -42,7 +42,7 @@ os.environ |= {  # before the panel reads its settings: an account that signs in
 
 from sudoo import accounts, background, exposure, frameworks, licence
 from sudoo.config import settings
-from sudoo.core import event_bridge, resilience
+from sudoo.core import event_bridge, jobs, resilience
 from sudoo.core.jobs import JOBS, Job
 from sudoo.engines import compose
 from sudoo.frameworks import frappe
@@ -112,6 +112,20 @@ def do(title: str, action: Callable[..., Any], name: str, *args: Any) -> Job:
         raise
     say(f"== {title}: {time.time() - began:.0f} s")
     return job
+
+
+def busy(action: Callable[..., Any]) -> Callable[..., Any]:
+    """`action` as the panel runs it: whoever looks at the instances meanwhile leaves this one alone."""
+
+    def run(job: Any, *args: Any) -> None:
+        with jobs.INSTANCE_LOCKS[job.instance]:
+            jobs.ACTIVE_JOB[job.instance] = job
+            try:
+                action(job, *args)
+            finally:
+                jobs.ACTIVE_JOB.pop(job.instance, None)
+
+    return run
 
 
 def web(name: str) -> str:
@@ -1015,7 +1029,12 @@ def main(image: str, part: str = "", *facts: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) == 2:  # this branch only: another check in the place of this one
-        sys.exit(subprocess.run([sys.executable, "-m", "tests.erpnext_branch", sys.argv[1]]).returncode)
+        # without the payments app; the older one is v15.129.5
+        older = "frappe/erpnext@sha256:d620348e8af0ea589de443f7a23cc2db14bb82d20693a0b234b97e48dd121fb7"
+        given = os.environ["ERPNEXT_IMAGE"]
+        for image in (given, older):
+            subprocess.run(["docker", "pull", "-q", image], check=True)
+        sys.exit(subprocess.run([sys.executable, "-m", "tests.erpnext_import", given, older]).returncode)
     code = main(*sys.argv[1:])
     sys.stdout.flush()
     os._exit(code)  # the panel's threads run on

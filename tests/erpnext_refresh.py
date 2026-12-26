@@ -342,7 +342,7 @@ def containers(name: str) -> list[str]:
 
 def reaches(name: str, wanted: bool, when: str) -> None:
     for how, address in (("by name", "https://github.com"), ("by IP", "https://1.1.1.1")):
-        ran = docker("exec", web(name), "curl", "-sS", "-m", "15", "-o", "/dev/null", address)
+        ran = docker("exec", web(name), "curl", "-ksS", "-m", "15", "-o", "/dev/null", address)
         what = f"{when}: {name} {'reaches' if wanted else 'does not reach'} outside {how}"
         expect(what, (ran.returncode == 0) is wanted, ran.stderr.strip())
 
@@ -700,7 +700,7 @@ def deleted_unfinished(panel: Panel) -> None:
     last = backups.last_state(DEV)
     assert last and last["kind"] == "before-restore", last
     content = hashlib.sha256((settings.backups_dir / last["file"]).read_bytes()).hexdigest()
-    folder = built_code._secrets_folder()
+    folder = built_code.secrets_folder()
     held = unseal(last["file"], folder)
     expect("the last state has secrets", bool(held))
     by_hand = {found["file"] for found in backups.of_instance(DEV, ("manual", "deletion"))}

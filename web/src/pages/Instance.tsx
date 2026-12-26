@@ -73,6 +73,7 @@ import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
+import importWords from "@/i18n/import-site";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
 import { isHidden, renamed, shown as shownParts } from "@/lib/ui-layout";
 import { AREAS } from "@/lib/ui-layout-registry";
@@ -267,6 +268,7 @@ export function InstanceView({
   const j = all.jobs;
   const b = all.banners;
   const r = all.refresh;
+  const imported = useT(importWords);
   const [dialog, setDialog] = useState<
     | null
     | "upgrade"
@@ -311,7 +313,7 @@ export function InstanceView({
   const plain = instance.source === "plain"; // no repository: nothing to update, no branch, no submodules
   const asleep = ["paused", "switched_off", "stopped"].includes(instance.status);
   // a copy of production that is not safe yet: the server neither starts nor updates it (built_code.must_be_finished)
-  const unfinished = !!instance.safe_copy?.unfinished;
+  const unfinished = !!instance.safe_copy?.unfinished || !!instance.import_unfinished; // or an import cut off
   const production = instance.stage === "production";
   const allowedTabs = TABS.filter(
     (t) =>
@@ -617,7 +619,12 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
-      {unfinished && !busy && (
+      {instance.import_unfinished && !busy && (
+        <Callout tone="danger">
+          <b>{imported.unfinishedTitle}</b> {imported.unfinishedText}
+        </Callout>
+      )}
+      {unfinished && !instance.import_unfinished && !busy && (
         <Callout tone="danger">
           <b>{r.unfinishedTitle}</b> {r.unfinishedText}
           {can("instances.restore") && (
@@ -629,7 +636,7 @@ export function InstanceView({
           )}
         </Callout>
       )}
-      {instance.rollback && !unfinished && can("instances.restore") && (
+      {instance.rollback && (!unfinished || instance.import_unfinished) && can("instances.restore") && (
         <div className="rollback-banner" role="status">
           <Undo2 />
           <div className="text small">

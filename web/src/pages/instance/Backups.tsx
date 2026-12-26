@@ -8,6 +8,7 @@ import { BackupPicker } from "@/components/BackupPicker";
 import { ScheduleSentence } from "@/components/BackupScheduleSettings";
 import { RestoreFromStorageDialog } from "@/components/BackupStorage";
 import { BackupCommentDialog, ImportDatabaseButton } from "@/components/ImportDatabase";
+import { ImportSiteButton } from "@/components/ImportSite";
 import { ActionsHead, Button, Callout, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
@@ -111,6 +112,9 @@ export function BackupsCard({
           </Button>
         )}
         {odoo && can("instances.restore") && <ImportDatabaseButton instance={instance} busy={busy} />}
+        {!odoo && instance.importable && can("instances.restore") && (
+          <ImportSiteButton instance={instance} busy={busy} />
+        )}
       </div>
       {instance.backup_schedule && (
         <div className="card-body">

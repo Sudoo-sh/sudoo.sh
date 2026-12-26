@@ -21,7 +21,7 @@ from sudoo.auth import recovery, sign_in_notice, totp
 from sudoo.config import live
 from sudoo.core import audit
 from sudoo.mail import overrides, textformat
-from sudoo.mail.catalog import MESSAGES
+from sudoo.mail.catalog import MESSAGES, code_block
 from sudoo.mail.render import FOOTER, FOOTER_AR, compose, is_rtl
 from sudoo.storage import storage
 
@@ -448,6 +448,41 @@ def test_every_built_in_text_is_valid_and_renders() -> None:
         footer = FOOTER_AR if is_rtl(key) else FOOTER
         assert composed.subject and "Sudoo.sh" in composed.html and composed.text.endswith(f"{footer}\n")
         assert "{{" not in composed.html + composed.text + composed.subject
+
+
+CODE_MAILS = [key for key, message in MESSAGES.items() if "code" in message.required]
+
+
+def test_the_e_mails_with_a_code_are_known() -> None:
+    assert set(CODE_MAILS) == {
+        "sign_in_code", "sign_in_code_ar", "email_sign_in_code", "step_up_code", "email_confirmation",
+        "access_rules_code", "access_rules_code_ar", "client_action_confirm", "client_action_confirm_ar",
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("key", CODE_MAILS)
+def test_a_code_stands_alone_on_its_line_and_once(key: str) -> None:
+    """So mail programs find it and offer to copy it, and a person can select nothing but the code."""
+    values = {**MESSAGES[key].samples(), "code": "042917", "code_box": code_block("042917", 10, arabic=is_rtl(key))}
+    composed = compose(key, values)
+    assert "042917" not in composed.subject
+    assert composed.html.count("042917") == 1 and ">042917</div>" in composed.html
+    assert composed.text.count("042917") == 1 and "042917" in composed.text.split("\n")
+    hint = "ويُستخدم مرة واحدة" if is_rtl(key) else "works once"
+    assert hint in composed.text
+
+
+@pytest.mark.parametrize("key", CODE_MAILS)
+def test_the_preview_of_a_code_e_mail_is_in_its_own_language(key: str) -> None:
+    assert ("Tap the code" in compose(key, MESSAGES[key].samples()).html) is not is_rtl(key)
+
+
+def test_a_saved_text_with_the_code_in_a_sentence_still_works(admin: tuple[FlaskClient, dict[str, str]]) -> None:
+    client, headers = admin
+    saved = {"subject": "{{ code }} is your code", "title": "Code", "body": "Use {{ code }} to sign in."}
+    assert client.put("/api/v1/mail-templates/sign_in_code", json=saved, headers=headers).status_code == 200
+    sent = compose("sign_in_code", {"code": "042917", "code_box": code_block("042917", 10)})
+    assert sent.subject == "042917 is your code" and "Use 042917 to sign in." in sent.text
 
 
 def test_unknown_placeholders_template_code_and_bad_links_are_refused(

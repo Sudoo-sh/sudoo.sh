@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
 - **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or
   connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
   a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
@@ -44,13 +46,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   shows it once automatic updates can be turned on.
 - **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
-- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
-  choice it is the first by name, as before.
 - **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
   Settings page.
 
 ### Changed
 
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
 - **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
@@ -60,14 +65,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
   subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
 - The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
-- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
-  it asks again after an update, what changed.
-- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
-- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
-  repository, also without quotes. Ordinary code stays readable.
 
 ### Fixed
 
+- **Servers with different processors.** A panel whose other servers run on both amd64 and arm64 keeps the builds of the
+  premium packages for each of them. It downloaded them again at every report of a server. Builds of older versions are
+  still removed.
 - Automatic restore tests (`RESTORE_TEST_EVERY_DAYS`) leave ERPNext instances out. Their checks are made for Odoo, so the test of an
   ERPNext production instance could only fail. The project's setting for it is hidden there.
 - **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said

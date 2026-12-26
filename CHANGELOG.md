@@ -42,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The panel's own names always open the panel.** With `EXPOSURE=direct`, the name of the panel (`PANEL_DOMAIN`) and of the
   client portal (`PORTAL_DOMAIN`) are answered by the panel from the moment they are set, and their certificates stay when
   a domain is removed. A name that is a domain of an instance cannot be set as one of them: the message says which instance.
+- **Instances on another server follow the same rules for automatic updates** as those on the panel's own: a push waits for
+  the branch's deploy window, a branch that does nothing on new commits stays as it is, and the activity log says when an
+  update was skipped. The branch shows what waits.
 
 ## [3.18.0] - 2026-12-25
 

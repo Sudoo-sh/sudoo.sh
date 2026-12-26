@@ -3344,7 +3344,9 @@ policy is ignored and refused when saved. Changing a level needs `projects.manag
 opens and how many commits wait. When the window opens, the newest code is applied the usual way: backup first,
 update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
 locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
-code**, **Update submodules** and adding or removing a submodule wait for the window too.
+code**, **Update submodules** and adding or removing a submodule wait for the window too. An instance on another of
+your servers follows the same windows, branch locks and "do nothing on new commits": its server is asked for the update
+when the window opens, and once it is connected.
 
 **Pushes that arrive together.** Inside a window (or without one) a push waits `PUSH_SETTLE_SECONDS` (20) for more
 pushes before its update starts. Each further push restarts the wait, up to `PUSH_SETTLE_MAX_SECONDS` (120) after the

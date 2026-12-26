@@ -591,7 +591,7 @@ class Mailbox:
         self.sent: list[tuple[str, str]] = []
 
     def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
-        self.sent.append((to, subject.split(" ", 1)[0]))
+        self.sent.append((to, next((line for line in text.split("\n") if line.isdigit()), "")))
 
 
 @pytest.fixture

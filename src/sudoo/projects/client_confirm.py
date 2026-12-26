@@ -83,6 +83,7 @@ def ask(
     """A new confirmation of `action` (what the API will run once confirmed); the client is e-mailed. Raises
     ConfirmError when it cannot be sent."""
     from sudoo.mail import MailError, mailer, send
+    from sudoo.mail.catalog import code_block
 
     if kind not in KINDS:
         raise ConfirmError("Unknown action.", 400)
@@ -121,7 +122,7 @@ def ask(
     def job() -> None:
         send(address, f"{TEMPLATE}_ar" if arabic else TEMPLATE, name=accounts.display_name(client, account),
              project=str(project.get("name") or project["id"]), action=summary, code=code, minutes=str(minutes),
-             link=link)  # fmt: skip
+             code_box=code_block(code, minutes, arabic=arabic), link=link)  # fmt: skip
 
     try:
         _deliver(job)

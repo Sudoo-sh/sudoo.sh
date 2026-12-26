@@ -126,7 +126,8 @@ def details_block(rows: list[tuple[str, str]], heading: str = "") -> Block:
 
 
 def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
-    """The one-time code, large and selectable with one tap (mail programs run no scripts, so no copy button)."""
+    """The one-time code, alone in its element and on its line of the text part, so a mail program finds it and offers
+    to copy it; large and selectable with one tap (mail programs run no scripts, so no copy button of our own)."""
     html_hint = (
         f"اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة {int(minutes)} دقيقة &middot; يُستخدم مرة واحدة"
         if arabic
@@ -141,12 +142,12 @@ def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
         '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;">'
         '<tr><td align="center" style="padding:8px 0 4px 0;"><div class="mail-code" dir="ltr" style="display:inline-block; '
         "background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; "
-        "direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:28px; font-weight:bold; letter-spacing:5px; "
+        "direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; "
         f'color:#212529; -webkit-user-select:all; user-select:all; cursor:text;">{html.escape(code)}</div></td></tr>'
         '<tr><td class="mail-muted" align="center" style="padding:4px 0 0 0; font-size:14px; color:#61616b;">'
         f"{html_hint}</td></tr></table>"
     )
-    return Block(Markup(box), f"    {code}\n\n{text_hint}")
+    return Block(Markup(box), f"{code}\n\n{text_hint}")
 
 
 def lines_block(lines: list[str]) -> Block:
@@ -238,6 +239,7 @@ _CONFIRM_PLACEHOLDERS = (
     Placeholder("project", "The project", "Nile Logistics"),
     Placeholder("action", "The change asked for", "Close the branch main"),
     Placeholder("code", "The 6-digit code (works once)", "482913"),
+    Placeholder("code_box", "The code, large and easy to copy", code_block("482913", 15), BLOCK),
     Placeholder("minutes", "How many minutes the link and the code work", 15),
     Placeholder(
         "link",
@@ -245,6 +247,11 @@ _CONFIRM_PLACEHOLDERS = (
         "https://portal.example.com/confirm#sample",
         LINK,
     ),
+)
+
+_CONFIRM_PLACEHOLDERS_AR = tuple(
+    replace(one, sample=code_block("482913", 15, arabic=True)) if one.name == "code_box" else one
+    for one in _CONFIRM_PLACEHOLDERS
 )
 
 _DEPLOY_RESULT_PLACEHOLDERS = (
@@ -341,6 +348,10 @@ _UPDATE_PLACEHOLDERS = (
     Placeholder("approval", "What happens next, in a sentence", "A super admin starts it from the Updates page."),
     Placeholder("link", "The Updates page", "https://panel.example.com/updates", LINK),
 )
+
+
+# the code is not in the subject: mail programs look for it in the text, and a locked phone shows subjects
+CODE_SUBJECT = "Your Sudoo.sh verification code"
 
 
 def _code_placeholders(purpose: str) -> tuple[Placeholder, ...]:
@@ -577,8 +588,8 @@ MESSAGES: dict[str, Message] = {
             description="The code that finishes signing in, for accounts that use e-mail codes.",
             recipients="The person signing in",
             kicker="Sign in",
-            preheader="{{ code }} - valid for {{ minutes }} minutes",
-            subject="{{ code }} is your Sudoo.sh sign-in code",
+            preheader="Valid for {{ minutes }} minutes, works once",
+            subject=CODE_SUBJECT,
             title="Your sign-in code",
             body=(
                 "Hello {{ name }},\n\n"
@@ -598,8 +609,8 @@ MESSAGES: dict[str, Message] = {
             description="The code that signs in without a password, for accounts that sign in with an e-mail code.",
             recipients="The person signing in",
             kicker="Sign in",
-            preheader="{{ code }} - valid for {{ minutes }} minutes",
-            subject="{{ code }} is your Sudoo.sh sign-in code",
+            preheader="Valid for {{ minutes }} minutes, works once",
+            subject=CODE_SUBJECT,
             title="Your sign-in code",
             body=(
                 "Hello {{ name }},\n\n"
@@ -618,8 +629,8 @@ MESSAGES: dict[str, Message] = {
             description="The code asked for before a sensitive change, such as seeing an instance password.",
             recipients="The account holder, at the address of their e-mail factor",
             kicker="Confirm it's you",
-            preheader="{{ code }} - valid for {{ minutes }} minutes",
-            subject="{{ code }} is your Sudoo.sh confirmation code",
+            preheader="Valid for {{ minutes }} minutes, works once",
+            subject=CODE_SUBJECT,
             title="Confirm it's you",
             body=(
                 "Hello {{ name }},\n\n"
@@ -639,8 +650,8 @@ MESSAGES: dict[str, Message] = {
             description="The code that confirms an address when someone sets up e-mail codes.",
             recipients="The address being set up",
             kicker="Confirm your address",
-            preheader="{{ code }} - valid for {{ minutes }} minutes",
-            subject="{{ code }} confirms your e-mail address for Sudoo.sh",
+            preheader="Valid for {{ minutes }} minutes, works once",
+            subject=CODE_SUBJECT,
             title="Your confirmation code",
             body=(
                 "Hello {{ name }},\n\n"
@@ -1252,11 +1263,11 @@ MESSAGES: dict[str, Message] = {
                 "It happens only once you confirm it, in the browser where you asked, within {{ minutes }} minutes. "
                 "Open the link, or type the code in the portal.\n\n"
                 "[Confirm the change]({{ link }})\n\n"
-                "Your code: **{{ code }}**\n\n"
+                "{{ code_box }}\n\n"
                 "> Did not ask for this? Do nothing: nothing changes, and the link stops working by itself."
             ),
             placeholders=_CONFIRM_PLACEHOLDERS,
-            required=("code",),
+            required=("code", "code_box"),
         ),
         Message(
             key="client_action_confirm_ar",
@@ -1274,11 +1285,11 @@ MESSAGES: dict[str, Message] = {
                 "لا يحدث إلا بعد أن تؤكّده، في المتصفح الذي طلبته منه، خلال {{ minutes }} دقيقة. "
                 "افتح الرابط، أو اكتب الرمز في البوابة.\n\n"
                 "[أكّد التغيير]({{ link }})\n\n"
-                "رمزك: **{{ code }}**\n\n"
+                "{{ code_box }}\n\n"
                 "> لم تطلب هذا؟ لا تفعل شيئًا: لن يتغيّر شيء، ويتوقف الرابط عن العمل من تلقاء نفسه."
             ),
-            placeholders=_CONFIRM_PLACEHOLDERS,
-            required=("code",),
+            placeholders=_CONFIRM_PLACEHOLDERS_AR,
+            required=("code", "code_box"),
         ),
         Message(
             key="panel_update_available",
@@ -1508,8 +1519,8 @@ for _message in (
     _arabic(
         "sign_in_code",
         kicker="تسجيل الدخول",
-        preheader="{{ code }}، صالح لمدة {{ minutes }} دقيقة",
-        subject="{{ code }} هو رمز تسجيل دخولك إلى Sudoo.sh",
+        preheader="صالح لمدة {{ minutes }} دقيقة ويُستخدم مرة واحدة",
+        subject="رمز التحقق الخاص بك على Sudoo.sh",
         title="رمز تسجيل الدخول",
         body=(
             "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لإكمال تسجيل الدخول.\n\n"

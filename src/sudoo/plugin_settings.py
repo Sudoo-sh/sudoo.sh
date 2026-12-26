@@ -6,10 +6,12 @@ Settings     the values of the settings the manifest declares, checked against t
 Secrets      a setting of type secret is encrypted with the panel's vault in a collection of its own, which the
              plugin's own `secrets` capability cannot read. It is write-only: the API says whether one is set, nothing
              more. A secret that an outbound destination uses is not given to the plugin at all: the panel adds it to
-             the request (plugin_transport.py).
+             the request (plugin_transport.py). It stays that way after an update that no longer sends it anywhere:
+             the plugin gets nothing until an administrator enters the value again.
 Projects     a plugin is off for every project until an administrator turns it on, for chosen projects or for all.
 Hosts        a destination the manifest declares is reached only after an administrator approved it. The approval is
-             of its exact host, port, paths and credential header, so an update that changes one asks again.
+             of its exact host, port, paths and credential header, so an update that changes one asks again, and
+             the page shows what was approved before.
 
 One document per plugin in the storage collection "plugin_settings"; removed when the plugin is uninstalled.
 """
@@ -114,6 +116,42 @@ def secret_is_set(plugin_id: str, key: str) -> bool:
     return storage().get(_secrets(plugin_id), key) is not None
 
 
+def _linked(rec: Mapping[str, Any]) -> set[str]:
+    """The secret settings that the panel adds to requests, which the plugin itself never gets."""
+    return {found["secret"] for found in destinations(rec) if found["secret"]}
+
+
+def asked_again(rec: Mapping[str, Any]) -> set[str]:
+    """The secrets that were saved to be sent to an address and that this version wants for itself: the plugin gets
+    none of them until an administrator enters the value again."""
+    kept = {key for key, found in storage().all(_secrets(str(rec["id"]))).items() if found.get("kept_back")}
+    return kept - _linked(rec) if kept else kept
+
+
+def before_update(rec: Mapping[str, Any]) -> None:
+    """Write down what the installed version `rec` was given, while its manifest is still there: which secrets were
+    kept back from it, and the details of the approved addresses. When the manifest cannot be read, every saved
+    secret counts as kept back."""
+    from sudoo.plugins import PluginError
+
+    plugin_id = str(rec["id"])
+    saved = storage().all(_secrets(plugin_id))
+    try:
+        found = destinations(rec)
+        kept = _linked(rec)
+    except PluginError:
+        found, kept = [], set(saved)
+    for key in kept & set(saved):
+        storage().change(_secrets(plugin_id), key, lambda current: current and {**current, "kept_back": True})
+    known = {one["name"]: _approval(one) for one in found if approved(plugin_id, one)}
+    if known:
+
+        def update(current: dict[str, Any] | None) -> dict[str, Any]:
+            return {**(current or {}), "hosts": {**((current or {}).get("hosts") or {}), **known}}
+
+        storage().change(COLLECTION, plugin_id, update)
+
+
 def _fits(item: Mapping[str, Any], value: Any) -> bool:
     try:
         _checked(item, value)
@@ -124,9 +162,9 @@ def _fits(item: Mapping[str, Any], value: Any) -> bool:
 
 def values(rec: Mapping[str, Any]) -> dict[str, Any]:
     """What the plugin reads: each declared setting's saved value while it still fits the manifest, else its default.
-    A secret that a destination uses is None: the plugin never gets it."""
+    A secret that a destination uses, or that one used when it was saved, is None: the plugin never gets it."""
     saved = _document(str(rec["id"])).get("values") or {}
-    kept_back = {found["secret"] for found in destinations(rec)}
+    kept_back = _linked(rec) | asked_again(rec)
     result: dict[str, Any] = {}
     for item in declared(rec):
         key = item["key"]
@@ -200,13 +238,14 @@ def save(rec: Mapping[str, Any], changes: Mapping[str, Any], user: str, ip: str 
         checked[key] = None if value is None else _checked(item, value)
         if item["type"] == "secret" and checked[key] is not None and not checked[key].strip():
             raise SettingRefused(f"{item['label']}: enter a value, or remove the one that is set.")
+    linked = _linked(rec)
     plain = {key: value for key, value in checked.items() if items[key]["type"] != "secret"}
     for key in set(checked) - set(plain):
         if checked[key] is None:
             storage().delete(_secrets(plugin_id), key)
         else:
             sealed = vault.encrypt(checked[key].strip(), _secrets(plugin_id))
-            storage().put(_secrets(plugin_id), key, {"value": sealed})
+            storage().put(_secrets(plugin_id), key, {"value": sealed, "kept_back": key in linked})
 
     def update(current: dict[str, Any] | None) -> dict[str, Any]:
         merged = {**((current or {}).get("values") or {}), **plain}
@@ -248,14 +287,42 @@ def set_projects(plugin_id: str, everywhere: bool, project_ids: list[str], user:
 # ---------------------------------------------------------------- hosts
 
 
+APPROVED_PARTS = ("host", "port", "paths", "secret", "header", "prefix")
+
+
 def fingerprint(destination: Mapping[str, Any]) -> str:
     """What an approval is for: where requests go and with which credential, not the text beside it."""
-    kept = {key: destination[key] for key in ("name", "host", "port", "paths", "secret", "header", "prefix")}
+    kept = {key: destination[key] for key in ("name", *APPROVED_PARTS)}
     return hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()
 
 
+def _approval(destination: Mapping[str, Any]) -> dict[str, Any]:
+    """What is saved of an approval: its fingerprint, and the details to compare a later version with."""
+    return {"fingerprint": fingerprint(destination), "was": {key: destination[key] for key in APPROVED_PARTS}}
+
+
+def _saved_approval(plugin_id: str, name: str) -> dict[str, Any] | None:
+    found = (_document(plugin_id).get("hosts") or {}).get(name)
+    return {"fingerprint": found} if isinstance(found, str) else found  # saved by an older panel
+
+
 def approved(plugin_id: str, destination: Mapping[str, Any]) -> bool:
-    return (_document(plugin_id).get("hosts") or {}).get(destination["name"]) == fingerprint(destination)
+    found = _saved_approval(plugin_id, destination["name"])
+    return found is not None and found["fingerprint"] == fingerprint(destination)
+
+
+def _shown(plugin_id: str, destination: Mapping[str, Any]) -> dict[str, Any]:
+    """A destination on the settings page. `changed`: it was approved, but not as it is now; `was`: what was approved,
+    None when that is not known."""
+    found = _saved_approval(plugin_id, destination["name"])
+    now = approved(plugin_id, destination)
+    return {
+        **destination,
+        "approved": now,
+        "changed": found is not None and not now,
+        "was": None if now or found is None else found.get("was"),
+        "fingerprint": fingerprint(destination),
+    }
 
 
 def approve(rec: Mapping[str, Any], name: str, print_seen: str, value: bool, user: str, ip: str | None) -> None:
@@ -271,7 +338,7 @@ def approve(rec: Mapping[str, Any], name: str, print_seen: str, value: bool, use
         hosts = {**((current or {}).get("hosts") or {})}
         hosts.pop(name, None)
         if value:
-            hosts[name] = fingerprint(destination)
+            hosts[name] = _approval(destination)
         return {**(current or {}), "hosts": hosts}
 
     storage().change(COLLECTION, str(rec["id"]), update)
@@ -286,12 +353,13 @@ def approve(rec: Mapping[str, Any], name: str, print_seen: str, value: bool, use
 def missing(rec: Mapping[str, Any]) -> list[str]:
     """The keys of the required settings without a value: the plugin is not ready until there are none."""
     current = values(rec)
+    again = asked_again(rec)
     return [
         item["key"]
         for item in declared(rec)
         if item.get("required")
         and (
-            not secret_is_set(str(rec["id"]), item["key"])
+            item["key"] in again or not secret_is_set(str(rec["id"]), item["key"])
             if item["type"] == "secret"
             else current[item["key"]] in (None, "")
         )
@@ -306,6 +374,7 @@ def ready(rec: Mapping[str, Any]) -> bool:
 def describe(rec: Mapping[str, Any]) -> dict[str, Any]:
     """The plugin's settings page: never the value of a secret, only whether it is set."""
     plugin_id = str(rec["id"])
+    again = asked_again(rec)
     current = values(rec)
     return {
         "settings": [
@@ -325,14 +394,12 @@ def describe(rec: Mapping[str, Any]) -> dict[str, Any]:
                 "default": None if item["type"] == "secret" else item.get("default"),
                 "value": None if item["type"] == "secret" else current[item["key"]],
                 "is_set": secret_is_set(plugin_id, item["key"]) if item["type"] == "secret" else None,
+                "ask_again": item["key"] in again,
             }
             for item in declared(rec)
         ],
         "projects": projects_of(plugin_id),
-        "hosts": [
-            {**found, "approved": approved(plugin_id, found), "fingerprint": fingerprint(found)}
-            for found in destinations(rec)
-        ],
+        "hosts": [_shown(plugin_id, found) for found in destinations(rec)],
         "missing": missing(rec),
         "ready": ready(rec),
     }

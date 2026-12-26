@@ -891,6 +891,10 @@ def _unpack(
     _lock_down(partial)
     final = base / version
     previous = record(plugin_id)
+    if previous is not None:
+        from sudoo import plugin_settings
+
+        plugin_settings.before_update(previous)  # reads the old manifest, so before its files go
     shutil.rmtree(final, ignore_errors=True)
     partial.rename(final)
     now = time.time()

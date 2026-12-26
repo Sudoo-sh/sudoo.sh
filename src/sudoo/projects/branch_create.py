@@ -179,19 +179,53 @@ def check_name(name: str) -> str:
     return name
 
 
+BASE_SEARCH_SECONDS = 25  # how long the branches are asked whether they have a commit
+
+
+def _in_a_branch(repository: str, sha: str, heads: Mapping[str, str], token: str) -> bool:
+    """Whether a branch of the repository has the commit: the code host also answers for commits that are only in a copy
+    (fork) of the repository or in a pull request from one. Asked branch by branch, "main" and "master" first."""
+    if sha in heads.values():
+        return True
+    until = time.monotonic() + BASE_SEARCH_SECONDS
+    asked: set[str] = set()
+    for name in sorted(heads, key=lambda name: (name not in ("main", "master"), name)):
+        if heads[name] in asked:
+            continue
+        asked.add(heads[name])
+        if time.monotonic() > until:
+            raise BranchCreateError(
+                "The panel could not find out in time which branch has that commit. Choose a branch as the base.", 409
+            )
+        path = f"/repos/{repository}/compare/{heads[name]}...{sha}?per_page=1&page=2"  # without the changed files
+        try:
+            found = github_app.request("GET", path, bearer=token)
+        except GitHubError as error:
+            if error.status == 404:  # the two have no commit in common
+                continue
+            raise
+        if (found or {}).get("status") in ("behind", "identical"):
+            return True
+    return False
+
+
 def _base_sha(repository: str, base: str, heads: Mapping[str, str], token: str) -> str:
-    """The commit the new branch starts at: the head of a branch of the project, or a full commit hash that exists in
-    the repository. A tag or any other ref name is not a base."""
+    """The commit the new branch starts at: the head of a branch of the project, or a full commit hash that one of the
+    repository's branches has. A tag or any other ref name is not a base."""
     if base in heads:
         return str(heads[base])
     if SHA_RE.match(base):
         try:
             found = github_app.request("GET", f"/repos/{repository}/commits/{base}", bearer=token)
+            sha = str((found or {}).get("sha") or base)
+            known = _in_a_branch(repository, sha, heads, token)
         except GitHubError as error:
             if error.status in (404, 422):
                 raise BranchCreateError("That commit is not in the repository.", 404) from None
             raise
-        return str((found or {}).get("sha") or base)
+        if not known:
+            raise BranchCreateError("That commit is not in a branch of the repository.", 404)
+        return sha
     raise BranchCreateError(
         "Choose a branch of the project, or a full commit hash, as the base. A tag or another name is not accepted.",
         400,

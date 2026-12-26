@@ -464,8 +464,8 @@ def unfinished(name: str) -> bool:
 
 
 def begin_copy(name: str, db: str) -> None:
-    """Before the data of another instance goes into database `db` of an Odoo instance: until copy_is_safe, nothing starts
-    it, whatever happens to the job or the panel meanwhile."""
+    """Before the data of another instance goes into database `db` of the instance: until copy_is_safe, nothing starts it,
+    whatever happens to the job or the panel meanwhile."""
     store.update_env(name, **{frameworks.of(name).copying_key: db})
 
 

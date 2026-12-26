@@ -8,6 +8,8 @@ access_rules_changed    an instance's access rules were changed: to the other pe
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .catalog import BLOCK, LINK, Message, Placeholder, code_block, details_block
 
 _REQUEST = details_block(
@@ -22,6 +24,10 @@ _CODE = (
     Placeholder("minutes", "How many minutes the code is valid", 10),
     Placeholder("code_box", "The code, large and easy to copy", code_block("482913", 10), BLOCK),
     Placeholder("request", "When, from where and from which device it was asked for, in a box", _REQUEST, BLOCK),
+)
+
+_CODE_AR = tuple(
+    replace(one, sample=code_block("482913", 10, arabic=True)) if one.name == "code_box" else one for one in _CODE
 )
 
 _CHANGED = (
@@ -44,8 +50,8 @@ MESSAGES = (
         description="The code that confirms a change of a production instance's access rules (beta).",
         recipients="The person changing the rules",
         kicker="Access rules",
-        preheader="{{ code }} - valid for {{ minutes }} minutes",
-        subject="{{ code }} confirms the access rules of {{ instance }}",
+        preheader="Valid for {{ minutes }} minutes, works once",
+        subject="Your verification code for the access rules of {{ instance }}",
         title="Confirm the new access rules",
         body=(
             "Hello {{ name }},\n\n"
@@ -64,8 +70,8 @@ MESSAGES = (
         description="The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
         recipients="The person changing the rules",
         kicker="قواعد الوصول",
-        preheader="{{ code }} - صالح لمدة {{ minutes }} دقيقة",
-        subject="{{ code }} يؤكّد قواعد الوصول إلى {{ instance }}",
+        preheader="صالح لمدة {{ minutes }} دقيقة ويُستخدم مرة واحدة",
+        subject="رمز التحقق الخاص بقواعد الوصول إلى {{ instance }}",
         title="أكّد قواعد الوصول الجديدة",
         body=(
             "مرحبًا {{ name }}،\n\n"
@@ -75,7 +81,7 @@ MESSAGES = (
             "> لم تطلب ذلك؟ هناك من يعرف كلمة مرورك ويحاول تغيير من يمكنه فتح بيئة إنتاج. لا تشارك هذا الرمز، "
             "وغيّر كلمة مرورك."
         ),
-        placeholders=_CODE,
+        placeholders=_CODE_AR,
         required=("code", "code_box"),
     ),
     Message(

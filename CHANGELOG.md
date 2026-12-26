@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
   Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
   shows it once automatic updates can be turned on.
+- **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
+  creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
 
 ### Changed
 
@@ -33,6 +37,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
 - **ERPNext app code is read within the limits of other code.** A changed Python file that is a link, or larger than
   `CODE_CHECK_MAX_FILE_KB`, is not read and counts as one that needs a migration.
+- **E-mails with a code show it alone on its line, large and once,** in English and Arabic and in the plain-text part, so it is
+  easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
+  subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
+- The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
 
 ### Fixed
 
@@ -41,6 +54,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
   the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
   code cannot be downloaded for that, it migrates as before.
+- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
+  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
+  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
+  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
+- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
+  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
+- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
+  neither, the message says whom to ask.
 
 ## [3.18.1] - 2026-12-26
 

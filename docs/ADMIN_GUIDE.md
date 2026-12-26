@@ -779,8 +779,9 @@ backup, so it needs room for about one more copy of its database and files (with
 
 The panel sends e-mail for sign-in codes, sign-in notices, alerts, plugin notices and test messages. Without e-mail
 the panel works, but the **E-mail code** second factor is not offered and nothing else is sent. Their texts can be
-changed on the [E-mail templates](#17-e-mail-templates) page. E-mails use a shared HTML layout with a plain-text part; the code in them
-can be selected with one tap, and Gmail's apps add their own **Copy code** button.
+changed on the [E-mail templates](#17-e-mail-templates) page. E-mails use a shared HTML layout with a plain-text part. A code
+stands alone on its line, large, and can be selected with one tap; it is not in the subject. Mail programs that recognise
+codes, such as Gmail's apps, add their own **Copy code** button.
 
 ### Gmail, step by step
 
@@ -4950,14 +4951,18 @@ Kubernetes engine the same settings apply, and three more say where the librarie
 `settings.manage`). The page has three parts:
 
 1. **Settings:** what the plugin needs. A secret is saved encrypted and never shown again; type a new one to replace it.
-2. **Addresses it may reach:** the plugin reaches none until you approve it. After an update, a new or changed address
-   asks again.
+   A value that was only sent to an address is not given to the plugin when an update stops sending it there: the page
+   asks for it again.
+2. **Addresses it may reach:** the plugin reaches none until you approve it. The page shows the paths it may ask for, and
+   which value is sent in which header. After an update, a new or changed address asks again, and the page shows what
+   changed.
 3. **Projects:** the plugin is off until you turn it on for a project, or for every project.
 
 **MCP** lets a person's own assistant program use the panel with that person's rights.
 
 1. Install an MCP plugin, and turn it on for the projects it may be used in.
-2. Turn on **Settings, Marketplace, Allow MCP** (`MCP_ENABLED`).
+2. Turn on **Settings, Marketplace, Allow MCP** (`MCP_ENABLED`). When several MCP plugins are installed, choose the
+   **Plugin that answers** there (`MCP_PLUGIN`); without a choice it is the first by name.
 3. Create an API token with **Allow it for MCP**. Choose the smallest scope that is enough: **Read only** cannot change
    anything.
 4. Give the program the panel's address followed by `/mcp`, and the token.

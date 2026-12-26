@@ -320,7 +320,7 @@ class Settings(BaseSettings):
         30,
         ge=1,
         le=1440,
-        description="For how long a wrong second-factor or recovery code counts toward SIGN_IN_CODE_MAX_FAILURES; a "
+        description="For how long a wrong second-factor or recovery code counts toward that number; a "
         "sign-in that finishes forgets them.",
     )
     credential_fresh_factor_seconds: int = Field(

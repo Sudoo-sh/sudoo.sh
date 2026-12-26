@@ -5778,7 +5778,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 1,
-    "description": "For how long a wrong second-factor or recovery code counts toward SIGN_IN_CODE_MAX_FAILURES; a sign-in that finishes forgets them."
+    "description": "For how long a wrong second-factor or recovery code counts toward that number; a sign-in that finishes forgets them."
   },
   {
     "key": "sign_in_confirms",

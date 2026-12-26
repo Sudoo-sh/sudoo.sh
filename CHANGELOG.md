@@ -25,11 +25,73 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   a backup, and puts the code, the data and the branch back when something fails.
 - **The public demo shows ERPNext branches.** Orchard Foods has a made-up repository with four branches: production, staging and
   two in development, one of them with a build that failed and says why.
+- **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
+  public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
+  replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
+  instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
+  passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
+  copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
+  instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+- **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
+  about a push, Instant updates and the regular check need for that is in place: one update for pushes that arrive
+  together, the deploy windows of the stage and the project, locks, waiting for free memory and disk, and trying again
+  after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
+  after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
+  `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
+  Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
+  shows it once automatic updates can be turned on.
+- **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
+  highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
+  opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
+  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
+  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
+  setting (`RIGHT_SIZE_*`).
+- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
+  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
+  a deletion. An image that an instance runs or that a kept backup needs is never removed.
+
+### Changed
+
+- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
+  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
+  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
+- **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
+  package or version that does not exist, that the instance still has the version from before, and what to do, in English
+  and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
+  people who may read it (`failure.build` in the API).
+- **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
+  service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
+  preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
+  newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
+  Wider screens are unchanged.
 
 ### Fixed
 
 - Automatic restore tests (`RESTORE_TEST_EVERY_DAYS`) leave ERPNext instances out. Their checks are made for Odoo, so the test of an
   ERPNext production instance could only fail. The project's setting for it is hidden there.
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
+- **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
+  under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
+  of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
+  instance goes on with the code it had.
+- **The products of an instance are copied to its new code only from the panel's own folder.** A repository that has a link
+  named `.sudoo-products` gets a message that says to remove it.
+- **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
+  for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
+  longer exists counts as one of production.
+- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
+  update that may have to be put back. The images are looked at again after the next update.
+- **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
+  branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
+  resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
+  staging has the same Arabic name everywhere.
 
 ## [3.18.0] - 2026-12-25
 
@@ -42,19 +104,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
   password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
   refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
-- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
-  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
-- **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
-  about a push, Instant updates and the regular check need for that is in place: one update for pushes that arrive
-  together, the deploy windows of the stage and the project, locks, waiting for free memory and disk, and trying again
-  after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
-  after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
-  `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
-  Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
-  shows it once automatic updates can be turned on.
-- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
-  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
-  a deletion. An image that an instance runs or that a kept backup needs is never removed.
 
 ### Changed
 
@@ -62,16 +111,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
   when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
   for too little memory or disk names the setting that lowers it.
-- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
-  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
-  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
-- **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
-  package or version that does not exist, that the instance still has the version from before, and what to do, in English
-  and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
-  people who may read it (`failure.build` in the API).
-- **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
-  service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
-  preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
 
 ### Fixed
 
@@ -96,13 +135,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The health score's card has its margin back**, and its chart stays inside.
 - **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
 - **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
-- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
-  that it runs plain Odoo.
-- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
-  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
-  code cannot be downloaded for that, it migrates as before.
-- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
-  update that may have to be put back. The images are looked at again after the next update.
 
 ## [3.17.1] - 2026-12-24
 

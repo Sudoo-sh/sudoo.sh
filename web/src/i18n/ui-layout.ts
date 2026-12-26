@@ -260,7 +260,7 @@ const ar: typeof en = {
     "project-settings:code-checks": "فحوص الكود",
     "project-settings:servers": "الخوادم",
     "project-settings:starter-data": "البيانات الأولية",
-    "project-settings:staging-refresh": "تحديث بيئة الاختبار",
+    "project-settings:staging-refresh": "تحديث بيئة التجهيز",
     "project-settings:move": "نقل المشروع",
     "project-settings:odoosh-move": "النقل من Odoo.sh",
     "project-settings:odoosh-ssh": "اتصال SSH بـ Odoo.sh",

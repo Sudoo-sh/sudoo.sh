@@ -29,14 +29,15 @@ const pathOf = (project: string, branch?: string) =>
 const keyOf = (project: string, branch?: string) => ["project", project, "backup-schedule", branch ?? ""] as const;
 
 export function ProjectBackupSchedule({ project }: { project: ProjectDetail }) {
-  return <ScheduleCard project={project.id} />;
+  return <ScheduleCard project={project.id} alone={!project.repository} />;
 }
 
 export function BranchBackupSchedule({ project, branch }: { project: ProjectDetail; branch: ProjectBranch }) {
   return <ScheduleCard project={project.id} branch={branch.name} />;
 }
 
-function ScheduleCard({ project, branch }: { project: string; branch?: string }) {
+/** `alone`: a project without a repository, so without branches. */
+function ScheduleCard({ project, branch, alone }: { project: string; branch?: string; alone?: boolean }) {
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
@@ -87,7 +88,7 @@ function ScheduleCard({ project, branch }: { project: string; branch?: string })
         <h2 id={`${id}-title`}>{t.title}</h2>
       </div>
       <div className="card-body stack">
-        <p className="small muted">{branch ? t.branchText : t.projectText}</p>
+        <p className="small muted">{branch ? t.branchText : alone ? t.aloneText : t.projectText}</p>
         {!data.can_change && <Callout tone="info">{t.readOnly}</Callout>}
         <div className="bo-field">
           <div className="bo-field-head">

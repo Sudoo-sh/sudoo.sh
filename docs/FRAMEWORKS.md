@@ -182,7 +182,7 @@ and the API answers 404 with a problem document that says the framework does not
 
 The endpoints of an instance (`/instances/<name>/...`) were written for Odoo. For any other framework only those listed
 in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet:
-resources, access rules.
+resources (reading them answers only the right-size advice, which says there is none), access rules.
 
 Logs: `Manifest.logs` names the services whose output people may read, and each is a log of its own (`web.log`). Their
 lines have several forms (`instances/log_lines.py`); a line's time is the one the engine gave it, and the values of
@@ -204,7 +204,7 @@ reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-
 | `staging_neutralise` | staging instances on a harmless copy of production |
 | `python_requirements` | installing the repository's `requirements.txt` |
 | `starter_data` | starter templates for a new database |
-| `import` | creating an instance from a database made elsewhere |
+| `import` | bringing data made elsewhere into an instance |
 | `connect_as` | signing in as a chosen user |
 | `profiler` | recording a performance profile |
 | `mail_catcher` | sending the e-mail of non-production instances to the mail catcher |
@@ -279,6 +279,13 @@ network is still open are started again on a closed one (`built_code.close_copie
 restored into another instance. Refreshing a copy (`built_code.refresh`) sets the mark first, removes the data of the
 copy and goes through the same steps; its code becomes production's. A failure leaves it off, with the mark. A state
 kept from before a change of code this way is put back together with the code it was made with (STATE `code_then`).
+
+**Data from elsewhere** (`frameworks/importing.py`, `instances/site_import.py`): a framework that sets `import_files` takes
+the files of its application's own backup. `import_part` tells them by their names, `import_missing` looks at them quickly
+while somebody waits, and `incoming` checks all of them and writes them anew, with a `SafeCopy` that says how they get in.
+The instance gets the mark of a copy while its data is replaced (`IMPORTED` in `copying_key`), and `put_back` is how its own backup returns.
+Data may be of an older version, so `SafeCopy.settle` switches off what it can before the application migrates it, and
+`clean` does the rest. Odoo's import (`instances/imports.py`) is its own; both share the uploads.
 
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is

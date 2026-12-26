@@ -631,8 +631,45 @@ export interface InstanceResources {
   storage?: StorageUse;
   /** a suggestion for the workers and limits: never applied by the panel, only copied into the fields by an admin */
   suggestion?: ResourceSuggestion;
+  /** what the limits could be, from the measured peaks; null while it is off or for people who may not change
+   *  resources (missing from older panels) */
+  right_size?: RightSize | null;
   /** RESOURCE_SIZES: named sizes, a shortcut to the Odoo cores and memory fields (missing from older panels) */
   sizes?: { name: string; cpu: number; memory: string }[];
+}
+
+/** Right-size advice (instances/right_size.py): never applied by the panel. */
+export interface RightSize {
+  advice: {
+    knob: "odoo_memory_limit" | "odoo_cpu_limit" | "db_memory_limit" | "db_cpu_limit";
+    direction: "lower" | "raise";
+    /** bytes, or cores */
+    limit: number;
+    peak: number;
+    /** as the form takes it: "2g", 1.5 */
+    value: string | number;
+  }[];
+  /** why there is no advice */
+  reason:
+    | "collecting"
+    | "sleeps"
+    | "no_change"
+    | "no_more"
+    | "no_limit"
+    | "pending"
+    | "not_running"
+    | "unfinished_copy"
+    | "not_adjustable"
+    | "not_measured"
+    | null;
+  /** measured with the limits of now, and needed before anything is advised */
+  days: number;
+  needed_days: number;
+  /** while collecting: the Unix time from which there can be advice */
+  advice_from: number | null;
+  margin_percent: number;
+  /** why the server cannot hold the advised values */
+  refusal: string | null;
 }
 
 export interface ResourceSuggestion {
@@ -925,6 +962,10 @@ export interface Instance {
     keeps_state: boolean;
     last_state_at?: string | null;
   } | null;
+  /** whether data made elsewhere can be imported (missing from older panels) */
+  importable?: boolean;
+  /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
+  import_unfinished?: boolean;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */

@@ -105,7 +105,9 @@ from sudoo.instances import (
     planning,
     resources,
     restore_preview,
+    right_size,
     seamless,
+    site_import,
     stages,
     store,
 )
@@ -121,6 +123,7 @@ from sudoo.repos.gitrepo import origin_url
 from .. import credential_gate, signin, step_up
 from .. import validation as check
 from ..security import (
+    can,
     client_ip,
     log,
     message_for_user,
@@ -1366,6 +1369,9 @@ def refuse_unfinished_copy(name: str) -> None:
             f"{name} is a copy of production that is not finished, so it cannot become a production instance. "
             "Refresh it from production first, or delete it."
         )
+        if site_import.cut_off(name):
+            detail = f"The import into {name} was not finished. Roll back, restore a backup or import again first."
+            abort(409, detail)
         abort(problem_response(409, detail, {"code": "copy_unfinished"}))
 
 
@@ -2010,7 +2016,14 @@ def apply_upgrade(name: str) -> Response:
 @blueprint.get("/instances/<name>/resources")
 @require("instances.view")
 def read_resources(name: str) -> Response:
-    return ok(resources.resource(existing(name)))
+    """The instance's resources, with the right-size advice for those who may change them and see its figures. For
+    another framework than the default one, whose limits are not the instance's own, the advice field alone."""
+    env = store.read_env(existing(name))
+    allowed = can("instances.resources") and access.figures_allowed(g.user)
+    advised = {"right_size": right_size.advice(name) if allowed else None}
+    if frameworks.id_of(env) != frameworks.DEFAULT:
+        return ok(advised)
+    return ok(resources.resource(name) | advised)
 
 
 @blueprint.put("/instances/<name>/resources")

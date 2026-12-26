@@ -196,8 +196,9 @@ const ALLOWED = [
   /^GET \/logs(\/files|\/entries|\/download)?$/,
   /^GET \/shell$/,
   /^POST \/shell\/tickets$/,
-  /^GET \/(releases|credentials)$/,
+  /^GET \/(releases|credentials|resources)$/,
   /^POST \/admin-password\/(reveal|rotate)$/,
+  /^(POST \/imports|(GET|PUT|DELETE) \/imports\/[^/]+|POST \/imports\/[^/]+\/restore)$/,
   /^POST \/actions\/(start|restart|pause|switch-off|update|change-release|backup|restore|refresh-copy|rollback|repair|delete)$/,
 ];
 
@@ -270,6 +271,16 @@ export const STEPS = {
     "Migrating the data to the instance's code",
     ...START,
   ],
+  importing: (production: boolean) => [
+    "Checking the files",
+    "Saving the current state first",
+    "Preparing the instance",
+    "Restoring the data",
+    ...(production ? [] : ["Switching off what reaches out"]),
+    "Migrating the data to the instance's code",
+    ...(production ? [] : ["Checking that everything is off"]),
+    ...START,
+  ],
   restart: ["Restarting ERPNext", "Waiting for ERPNext to be ready"],
   start: START,
 };
@@ -306,6 +317,8 @@ export function blank(
     runtime: { framework: FRAPPE, name: "ERPNext", version, edition: null, database: null },
     apps: [],
     capabilities: CAPABILITIES,
+    importable: true,
+    import_unfinished: false,
     source: "plain",
     git: { repository: null, branch: null, branch_deleted_on_github: false, commit: null },
     settings: { auto_update: false, auto_upgrade: false, ...settings },

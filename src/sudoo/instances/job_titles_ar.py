@@ -127,6 +127,8 @@ AR_EXACT: dict[str, str] = {
     "Taking the copy to the code of its branch": "نقل النسخة إلى شيفرة فرعها",
     "Restoring the data": "استعادة البيانات",
     "Switching off what reaches out": "إيقاف ما يتصل بالخارج",
+    "Checking that everything is off": "التحقق من أن كل شيء متوقف",
+    "Checking the files": "فحص الملفات",
     "Putting the code into the instance": "وضع الشيفرة في البيئة",
     "Putting the panel's configuration back": "إعادة إعدادات اللوحة",
     "Removing Odoo, its database and its files": "إزالة Odoo وقاعدة بياناته وملفاته",

@@ -237,8 +237,7 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
             job.step(f"Switching the code to {branch}")
             job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
             job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
-            submodule_guard.check_folder(addons)
-            job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+            submodule_guard.update(job, addons)
             store.update_env(name, GIT_BRANCH=branch)
             modules = changed_modules(addons, before, snapshot(addons))
             if late:

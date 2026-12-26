@@ -35,6 +35,7 @@ from sudoo.core.shared import SharedLock
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.instances import backups, odoo, store
+from sudoo.repos import submodule_guard
 from sudoo.repos.gitrepo import git, module_folders
 
 COMPARED = ("way", "address", "branch", "path")
@@ -43,6 +44,17 @@ COMPARED = ("way", "address", "branch", "path")
 
 def linked_root(name: str) -> Path:
     return store.addons_dir(name) / products.LINKED_FOLDER
+
+
+def own_folder(folder: Path) -> None:
+    """The folder of linked products is the panel's own: JobError when the repository put a file or a link in its place, which
+    could lead the panel out of the instance's code."""
+    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+        raise JobError(
+            f"The code repository has a file or link named {products.LINKED_FOLDER}, a name the panel keeps for the products "
+            "of an instance.",
+            hint=f"Remove {products.LINKED_FOLDER} from the repository, push the change and try again.",
+        )
 
 
 def submodule_path(product_id: str) -> str:
@@ -100,6 +112,8 @@ def _download(job: Job, name: str, entry: dict[str, Any]) -> None:
     addons = store.addons_dir(name)
     _ignore(addons)
     folder = linked_root(name) / entry["id"]
+    own_folder(folder.parent)
+    own_folder(folder)
     job.step(f"Downloading {entry['name']} ({entry['branch']})")
     if (folder / ".git").is_dir():
         job.run(git(folder, "remote", "set-url", "origin", "--", entry["address"]))
@@ -154,10 +168,12 @@ def _add_submodule(job: Job, name: str, entry: dict[str, Any]) -> None:
         if capture(git(addons, "remote", "get-url", "origin")):  # another instance of the branch may have added it
             job.run_unchecked(git(addons, "pull", "--ff-only"), timeout=900)
         if _has_submodule(addons, path):
-            job.run(git(addons, "submodule", "update", "--init", "--recursive", "--", path), timeout=1800)
+            submodule_guard.update(job, addons, only=path)
         else:
+            home = submodule_guard.home_of(addons)  # refused now rather than at the next update
+            submodule_guard.check_scope(entry["address"], home, path)
             job.run(git(addons, "submodule", "add", "-b", entry["branch"], "--", entry["address"], path), timeout=1800)
-            job.run(git(addons, "submodule", "update", "--init", "--recursive", "--", path), timeout=1800)
+            submodule_guard.fetch_submodules(job, addons / path, 1, home, f"{path}/")
             job.run(git(addons, "commit", "-m", f"Add product {entry['name']} ({path})"))
             _push(job, addons, f"the submodule of {entry['name']}")
     _require_modules(addons / path / (entry.get("path") or ""), entry)
@@ -186,11 +202,16 @@ def _add(job: Job, name: str, entry: dict[str, Any]) -> None:
         _download(job, name, entry)
 
 
+def _drop_linked(name: str, entry: dict[str, Any]) -> None:
+    if not linked_root(name).is_symlink():  # never through a link out of the instance's code
+        shutil.rmtree(linked_root(name) / entry["id"], ignore_errors=True)
+
+
 def _remove_code(job: Job, name: str, entry: dict[str, Any]) -> None:
     if entry.get("way") == "submodule":
         _remove_submodule(job, name, entry)
     else:
-        shutil.rmtree(linked_root(name) / entry["id"], ignore_errors=True)
+        _drop_linked(name, entry)
 
 
 def uninstall_script(modules: list[str]) -> str:
@@ -345,7 +366,7 @@ def _put_back(
     try:
         for entry in downloaded:
             if entry.get("way") != "submodule":
-                shutil.rmtree(linked_root(name) / entry["id"], ignore_errors=True)
+                _drop_linked(name, entry)
         previous = applied(name)
         STATE.update(name, products=[e for e in previous if e["id"] not in {d["id"] for d in downloaded}])
         if touched:

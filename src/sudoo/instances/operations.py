@@ -5,6 +5,7 @@ Each function is one straight sequence of steps; a failing step raises JobError 
 
 from __future__ import annotations
 
+import contextlib
 import re
 import secrets
 import shutil
@@ -625,7 +626,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     if unfinished:
         kept = backups.keep_last_state(job, name)
         job.note(
-            "No backup of what it holds now: this copy of production was not finished."
+            "No backup of what it holds now: this copy of production, or the import into it, was not finished."
             + (f" The last state it had before is kept: {kept}" if kept else "")
         )
     elif no_backup:
@@ -1190,9 +1191,7 @@ def update_images(job: Job, name: str) -> None:
 
 def _pull(job: Job, addons: Path) -> None:
     job.run(git(addons, "pull", "--ff-only"), timeout=900)
-    submodule_guard.check_folder(addons)
-    job.run(git(addons, "submodule", "sync", "--recursive"))
-    job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+    submodule_guard.update(job, addons)
 
 
 def upgrade_modules(job: Job, name: str, modules: list[str], stay_paused: bool = False) -> None:
@@ -1280,8 +1279,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
         if submodules_only:
             run.stage = "moving the submodules"
             job.step("Moving the submodules to their latest version")
-            submodule_guard.check_folder(addons)
-            job.run(git(addons, "submodule", "update", "--init", "--remote", "--recursive"), timeout=1800)
+            submodule_guard.update(job, addons, remote=True)
         else:
             job.step("Checking for new code" if safe else "Downloading the latest code")
             _require_branch(job, name, addons)
@@ -1448,9 +1446,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
 def _reset_code(job: Job, addons: Path, before: dict[str, str]) -> None:
     """Put the repository and every submodule back to the commits of `before` (snapshot())."""
     job.run(git(addons, "reset", "--hard", before["."]))
-    submodule_guard.check_folder(addons)
-    job.run(git(addons, "submodule", "sync", "--recursive"))
-    job.run(git(addons, "submodule", "update", "--init", "--recursive", "--force"), timeout=1800)
+    submodule_guard.update(job, addons, force=True, kept=True)
     current = snapshot(addons)
     for path in sorted((p for p in before if p != "."), key=lambda p: p.count("/")):
         if current.get(path) != before[path]:  # moved with --remote before the update: back where it was
@@ -1474,8 +1470,7 @@ def switch_branch(job: Job, name: str, branch: str) -> None:
     job.run(git(addons, "fetch", "origin", branch), timeout=900)
     job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
     job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
-    submodule_guard.check_folder(addons)
-    job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+    submodule_guard.update(job, addons)
     store.update_env(name, GIT_BRANCH=branch)
     STATE.update(name, branch_missing=False)
     managed_names.wake()  # its managed name follows the branch
@@ -1579,19 +1574,32 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
 def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) -> None:
     addons = store.addons_dir(name)
     job.step(f"Adding submodule {path}")
-    submodule_guard.check_scope(url, submodule_guard.home_of(addons), path)
-    job.run(git(addons, "submodule", "add", *(["-b", branch] if branch else []), "--", url, path), timeout=1800)
-    job.run(git(addons, "submodule", "update", "--init", "--recursive", path), timeout=1800)
+    home = submodule_guard.home_of(addons)
+    parent = capture(git(addons, "remote", "get-url", "origin")).strip()
+    submodule_guard.check_scope(url, home, path, parent)
+    submodule_guard.check_from(url, parent, path)
+    add = ["submodule", "add", *(["-b", branch] if branch else []), "--", url, path]
+    job.run(git(addons, *submodule_guard.PROTOCOLS, *add), timeout=1800)
+    try:
+        submodule_guard.update(job, addons, only=path)
+    except Exception:  # one of its own submodules may not be fetched: nothing of it stays
+        job.run_unchecked(git(addons, "reset", "--hard", "HEAD"))
+        _forget_submodule(job, addons, path)
+        raise
     job.run(git(addons, "commit", "-m", f"Add submodule {path}"))
 
     def undo() -> None:
         job.run_unchecked(git(addons, "reset", "--hard", "HEAD~1"))
-        job.run_unchecked(git(addons, "submodule", "deinit", "-f", path))
-        shutil.rmtree(addons / ".git" / "modules" / path, ignore_errors=True)
-        shutil.rmtree(addons / path, ignore_errors=True)
+        _forget_submodule(job, addons, path)
 
     _save_to_github(job, addons, undo)
     _apply_code_change(job, name)
+
+
+def _forget_submodule(job: Job, addons: Path, path: str) -> None:
+    job.run_unchecked(git(addons, "submodule", "deinit", "-f", path))
+    shutil.rmtree(addons / ".git" / "modules" / path, ignore_errors=True)
+    shutil.rmtree(addons / path, ignore_errors=True)
 
 
 def remove_submodule(job: Job, name: str, path: str) -> None:
@@ -1604,7 +1612,8 @@ def remove_submodule(job: Job, name: str, path: str) -> None:
 
     def undo() -> None:
         job.run_unchecked(git(addons, "reset", "--hard", "HEAD~1"))
-        job.run_unchecked(git(addons, "submodule", "update", "--init", "--recursive", path))
+        with contextlib.suppress(JobError):
+            submodule_guard.update(job, addons, only=path)
 
     _save_to_github(job, addons, undo)
     _apply_code_change(job, name)

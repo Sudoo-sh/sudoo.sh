@@ -33,3 +33,7 @@ class SafeCopy:
     clean: Callable[[Ask], list[str]]  # in the database, before any code of the application sees it; what it did
     check: Callable[[Ask], None]  # after the administrator got a password; raises JobError when anything is still on
     notes: tuple[str, ...] = ()  # for people: what the panel does not know about
+    settle: Callable[[Ask], None] | None = None
+    """For data of an older version, which has to be migrated by the application first: switches off what `clean` would
+    and the older data has. `clean` runs once the data is migrated, on the version it knows."""
+    cleans: bool = True  # False: `clean` switches nothing off, as for data that goes on as production

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { call, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import { type Instance, type Stage } from "@/api/types";
-import { ResourcesCard } from "@/components/ResourcesCard";
+import { ResourcesCard, RightSizeNote } from "@/components/ResourcesCard";
 import { AccessRulesCard } from "@/components/AccessRules";
 import { ProductionMailCard } from "@/components/ProductionMail";
 import { Button, Callout, Switch } from "@/components/app/basics";
@@ -69,7 +69,10 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   return (
     <div className="stack">
       <div className="card">
-        <SettingRow name={t.stage} description={c.stages[instance.stage]?.text}>
+        <SettingRow
+          name={t.stage}
+          description={plain && instance.stage === "development" ? t.developmentAlone : c.stages[instance.stage]?.text}
+        >
           <SelectBox
             value={instance.stage}
             disabled={save.isPending}
@@ -159,6 +162,7 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
           </Modal>
         )}
       </div>
+      {!instance.odoo && <RightSizeNote name={instance.name} />}
       {instance.odoo && (
         <>
           <AccessRulesCard instance={instance} />

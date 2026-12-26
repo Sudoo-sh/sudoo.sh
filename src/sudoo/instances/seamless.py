@@ -535,10 +535,8 @@ def _clone_target(job: Job, name: str, target: str) -> None:
     job.run(git(folder, "checkout", "-q", "-B", branch, target))
     job.run(git(folder, "branch", "-q", f"--set-upstream-to=origin/{branch}", branch))
     _dissociate(job, folder)
-    submodule_guard.check_folder(folder)
-    job.run(git(folder, "submodule", "sync", "--recursive"))
-    job.run(git(folder, "submodule", "update", "--init", "--recursive"), timeout=1800)
-    _carry_products(addons, folder)
+    submodule_guard.update(job, folder)
+    _carry_products(name, folder)
 
 
 def _dissociate(job: Job, folder: Path) -> None:
@@ -548,14 +546,23 @@ def _dissociate(job: Job, folder: Path) -> None:
         alternates.unlink()
 
 
-def _carry_products(addons: Path, folder: Path) -> None:
+def _carry_products(name: str, folder: Path) -> None:
     """The linked products (products/apply.py) live in the running code's folder, outside git: the new folder gets
-    the same ones."""
-    from sudoo import products
+    the same ones, and only those the panel put there."""
+    from sudoo.products import apply as products_apply
 
-    linked = addons / products.LINKED_FOLDER
-    if linked.is_dir() and not (folder / products.LINKED_FOLDER).exists():
-        shutil.copytree(linked, folder / products.LINKED_FOLDER, symlinks=True)
+    linked = [str(entry["id"]) for entry in products_apply.applied(name) if entry.get("way") == "linked"]
+    if not linked:
+        return
+    source = products_apply.linked_root(name)
+    target = folder / source.name
+    products_apply.own_folder(source)
+    products_apply.own_folder(target)
+    target.mkdir(exist_ok=True)
+    for product_id in linked:
+        found = source / product_id
+        if found.is_dir() and not found.is_symlink() and not os.path.lexists(target / product_id):
+            shutil.copytree(found, target / product_id, symlinks=True)
 
 
 def _write_next_config(job: Job, name: str) -> None:

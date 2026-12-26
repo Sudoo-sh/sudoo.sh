@@ -348,7 +348,9 @@ created). A deleted instance's backups therefore need `backups.manage` even when
 picked by "Restore the latest backup", and are neutralised when they are put back. The manifest also records the
 instance's project and branch, so their access keeps applying to its backups once it is deleted (listing,
 download, deletion, restore); a deleted instance's backup taken by an earlier version, which does not record them,
-is only for those from whom no project is hidden.
+is only for those from whom no project is hidden. The instance's stage is recorded too: a deleted instance's backup
+needs the rights of the higher of that stage and the one its branch has now, and a backup without a recorded stage
+whose branch no longer exists counts as one of production.
 Putting another instance's backup into an instance, or starting a new instance from a backup, copies one instance's
 data into another, so it also needs `backups.manage`, the permission that already lets a role see and download every
 backup (super admins and administrators): a maintainer cannot use it to read an instance's data through another one.
@@ -774,6 +776,31 @@ record, edit files and containers between two checks, or run `docker exec` into 
 that container's rights. Hardening limits what such a change can do inside a container, and the checks make it
 visible and short-lived; they do not stop it. Keep the `docker` group empty except for administrators trusted with
 root, and keep SSH access limited.
+
+### An imported ERPNext site
+
+The files of an import come from a server the panel knows nothing about, so they are treated as hostile
+(`frameworks/frappe/dump.py`, `incoming.py`, `instances/site_import.py`).
+
+* **The database file is SQL that will run here.** The panel does not pass it on: it reads it line by line and writes a new one
+  with the tables, sequences and rows it recognised. It knows every word a table may be described with, and rows may hold
+  plain values only. Everything else is refused: views, triggers, routines and events (and so every `DEFINER`), users and
+  rights, another database, queries, `LOAD DATA`, `INTO OUTFILE`, `LOAD_FILE`, `DATA DIRECTORY`, engines that read files or
+  other servers, and commands of the database client. The client also runs in its sandbox mode, and the rows are written by the
+  site's own database user, who has rights in that one database and no `FILE` right.
+* **The archives are not unpacked by the panel** but copied member by member. Absolute paths, `..`, links, devices and anything
+  outside the folder of the site's files are refused, so the site's configuration cannot be replaced or given out.
+* **Of the configuration two keys are taken over:** `encryption_key`, into production only (elsewhere the saved passwords are
+  deleted, as in a copy, unless `FRAPPE_STAGING_KEEP` names the secrets), and `max_file_size`, which is harmless. The key is
+  given to the instance on a command's standard input, and is in no log, message or answer of the API.
+* **Nothing of the application runs on data that is not whole.** From before the data is replaced until it was put in, made
+  safe, migrated and checked, the instance has the mark of an unfinished copy: the panel refuses to start it, also after it
+  was restarted itself, and the steps run on a network without a way out. Outside production it keeps such a network.
+* Unpacked sizes, the number of files and the length of a line have limits (`FRAPPE_IMPORT_*`).
+
+What it does not protect against: the imported data itself. A site's server scripts, templates and users are the old site's,
+and whoever could change them there decides what they do here, inside the instance. Into production, import only a site
+you trust as much as the instance.
 
 ---
 
@@ -1260,7 +1287,8 @@ Gateway, access gate and certificates:
   removing B stops the next download. Whoever works in A then gets B's code through A's instances: that is the point
   of the check on B. `SUBMODULES_OF_OTHER_PROJECTS=true` allows every project's repository everywhere; it can be
   changed in the panel by a super admin with a second factor and "Confirm it's you" only (like the other security
-  settings), and the audit line keeps the value before and after. Repositories that are not projects here are not
+  settings), and the audit line keeps the value before and after. The address is compared as
+  git resolves it (relative ones included), at every level of nested submodules. Repositories that are not projects here are not
   checked: the token cannot tell them apart. A refusal names the submodule's path and repository and the other
   project's name to the person who ran the job (the repository is in the `.gitmodules` they can read already).
 - **Calendar files.** A demo's note has CR and other control characters removed or turned into line breaks inside the

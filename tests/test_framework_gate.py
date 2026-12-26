@@ -91,3 +91,12 @@ def test_who_may_not_see_it_is_not_told(admin: Client, world: World, monkeypatch
     answer = admin[0].get(f"/api/v1/instances/{NAME}/upgrade")
     assert NAME in asked and "do not support" not in str(answer.json)
     assert store.exists(NAME)
+
+
+def test_the_resources_answer_only_that_there_is_no_advice(admin: Client, world: World) -> None:
+    """Its Settings tab says so (ResourcesCard.tsx RightSizeNote); nothing of the Odoo resources is told."""
+    answer = admin[0].get(f"/api/v1/instances/{NAME}/resources")
+    assert answer.status_code == 200, answer.json
+    data = answer.json["data"]
+    assert set(data) == {"right_size"} and data["right_size"]["reason"] == "not_adjustable"
+    assert world.docker_calls() == []

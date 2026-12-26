@@ -6,6 +6,8 @@ const en = {
   title: "Open Odoo",
   projectText:
     "Open Odoo signs in to this project's instances as the user below, with a link that works once, for one minute, and is recorded in the activity log. Branches can choose their own.",
+  aloneText:
+    "Open Odoo signs in to this project's instances as the user below, with a link that works once, for one minute, and is recorded in the activity log.",
   branchText:
     "Open Odoo signs in to this branch's instances as the user below, with a link that works once, for one minute, and is recorded in the activity log.",
   defaultUser: "Default user",
@@ -54,6 +56,8 @@ const ar: typeof en = {
   title: "افتح أودو",
   projectText:
     "يسجّل «افتح أودو» الدخول إلى بيئات هذا المشروع باسم المستخدم أدناه، برابط يعمل مرة واحدة لمدة دقيقة ويُسجَّل في سجل النشاط. يمكن لكل فرع أن يختار مستخدمه.",
+  aloneText:
+    "يسجّل «افتح أودو» الدخول إلى بيئات هذا المشروع باسم المستخدم أدناه، برابط يعمل مرة واحدة لمدة دقيقة ويُسجَّل في سجل النشاط.",
   branchText:
     "يسجّل «افتح أودو» الدخول إلى بيئات هذا الفرع باسم المستخدم أدناه، برابط يعمل مرة واحدة لمدة دقيقة ويُسجَّل في سجل النشاط.",
   defaultUser: "المستخدم الافتراضي",

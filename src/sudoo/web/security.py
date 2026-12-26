@@ -958,6 +958,24 @@ def refuse_reading_repository(address: str) -> None:
     _refuse_repository(address, access.repository_reading_refusal, "read a repository")
 
 
+def unseen_repository(address: str) -> bool:
+    """Whether `address` is the repository of a project the caller does not see: it is answered as one that does not
+    exist (repos/access_check.py stand_in). 404 for who may not name any repository of no project."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    name = github.repo_name(address) or ""
+    if (
+        projects.by_repository(name) is not None
+        and access.uses_free_repositories(g.user)
+        and access.repository_reading_refusal(g.user, name)
+    ):
+        audit.record(g.user["name"], client_ip(), "refused: use a repository", ok=False, detail=name[:200])
+        return True
+    refuse_repository(address)
+    return False
+
+
 def _refuse_repository(
     address: str, rule: Callable[[Mapping[str, Any], str], tuple[int, str] | None], what: str
 ) -> None:

@@ -29,12 +29,13 @@ from sudoo.core.jobs import Job
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import store
 from sudoo.projects import access
-from sudoo.repos import access_check, github, github_app, modules
+from sudoo.repos import access_check, github, github_app, mirror, modules, preflight
 from sudoo.web.v1 import instances
 from sudoo.web.v1 import products as products_api
 
 FREE, ABSENT, HIDDEN, OWN = "rp/by-app", "rp/there-is-none", "rp/app-of-secret-project", "rp/of-open-project"
 NO_PROJECT = {"rp/by-app", "rp/by-key", "rp/half"}
+REAL_UNREACHABLE = preflight.unreachable
 SAID = "This repository does not exist, or you may not use it."
 
 
@@ -193,6 +194,67 @@ def test_no_instance_is_created_from_it(
         assert (answer.status_code, answer.get_json()["detail"]) == (404, SAID), name
     assert started == []
     assert create(member, OWN).status_code == 202 and create(as_role(app, "maintainer"), FREE).status_code == 202
+
+
+@pytest.fixture
+def git_answers(monkeypatch: pytest.MonkeyPatch, readable_repositories: None) -> list[str]:
+    """The repositories of HIDDEN and OWN can be read and have the branches main and quiet; what is asked for."""
+    asked: list[str] = []
+
+    def git(args: list[str], cwd: Any = None) -> tuple[bool, str, str]:
+        address, ref = args[3], args[4]
+        asked.append(f"{github.repo_id(address)} {ref}")
+        if github.repo_id(address) not in (HIDDEN, OWN):
+            return False, "", "remote: Repository not found."
+        return True, f"{'1' * 40}\t{ref}\n" if ref in ("refs/heads/main", "refs/heads/quiet") else "", ""
+
+    def of_branch(address: str, branch: str, refresh: bool = False) -> dict[str, Any]:
+        ok, head, _ = git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
+        if not ok:
+            raise mirror.GitError(f"The repository {github.repo_name(address)} cannot be read.")
+        if not head:
+            raise modules.BranchMissing(f"The repository has no branch {branch}.")
+        return {"modules": []}
+
+    monkeypatch.setattr(preflight, "_git", git)
+    monkeypatch.setattr(preflight, "unreachable", REAL_UNREACHABLE)
+    monkeypatch.setattr(modules, "of_branch", of_branch)
+    monkeypatch.setattr(github_app, "sync_if_stale", lambda *a, **k: None)
+    return asked
+
+
+def _tried(client: Client, name: str, branch: str) -> list[tuple[int, str]]:
+    """What creating an instance of the branch and listing its modules answer."""
+    body = {"repo": f"https://github.com/{name}", "branch": branch, "version": "18.0", "edition": "community"}
+    made = client[0].post("/api/v1/instances", json=body, headers=client[1])
+    listed = client[0].get("/api/v1/repositories/modules", query_string={"url": body["repo"], "branch": branch})
+    return [
+        (r.status_code, json.dumps({k: v for k, v in r.get_json().items() if k != "request_id"}, sort_keys=True))
+        for r in (made, listed)
+    ]
+
+
+@pytest.mark.parametrize("choice", ["creators", "project_managers"])
+def test_a_creation_answers_a_hidden_repository_or_branch_as_a_missing_one(
+    app: Flask, member: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str], choice: str
+) -> None:
+    monkeypatch.setattr(settings, "repositories_without_project", choice)
+    started: list[str] = []
+    monkeypatch.setattr(instances, "_start_creation", lambda data, repo, *a, **k: (started.append(repo), ({}, 202))[1])
+    project = projects.by_repository(OWN)
+    assert project is not None
+    closed = {"quiet": {"restricted": True, "grants": []}}
+    projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": [], "branches": closed}})
+    access.forget_restrictions()
+    client = as_role(app, "maintainer")
+    for branch in ("main", "nope"):
+        missing = [(status, said.replace(ABSENT, HIDDEN)) for status, said in _tried(client, ABSENT, branch)]
+        assert _tried(client, HIDDEN, branch) == missing and [status for status, _ in missing] == [409, 502]
+    missing = [(status, said.replace("nope", "quiet")) for status, said in _tried(client, OWN, "nope")]
+    assert _tried(client, OWN, "quiet") == missing and [status for status, _ in missing] == [409, 404]
+    assert not [each for each in git_answers if each.startswith(HIDDEN) or each.endswith("/quiet")]
+    assert started == []
+    assert _tried(client, OWN, "main")[1][0] == 200 and started == [f"https://github.com/{OWN}"]
 
 
 @pytest.mark.parametrize(("action", "field"), [("connect-repository", "repo"), ("add-submodule", "url")])

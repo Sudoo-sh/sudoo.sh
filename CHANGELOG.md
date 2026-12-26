@@ -48,6 +48,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, before
+  anything is prepared. Until now the creation started and then failed.
+- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
+  its branches, access or modules are read and when an instance is created.
+- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
+  neither, the message says whom to ask.
 - **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
   file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
   that Git itself does not allow are no longer listed.

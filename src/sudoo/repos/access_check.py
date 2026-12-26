@@ -20,9 +20,11 @@ import hashlib
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.repos import mirror
 
 _CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 _LOCKS: dict[tuple[str, str], list[Any]] = {}  # key -> [lock, callers using it]; only while a check runs
@@ -112,15 +114,36 @@ def _named(value: Any, unused: str, named: str) -> Any:
     return value.replace(unused, named) if isinstance(value, str) else value
 
 
+def as_seen(address: str, branch: str, unseen: bool, unseen_branch: bool, read: Callable[[str, str], Any]) -> Any:
+    """read(address, branch) for a caller who may not know of the repository (`unseen`) or of the branch: a name nobody
+    uses is read in its place, and the answer, or the error that says why there is none, speaks of the one named."""
+    if unseen:
+        other, said = stand_in(address)
+        asked = (other, branch)
+    elif unseen_branch:
+        unused = unused_branch(address, branch)
+        asked, said = (address, unused), partial(_named, unused=unused, named=branch)
+    else:
+        return read(address, branch)
+    try:
+        return said(read(*asked))
+    except mirror.GitError as error:
+        raise type(error)(said(str(error))) from None
+
+
+def unreachable(address: str, branch: str, *, unseen: bool = False, unseen_branch: bool = False) -> str | None:
+    """Why no instance can be made of `branch` of the repository: it cannot be read or has no such branch, in plain
+    words, or None."""
+    from sudoo.repos import preflight
+
+    found = as_seen(address, branch, unseen, unseen_branch, preflight.unreachable)
+    return f"{found['message']} {found['hint']}" if found else None
+
+
 def check_as_missing(address: str, branch: str, *, only_branch: bool = False, refresh: bool = False) -> dict[str, Any]:
     """check() for a repository (`only_branch`: a branch) that the caller may not know of: what it answers for one that
     does not exist."""
-    if only_branch:
-        unused = unused_branch(address, branch)
-        found: dict[str, Any] = _named(check(address, unused, refresh=refresh), unused, branch)
-        return found
-    other, said = stand_in(address)
-    found = said(check(other, branch, refresh=refresh))
+    found: dict[str, Any] = as_seen(address, branch, not only_branch, only_branch, partial(check, refresh=refresh))
     return found
 
 

@@ -76,6 +76,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Iterator, Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -113,7 +114,7 @@ from sudoo.mail import MailError
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.premium import servers
 from sudoo.projects import access
-from sudoo.repos import github, mirror
+from sudoo.repos import access_check, github, mirror
 from sudoo.repos import modules as repository_module_list
 from sudoo.repos.gitrepo import origin_url
 
@@ -128,6 +129,7 @@ from ..security import (
     refuse_unless,
     refuse_without_feature,
     require,
+    unseen_repository,
 )
 from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
@@ -616,17 +618,21 @@ def repository_modules() -> Response:
     without creating anything (for API users: the panel's own form offers Odoo's apps only)."""
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch", default="main"))
-    refuse_repository(address)
-    found = projects.by_repository(github.repo_name(address) or "")
+    found, unseen = _project_of_code(address)
+    unseen_branch = _unseen_branch(found, branch)
     if found is not None:  # the same access as creating an instance of that branch
-        _refuse_in_branch("instances.create", found, branch, f"list the modules of {found['id']} {branch}")
+        asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+        _refuse_in_branch("instances.create", found, asked, f"list the modules of {found['id']} {branch}")
     else:
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: list the modules of a repository outside every project", ok=False, detail=refused[1])
             abort(*refused)
     try:
-        result = repository_module_list.of_branch(address, branch, refresh=request.args.get("refresh") == "true")
+        result = access_check.as_seen(
+            address, branch, unseen, unseen_branch,
+            partial(repository_module_list.of_branch, refresh=request.args.get("refresh") == "true"),
+        )  # fmt: skip
     except repository_module_list.BranchMissing as error:
         abort(404, str(error))
     except mirror.GitError as error:
@@ -684,8 +690,7 @@ def create() -> Response:
     if framework_id != frameworks.DEFAULT:
         return _create_with_apps(framework_id, data)
     repo = check.repo_address(check.text(data, "repo"), required=False)
-    if repo:
-        refuse_repository(repo)
+    found, unseen = _project_of_code(repo) if repo else (None, False)
     branch = check.branch(check.text(data, "branch", default="main"))
     version = check.one_of(check.text(data, "version"), odoo.versions(), "Choose an Odoo version from the list.")
     edition = check.one_of(check.text(data, "edition"), ("community", "enterprise"), "Choose Community or Enterprise.")
@@ -696,7 +701,7 @@ def create() -> Response:
     from_backup = check.text(data, "from_backup", max_length=200) or None
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
-    found = projects.by_repository(github.repo_name(repo) or "") if repo else None
+    unseen_branch = _unseen_branch(found, branch)
     if found is None and (repo or not check.text(data, "project", max_length=40)):
         refuse_not_offered("create an instance")
     plain_id: str | None = None
@@ -704,12 +709,18 @@ def create() -> Response:
     if not repo:
         found, plain_id, new_project = _plain_project(data, custom_name, frameworks.DEFAULT, stage)
     elif found is not None:  # an instance of a project's branch: the caller's access in that branch
-        _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}", stage)
+        asked = access_check.UNUSED_BRANCH if unseen_branch else branch
+        _refuse_in_branch("instances.create", found, asked, f"create an instance of {found['id']} {branch}", stage)
     else:  # a repository with no project yet: its project is made with the instance
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
             abort(*refused)
+    if repo and (problem := access_check.unreachable(repo, branch, unseen=unseen, unseen_branch=unseen_branch)):
+        log("refused: create an instance", ok=False, detail=problem[:300])
+        abort(409, problem)
+    if unseen or unseen_branch:  # whatever the reading said, nothing is made of them
+        abort(*access.NO_SUCH_REPOSITORY)
     if from_backup:
         refuse_unless("instances.restore", "create an instance from a backup")
         if found is not None:
@@ -934,6 +945,19 @@ def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
     the body it sends (jobs.same_request)."""
     body = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(f"{g.user['name']}\n{what}\n{name}\n{body}".encode()).hexdigest()
+
+
+def _project_of_code(address: str) -> tuple[dict[str, Any] | None, bool]:
+    """(the project whose repository this is, False); (None, True) for one of a project the caller does not see: it is
+    answered as a repository that does not exist."""
+    unseen = unseen_repository(address)
+    return None if unseen else projects.by_repository(github.repo_name(address) or ""), unseen
+
+
+def _unseen_branch(project: Mapping[str, Any] | None, branch: str) -> bool:
+    """Whether the caller does not see this branch of the project: it is answered as one that does not exist."""
+    refused = access.refusal(g.user, "instances.create", project, branch) if project is not None else None
+    return refused is not None and refused[0] == 404
 
 
 def _refuse_in_branch(

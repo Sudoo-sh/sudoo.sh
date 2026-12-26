@@ -92,25 +92,36 @@ def check(
     address: str, branch: str, home: str | None = None, readable_submodules: bool = False
 ) -> list[dict[str, Any]]:
     """The problems a build of `branch` of the repository at `address` would meet at once (none: [])."""
+    head, found = _head(address, branch)
+    return [found] if found else _submodules(address, head, home, readable_submodules)
+
+
+def unreachable(address: str, branch: str) -> dict[str, Any] | None:
+    """The problem when the repository at `address` cannot be read or has no `branch`: one question to it."""
+    return _head(address, branch)[1]
+
+
+def _head(address: str, branch: str) -> tuple[str, dict[str, Any] | None]:
+    """(the commit of `branch`, None), or ("", the problem)."""
     from sudoo.repos import mirror
 
     try:
         address, branch = mirror.safe_address(address), mirror.safe_ref(branch)
     except mirror.GitError as refused:
-        return [problem("access", "This repository address cannot be used. Check it and try again.",
-                        technical=str(refused))]  # fmt: skip
+        return "", problem("access", "This repository address cannot be used. Check it and try again.",
+                           technical=str(refused))  # fmt: skip
     ok, out, err = _git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
     if not ok:
-        return [problem("access", f"The panel cannot read the code repository {_name(address)}.",
-                        "Give the panel access to it on the Code access page, then try again.",
-                        technical=err, fix=_fix_for(address)) | {"repository": _name(address)}]  # fmt: skip
+        return "", problem("access", f"The panel cannot read the code repository {_name(address)}.",
+                           "Give the panel access to it on the Code access page, then try again.",
+                           technical=err, fix=_fix_for(address)) | {"repository": _name(address)}  # fmt: skip
     head = out.split()[0] if out.split() else ""
     if not head:
-        return [problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
-                        f"Check the branch name, or push the branch {branch} again.",
-                        technical=f"refs/heads/{branch} not found") | {"repository": _name(address),
-                                                                       "branch": branch}]  # fmt: skip
-    return _submodules(address, head, home, readable_submodules)
+        return "", problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
+                           f"Check the branch name, or push the branch {branch} again.",
+                           technical=f"refs/heads/{branch} not found") | {"repository": _name(address),
+                                                                          "branch": branch}  # fmt: skip
+    return head, None
 
 
 def _submodules(address: str, head: str, home: str | None, readable: bool = False) -> list[dict[str, Any]]:

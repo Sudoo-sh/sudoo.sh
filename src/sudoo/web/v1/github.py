@@ -53,7 +53,7 @@ from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, refuse_reading_repository, refuse_repository, require, shows_technical_details
+from ..security import can, log, refuse_reading_repository, require, shows_technical_details, unseen_repository
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -539,26 +539,11 @@ def panel_address_for_messages() -> str:
     return _own_address() or panel_address()
 
 
-def _unseen(address: str) -> bool:
-    """Whether `address` is the repository of a project the caller does not see: it is answered as one that does not
-    exist (access_check.stand_in). 404 for who may not name any repository of no project."""
-    name = gh.repo_name(address) or ""
-    if (
-        projects.by_repository(name) is not None
-        and project_access.uses_free_repositories(g.user)
-        and project_access.repository_reading_refusal(g.user, name)
-    ):
-        log("refused: read a repository", detail=name[:200], ok=False)
-        return True
-    refuse_repository(address)
-    return False
-
-
 @blueprint.get("/repositories/branches")
 @require("instances.view")
 def branches() -> Response:
     address = check.repo_address(check.text(request.args, "url"))
-    if _unseen(address):
+    if unseen_repository(address):
         other, said = access_check.stand_in(address)
         names, default, error = said(list(gh.branches(other)))
     else:
@@ -577,7 +562,7 @@ def branches() -> Response:
 def access() -> Response:
     branch = check.branch(check.text(request.args, "branch"), required=False)
     address = check.repo_address(check.text(request.args, "url"))
-    if _unseen(address):
+    if unseen_repository(address):
         other, said = access_check.stand_in(address)
         report = said(gh.access_report(other, branch))
     else:
@@ -612,7 +597,7 @@ def access_before_create() -> Response:
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
-    missing, only_branch = _unseen(address), False
+    missing, only_branch = unseen_repository(address), False
     home = None if missing else projects.by_repository(gh.repo_name(address) or "")
     refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
     if home is not None and refused is not None and refused[0] == 404:  # a branch they do not see

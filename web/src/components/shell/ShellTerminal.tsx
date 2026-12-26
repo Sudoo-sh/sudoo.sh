@@ -29,6 +29,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/shell";
 import { dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import type { ShellScreen } from "./xterm";
 
 interface Ready {
@@ -165,7 +166,7 @@ export function ShellTerminal({
       let ticket: ShellTicket;
       try {
         ticket = await api.post<ShellTicket>(
-          `/instances/${instance}/shell/tickets`,
+          `/instances/${pathPart(instance)}/shell/tickets`,
           { target, as_root: asRoot, confirm_production: confirmed },
           abort.signal,
         );
@@ -255,7 +256,10 @@ export function ShellTerminal({
       return;
     }
     try {
-      await api.post(`/instances/${instance}/actions/restart`, production ? { confirm_production: true } : {});
+      await api.post(
+        `/instances/${pathPart(instance)}/actions/restart`,
+        production ? { confirm_production: true } : {},
+      );
       toast("info", t.restarting);
       setPipped(false);
       setConfirmRestart(false);
@@ -417,7 +421,7 @@ export function ShellPlayer({ session, onClose }: { session: ShellSession; onClo
   const timers = useRef<number[]>([]);
   const { data, error } = useQuery({
     queryKey: ["shell-recording", session.id],
-    queryFn: () => api.get<ShellRecording>(`/shells/${session.id}/recording`),
+    queryFn: () => api.get<ShellRecording>(`/shells/${pathPart(session.id)}/recording`),
     staleTime: Infinity,
   });
 

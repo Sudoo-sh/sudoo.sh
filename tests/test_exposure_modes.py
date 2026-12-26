@@ -142,6 +142,30 @@ def test_visitor_address_with_each_mode(monkeypatch: pytest.MonkeyPatch) -> None
     )  # outside direct mode nobody's X-Sudoo-Client-IP is believed
 
 
+@pytest.mark.parametrize(
+    ("mode", "header", "listens", "trusted"),
+    [
+        ("direct", "X-Sudoo-Client-IP", "127.0.0.1", True),
+        ("direct", "X-Sudoo-Client-IP", "0.0.0.0", False),  # .env said host-ports when the web service started
+        ("direct", "X-Sudoo-Client-IP", "", True),  # a web service of an earlier release does not say
+        ("proxy", "X-Real-IP", "10.0.0.5", True),
+        ("proxy", "X-Real-IP", "[10.0.0.5]", True),
+        ("proxy", "X-Real-IP", "0.0.0.0", False),
+        ("proxy", "X-Real-IP", "elsewhere", False),
+    ],
+)
+def test_a_visitor_address_header_counts_only_where_the_web_service_listens_as_configured(
+    monkeypatch: pytest.MonkeyPatch, mode: str, header: str, listens: str, trusted: bool
+) -> None:
+    from sudoo.web import security
+
+    values = Settings(exposure=mode, proxy_listen="10.0.0.5")
+    monkeypatch.setattr(security, "settings", values)
+    monkeypatch.setattr(exposure, "provider", lambda: {"direct": Direct, "proxy": Proxy}[mode](values))
+    headers = {header: "198.51.100.4", "X-Forwarded-For": "203.0.113.7", "X-Sudoo-Listen": listens}
+    assert client_ip_of(headers, "127.0.0.1") == ("198.51.100.4" if trusted else "203.0.113.7")
+
+
 # ---------------------------------------------------------------- the panel's own certificate and routes
 
 

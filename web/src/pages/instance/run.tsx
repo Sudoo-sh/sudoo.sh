@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import { isWaiting, type Job, type WaitingRequest } from "@/api/types";
+import { pathPart } from "@/lib/path-part";
 import { ended, opensDrawer } from "@/lib/quiet-actions";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
@@ -27,7 +28,7 @@ export function useRun(name: string, openJob: (id: string) => void) {
   const [finished, setFinished] = useState<{ id: string; action: string; ok: boolean } | null>(null);
   const { data: outcome } = useQuery({
     queryKey: keys.job(watched?.id ?? ""),
-    queryFn: () => api.get<Job>(`/jobs/${watched!.id}`),
+    queryFn: () => api.get<Job>(`/jobs/${pathPart(watched!.id)}`),
     enabled: !!watched,
     // the live stream updates it; asking again now and then covers a stream that is not connected
     refetchInterval: (query) => (ended(query.state.data?.status) ? false : 3000),
@@ -42,7 +43,10 @@ export function useRun(name: string, openJob: (id: string) => void) {
   const call = useCall(
     async ({ action, body, title }: Action) => {
       try {
-        const job = await api.post<Job | WaitingRequest>(`/instances/${name}/actions/${action}`, body ?? {});
+        const job = await api.post<Job | WaitingRequest>(
+          `/instances/${pathPart(name)}/actions/${pathPart(action)}`,
+          body ?? {},
+        );
         if (isWaiting(job) && job.kind === "deploy") {
           // a seamless update with no room on the server for its second copy: it waits in the deploy queue
           toast("success", d.queued(name, job.position), d.queuedText);

@@ -702,9 +702,9 @@ def create() -> Response:
     plain_id: str | None = None
     new_project = ""
     if not repo:
-        found, plain_id, new_project = _plain_project(data, custom_name, frameworks.DEFAULT)
+        found, plain_id, new_project = _plain_project(data, custom_name, frameworks.DEFAULT, stage)
     elif found is not None:  # an instance of a project's branch: the caller's access in that branch
-        _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}")
+        _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}", stage)
     else:  # a repository with no project yet: its project is made with the instance
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
@@ -713,7 +713,7 @@ def create() -> Response:
     if from_backup:
         refuse_unless("instances.restore", "create an instance from a backup")
         if found is not None:
-            _refuse_in_branch("instances.restore", found, branch, "create an instance from a backup")
+            _refuse_in_branch("instances.restore", found, branch, "create an instance from a backup", stage)
         from_backup = _usable_backup(from_backup, version, edition)
     key = request_key("create", data)
     with quotas.LOCK:  # until the job is registered: from then on it counts toward the limits
@@ -727,7 +727,7 @@ def create() -> Response:
 
 
 def _plain_project(
-    data: Mapping[str, Any], custom_name: str, framework_id: str
+    data: Mapping[str, Any], custom_name: str, framework_id: str, stage: str
 ) -> tuple[dict[str, Any] | None, str | None, str]:
     """The project of a new instance without a repository of its own: (the project, its id, "") for one that exists, or
     (None, None, the name) for one to make with the instance. Refused when the caller may not create in it."""
@@ -744,7 +744,7 @@ def _plain_project(
         found = projects.get(plain_id)
         if found is None or not projects.is_plain(found):
             abort(404, "Choose one of your projects without a repository, or give a name to make a new one.")
-        _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}")
+        _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}", stage)
         if projects.framework_of(found) != framework_id:
             abort(
                 409, f"The instances of {found['name']} run something else. Choose another project or make a new one."
@@ -837,7 +837,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
         if cannot:
             log("instance creation refused (this server)", ok=False, detail=cannot.text[:300])
             abort(409, cannot.text)
-    _, plain_id, new_project = _plain_project(data, custom_name, framework_id)
+    _, plain_id, new_project = _plain_project(data, custom_name, framework_id, stage)
     key = request_key("create", data)
     with quotas.LOCK:
         if (same := jobs.same_request(key)) is not None:
@@ -936,10 +936,15 @@ def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
     return hashlib.sha256(f"{g.user['name']}\n{what}\n{name}\n{body}".encode()).hexdigest()
 
 
-def _refuse_in_branch(permission: str, project: Mapping[str, Any], branch: str, what: str) -> None:
+def _refuse_in_branch(
+    permission: str, project: Mapping[str, Any], branch: str, what: str, stage: str | None = None
+) -> None:
     """403 (404 when the branch is hidden from the caller) unless the caller has `permission` in the project's
-    branch (projects/access.py), audit-logged."""
+    branch (projects/access.py), audit-logged. `stage`: also in this stage, the one a new instance gets, which may
+    differ from its branch's."""
     found = access.refusal(g.user, permission, project, branch)
+    if found is None and stage:
+        found = access.refusal(g.user, permission, project, branch, stage=stage)
     if found is not None:
         log(f"refused: {what}", ok=False, detail=found[1])
         abort(*found)
@@ -1160,7 +1165,8 @@ def change(name: str) -> Response:
     A lifetime that makes the instance expire sooner than now (also from "keep" to any number of days) deletes it
     sooner, so it needs instances.delete as well.
 
-    "stage" moves the instance to another stage (instances/stages.py). Into production: refused beyond
+    "stage" moves the instance to another stage (instances/stages.py), which needs projects.manage, as moving its branch
+    does. Into production: refused beyond
     stages.production_limit(); the instance is then kept (lifetime "keep") and no longer pauses when idle. Out of
     production: only with "confirm_production": true, and with instances.delete (it can then expire). A production
     instance refuses a lifetime and the automatic pause."""
@@ -1171,6 +1177,7 @@ def change(name: str) -> Response:
     if _connected_app():
         _check_connected_app_change(name, data)
     with quotas.LOCK:  # moving into production counts like a creation: the check and the change happen together
+        _refuse_stage_change(name, data)
         return _change(name, data)
 
 
@@ -1335,9 +1342,26 @@ def refuse_unfinished_copy(name: str) -> None:
         log(f"stage change of {name} refused (unfinished copy)", ok=False)
         detail = (
             f"{name} is a copy of production that is not finished, so it cannot become a production instance. "
-            "Refresh it from production first, or delete it."
+            "Refresh or rebuild it from production first, or delete it."
         )
         abort(problem_response(409, detail, {"code": "copy_unfinished"}))
+
+
+def _refuse_stage_change(name: str, data: Mapping[str, Any]) -> None:
+    """403 when the request moves the instance to another stage and the caller may not change stages here: the right the
+    branch's own stage change needs (PUT /projects/<id>/branches/<branch>/stage), in both stages."""
+    if "stage" not in data:
+        return
+    before = stages.of(store.read_env(name))
+    after = check.one_of(check.text(data, "stage", max_length=20), stages.STAGES, STAGE_MESSAGE)
+    if after == before:
+        return
+    project, branch = access.scope_of_instance(name)
+    for stage in (before, after):
+        refused = access.refusal(g.user, "projects.manage", project, branch, stage=stage)
+        if refused is not None:
+            log(f"stage change of {name} refused", instance=name, ok=False, detail=refused[1])
+            abort(problem_response(403, refused[1], {"code": "stage_not_allowed"}))
 
 
 def _check_stage_change(name: str, before: str, after: str, data: Mapping[str, Any]) -> None:

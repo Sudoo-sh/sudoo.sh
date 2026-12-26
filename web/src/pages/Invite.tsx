@@ -7,7 +7,6 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
-import { keys } from "@/api/queries";
 import type { InvitationPreview, Session } from "@/api/types";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
@@ -21,6 +20,7 @@ import { dateTime } from "@/lib/format";
 import type { Person } from "@/lib/password";
 import { Factors } from "./Account";
 import { useDocumentTitle } from "@/lib/page-title";
+import { startSession } from "@/lib/session-cache";
 
 const tokenOf = (hash: string) => decodeURIComponent(hash.replace(/^#/, "")).trim();
 
@@ -62,7 +62,7 @@ export function InvitePage() {
     try {
       const me = await api.post<Session>("/invitation/accept", { token, ...form, password: password[0] });
       setCsrfToken(me.csrf_token);
-      client.setQueryData(keys.session, me);
+      startSession(client, me);
       history.replaceState(null, "", window.location.pathname); // the used link leaves the address bar
       if (me.restricted)
         navigate(me.restricted === "second_factor" ? "/setup-second-factor" : "/", {

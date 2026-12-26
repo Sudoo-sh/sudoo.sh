@@ -40,6 +40,7 @@ from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
 from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
+from sudoo.premium import servers
 from sudoo.projects import access, branches, build_options, module_versions, previews, staging
 from sudoo.projects import charged as charge
 from sudoo.repos import readings
@@ -246,7 +247,7 @@ def _behaviour(project: Mapping[str, Any], name: str, stage: str) -> str:
 
 def builds_nothing(name: str) -> bool:
     """Whether the branch of instance `name` builds nothing on new commits (on_new_commit "nothing")."""
-    env = store.read_env(name)
+    env = servers.env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
@@ -257,7 +258,7 @@ def builds_nothing(name: str) -> bool:
 def skips_update(name: str) -> bool:
     """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
     commit is recorded in the branch's history (once) and True is returned; False otherwise."""
-    project = projects.get(store.read_env(name).get("PROJECT", ""))
+    project = projects.get(servers.env(name).get("PROJECT", ""))
     if project is None or not builds_nothing(name):
         return False
     branch = projects.branch_of(name)

@@ -22,6 +22,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import { bytes, count, day, duration, number, percent } from "@/lib/format";
 import { memoryBytes, memoryText } from "@/lib/memory";
+import { pathPart } from "@/lib/path-part";
 import { StorageBar } from "@/components/ProjectResources";
 
 const GROUPS: { id: "odoo" | "containers"; knobs: ResourceKnob[] }[] = [
@@ -80,7 +81,7 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   const dirty = RESOURCE_KNOBS.some((k) => draft[k] !== initial[k]);
   const production = data.stage === "production";
   const apply = useCall(
-    (body: Record<string, unknown>) => api.put<Job>(`/instances/${instance.name}/resources`, body),
+    (body: Record<string, unknown>) => api.put<Job>(`/instances/${pathPart(instance.name)}/resources`, body),
     [keys.resources(instance.name), keys.instance(instance.name), keys.jobs(instance.name)],
   );
 
@@ -109,7 +110,8 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
   }, [draft]);
   const preview = useQuery({
     queryKey: ["instance-resources-preview", instance.name, asked],
-    queryFn: () => api.put<Preview>(`/instances/${instance.name}/resources`, { limits: asked, preview: true }),
+    queryFn: () =>
+      api.put<Preview>(`/instances/${pathPart(instance.name)}/resources`, { limits: asked, preview: true }),
     enabled: editable && dirty,
     placeholderData: keepPreviousData,
     retry: false,

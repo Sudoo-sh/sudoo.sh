@@ -20,6 +20,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/project-move";
 import { PROJECT_MOVE_TOUR, askTour } from "@/lib/tour";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 
 type When = "now" | "window" | "custom";
 const key = (id: string) => ["project", id, "move"] as const;
@@ -55,7 +56,7 @@ export function ProjectMove({ project }: { project: ProjectDetail }) {
   );
   const act = useCall(
     (args: { id: string; what: "cancel" | "back" }) =>
-      api.post<Move>(`${path(project.id)}/${args.id}/${args.what}`, {}),
+      api.post<Move>(`${path(project.id)}/${pathPart(args.id)}/${pathPart(args.what)}`, {}),
     refresh,
   );
   if (!can("instances.move")) return null;

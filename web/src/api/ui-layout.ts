@@ -2,6 +2,7 @@
 // so the browser revalidates it cheaply; it is read once per session and again after a change.
 
 import { useQuery } from "@tanstack/react-query";
+import { pathPart } from "@/lib/path-part";
 import type { Rule } from "@/lib/ui-layout";
 import { api, call } from "./client";
 
@@ -77,7 +78,7 @@ export function useLayoutVersions(enabled = true) {
 export const layoutCalls = {
   save: (version: number, rules: Rule[]) => call<LayoutDocument>("PUT", "/ui-layout", { version, rules }),
   reset: () => api.del<LayoutDocument>("/ui-layout"),
-  revert: (version: number) => api.post<LayoutDocument>(`/ui-layout/versions/${version}/revert`),
+  revert: (version: number) => api.post<LayoutDocument>(`/ui-layout/versions/${pathPart(version)}/revert`),
   preview: (document: unknown) => api.post<ImportPreview>("/ui-layout/import", { document, dry_run: true }),
   apply: (document: unknown) => call<LayoutDocument>("POST", "/ui-layout/import", { document }),
 };

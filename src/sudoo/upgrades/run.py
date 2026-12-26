@@ -58,6 +58,7 @@ def migrate_copy(job: Job, name: str, db: str, upgrade: dict[str, Any]) -> None:
     instance's version with the method of the upgrade."""
     target, method = upgrade["target"], upgrade["method"]
     code = upgrade.get("code")
+    backups.neutralize_first(job, name, db)  # the upgrade runs the branch's code
     job.step(f"Upgrading the copy to Odoo {target} ({_method_name(method)})")
     if method == "enterprise":
         with methods.work_folder() as work:
@@ -113,13 +114,14 @@ def rerun(job: Job, name: str, source: str, code: Secret | None) -> None:
         job.step("Stopping Odoo")
         job.run(compose(name, "stop", "odoo"), timeout=300)
         job.step(f"Loading the copy into database {database}")
-        backups.restore(job, name, copy, database)
-        operations.refresh_addons_path(job, name)
-        migrate_copy(job, name, database, {"target": target, "method": method, "code": code})
-        job.step("Neutralising the copied data")
-        job.note(backups.neutralize(job, name, database))
-        job.step("Setting the admin password")
-        operations._adopt_admin(job, name, database)
+        with operations.another_instances_data(job, name, database):
+            backups.restore(job, name, copy, database)
+            operations.refresh_addons_path(job, name)
+            migrate_copy(job, name, database, {"target": target, "method": method, "code": code})
+            job.step("Neutralising the copied data")
+            job.note(backups.neutralize(job, name, database))
+            job.step("Setting the admin password")
+            operations._adopt_admin(job, name, database)
         operations._finish_restore(job, name)
     except Exception as error:
         remember(source, job.user, "test failed", str(error)[:300], state="test_failed")

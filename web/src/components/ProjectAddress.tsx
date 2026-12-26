@@ -15,6 +15,7 @@ import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/branch-flows";
+import { pathPart } from "@/lib/path-part";
 
 const ICON: Record<CheckStatus, typeof CircleCheck> = { ok: CircleCheck, warning: CircleAlert, blocked: CircleX };
 const addressKey = (project: string) => ["project", project, "address"] as const;
@@ -56,9 +57,12 @@ export function ProjectAddress({ project }: { project: ProjectDetail }) {
   const [result, setResult] = useState<AddressCheck | null>(null);
   const [understood, setUnderstood] = useState(false);
   const chosen = (label ?? found?.suggested ?? "").trim().toLowerCase();
-  const check = useCall(() => api.post<AddressCheck>(`/projects/${project.id}/address/check`, { label: chosen }));
+  const check = useCall(() =>
+    api.post<AddressCheck>(`/projects/${pathPart(project.id)}/address/check`, { label: chosen }),
+  );
   const save = useCall(
-    () => api.put<AddressChanged>(`/projects/${project.id}/address`, { label: chosen, confirm_production: true }),
+    () =>
+      api.put<AddressChanged>(`/projects/${pathPart(project.id)}/address`, { label: chosen, confirm_production: true }),
     [addressKey(project.id), keys.project(project.id), keys.instances],
   );
   if (!found || found.reason === "off") return null;

@@ -25,6 +25,7 @@ import { runsOdoo } from "@/lib/runs";
 import { RowMenu } from "./app/row-menu";
 import { CardStack } from "./app/effects";
 import { useEffectsOn } from "@/lib/effects";
+import { pathPart } from "@/lib/path-part";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { JobDrawer } from "./JobDrawer";
 import { KeepPolicy } from "./KeepPolicy";
@@ -224,7 +225,7 @@ function BranchBackups({
                 ? branch.instances.map((name, i) => (
                     <span key={name}>
                       {i > 0 && " · "}
-                      <Link to={`/i/${name}/backups`} viewTransition>
+                      <Link to={`/i/${pathPart(name)}/backups`} viewTransition>
                         <bdi>{name}</bdi>
                       </Link>
                     </span>
@@ -339,7 +340,7 @@ function RestoreDialog({
   const typed = useTypedConfirm(instance.name, "restore", production);
   const restore = useCall(
     () =>
-      api.post<Job>(`/instances/${instance.name}/actions/restore`, {
+      api.post<Job>(`/instances/${pathPart(instance.name)}/actions/restore`, {
         file: backup.file,
         ...(production ? { confirm_production: true } : {}),
       }),

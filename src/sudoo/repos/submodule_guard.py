@@ -31,6 +31,7 @@ from urllib.parse import unquote, urlsplit
 
 from sudoo.core.jobs import JobError
 from sudoo.notifications.guard import public
+from sudoo.repos.gitrepo import NO_SSH, public_only, without_access
 
 MAX_DEPTH = 8
 CODES = ("other_project", "private_address", "host_not_found", "bad_address", "too_deep")
@@ -352,15 +353,18 @@ def fetch_submodules(
     remote: bool = False,
     force: bool = False,
     kept: bool = False,
+    public: bool | None = None,
 ) -> None:
     """The submodules of the clone in `folder`, level by level, each address checked before it is fetched (`prefix`:
     where `folder` is in the top clone, so a message names a nested submodule by its whole path).
 
     `only`: just the submodule at this path, with its own. `remote`: to the latest commit of its branch. `force`: files
     that were changed are put back. `kept`: going back to code this clone had before: what is still here is used as it
-    is, without asking its repository again, so going back does not depend on what may be fetched today."""
+    is, without asking its repository again, so going back does not depend on what may be fetched today. `public`: read
+    without the panel's access (None: as the instance the folder belongs to, gitrepo.public_only)."""
     if not declared(folder):
         return
+    public = public_only(folder) if public is None else public
     pinned = _pinned(folder)
     paths = [path for path in pinned if only is None or path == only]
     here = [path for path in paths if kept and _present(folder, path, pinned[path])]
@@ -372,7 +376,7 @@ def fetch_submodules(
             "Flatten the submodules (add the deep ones to the repository directly), push the change and try again.",
             path=prefix.rstrip("/") or None,
         )
-    base = ["git", "-C", str(folder), *PROTOCOLS, "submodule"]
+    base = _command(public, "-C", str(folder), "submodule")
     options = ["--init", *(["--force"] if force else [])]
     if asked or not here:  # everything the code names, also what git would not fetch
         check_declared(folder, home, prefix, asked if here or only is not None else None)
@@ -386,7 +390,7 @@ def fetch_submodules(
     for path in paths:
         if (folder / path).is_dir() and not (folder / path).is_symlink():
             fetch_submodules(job, folder / path, depth + 1, home, f"{prefix}{path}/", remote=remote, force=force,
-                             kept=kept)  # fmt: skip
+                             kept=kept, public=public)  # fmt: skip
 
 
 def update(job: Any, folder: Path, **how: Any) -> None:
@@ -395,7 +399,15 @@ def update(job: Any, folder: Path, **how: Any) -> None:
     fetch_submodules(job, folder, home=home_of(folder), **how)
 
 
-def clone(job: Any, repo: str, branch: str, target: Path) -> None:
-    """`git clone --recurse-submodules -b branch repo target`, with the limits above."""
-    job.run(["git", *PROTOCOLS, "clone", "-b", branch, "--", repo, str(target)], timeout=1800)
-    update(job, target)
+def clone(job: Any, repo: str, branch: str, target: Path, public: bool | None = None) -> None:
+    """`git clone --recurse-submodules -b branch repo target`, with the limits above (`public`: as fetch_submodules)."""
+    public = public_only(target) if public is None else public
+    job.run(_command(public, "clone", "-b", branch, "--", repo, str(target)), timeout=1800)
+    update(job, target, public=public)
+
+
+def _command(public: bool, *args: str) -> list[str]:
+    where, args = (args[:2], args[2:]) if args[0] == "-C" else ((), args)
+    if public:
+        return without_access(["git", *where, *PROTOCOLS, *NO_SSH, *args])
+    return ["git", *where, *PROTOCOLS, *args]

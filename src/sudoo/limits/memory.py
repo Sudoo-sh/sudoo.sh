@@ -24,8 +24,9 @@ class MemoryRateLimiter:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._lock = threading.Lock()
-        self._counts: dict[tuple[str, int], int] = {}  # (key, window number) -> requests
-        self._cleaned = 0
+        # (key, seconds of its window, window number) -> requests: windows of different lengths are numbered apart
+        self._counts: dict[tuple[str, int, int], int] = {}
+        self._cleaned = 0  # the minute
         self._swept = 0
 
     def hit(self, key: str, limit: int, window_seconds: int = 60) -> Decision:
@@ -36,15 +37,15 @@ class MemoryRateLimiter:
         elapsed = (now % window_seconds) / window_seconds
         reset = math.ceil(window_seconds * (1 - elapsed))
         with self._lock:
-            previous = self._counts.get((key, window - 1), 0)
-            current = self._counts.get((key, window), 0)
+            previous = self._counts.get((key, window_seconds, window - 1), 0)
+            current = self._counts.get((key, window_seconds, window), 0)
             estimate = previous * (1 - elapsed) + current
             if estimate + 1 > limit:
                 return Decision(False, limit, 0, max(1, reset))
-            self._counts[(key, window)] = current + 1
-            if window != self._cleaned:  # forget windows older than the previous one
-                self._cleaned = window
-                for old in [k for k in self._counts if k[1] < window - 1]:
+            self._counts[(key, window_seconds, window)] = current + 1
+            if int(now // 60) != self._cleaned:  # forget windows older than the previous one of their own length
+                self._cleaned = int(now // 60)
+                for old in [k for k in self._counts if k[2] < int(now // k[1]) - 1]:
                     del self._counts[old]
         return Decision(True, limit, max(0, int(limit - estimate - 1)), reset)
 
@@ -64,10 +65,17 @@ class MemoryRateLimiter:
             window = int(now // window_seconds)
             elapsed = (now % window_seconds) / window_seconds
             doc = dict(found or {})
+            if int(doc.get("s") or 60) != window_seconds:  # counted in windows of another length: numbered apart
+                doc = {}
             if int(doc.get("w") or 0) > window:  # the clock went back a little: never back to an earlier window
                 window, elapsed = int(doc["w"]), 0.0
             if doc.get("w") != window:  # a new window: the current one becomes the previous one (or nothing)
-                doc = {"w": window, "cur": 0, "prev": int(doc.get("cur") or 0) if doc.get("w") == window - 1 else 0}
+                doc = {
+                    "w": window,
+                    "s": window_seconds,
+                    "cur": 0,
+                    "prev": int(doc.get("cur") or 0) if doc.get("w") == window - 1 else 0,
+                }
             estimate = doc["prev"] * (1 - elapsed) + doc["cur"]
             seen.append((estimate, window, math.ceil(window_seconds * (1 - elapsed))))
             if estimate + 1 <= limit:
@@ -76,13 +84,16 @@ class MemoryRateLimiter:
 
         storage().change(COLLECTION, key, count)
         estimate, window, reset = seen[-1]
-        if window != self._swept:  # forget keys without a request in this or the previous window
-            self._swept = window
+        now = time.time()
+        if int(now // 60) != self._swept:  # forget keys without a request in their current or previous window
+
+            def ended(doc: dict[str, Any]) -> bool:
+                return int(doc.get("w") or 0) < int(now // int(doc.get("s") or 60)) - 1
+
+            self._swept = int(now // 60)
             for old, doc in storage().all(COLLECTION).items():
-                if int(doc.get("w") or 0) < window - 1:
-                    storage().change(
-                        COLLECTION, old, lambda d: None if d is None or int(d.get("w") or 0) < window - 1 else d
-                    )
+                if ended(doc):
+                    storage().change(COLLECTION, old, lambda d: None if d is None or ended(d) else d)
         if estimate + 1 > limit:
             return Decision(False, limit, 0, max(1, reset))
         return Decision(True, limit, max(0, int(limit - estimate - 1)), reset)

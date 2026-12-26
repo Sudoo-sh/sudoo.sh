@@ -166,7 +166,15 @@ from sudoo.sales import placement
 
 from .. import credential_gate, grant_gate, signin
 from .. import validation as check
-from ..security import client_ip, log, refuse_repository, refuse_unless, refuse_without_feature, refuse_without_premium
+from ..security import (
+    client_ip,
+    log,
+    refuse_repository,
+    refuse_support,
+    refuse_unless,
+    refuse_without_feature,
+    refuse_without_premium,
+)
 from . import instances as instances_api
 from . import masking as masking_api
 from . import project_build_history, project_health
@@ -1024,6 +1032,7 @@ def connect_repository(project_id: str) -> Response:
     plain Odoo, as they are; new instances and branches of the project come from the repository. Refused (409) when the
     repository's branches are named after other Odoo versions than the project's."""
     found = _project(project_id, "projects.manage")
+    refuse_support(f"connect a repository to {project_id}")
     data = check.body()
     repository = _repository_in(data)
     refuse_repository(repository)
@@ -1050,6 +1059,7 @@ def move_workspace_token(project_id: str) -> Response:
     from sudoo import api_tokens, roles
 
     found = _project(project_id, "projects.manage")
+    refuse_support(f"workspace token change in {project_id}")
     if g.user["role"] not in roles.ADMINISTRATORS:
         log(f"refused: workspace token change in {project_id}", ok=False, detail="administrators only")
         abort(403, "Only administrators can move a Workspace to another token.")
@@ -1972,11 +1982,14 @@ def _lock_reason(data: Mapping[str, Any]) -> str:
     return reason
 
 
-def _may_lock_project(project_id: str) -> None:
-    """projects.manage, by the caller's role alone: the project's own lock never stops the people who may remove it
-    (no lockouts)."""
-    if "projects.manage" not in access.reach_permissions(g.user):
-        refuse_unless("projects.manage", f"lock {project_id}")
+def _may_lock_project(project: Mapping[str, Any]) -> None:
+    """projects.manage in this project, its locks left aside: the project's own lock never stops the people who may
+    remove it (no lockouts)."""
+    if "projects.manage" in access.permissions(g.user, project, with_lock=False):
+        return
+    _refuse_unless("projects.manage", project, f"lock {project['id']}")
+    log(f"refused: lock {project['id']}", ok=False)
+    abort(403, "Your access to this project does not let you lock or unlock it.")
 
 
 @blueprint.put("/projects/<project_id>/lock")
@@ -1984,7 +1997,7 @@ def lock_project(project_id: str) -> Response:
     """Lock the whole project as an administrator (projects.manage): nothing in it changes and no deploy runs; it
     stays visible. A reason is required (lock_reason_min). The client's own lock (the portal) is separate."""
     found = _project(project_id)
-    _may_lock_project(project_id)
+    _may_lock_project(found)
     reason = _lock_reason(check.body())
     with projects.LOCK:
         current = projects.get(project_id) or found
@@ -2008,7 +2021,7 @@ def lock_project(project_id: str) -> Response:
 @blueprint.delete("/projects/<project_id>/lock")
 def unlock_project(project_id: str) -> Response:
     found = _project(project_id)
-    _may_lock_project(project_id)
+    _may_lock_project(found)
     lock = (access.access_of(found).get("locks") or {}).get(access.PROJECT_LOCK)
     if not isinstance(lock, dict):
         abort(404, "The project is not locked.")

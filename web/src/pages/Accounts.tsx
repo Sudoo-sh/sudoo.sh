@@ -48,6 +48,7 @@ import { RowMenu, type RowItems } from "@/components/app/row-menu";
 import { ago, fullDateTime } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { generatePassword, type Person } from "@/lib/password";
+import { pathPart } from "@/lib/path-part";
 import { useT } from "@/i18n";
 import words from "@/i18n/admin";
 import common from "@/i18n/common";
@@ -274,7 +275,7 @@ function AccountForm({
       const body = { ...form, email: form.email.trim() };
       if (user) {
         const changed = methods !== null ? methods : user.sign_in_methods_chosen ? null : undefined;
-        await api.patch(`/users/${user.name}`, {
+        await api.patch(`/users/${pathPart(user.name)}`, {
           ...body,
           ...(changed !== undefined ? { sign_in_methods: changed } : {}),
           ...(user.github ? {} : { github_login: githubLogin.trim() }),
@@ -487,7 +488,7 @@ function ResetPassword({ user, onClose, onDone }: { user: User; onClose: () => v
   const submit = async () => {
     setBusy(true);
     try {
-      const answer = await api.post<{ password: string }>(`/users/${user.name}/password`, choiceBody(choice));
+      const answer = await api.post<{ password: string }>(`/users/${pathPart(user.name)}/password`, choiceBody(choice));
       onDone({
         title: t.title(user.display_name),
         password: answer.password,
@@ -689,7 +690,7 @@ function DecideRequest({
   const save = async () => {
     setBusy(true);
     try {
-      await api.post(`/access-requests/${r.id}/${how}`, approving ? { role } : { reason });
+      await api.post(`/access-requests/${pathPart(r.id)}/${pathPart(how)}`, approving ? { role } : { reason });
       toast("success", approving ? a.approved(r.email) : a.rejected(r.email));
       onDone();
     } catch (error) {
@@ -835,25 +836,25 @@ export function AccountsPage() {
   const [switching, setSwitching] = useState<User | null>(null);
   const [confirm, askDialog] = useConfirm();
   const refresh = [["users"]] as const;
-  const resetFactors = useCall((user: string) => api.del(`/users/${user}/second-factors`), refresh);
+  const resetFactors = useCall((user: string) => api.del(`/users/${pathPart(user)}/second-factors`), refresh);
   const setDisabled = useCall(
     (p: { user: string; disabled: boolean; reason: string }) =>
       // meta.changed is false when somebody else had already done it: nothing was changed and no reason was kept
-      call<User>("POST", `/users/${p.user}/${p.disabled ? "disable" : "enable"}`, { reason: p.reason }).then(
+      call<User>("POST", `/users/${pathPart(p.user)}/${p.disabled ? "disable" : "enable"}`, { reason: p.reason }).then(
         (answer) => answer.meta?.changed !== false,
       ),
     refresh,
   );
-  const remove = useCall((user: string) => api.del(`/users/${user}`), refresh);
-  const unlink = useCall((user: string) => api.del(`/users/${user}/github`), refresh);
+  const remove = useCall((user: string) => api.del(`/users/${pathPart(user)}`), refresh);
+  const unlink = useCall((user: string) => api.del(`/users/${pathPart(user)}/github`), refresh);
   const s = useT(words).signIn;
   const resend = useCall(
     // an invitation into a role that can read instance passwords needs "Confirm it's you" again when it is sent
     // again: the server asks, the shared dialog opens (api/client.ts)
-    (v: Invitation) => api.post<Invitation>(`/invitations/${v.id}/resend`, {}),
+    (v: Invitation) => api.post<Invitation>(`/invitations/${pathPart(v.id)}/resend`, {}),
     [["invitations"]],
   );
-  const revoke = useCall((id: string) => api.del(`/invitations/${id}`), [["invitations"]]);
+  const revoke = useCall((id: string) => api.del(`/invitations/${pathPart(id)}`), [["invitations"]]);
   const i = useT(words).invite;
   const fail = (title: string) => (error: unknown) => toast("error", title, errorText(error));
   const all = useT(common);

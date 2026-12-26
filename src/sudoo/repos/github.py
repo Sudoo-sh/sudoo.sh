@@ -60,6 +60,17 @@ def valid_branch(name: str) -> bool:
     )
 
 
+# what git refuses in the name of a branch (git help check-ref-format; a name that starts with "-" is refused by
+# `git branch`)
+_NOT_A_REF = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|//|(?:^|/)\.|\.lock(?:/|$)|^-|^/|[/.]$|^$")
+
+
+def git_branch(name: str) -> bool:
+    """True for a branch name git itself allows ("fix#12", "50%", "é" too): the names a repository may list. What the
+    panel builds from is narrower (valid_branch)."""
+    return not _NOT_A_REF.search(name)
+
+
 def repo_name(address: str) -> str | None:
     """'Owner/Repo' as written in a GitHub address or 'owner/repo' text, else None."""
     match = re.match(r"^(?:https://github\.com/|git@github\.com:)(.+?)(?:\.git)?/?$", address.strip()) or re.match(
@@ -310,7 +321,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
         except github_app.GitHubError:
             found = None  # not among the installation's repositories, or GitHub not reachable: ask git
         if found:
-            return found[0], found[1], None
+            return [n for n in found[0] if git_branch(n)], found[1] if git_branch(found[1]) else None, None
     learn_spelling(address)
     result = subprocess.run(["git", "ls-remote", "--symref", "--", address], capture_output=True, text=True, timeout=40)
     if result.returncode != 0:
@@ -322,7 +333,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
             default = line[len("ref: refs/heads/") :].split("\t")[0]
         elif "\trefs/heads/" in line:
             names.append(line.split("\trefs/heads/", 1)[1])
-    return sorted(names), default, None
+    return sorted(filter(git_branch, names)), default if default and git_branch(default) else None, None
 
 
 def heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
@@ -355,8 +366,9 @@ def _read_heads(address: str, *options: str) -> tuple[dict[str, str], str | None
             default = line[len("ref: refs/heads/") :].split("\t")[0]
         elif "\trefs/heads/" in line:
             sha, name = line.split("\trefs/heads/", 1)
-            found[name] = sha.strip()
-    return found, default, None
+            if git_branch(name):
+                found[name] = sha.strip()
+    return found, default if default and git_branch(default) else None, None
 
 
 def _readable(address: str) -> tuple[bool, str]:
@@ -375,12 +387,31 @@ def _absolute(parent: str, address: str) -> str:
     return prefix + posixpath.normpath(posixpath.join(path.rstrip("/"), address)).lstrip("/")
 
 
+def _submodule_problem(url: str, parent: str, path: str, home: str | None) -> str:
+    """Why the panel does not read a submodule's repository, by the rules it is downloaded with
+    (submodule_guard.py), or ""."""
+    from sudoo.repos import submodule_guard
+
+    try:
+        submodule_guard.check_from(url, parent, path)
+        submodule_guard.check_scope(url, home, path, parent)
+    except submodule_guard.SubmoduleRefused as refused:
+        if refused.code == "other_project":  # which project that is, is for the people who see it
+            return "It is the repository of another project, which this one is not allowed to use as a submodule."
+        return str(refused)
+    return ""
+
+
 def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
     """Can the server read the repository and every submodule of `branch` (default branch when empty)?
 
     One entry per repository: {"url", "role", "ok", "problem", "repo", "has_key", "via", "github_url", "fix"}; "fix"
-    is {"reason", "url", "label"} when the GitHub App explains a failure (github_app.explain), else None.
+    is {"reason", "url", "label"} when the GitHub App explains a failure (github_app.explain), else None. A submodule the
+    panel would not download (submodule_guard.py) is not read: its entry has "refused": true and says why.
     """
+    from sudoo import projects
+    from sudoo.repos import submodule_guard
+
     github_app.sync_if_stale()  # installations made on GitHub itself count at once
     readable, problem = _readable(address)
     report: list[dict[str, Any]] = [{"url": address, "role": "main", "ok": readable, "problem": problem}]
@@ -403,12 +434,21 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
                 capture_output=True,
                 timeout=120,
             )
-            submodule_lines = capture(git(tmp, "config", "--blob", "HEAD:.gitmodules", "--get-regexp", r"\.url$"))
-        for line in submodule_lines.splitlines():
-            sub_address = _absolute(address, line.split(" ", 1)[1].strip())
-            ok, sub_problem = _readable(sub_address)
-            report.append({"url": sub_address, "role": "submodule", "ok": ok, "problem": sub_problem})
+            listed = capture(
+                git(tmp, "config", "-z", "--blob", "HEAD:.gitmodules", "--get-regexp", submodule_guard.FIELDS)
+            )
+        project = projects.by_repository(repo_name(address) or "")
+        home = str(project["id"]) if project else None
+        for path, written in submodule_guard.parse_declared(listed):
+            sub_address = submodule_guard.absolute(written, address)
+            refused = _submodule_problem(written, address, path, home)
+            ok, sub_problem = (False, refused) if refused else _readable(sub_address)
+            found_there: dict[str, Any] = {"url": sub_address, "role": "submodule", "ok": ok, "problem": sub_problem}
+            report.append(found_there | ({"refused": True} if refused else {}))
     for entry in report:
+        if entry.get("refused"):  # giving the panel access would not change it
+            entry.update(repo=repo_id(entry["url"]), has_key=False, via="public", github_url=None, fix=None)
+            continue
         rid = repo_id(entry["url"])
         found = None if entry["ok"] else diagnose(entry["url"])
         entry.update(

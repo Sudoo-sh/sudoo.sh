@@ -21,6 +21,7 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import alerts, frameworks, roles
 from sudoo.config import settings
 from sudoo.instances import geoip
+from sudoo.projects import access
 
 from .. import validation as check
 from ..security import can, log, require
@@ -109,7 +110,8 @@ def country_database_alert(role: str, manage_settings: bool) -> dict[str, Any] |
 @require("audit.view")
 def list_alerts() -> Response:
     limit = check.whole_number(request.args.get("limit", "50"), "limit", minimum=1, maximum=alerts.KEEP)
-    items = alerts.recent(alerts.KEEP)
+    seen: dict[str, bool] = {}  # without the alerts of a project its client closed to the caller, as in the audit log
+    items = [item for item in alerts.recent(alerts.KEEP) if not access.entry_shut(g.user, item, seen)]
     if warning := country_database_alert(g.user["role"], can("settings.manage")):
         items.insert(0, warning)
     if warning := default_password_alert(g.user["role"], can("settings.manage")):

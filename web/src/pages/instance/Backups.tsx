@@ -23,6 +23,7 @@ import newWords from "@/i18n/restore-to-new";
 import toolWords from "@/i18n/tools";
 import { ago, bytes, count, dateTime } from "@/lib/format";
 import { commitPage } from "@/lib/git";
+import { pathPart } from "@/lib/path-part";
 import { useCanIn } from "./permissions";
 import { type OdooInstance, runsOdoo } from "@/lib/runs";
 
@@ -58,7 +59,7 @@ export function BackupsCard({
             id: "download",
             label: c.download,
             icon: <Download />,
-            href: `/api/v1/backups/${b.file}`,
+            href: `/api/v1/backups/${pathPart(b.file)}`,
             download: true,
             button: { words: null, name: t.download(b.file) },
           },

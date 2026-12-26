@@ -33,7 +33,7 @@ import {
 import { isWaiting, type Engine, type Job, type RepoAccess, type Stage, type WaitingRequest } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
-import { KeepData } from "@/components/KeepData";
+import { BackupText, KeepData } from "@/components/KeepData";
 import { ConnectRepositoryButton } from "@/components/ConnectRepository";
 import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
@@ -643,7 +643,7 @@ export function NewInstancePage() {
               </div>
               {useBackup && (
                 <div className="card-body stack">
-                  <p className="small muted">{t.backupText(version)}</p>
+                  <BackupText version={version} kept={keepData} />
                   <BackupPicker
                     version={version}
                     edition={edition}

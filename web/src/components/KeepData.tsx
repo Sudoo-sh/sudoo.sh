@@ -4,6 +4,17 @@ import { Callout, Switch } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/new-instance";
 
+/** What starting from a backup does. That the data is neutralised is said only while that is so (`kept`). */
+export function BackupText({ version, kept }: { version: string; kept: boolean }) {
+  const t = useT(words);
+  return (
+    <p className="small muted">
+      {t.backupText(version)}
+      {!kept && ` ${t.backupNeutralised}`}
+    </p>
+  );
+}
+
 /** Under the backup chosen for a new instance: whether its data stays as it is, offered when the new instance brings back
  *  the deleted one the backup was taken from (RECREATE_KEEP_DATA), and otherwise what is missing for it. */
 export function KeepData({

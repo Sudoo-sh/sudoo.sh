@@ -35,7 +35,7 @@ import {
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useCapacity, useFrameworks, useInstance } from "@/api/queries";
-import { type Permission } from "@/api/types";
+import { type Instance, type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
@@ -73,6 +73,7 @@ import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
+import buildWords, { buildText } from "@/i18n/build-reasons";
 import importWords from "@/i18n/import-site";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
 import { isHidden, renamed, shown as shownParts } from "@/lib/ui-layout";
@@ -214,6 +215,20 @@ function InstanceTourButton() {
       <Tour def={INSTANCE_TOUR} />
     </>
   );
+}
+
+/** What the failed update said: in the reader's language where the reason came as data, else the server's sentence. */
+function UpdateFailureText({ failure }: { failure: NonNullable<Instance["update_failure"]> }) {
+  const b = useT(words).banners;
+  const found = useT(buildWords);
+  const why = failure.build && buildText(found, failure.build);
+  if (!why) return failure.message;
+  const next = failure.next_try;
+  // no pause after the first failed download: due from the moment it failed
+  const now = !!next && !!failure.failed_at && next <= failure.failed_at;
+  return [why.reason, why.kept, why.todo, next && (now ? b.triedNext : b.triedAfter(dateTime(next)))]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function InstancePage() {
@@ -677,7 +692,7 @@ export function InstanceView({
             {instance.update_failure.rolled_back ? b.updateUndone : b.updateNotUndone}
             {instance.update_failure.failed_at ? ` ${ago(instance.update_failure.failed_at)}` : ""}.
           </b>{" "}
-          {instance.update_failure.message}
+          <UpdateFailureText failure={instance.update_failure} />
           {instance.update_failure.job && (
             <div>
               <Button

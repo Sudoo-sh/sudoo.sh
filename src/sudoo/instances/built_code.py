@@ -753,16 +753,19 @@ def _kept(job: Job, name: str, target: str, stage: str, said: str, error: Except
     """Keep that the update to `target` failed at `stage`, and whether it is tried again; the error to raise."""
     retry, again = update_retries.after_failure(name, target, stage)
     message = f"{said} {again}".strip()
+    info = error.info if isinstance(error, JobError) else None
+    missing = {"build": info} if info and info.get("key") == build_reasons.KEY else {}
     STATE.update(
         name,
         update_failed={
             "target": target, "message": message, "at": time.time(), "job": job.id, "rolled_back": not changed, **retry,
+            **missing,
         },
     )  # fmt: skip
     audit.record(job.user, None, "update failed" if changed else "update failed, instance not changed", name, ok=False,
                  detail=message)  # fmt: skip
     app_updates.tell(job, name, target, message)
-    return JobError(str(error), hint=message, info=error.info if isinstance(error, JobError) else None)
+    return JobError(str(error), hint=message, info=info)
 
 
 def _exchange(

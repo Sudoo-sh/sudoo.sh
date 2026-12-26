@@ -3,7 +3,7 @@
 // instance and a staging one, with an app of the client's own. The releases' names are real ones; the client and its
 // app are made up. Its logs are in erpnext-log.ts, its terminal in erpnext-shell.ts.
 
-import type { AppReleases, FrameworkInfo, Instance, OfferedApp, Stage } from "@/api/types";
+import type { AppReleases, BuildFailure, FrameworkInfo, Instance, OfferedApp, Stage } from "@/api/types";
 import { runsOdoo, versionOf } from "@/lib/runs";
 import {
   addBackup,
@@ -412,6 +412,10 @@ const info = (text: string) => ({ text, level: "info" as const });
 function failedBuild(instance: Instance) {
   const what = "The app orchard_packing needs the package zebra-labels==9.1, and that version does not exist.";
   const kept = "The instance was not changed: it still has the version from before.";
+  const build: BuildFailure = {
+    kept: "version",
+    reasons: [{ code: "package_version", app: "orchard_packing", package: "zebra-labels==9.1" }],
+  };
   const job = pastJob(instance, "Get latest code", "update", ["Building the newest code"], HOUR, 34, "karim", {
     status: "failed",
     error: `${what} ${kept}`,
@@ -421,10 +425,7 @@ function failedBuild(instance: Instance) {
       kind: "other",
       details: [],
       repository: null,
-      build: {
-        kept: "version",
-        reasons: [{ code: "package_version", app: "orchard_packing", package: "zebra-labels==9.1" }],
-      },
+      build,
     },
   });
   instance.update_failure = {
@@ -432,6 +433,8 @@ function failedBuild(instance: Instance) {
     failed_at: job.finished_at,
     rolled_back: true,
     job: `/api/v1/jobs/${job.id}`,
+    build,
+    next_try: null,
   };
 }
 

@@ -938,7 +938,16 @@ export interface Instance {
   /** changes made outside the panel: what they are, and whether the panel puts its configuration back */
   drift: { detected_at: string | null; items: string[]; action: "restore" | "warn" } | null;
   /** the last code update failed (until one works): what happened, and whether the instance was put back */
-  update_failure: { message: string; failed_at: string | null; rolled_back: boolean; job: string | null } | null;
+  update_failure: {
+    message: string;
+    failed_at: string | null;
+    rolled_back: boolean;
+    job: string | null;
+    /** what was missing when the code could not be built: `message` in the reader's language */
+    build?: BuildFailure | null;
+    /** when it is tried again by itself */
+    next_try?: string | null;
+  } | null;
   created_at: string | null;
   last_visit_at: string | null;
   pauses_at: string | null;

@@ -1174,11 +1174,14 @@ since), what happened:
 
 ```json
 "update_failure": {"message": "The update to 9b1e0c4 failed at upgrading modules; the instance was put back to 4f2a9c1. One of the modules has an error in its XML files (views or data). ...",
-                   "failed_at": "2026-11-12T10:20:31Z", "rolled_back": true, "job": "/api/v1/jobs/7d0e5f2a9b13"}
+                   "failed_at": "2026-11-12T10:20:31Z", "rolled_back": true, "job": "/api/v1/jobs/7d0e5f2a9b13",
+                   "build": null, "next_try": null}
 ```
 
 `rolled_back` is `false` when putting the instance back failed too; `message` then names the `before-update` backup
-to restore by hand.
+to restore by hand. `build` is what was missing when the new code of an application built from apps could not be built,
+as `build` of a job's `failure`, and `null` for every other failure. `next_try` is when the update is tried again by
+itself, or `null`.
 
 `status` is one of `creating`, `online`, `starting`, `busy` (a job is running), `paused`, `switched_off`, `stopped`,
 `unknown`. `stage` is `production`, `staging` or `development` ([Stages](#stages)).

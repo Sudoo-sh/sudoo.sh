@@ -59,7 +59,8 @@ def make(world: World, **more: Any) -> Job:
 
 def test_the_copy_gets_the_code_of_its_branch_once_it_is_safe(world: World, branched: CopiedSample) -> None:
     job = make(world)
-    assert [event for event, _ in branched.events] == ["built", "clean", "check", "open"]
+    # once more after the branch's own migration, which may have switched something on
+    assert [event for event, _ in branched.events] == ["built", "clean", "check", "clean", "check", "open"]
     assert branched.asked == [("built:1", "web", "staging")]
     env = store.read_env(OTHER)
     assert (env[KEY], env["SAMPLE_CODE"], env["GIT_BRANCH"], env["FOLLOW"]) == ("built:9", "9", "staging", "web")
@@ -103,7 +104,7 @@ def test_a_refresh_brings_production_and_the_branch_together_again(world: World,
     world.engine.inside(OTHER, "web", "/data.txt").write_text("changed\n")
     branched.events.clear()
     built_code.refresh(world.job(OTHER), OTHER)
-    assert [event for event, _ in branched.events] == ["built", "mark", "clean", "check", "open"]
+    assert [event for event, _ in branched.events] == ["built", "mark", "clean", "check", "clean", "check", "open"]
     assert world.engine.inside(OTHER, "web", "/data.txt").read_text() == "rows\nmigrated\n"
     assert store.read_env(OTHER)[KEY] == "built:9" and world.running(OTHER)
 

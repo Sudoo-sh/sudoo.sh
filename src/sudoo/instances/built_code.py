@@ -28,7 +28,7 @@ from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
 from sudoo.frameworks import data
 from sudoo.frameworks.base import Framework, NoRoom
-from sudoo.frameworks.copies import COPY_OF, SafeCopy
+from sudoo.frameworks.copies import COPY_OF, Ask, SafeCopy
 from sudoo.frameworks.data import Restore
 from sudoo.frameworks.importing import IMPORTED
 from sudoo.frameworks.update import Installation, NewCode, Step
@@ -244,12 +244,38 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
         fill(job, name, framework, copy, folder, password=password, unchanged=" Production was not changed.")
     if copied.branch:
         _bring_in(job, name, framework, copied.branch)
+        job.step("Checking that everything is off")  # the branch's own migration may have switched something on
+        ask = _asker(job, name, framework, " Production was not changed.")
+        for done in copy.clean(ask):
+            job.write(f"{done}\n")
+        copy.check(ask)
     # the services of the copy never saw another network: they are made anew once it is safe
     engines.of(name).take_down(job, name)
     integrity.set_inputs(job, name, {framework.copying_key: ""})
     for note in copy.notes:
         job.note(note, "warning")
     job.note("This is a copy of production. What reaches out was switched off before it started.")
+
+
+def _asker(job: Job, name: str, framework: Framework, unchanged: str) -> Ask:
+    """Runs a command with a text as its input in a service that holds the data, and gives what it said."""
+
+    def ask(service: str, command: tuple[str, ...], text: str) -> str:
+        if service not in framework.data_services:
+            raise JobError(f"{service} may not run while a copy is made")
+        done = subprocess.run(
+            engines.of(name).exec_cmd(name, service, *command, stdin=True),
+            input=text,
+            capture_output=True,
+            text=True,
+            timeout=settings.job_command_max_hours * 3600,
+        )
+        if done.returncode:
+            job.write(done.stderr[-2000:])
+            raise JobError("the data could not be made safe", hint=f"The log says why.{unchanged}")
+        return done.stdout
+
+    return ask
 
 
 def fill(
@@ -260,22 +286,7 @@ def fill(
     `copy`. `password`: the administrator gets it; `migrate`: the data may be of older code than the instance's, so it is
     migrated, in a container of its own as every step here; `unchanged`: what to say was not touched when it fails."""
     engine, hours = engines.of(name), settings.job_command_max_hours * 3600
-
-    def ask(service: str, command: tuple[str, ...], text: str) -> str:
-        if service not in framework.data_services:
-            raise JobError(f"{service} may not run while a copy is made")
-        done = subprocess.run(
-            engine.exec_cmd(name, service, *command, stdin=True),
-            input=text,
-            capture_output=True,
-            text=True,
-            timeout=hours,
-        )
-        if done.returncode:
-            job.write(done.stderr[-2000:])
-            raise JobError("the data could not be made safe", hint=f"The log says why.{unchanged}")
-        return done.stdout
-
+    ask = _asker(job, name, framework, unchanged)
     for service, step in copy.configure:
         run_once(job, name, service, step, 600)
     job.step("Restoring the data")

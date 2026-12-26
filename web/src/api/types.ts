@@ -960,6 +960,10 @@ export interface Instance {
     keeps_state: boolean;
     last_state_at?: string | null;
   } | null;
+  /** whether data made elsewhere can be imported (missing from older panels) */
+  importable?: boolean;
+  /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
+  import_unfinished?: boolean;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */

@@ -5789,6 +5789,40 @@ class Settings(BaseSettings):
         False, description="Also remove contact details, bank numbers and messages from a Frappe staging copy."
     )
 
+    frappe_import_database_max_gb: float = Field(
+        100,
+        gt=0,
+        le=10000,
+        description="Largest database, unpacked, that can be imported into an ERPNext instance (GB). IMPORT_MAX_GB is the "
+        "limit of each uploaded file.",
+    )
+    frappe_import_files_max_gb: float = Field(
+        200,
+        gt=0,
+        le=10000,
+        description="Most the public and private files of an imported ERPNext site may take together, unpacked (GB).",
+    )
+    frappe_import_files_max_count: int = Field(
+        1000000, ge=1, le=100000000, description="Most files and folders an imported ERPNext site may have."
+    )
+    frappe_import_line_max_mb: int = Field(
+        64,
+        ge=1,
+        le=1024,
+        description="Longest line of an imported ERPNext database file (MB). A line holds one row or more and is read into "
+        "the panel's memory.",
+    )
+    frappe_import_config_max_kb: int = Field(
+        256, ge=1, le=10240, description="Largest site_config backup of an imported ERPNext site (KB)."
+    )
+    frappe_import_older_versions: int = Field(
+        1,
+        ge=0,
+        le=5,
+        description="How many major versions an imported ERPNext site may be behind the instance. 0: the same major "
+        "version only.",
+    )
+
     @field_validator("frappe_versions")
     @classmethod
     def _frappe_versions(cls, value: str) -> str:

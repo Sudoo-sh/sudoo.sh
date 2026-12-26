@@ -396,7 +396,7 @@ def test_deleting_an_unfinished_copy_keeps_the_last_state_it_had(
     refreshed(world, copies)
     [kept] = backups.of_instance(OTHER, ("before-restore",))
     held = (settings.backups_dir / kept["file"]).read_bytes()
-    secrets_folder = built_code._secrets_folder()
+    secrets_folder = built_code.secrets_folder()
     secret = data.unseal(kept["file"], secrets_folder)
     assert secret
     store.update_env(OTHER, **{MARK: NAME})
@@ -537,5 +537,5 @@ def test_work_on_an_unfinished_copy_never_ends_with_it_running(world: World, cop
     store.update_env(OTHER, **{MARK: NAME})
     with pytest.raises(JobError, match="was not finished"):
         action(world.job(OTHER), OTHER)
-    built_code._as_it_was(world.job(OTHER), OTHER)
+    built_code.as_it_was(world.job(OTHER), OTHER)
     assert not world.engine.running.get(OTHER)

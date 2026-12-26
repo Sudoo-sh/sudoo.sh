@@ -1264,6 +1264,8 @@ copied, and e-mail, notifications, webhooks, automations, payments, integrations
 switched off. When one of these cannot be switched off, or an app has a version the panel does not know, there is no copy.
 The `FRAPPE_STAGING_*` settings below are for copies of both stages; `FRAPPE_STAGING_OUTGOING` also opens staging instances that are not copies. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it held before is kept.
+The `FRAPPE_IMPORT_*` settings are the limits of importing a site from another server
+([User Manual](USER_MANUAL.md#importing-an-erpnext-site)); the `FRAPPE_STAGING_*` ones hold for an imported site too, outside production.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1328,6 +1330,12 @@ They hold for refreshing a copy too; `COPY_REFRESH_BACKUP` says whether what it 
 | `COPY_REFRESH_BACKUP` | bool | `true` | `.env` only | Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts back for ROLLBACK_HOURS. Off: what was written in the copy is lost. |
 | `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
 | `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
+| `FRAPPE_IMPORT_DATABASE_MAX_GB` | float | `100` | `.env` only | Largest database, unpacked, that can be imported into an ERPNext instance (GB). `IMPORT_MAX_GB` is the limit of each uploaded file. |
+| `FRAPPE_IMPORT_FILES_MAX_GB` | float | `200` | `.env` only | Most the public and private files of an imported ERPNext site may take together, unpacked (GB). |
+| `FRAPPE_IMPORT_FILES_MAX_COUNT` | int | `1000000` | `.env` only | Most files and folders an imported ERPNext site may have. |
+| `FRAPPE_IMPORT_LINE_MAX_MB` | int | `64` | `.env` only | Longest line of an imported ERPNext database file (MB). A line holds one row or more and is read into the panel's memory. |
+| `FRAPPE_IMPORT_CONFIG_MAX_KB` | int | `256` | `.env` only | Largest site_config backup of an imported ERPNext site (KB). |
+| `FRAPPE_IMPORT_OLDER_VERSIONS` | int | `1` | `.env` only | How many major versions an imported ERPNext site may be behind the instance. 0: the same major version only. |
 
 ---
 

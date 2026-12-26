@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
+  public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
+  replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
+  instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
+  passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
+  copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
+  instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
 - **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
   first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
 - **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages

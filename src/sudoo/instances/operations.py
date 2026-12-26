@@ -626,7 +626,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     if unfinished:
         kept = backups.keep_last_state(job, name)
         job.note(
-            "No backup of what it holds now: this copy of production was not finished."
+            "No backup of what it holds now: this copy of production, or the import into it, was not finished."
             + (f" The last state it had before is kept: {kept}" if kept else "")
         )
     elif no_backup:

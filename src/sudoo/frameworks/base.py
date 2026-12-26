@@ -20,6 +20,7 @@ from sudoo.core.jobs import JobError
 
 from .copies import SafeCopy
 from .data import Backup, Restore
+from .importing import Incoming, Missing, Versions
 from .update import Installation, Needs, NewCode, Read, Step
 
 if TYPE_CHECKING:
@@ -430,6 +431,36 @@ class Framework(ABC):
         """How instance `name` takes the backup of time `stamp` back; `secrets`: its secret files by name, empty when
         this server does not have them."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not describe its backups yet")
+
+    # Data made elsewhere, from the files of the application's own backup (importing.py): instances/site_import.py runs
+    # these. A framework without them (`import_files` is empty) has an import of its own, or none.
+
+    import_files: ClassVar[str] = ""
+    """Which files are imported, in a sentence for whoever chose another."""
+
+    def import_part(self, file_name: str) -> str | None:
+        """Which part of a backup a file is, by its name; None when it is none."""
+        return None
+
+    def import_missing(self, files: Mapping[str, Path], stage: str) -> list[Missing]:
+        """Look at the files of a backup (by their parts) without reading all of them, and say what it is
+        without, for an instance of `stage`: people are asked whether to go on. Raises ImportProblem."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not import files")
+
+    def code_versions(self) -> tuple[str, Step, Callable[[str], dict[str, str | None]]]:
+        """How an instance is asked for the versions of the apps in its code: the service, the command, and what reads
+        its output."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not import files")
+
+    def incoming(self, files: Mapping[str, Path], folder: Path, versions: Versions, stage: str, stamp: str) -> Incoming:
+        """Check all of the files and write them anew into `folder`, with the names `Restore.files` have. `versions`: what
+        the instance's code has; `stage`: the instance's; `stamp`: as for `restore`. Raises ImportProblem."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not import files")
+
+    def put_back(self, stamp: str, secrets: Mapping[str, str]) -> SafeCopy:
+        """How an instance gets its own backup back after an import: also its files and its configuration are as they
+        were. `stamp`, `secrets`: as for `restore`."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not import files")
 
     def answers(self, env: Mapping[str, str]) -> bool:
         """Whether the instance answers visitors now."""

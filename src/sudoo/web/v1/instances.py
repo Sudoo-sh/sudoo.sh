@@ -107,6 +107,7 @@ from sudoo.instances import (
     restore_preview,
     right_size,
     seamless,
+    site_import,
     stages,
     store,
 )
@@ -1368,6 +1369,9 @@ def refuse_unfinished_copy(name: str) -> None:
             f"{name} is a copy of production that is not finished, so it cannot become a production instance. "
             "Refresh it from production first, or delete it."
         )
+        if site_import.cut_off(name):
+            detail = f"The import into {name} was not finished. Roll back, restore a backup or import again first."
+            abort(409, detail)
         abort(problem_response(409, detail, {"code": "copy_unfinished"}))
 
 

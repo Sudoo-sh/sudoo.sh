@@ -11,7 +11,7 @@ import words from "@/i18n/new-instance";
 
 let offer: KeepDataOffer | undefined;
 vi.mock("@/api/queries", () => ({ useKeepDataOffer: () => ({ data: offer }) }));
-import { KeepData } from "./KeepData";
+import { BackupText, KeepData } from "./KeepData";
 
 let root: Root;
 let host: HTMLElement;
@@ -61,4 +61,13 @@ it("says what is missing for it, and nothing for an instance that still exists",
   offer = { ...offer, code: "exists" };
   show("another-2");
   expect(host.textContent).toBe("");
+});
+
+it("says that the data is neutralised only while it is", () => {
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root.render(<BackupText version="18.0" kept={false} />));
+  expect(host.textContent).toContain(t.backupNeutralised);
+  act(() => root.render(<BackupText version="18.0" kept />));
+  expect(host.textContent).toBe(t.backupText("18.0"));
 });

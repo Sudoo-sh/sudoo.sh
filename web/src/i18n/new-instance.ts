@@ -55,10 +55,11 @@ const en = {
   optional: "optional",
   useBackup: "Use a backup",
   backupText: (version: string) =>
-    `The new instance starts with this backup's data instead of an empty database. Only backups of Odoo ${ltr(version)} fit. The data is neutralised, also when it is of a deleted instance with the same name: no e-mail goes out and no scheduled actions run until you switch them back on in Odoo.`,
+    `The new instance starts with this backup's data instead of an empty database. Only backups of Odoo ${ltr(version)} fit.`,
+  backupNeutralised:
+    "The data is neutralised, also when it is of a deleted instance with the same name: no e-mail goes out and no scheduled actions run until you switch them back on in Odoo.",
   keepData: "Keep the data as it is",
-  keepDataHint: (name: string) =>
-    `This brings back the deleted instance ${ltr(name)}. Off: its data is neutralised, as described above.`,
+  keepDataHint: (name: string) => `This brings back the deleted instance ${ltr(name)}. Off: its data is neutralised.`,
   keepDataOn:
     "Outgoing e-mail, scheduled actions, payment providers and integrations work as they did as soon as the instance starts. Choose this only if no other instance runs with the same data.",
   keepDataOnElsewhere:
@@ -203,9 +204,11 @@ const ar: typeof en = {
   optional: "اختياري",
   useBackup: "استخدم نسخة احتياطية",
   backupText: (version) =>
-    `تبدأ البيئة الجديدة ببيانات هذه النسخة الاحتياطية بدلًا من قاعدة بيانات فارغة. تناسبها نسخ Odoo ${ltr(version)} فقط. وتُحيَّد البيانات، حتى إن كانت لبيئة محذوفة بالاسم نفسه: لا يُرسل أي بريد ولا تعمل الإجراءات المجدولة حتى تعيد تفعيلها في Odoo.`,
+    `تبدأ البيئة الجديدة ببيانات هذه النسخة الاحتياطية بدلًا من قاعدة بيانات فارغة. تناسبها نسخ Odoo ${ltr(version)} فقط.`,
+  backupNeutralised:
+    "تُحيَّد البيانات، حتى إن كانت لبيئة محذوفة بالاسم نفسه: لا يُرسل أي بريد ولا تعمل الإجراءات المجدولة حتى تعيد تفعيلها في Odoo.",
   keepData: "أبقِ البيانات كما هي",
-  keepDataHint: (name) => `هذه إعادة للبيئة المحذوفة ${ltr(name)}. عند الإيقاف تُحيَّد بياناتها كما هو موضح أعلاه.`,
+  keepDataHint: (name) => `هذه إعادة للبيئة المحذوفة ${ltr(name)}. عند الإيقاف تُحيَّد بياناتها.`,
   keepDataOn:
     "يعمل البريد الصادر والإجراءات المجدولة ومزودو الدفع والتكاملات كما كانت فور بدء البيئة. اختر هذا فقط إن لم تكن بيئة أخرى تعمل بالبيانات نفسها.",
   keepDataOnElsewhere:

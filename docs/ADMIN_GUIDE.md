@@ -4229,7 +4229,9 @@ and the shop open:
 | `/report` (printed reports), `/doc` (the API documentation), `/__sudoo/connect` (Connect as links) | |
 
 Paths are compared after decoding (also twice-encoded characters), with `.` and `..` resolved, repeated slashes
-merged and in lower case, so `/WEB//login`, `/shop/../web/login` and `/web%2Flogin` are all the back office.
+merged and in lower case, so `/WEB//login`, `/shop/../web/login` and `/web%2Flogin` are all the back office. The
+website's language in front of a path does not matter either: `/fr/web/login` is `/web/login`, and an exception for `/my`
+also holds for `/fr/my`.
 
 Customers who sign in to the portal use `/web/login` too: with **Back office only**, they can sign in only from the
 allowed places unless you add **Customers' portal sign-in** to the exceptions. Routes the website and the back office

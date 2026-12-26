@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from sudoo.config import Settings
+from sudoo.config import Settings, settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
@@ -386,6 +386,14 @@ def test_a_link_out_of_the_repository_is_not_read(tmp_path: Path) -> None:
     (tmp_path / "app" / "hooks.py").symlink_to(tmp_path / "secret")
     assert images.read_file(tmp_path / "app", "hooks.py") is None
     assert images.read_file(tmp_path / "app", "../secret") is None
+
+
+def test_a_file_larger_than_the_limit_is_not_read(tmp_path: Path) -> None:
+    (tmp_path / "hooks.py").write_text("#" * (settings.code_check_max_file_kb * 1024 + 1))
+    assert images.read_file(tmp_path, "hooks.py") is None
+    (tmp_path / "hooks.py").write_text("app_name = 'shop'\n")
+    assert images.read_file(tmp_path, "hooks.py") == "app_name = 'shop'\n"
+    assert images.required_apps("required_apps = " + "-" * 100_000 + "1") == ()
 
 
 # ------------------------------------------------------------------ cleaning up

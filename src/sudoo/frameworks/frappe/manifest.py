@@ -64,7 +64,7 @@ def app_info(name: str, init: str | None, pyproject: str | None) -> AppInfo:
         try:
             found = tomllib.loads(pyproject).get("tool", {}).get("bench", {}).get("frappe-dependencies", {})
             requires = {str(app): str(condition) for app, condition in found.items()}
-        except (tomllib.TOMLDecodeError, AttributeError):
+        except (tomllib.TOMLDecodeError, AttributeError, RecursionError):
             requires = None
     return AppInfo(name, version_of_code(init or ""), requires)
 

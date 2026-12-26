@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from sudoo.config import Settings
+from sudoo.config import Settings, settings
 from sudoo.core import build_reasons
 from sudoo.core.hints import friendly_hint
 from sudoo.core.jobs import Job, JobError
@@ -81,6 +81,17 @@ def test_a_moved_file_counts_with_both_names(shop: Path) -> None:
 def test_an_app_whose_hooks_cannot_be_read_is_unsure(shop: Path) -> None:
     first = commit(shop, shop__hooks_dot_py="broken (", README_dot_md="a")
     assert needs(shop, first, commit(shop, README_dot_md="b")) is Answer.UNSURE
+
+
+def test_a_link_and_a_very_large_python_file_need_a_migration(shop: Path) -> None:
+    first = commit(shop, shop__hooks_dot_py="", shop__orders_dot_py="")
+    second = commit(shop, shop__orders_dot_py="x = 1\n")
+    assert needs(shop, first, second) is Answer.NO
+    third = commit(shop, shop__orders_dot_py="#" * (settings.code_check_max_file_kb * 1024 + 1))
+    assert needs(shop, second, third) is Answer.UNSURE
+    (shop / "shop" / "orders.py").unlink()
+    (shop / "shop" / "orders.py").symlink_to("/etc/hostname")
+    assert needs(shop, second, commit(shop)) is Answer.UNSURE
 
 
 def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPatch) -> None:

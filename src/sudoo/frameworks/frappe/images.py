@@ -32,7 +32,7 @@ from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.frameworks.base import NoRoom
-from sudoo.repos import guarded_git
+from sudoo.repos import change_kind, guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from . import difference
@@ -185,13 +185,11 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
 
 
 def read_file(folder: Path, path: str) -> str | None:
-    """A text file of a fetched repository, never one outside it that a link in the repository points at."""
-    file = folder / path
+    """A text file of a fetched repository; None for one that is not there or not read: a link, or a file larger than
+    CODE_CHECK_MAX_FILE_KB."""
     try:
-        if not file.resolve().is_relative_to(folder.resolve()):
-            return None
-        return file.read_text(encoding="utf-8")
-    except (OSError, ValueError):
+        return None if ".." in Path(path).parts else change_kind.read_file(folder, path)
+    except change_kind.NotRead:
         return None
 
 
@@ -199,7 +197,7 @@ def required_apps(hooks: str) -> tuple[str, ...]:
     """The apps an app's hooks.py asks for (`required_apps`), by name: "frappe/erpnext" is erpnext."""
     try:
         tree = ast.parse(hooks)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return ()
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(

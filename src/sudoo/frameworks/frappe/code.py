@@ -20,7 +20,7 @@ from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.base import Heads
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
-from sudoo.repos import github, guarded_git
+from sudoo.repos import change_kind, github, guarded_git
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
@@ -413,7 +413,7 @@ def needs_of(
 
 
 def reader(folder: Path) -> Read:
-    return lambda path: images.read_file(folder, path)
+    return lambda path: change_kind.read_file(folder, path)
 
 
 def changed_paths(folder: Path, old: str, new: str) -> list[str] | None:

@@ -55,6 +55,7 @@ from sudoo.repos.gitrepo import (
     git,
     module_folders,
     own_modules,
+    public_only,
     snapshot,
 )
 
@@ -316,7 +317,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             or own_admin_wanted
             or bool(plan.get("from_backup") or plan.get("from_production"))
         )
-        + bool(plan.get("from_backup") or plan.get("from_production"))  # neutralising another instance's data
+        + (bool(plan.get("from_backup") or plan.get("from_production")) and not plan.get("keep_data"))  # neutralising
         + bool(plan.get("from_production"))  # copying production
         + 2 * bool(plan.get("upgrade"))  # backing up the instance upgraded, upgrading the copy
         + (len(plan.get("products") or ()) if plan["repo"] else 0)  # the code of each of the branch's products
@@ -325,8 +326,10 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     )
     source = _backup_to_start_from(job, plan)
     # a new instance: a backup of an earlier one with its name is another instance's data too (backups.belongs_to); one
-    # that comes from another server is the same instance
-    foreign = source is not None and not (plan.get("moved") and source["instance"] == name)
+    # that comes from another server is the same instance, and one that brings back a deleted one may keep its data
+    foreign = source is not None and not (
+        source["instance"] == name and (plan.get("moved") or plan.get("keep_data"))  # restore_copy.keep_refusal
+    )
     engine.prepare_images(job, framework.images(version))
     job.step("Preparing the instance")
     (store.folder(name) / "config").mkdir()
@@ -430,6 +433,12 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         if foreign:
             job.step("Neutralising the copied data")
             job.note(backups.neutralize(job, name, db))
+        elif plan.get("keep_data"):
+            job.note(
+                f"The data of {name} was kept as it is, as asked: its scheduled actions and integrations work as they did."
+                + (" Its e-mail goes out." if plan.get("stage") == stages.PRODUCTION else ""),
+                "warning",
+            )
     else:
         job.step(f"Creating the Odoo {'Enterprise' if enterprise else 'Community'} database (about 1-2 minutes)")
         # web_enterprise turns the database into Enterprise: Enterprise interface and apps
@@ -601,6 +610,13 @@ def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | No
     problem = backups.problem(source["file"], plan["version"], plan["edition"])
     if problem:
         raise JobError(problem)
+    if plan.get("keep_data"):  # checked when it was asked for; it may have waited since
+        from sudoo import projects
+
+        project = projects.get(plan.get("project") or "")
+        kept = restore_copy.keep_refusal(source["file"], source["instance"], plan["name"], project, plan["stage"])
+        if kept:
+            raise JobError(kept[1])
     return source
 
 
@@ -674,7 +690,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     job.step("Backing up the database and files" if not (no_backup or unfinished) else "Leaving out the backup")
     kept: str | None = None
     if unfinished:
-        kept = backups.keep_last_state(job, name)
+        kept = _keep_last_state(job, name, without_backup)
         job.note(
             "No backup of what it holds now: this copy of production, or the import into it, was not finished."
             + (f" The last state it had before is kept: {kept}" if kept else "")
@@ -724,6 +740,26 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         backups.remove_daily(name)
     if framework.built_image:
         built_code.clean_up(job, framework)
+
+
+def _keep_last_state(job: Job, name: str, without_backup: bool) -> str | None:
+    try:
+        return backups.keep_last_state(job, name, without_secrets=without_backup)
+    except Exception as error:
+        if not without_backup:
+            job.write(panel_hint(LAST_STATE_NOT_KEPT))
+            raise
+        from sudoo.core import audit
+
+        job.note(f"The last state it had could not be kept as its deletion backup: {error}", "warning")
+        audit.record(job.user, None, "instance deleted without keeping its last state", name, ok=False, detail=error)
+        return None
+
+
+LAST_STATE_NOT_KEPT = (
+    "The last state this instance had could not be kept, so the instance was not deleted. Someone who may delete instances "
+    'and manage backups can delete it all the same (Delete, then "Delete even if its last state cannot be kept").'
+)
 
 
 def _backup_before_deletion(job: Job, name: str, without_backup: bool) -> None:
@@ -1638,7 +1674,7 @@ def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) 
     submodule_guard.check_scope(url, home, path, parent)
     submodule_guard.check_from(url, parent, path)
     add = ["submodule", "add", *(["-b", branch] if branch else []), "--", url, path]
-    job.run(git(addons, *submodule_guard.PROTOCOLS, *add), timeout=1800)
+    job.run(submodule_guard.command(public_only(addons), "-C", str(addons), *add), timeout=1800)
     try:
         submodule_guard.update(job, addons, only=path)
     except Exception:  # one of its own submodules may not be fetched: nothing of it stays

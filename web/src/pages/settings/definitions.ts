@@ -215,6 +215,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "project_pr_preview_limit",
           "project_pr_previews_forks",
           "project_pr_previews_forks_access",
+          "project_fork_repositories",
           "project_guard_checks",
           "project_guard_strictness",
           "project_guard_production_approvals",
@@ -333,6 +334,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "log_view_refresh_seconds",
           "drift_action",
           "drift_restore_parallel",
+          "drift_restore_retry_minutes",
         ],
       },
       {
@@ -508,7 +510,13 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       },
       {
         id: "restoreToNew",
-        keys: ["restore_to_new_instance", "restore_to_new_stages", "restore_to_new_name", "restore_to_new_date_format"],
+        keys: [
+          "restore_to_new_instance",
+          "restore_to_new_stages",
+          "restore_to_new_name",
+          "restore_to_new_date_format",
+          "recreate_keep_data",
+        ],
       },
       {
         id: "backupStorage",

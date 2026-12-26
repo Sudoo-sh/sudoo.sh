@@ -251,6 +251,10 @@ export const PAGE_TOURS: readonly TourDef[] = [
 export const mayAutoStartTour = (state: TourState, id: string) =>
   mayAutoStart(state, id) && (id === PANEL_TOUR_ID || state.seen.includes(PANEL_TOUR_ID));
 
+/** Whether an address leads to one place of its page: a setting (?focus=), a card, a heading or a line of a log (#). */
+export const pointsAtPlace = ({ search, hash }: { search: string; hash: string }) =>
+  hash.length > 1 || !!new URLSearchParams(search).get("focus");
+
 /** Where a step's "Learn more" goes: the page inside this panel's own Help. */
 export const manualPath = (doc: string) => {
   const [file, heading] = doc.split("#");

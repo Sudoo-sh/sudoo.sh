@@ -2387,7 +2387,8 @@ tour. It outlines one item at a time in plum and never clicks anything for you; 
 pointed at, and deleting still asks you first. The tour does not take the keyboard focus: a screen reader announces
 it, **Tab** reaches its buttons, and **F6** moves into it and back to where you were. **Next**, **Back** and **Skip**
 work, and **Esc** closes it. When you close another dialog while a tour is open, focus goes back to the button that
-opened that dialog. To see a
+opened that dialog. When a link leads to one
+setting or place of a page, its tour does not start on that visit but on your next ordinary one. To see a
 tour again, press the small **?** beside the page title (**Take the tour**; it is not the **?** at the top right,
 which opens the help panel). **Restart all tours** and the tips switch are on the Account page. An administrator
 can turn every tour off with the `TOURS_ENABLED` setting, which also hides the small **?**. What you have seen is

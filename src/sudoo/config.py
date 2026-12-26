@@ -362,6 +362,13 @@ class Settings(BaseSettings):
         description="How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn "
         "(also while the server's memory is at or above CAPACITY_WARNING_PERCENT).",
     )
+    drift_restore_retry_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="DRIFT_ACTION=restore puts an instance back once for the same differences. When they are still "
+        "there, it is tried again after this many minutes.",
+    )
     drift_action: Literal["warn", "restore"] = Field(
         "restore",
         description="What happens when an instance's Odoo, database server or files were changed outside the panel: "
@@ -2125,6 +2132,12 @@ class Settings(BaseSettings):
         description="Previews of forks read their code and submodules with the panel's own access to GitHub. Off by "
         "default: they read what is public only, so a preview of a private fork is not created.",
     )
+    project_fork_repositories: str = Field(
+        "",
+        description="More repositories (Owner/Repo, comma-separated) whose projects are read as the project of a fork's "
+        "preview is: what is public only, unless previews of forks use the panel's access. For projects of forks that "
+        "the panel could not recognise by itself.",
+    )
     project_guard_checks: bool = Field(
         False,
         description="The repository guard's CI checks start turned on for a project that has not chosen (turning "
@@ -2824,6 +2837,12 @@ class Settings(BaseSettings):
         description='Offer "Restore to a new instance" next to Restore: a backup goes into a new instance of the same '
         "branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not "
         "touched. Off: backups only go back into their instance, or into a new instance from New instance.",
+    )
+    recreate_keep_data: bool = Field(
+        True,
+        description="Let a new instance that brings back a deleted one keep the data of its backup as it is, with "
+        "e-mail and scheduled actions on, when the person asks for it. Only under the deleted instance's name and in "
+        "its project, and never where copies are masked. Off: such a backup is always neutralised, as it is by default.",
     )
     restore_to_new_stages: str = Field(
         "development,staging",
@@ -5147,6 +5166,17 @@ class Settings(BaseSettings):
             raise ValueError("at most 20 address ranges")
         return ",".join(dict.fromkeys(found))
 
+    @field_validator("project_fork_repositories")
+    @classmethod
+    def _repository_names(cls, value: str) -> str:
+        import re
+
+        found = [part.strip().lower().removesuffix(".git") for part in value.split(",") if part.strip()]
+        for part in found:
+            if not re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+", part):
+                raise ValueError(f"{part[:80]} is not a repository: write it as Owner/Repo")
+        return ",".join(dict.fromkeys(found))
+
     @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
@@ -5834,6 +5864,13 @@ class Settings(BaseSettings):
         description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
         "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
     )
+    copy_stop_retry_seconds: int = Field(
+        300,
+        ge=20,
+        le=86400,
+        description="An unfinished copy of production that runs is stopped by the regular check. When that did not work, "
+        "it is tried again after this many seconds.",
+    )
     frappe_staging_keep: str = Field(
         "",
         description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "
@@ -6379,6 +6416,7 @@ EDITABLE = (
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",
+    "recreate_keep_data",
     "restore_to_new_stages",
     "restore_to_new_name",
     "restore_to_new_date_format",
@@ -6465,6 +6503,7 @@ EDITABLE = (
     "container_log_max_files",
     "drift_action",
     "drift_restore_parallel",
+    "drift_restore_retry_minutes",
     "enterprise_path",
     "enterprise_git_url",
     "enterprise_git_branch",

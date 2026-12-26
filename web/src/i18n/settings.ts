@@ -808,6 +808,7 @@ const en = {
     project_pr_preview_limit: "Pull request previews per project",
     project_pr_previews_forks: "Previews for pull requests from forks",
     project_pr_previews_forks_access: "Previews of forks use the panel's access",
+    project_fork_repositories: "More repositories of forks",
     project_guard_checks: "Repository guard: CI checks on by default",
     project_guard_strictness: "Repository guard: strictness of the checks",
     project_guard_production_approvals: "Repository guard: approvals for production",
@@ -843,6 +844,7 @@ const en = {
     container_log_max_files: "Rotated log files kept",
     drift_action: "When changed outside the panel",
     drift_restore_parallel: "Restores at the same time",
+    drift_restore_retry_minutes: "Try a restore again after (minutes)",
     enterprise_path: "Folder",
     enterprise_git_url: "Git repository",
     enterprise_git_branch: "Branch of a version",
@@ -887,6 +889,7 @@ const en = {
     confirm_by_typing_actions: "Actions that ask for the name",
     confirm_production_restart: "Ask before restarting production",
     restore_to_new_instance: "Offer Restore to a new instance",
+    recreate_keep_data: "Offer to keep a deleted instance's data as it is",
     restore_to_new_stages: "Other branches it may go to, by stage",
     restore_to_new_name: "Name of a restored instance",
     restore_to_new_date_format: "Date in that name",
@@ -1502,6 +1505,8 @@ const en = {
       'What happens when an instance\'s Odoo, database server or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
     drift_restore_parallel:
       "How many instances a restore recreates at once; the others wait their turn, also while the server's memory is short.",
+    drift_restore_retry_minutes:
+      "An instance is put back once for the same differences. When they are still there, it is tried again after this many minutes.",
     enterprise_source: 'Where Enterprise add-ons come from: "folder", "git" or "none".',
     enterprise_path:
       "folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced.",
@@ -2188,6 +2193,8 @@ const en = {
       "A fork's code is written by people outside the repository and runs on this server: keep this off unless you trust them (each project can change it).",
     project_pr_previews_forks_access:
       "Previews of forks read their code and submodules with the panel's own access to GitHub. When off, they read what is public only, so a private fork gets no preview.",
+    project_fork_repositories:
+      "Repositories (Owner/Repo, separated by commas) whose projects are read as the project of a fork's preview is: only what is public, while the setting above is off. The panel recognises the projects it makes for previews by itself; name here an older one that it could not.",
     project_guard_checks:
       "What a project that has not chosen yet starts with; nothing reaches GitHub until a project Admin saves (each project can change it).",
     project_guard_strictness:
@@ -2346,6 +2353,8 @@ const en = {
       "Which of them ask for the name, comma-separated: delete, upgrade, restore, rollback, rebuild, import.",
     confirm_production_restart:
       "Restart on a production instance asks first, since its users lose access for a minute. Off: one press restarts it.",
+    recreate_keep_data:
+      "When a new instance brings back a deleted one from its own backup, the person may keep the data as it is, with e-mail and scheduled actions on. Off: the data is always neutralised.",
     restore_to_new_instance:
       "Offer Restore to a new instance next to Restore: the instance the backup comes from is not touched.",
     restore_to_new_stages:
@@ -3472,6 +3481,7 @@ const ar: typeof en = {
     project_pr_preview_limit: "معاينات طلبات الدمج لكل مشروع",
     project_pr_previews_forks: "معاينات طلبات الدمج القادمة من النسخ المتفرعة",
     project_pr_previews_forks_access: "معاينات النسخ المتفرعة تستخدم صلاحية اللوحة",
+    project_fork_repositories: "مستودعات أخرى لنسخ متفرعة",
     project_guard_checks: "حارس المستودع: فحوصات CI مفعّلة افتراضيًا",
     project_guard_strictness: "حارس المستودع: صرامة الفحوصات",
     project_guard_production_approvals: "حارس المستودع: الموافقات للإنتاج",
@@ -3507,6 +3517,7 @@ const ar: typeof en = {
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة",
     drift_action: "عند التغيير خارج اللوحة",
     drift_restore_parallel: "الاستعادات في الوقت نفسه",
+    drift_restore_retry_minutes: "إعادة محاولة الاستعادة بعد (دقائق)",
     enterprise_path: "المجلد",
     enterprise_git_url: "مستودع Git",
     enterprise_git_branch: "فرع الإصدار",
@@ -3551,6 +3562,7 @@ const ar: typeof en = {
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
+    recreate_keep_data: "إتاحة إبقاء بيانات بيئة محذوفة كما هي",
     restore_to_new_stages: "الفروع الأخرى المسموح بها، حسب المرحلة",
     restore_to_new_name: "اسم البيئة المستعادة",
     restore_to_new_date_format: "التاريخ في ذلك الاسم",
@@ -4131,6 +4143,8 @@ const ar: typeof en = {
       'ما يحدث حين يُغيَّر Odoo أو خادم قاعدة البيانات أو ملفات بيئة خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
     drift_restore_parallel:
       "عدد البيئات التي تعيد الاستعادة إنشاءها في الوقت نفسه؛ وتنتظر البقية دورها، وكذلك حين تكون ذاكرة الخادم قليلة.",
+    drift_restore_retry_minutes:
+      "تُستعاد البيئة مرة واحدة للاختلافات نفسها. وإن بقيت، تُعاد المحاولة بعد هذا العدد من الدقائق.",
     enterprise_source: 'مصدر إضافات Enterprise: "folder" أو "git" أو "none".',
     enterprise_path: "مصدر folder: مكان إضافات الإصدار؛ ويُستبدل {version} ‏(19.0) و{major} ‏(19).",
     enterprise_git_url: "مصدر git: المستودع الذي يضم فرعًا لكل إصدار من Odoo.",
@@ -4778,6 +4792,8 @@ const ar: typeof en = {
       "يكتب شيفرة النسخة المتفرعة أشخاص من خارج المستودع، وتعمل على هذا الخادم: أبقِ هذا معطلًا إلا إذا كنت تثق بهم (ويمكن لكل مشروع تغييره).",
     project_pr_previews_forks_access:
       "تقرأ معاينات النسخ المتفرعة شيفرتها ووحداتها الفرعية بصلاحية اللوحة على GitHub. عند تعطيله تقرأ ما هو عام فقط، ولذلك لا تُنشأ معاينة لنسخة متفرعة خاصة.",
+    project_fork_repositories:
+      "مستودعات (Owner/Repo، تفصل بينها فواصل) تُقرأ مشاريعها كما يُقرأ مشروع معاينة نسخة متفرعة: ما هو عام فقط، ما دام الإعداد السابق معطلًا. تتعرّف اللوحة بنفسها على المشاريع التي تنشئها للمعاينات؛ اذكر هنا مشروعًا أقدم لم تتعرّف عليه.",
     project_guard_checks:
       "ما يبدأ به مشروع لم يختر بعد؛ لا يصل شيء إلى GitHub حتى يحفظ مسؤول المشروع (ويمكن لكل مشروع تغييره).",
     project_guard_strictness:
@@ -4927,6 +4943,8 @@ const ar: typeof en = {
     confirm_by_typing_actions: "أيها يطلب الاسم، مفصولة بفواصل: delete وupgrade وrestore وrollback وrebuild وimport.",
     confirm_production_restart:
       "تسأل «إعادة التشغيل» في بيئة الإنتاج أولًا، لأن مستخدميها يفقدون الوصول نحو دقيقة. عند الإيقاف: ضغطة واحدة تعيد تشغيلها.",
+    recreate_keep_data:
+      "حين تعيد بيئة جديدة بيئةً محذوفة من نسختها الاحتياطية، يمكن إبقاء البيانات كما هي مع البريد والإجراءات المجدولة. وعند الإيقاف تُحيَّد البيانات دائمًا.",
     restore_to_new_instance: "أتح «استعادة إلى بيئة جديدة» بجانب «استعادة»: لا تُمس البيئة التي أُخذت منها النسخة.",
     restore_to_new_stages:
       "مراحل فروع المشروع الأخرى التي يمكن أن تذهب إليها النسخة كبيئة جديدة، مفصولة بفواصل (development وstaging وproduction)؛ وفرعها نفسه متاح دائمًا.",

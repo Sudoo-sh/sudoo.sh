@@ -76,6 +76,8 @@ def _local_commit(names: list[str], sha: str | None) -> dict[str, str] | None:
 
 
 def _github_commit(project: Mapping[str, Any], sha: str) -> dict[str, str] | None:
+    if projects.read_as_public(project):  # the app is the panel's own access
+        return None
     key = (str(project["repository_id"]), sha)
     if key in _commits:
         return _commits[key]

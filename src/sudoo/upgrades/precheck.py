@@ -28,8 +28,8 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core.shell import succeeds
 from sudoo.instances import backups, odoo, store
-from sudoo.repos import github
-from sudoo.repos.gitrepo import module_folders, origin_url, own_modules
+from sudoo.repos import github, mirror
+from sudoo.repos.gitrepo import module_folders, origin_url, own_modules, without_access
 from sudoo.upgrades import method_for, method_problem, upgrade_branch
 
 CLONE_SECONDS = 300
@@ -72,11 +72,9 @@ def _branch_modules(address: str, branch: str) -> tuple[dict[str, dict[str, Any]
     work = settings.odoo_root / "upgrades" / f"check-{secrets.token_hex(4)}"
     work.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
-        cloned = succeeds(
-            ["git", "clone", "-q", "--depth", "1", "--single-branch", "--no-recurse-submodules", "-b", branch, "--",
-             address, str(work)],  # fmt: skip
-            timeout=CLONE_SECONDS,
-        )
+        clone = ["git", "clone", "-q", "--depth", "1", "--single-branch", "--no-recurse-submodules", "-b", branch, "--",
+                 address, str(work)]  # fmt: skip
+        cloned = succeeds(without_access(clone) if mirror.public_only(address) else clone, timeout=CLONE_SECONDS)
         if not cloned or not (work / ".git").exists():
             return None, f"The branch {branch} could not be downloaded from GitHub."
         return modules_of(work), None

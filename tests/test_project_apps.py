@@ -10,15 +10,15 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from tests.app_repository import APP, NAME, Repository, at_github
+from tests.app_repository import APP, NAME, Repository, at_github, reads
 
 from sudoo import frameworks, projects
-from sudoo.config import settings
+from sudoo.config import live, settings
 from sudoo.exposure import named_tunnel
 from sudoo.frameworks.frappe import FrappeFramework, code
 from sudoo.instances import managed_names, store
 from sudoo.projects import access, branches, repository_app
-from sudoo.repos import github
+from sudoo.repos import github, mirror
 
 Client = tuple[FlaskClient, dict[str, str]]
 URL = f"https://github.com/{NAME}"
@@ -284,3 +284,44 @@ def test_a_refusal_is_told_with_its_code(admin: Client, repository: Repository) 
     repository.app("erpnext")
     refused = create(admin).json
     assert (refused["code"], refused["values"]) == ("app_official", {"app": "erpnext"})
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_a_repository_of_a_fork_is_read_as_public_before_it_has_a_project_and_after(
+    admin: Client, repository: Repository, monkeypatch: pytest.MonkeyPatch, named: bool
+) -> None:
+    head = repository.app()
+    live.change({"project_fork_repositories": NAME if named else ""})
+    asked = reads(monkeypatch)
+    try:
+        look = f"/api/v1/projects/repository-app?framework=frappe&repository={NAME}"
+        assert admin[0].get(look).json["data"]["app"] == APP
+        assert asked and set(asked) == {not named}
+        asked.clear()
+        assert create(admin).status_code == 201
+        assert asked and set(asked) == {not named}
+        asked.clear()
+        framework = repository_app.framework_for("frappe")
+        assert framework is not None and repository_app.read(framework, NAME, head).name == APP
+        assert set(asked) == {not named}
+        assert (mirror.folder(URL).parent.name == "public") is named
+        public = settings.manager_dir / "mirrors" / "public"
+        assert public.exists() is named and mirror.folder(URL).exists()  # no other copy of it was made
+    finally:
+        live.change({"project_fork_repositories": None})
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_connecting_a_repository_of_a_fork_reads_it_as_public(
+    admin: Client, repository: Repository, monkeypatch: pytest.MonkeyPatch, named: bool
+) -> None:
+    repository.app()
+    project = plain()
+    live.change({"project_fork_repositories": NAME if named else ""})
+    asked = reads(monkeypatch)
+    try:
+        answer = connect(admin, project)
+        assert answer.status_code == 200, answer.json
+        assert asked and set(asked) == {not named}
+    finally:
+        live.change({"project_fork_repositories": None})

@@ -44,6 +44,9 @@
                                                      -> 202; production needs "confirm_production": true
     GET    /api/v1/instance-plan?repo=&branch=&name=&version=&edition=
                                                      the name and database a new instance would get
+    GET    /api/v1/instance-plan/keep-data?file=&name=&repo=&branch=&project=&version=&edition=&stage=
+                                                     whether a new instance that brings back a deleted one may
+                                                     keep its backup's data as it is ("keep_data" of POST)
     GET    /api/v1/instance-quota                    how many instances the caller may still create, and when
     GET    /api/v1/repositories/modules?url=&branch= the Odoo modules of a repository's branch (submodules too);
                                                      nothing is created
@@ -105,6 +108,7 @@ from sudoo.instances import (
     operations,
     planning,
     resources,
+    restore_copy,
     restore_preview,
     right_size,
     seamless,
@@ -726,6 +730,15 @@ def create() -> Response:
         if found is not None:
             _refuse_in_branch("instances.restore", found, branch, "create an instance from a backup", stage)
         from_backup = _usable_backup(from_backup, version, edition)
+    keep_data = check.flag(data, "keep_data")
+    if keep_data and not from_backup:
+        abort(400, '"keep_data" goes with "from_backup".')
+    if keep_data and from_backup:
+        planned = _plan_name(repo, branch, custom_name, version, edition)[0]
+        kept = _keep_data_refusal(from_backup, planned, found, branch, stage)
+        if kept:
+            log(f"instance creation refused (keep the data of {from_backup})", ok=False, detail=kept[1])
+            abort(403 if kept[0] == "rights" else 409, kept[1])
     key = request_key("create", data)
     with quotas.LOCK:  # until the job is registered: from then on it counts toward the limits
         if (same := jobs.same_request(key)) is not None:  # sent twice: the first one's creation, not a second one
@@ -733,8 +746,49 @@ def create() -> Response:
         with _project_for(new_project, frameworks.DEFAULT, odoo_version=version, edition=edition) as made:
             return _start_creation(
                 data, repo, branch, version, edition, custom_name, from_backup, stage,
-                project=plain_id or made, request=key,
+                project=plain_id or made, request=key, keep_data=keep_data,
             )  # fmt: skip
+
+
+def _keep_data_refusal(
+    file: str, name: str, project: Mapping[str, Any] | None, branch: str, stage: str
+) -> tuple[str, str] | None:
+    """Why the new instance `name` may not keep the data of the backup `file` as it is, for this caller too: (code, a
+    sentence); None when it may."""
+    found = backups.FILE_RE.match(file)
+    assert found is not None  # _usable_backup
+    refused = restore_copy.keep_refusal(file, found["instance"], name, project, stage)
+    if refused:
+        return refused
+    denied = restore_copy.keep_rights_refusal(g.user, file, project, branch)
+    return ("rights", denied[1]) if denied else None
+
+
+@blueprint.get("/instance-plan/keep-data")
+@require("instances.restore")
+def keep_data_offer() -> Response:
+    """Whether a new instance from the backup `file` may keep its data as it is ("keep_data" of POST /instances): with
+    the `name`, `repo` and `branch` or `project`, `version`, `edition` and `stage` it would be created with."""
+    version = check.text(request.args, "version", max_length=10)
+    edition = check.text(request.args, "edition", default="community", max_length=20)
+    file = _usable_backup(check.text(request.args, "file", max_length=200), version, edition)
+    repo = check.repo_address(check.text(request.args, "repo"), required=False)
+    branch = check.branch(check.text(request.args, "branch", default="main"))
+    stage = check.one_of(
+        check.text(request.args, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE
+    )
+    if repo:
+        found = projects.by_repository(github.repo_name(repo) or "")
+    else:
+        found, branch = projects.get(check.text(request.args, "project", max_length=40)), ""
+    if found is not None:
+        _refuse_in_branch("instances.create", found, branch, f"plan an instance of {found['id']}", stage)
+    custom_name = check.custom_name(check.text(request.args, "name", max_length=40))
+    planned = _plan_name(repo, branch, custom_name, version, edition)[0]
+    refused = _keep_data_refusal(file, planned, found, branch, stage)
+    instance = backups.FILE_RE.match(file)["instance"]  # type: ignore[index]
+    return ok({"offered": refused is None, "instance": instance, "code": refused and refused[0],
+               "reason": refused and refused[1]})  # fmt: skip
 
 
 def _plain_project(
@@ -792,7 +846,9 @@ def _project_for(new_project: str, framework_id: str, *, odoo_version: str, edit
         raise
 
 
-NOT_FOR_APPS = ("repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup")
+NOT_FOR_APPS = (
+    "repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup", "keep_data",
+)  # fmt: skip
 """What only an instance with a folder of code can be given."""
 
 
@@ -1054,10 +1110,12 @@ def _start_creation(
     project: str | None = None,
     from_production: str | None = None,
     request: str | None = None,
+    keep_data: bool = False,
 ) -> Response:
     """Check the limits and start the creation (the caller holds quotas.LOCK). `project`: the project's id when the
     instance is made for one of its branches (web/v1/projects.py); `from_production`: see planning.build; `request`:
-    the request_key of the API request (the same request sent again answers with this creation)."""
+    the request_key of the API request (the same request sent again answers with this creation); `keep_data`: the data of
+    `from_backup` stays as it is, which the caller has checked (_keep_data_refusal)."""
     refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
     modules = check.initial_modules(data)  # before anything counts toward the limits
     if edition != "enterprise" and modules:
@@ -1071,6 +1129,8 @@ def _start_creation(
         engines.offered(),
         "Choose an engine this panel offers (Kubernetes is a beta: KUBERNETES_ENGINE_BETA).",
     )
+    if keep_data and server_id != servers.MAIN:
+        abort(409, "Only an instance on the main server can keep the data of a backup as it is.")
     if engine != engines.DOCKER and server_id != servers.MAIN:
         abort(400, "The Kubernetes engine (beta) runs instances of the main server only.")
     if engine != engines.DOCKER and edition == "enterprise":
@@ -1098,12 +1158,13 @@ def _start_creation(
         from_production=from_production,
         project=project,
         starter_data=starter,
+        keep_data=keep_data,
     )
     if engine != engines.DOCKER:
         plan_data["engine"] = engine
     if server_id != servers.MAIN:
         return _start_remote_creation(server_id, plan_data)
-    chosen = f"Odoo {version} {edition}, {stage}"
+    chosen = f"Odoo {version} {edition}, {stage}" + (", data kept as it is" if keep_data else "")
     detail = (
         chosen
         + ("" if repo else " (plain, no repository)")

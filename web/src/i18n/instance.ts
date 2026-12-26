@@ -74,6 +74,14 @@ const en = {
     unfinishedText:
       "Its last refresh from production failed. Until it is safe, it could write e-mails and call other services for production. Refresh it again, or delete it.",
   },
+  unfinishedCopy: {
+    title: "This instance is not finished, so it stays off.",
+    text: "Data of another instance was being copied into it, and that stopped before the data was ready. If it started now, it could send e-mails and run scheduled actions with that data.",
+    finish: "To finish it, restore a backup into it. You can also delete it.",
+    finishStaging: "To finish it, rebuild it from production or restore a backup into it. You can also delete it.",
+    rebuild: "Rebuild from production",
+    backups: "Open its backups",
+  },
   jobs: {
     refreshCopy: "Refresh from production",
     changeRelease: "Change the release",
@@ -486,10 +494,14 @@ const en = {
     productionWarning: "This is the production instance.",
     productionText: " Its users lose it, and it is not created again by itself.",
     withoutBackup: "Delete even if the backup fails",
+    withoutLastState: "Delete even if its last state cannot be kept",
     unfinished: " This copy of production is not finished, so no backup is taken of what it holds now",
+    unfinishedData: " The data copied into this instance is not finished, so no backup is taken of what it holds now",
     lastStateKept: (when: string) => `; the last state it had before, from ${when}, is kept under Backups.`,
     noLastState: ", and there is no earlier state of it to keep.",
     unfinishedStarted: "No backup is taken: this copy was not finished",
+    importUnfinished: " The import into this instance is not finished, so no backup is taken of what it holds now",
+    importStarted: "No backup is taken: the import into it was not finished",
   },
   creating: {
     waiting: "Waiting to start",
@@ -605,6 +617,14 @@ const ar: typeof en = {
     unfinishedTitle: "هذه النسخة غير مكتملة، ولذلك تبقى متوقفة.",
     unfinishedText:
       "فشل آخر تحديث لها من الإنتاج. وإلى أن تصبح آمنة قد ترسل رسائل بريد وتتصل بخدمات أخرى باسم الإنتاج. حدّثها مرة أخرى أو احذفها.",
+  },
+  unfinishedCopy: {
+    title: "هذه البيئة غير مكتملة، ولذلك تبقى متوقفة.",
+    text: "كانت بيانات بيئة أخرى تُنسخ إليها، وتوقف ذلك قبل أن تصبح البيانات جاهزة. ولو بدأت الآن فقد ترسل رسائل بريد وتشغّل إجراءات مجدولة بتلك البيانات.",
+    finish: "لإكمالها استعد نسخة احتياطية إليها. ويمكنك أيضًا حذفها.",
+    finishStaging: "لإكمالها أعد بناءها من الإنتاج أو استعد نسخة احتياطية إليها. ويمكنك أيضًا حذفها.",
+    rebuild: "إعادة البناء من الإنتاج",
+    backups: "افتح نسخها الاحتياطية",
   },
   jobs: {
     refreshCopy: "التحديث من الإنتاج",
@@ -1006,10 +1026,14 @@ const ar: typeof en = {
     productionWarning: "هذه بيئة الإنتاج.",
     productionText: " يفقدها مستخدموها، ولا تُنشأ من جديد من تلقاء نفسها.",
     withoutBackup: "احذف حتى إن فشل النسخ الاحتياطي",
+    withoutLastState: "احذف حتى إن تعذّر حفظ آخر حالة لها",
     unfinished: " هذه النسخة من الإنتاج غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    unfinishedData: " البيانات المنسوخة إلى هذه البيئة غير مكتملة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
     lastStateKept: (when) => `؛ وتُحفظ آخر حالة كانت لها قبل ذلك، بتاريخ ${when}، في النسخ الاحتياطية.`,
     noLastState: "، ولا توجد حالة سابقة لها لتُحفظ.",
     unfinishedStarted: "لا تُؤخذ نسخة احتياطية: لم تكتمل هذه النسخة",
+    importUnfinished: " لم يكتمل الاستيراد إلى هذه البيئة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    importStarted: "لا تُؤخذ نسخة احتياطية: لم يكتمل الاستيراد إلى هذه البيئة",
   },
   creating: {
     waiting: "في انتظار البدء",

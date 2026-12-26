@@ -146,6 +146,9 @@ def start() -> None:
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
     resilience.start_thread("copies", _close_copies)
+    from sudoo.projects import previews
+
+    resilience.attempt("projects of forks", previews.mark_earlier)
     resilience.attempt("update triggers", triggers.start_all)
     resilience.start_thread("projects", _adopt_instances)
     resilience.start_thread("project-branches", _check_project_branches)

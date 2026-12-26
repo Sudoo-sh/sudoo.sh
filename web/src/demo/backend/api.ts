@@ -142,6 +142,7 @@ import * as projectMove from "./projectMove";
 import * as odooshMove from "./odoosh-move";
 import { checkModules, maxModules, odooApps, odooAppsFor, repositoryModules } from "./modules";
 import { odooLogText, page as logPage, running as runningLogs } from "./odoo-log";
+import { keepDataOffer, noteDeleted } from "./keep-data";
 import { keepPolicy, targets as restoreTargets } from "./restore-to-new";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
@@ -1595,6 +1596,26 @@ route("GET", "/instance-plan", ({ query }) => {
     engines: ["docker", "kubernetes"],
   });
 });
+/** Whether the new instance `name` may keep the data of `source`'s backup (keep-data.ts), in the project it goes to. */
+function mayKeepData(source: string, name: string, repo: string, project: string, stage: Stage) {
+  const known = findRepo(repo);
+  const id = known && PROJECT_NAMES[known.name] ? known.name : project || null;
+  const found = id ? projects.get(id) : undefined;
+  const masked = found ? maskingView(found).enabled : setting("staging_mask_personal_data") === true;
+  return keepDataOffer(source, name, id, stage, masked);
+}
+route("GET", "/instance-plan/keep-data", ({ query }) => {
+  need("instances.restore");
+  need("backups.manage");
+  const backup = backups.find((b) => b.file === query.get("file"));
+  if (!backup) throw new Problem(404, "This backup does not exist.");
+  const repo = query.get("repo") ?? "";
+  const name =
+    query.get("name") ||
+    planName(repo, query.get("branch") ?? "", "", query.get("version") ?? "", query.get("edition") ?? "");
+  const stage = (query.get("stage") as Stage) || "development";
+  return ok(mayKeepData(backup.instance, name, repo, query.get("project") ?? "", stage));
+});
 route("GET", "/instance-quota", () => {
   need("instances.view");
   return ok({
@@ -1868,6 +1889,12 @@ function createInstance(
   const fromBackup = body.from_backup ? backups.find((b) => b.file === body.from_backup) : null;
   if (body.from_backup && !fromBackup) throw new Problem(404, "This backup does not exist.");
   const name = custom || planName(repo, branch, "", version, edition);
+  const keepData = body.keep_data === true;
+  if (keepData && !fromBackup) throw new Problem(400, '"keep_data" goes with "from_backup".');
+  if (keepData) {
+    const offer = mayKeepData(fromBackup!.instance, name, repo, String(body.project ?? ""), stage);
+    if (!offer.offered) throw new Problem(409, offer.reason!);
+  }
   const known = findRepo(repo);
   const defaults = DEFAULTS(stage);
   const now = Date.now();
@@ -1970,7 +1997,7 @@ function createInstance(
     steps = [
       ...steps.slice(0, at),
       `Loading the backup of ${fromBackup.instance} into database ${odooOf(instance).database}`,
-      ...(fromBackup.instance !== name ? ["Neutralising the copied data"] : []),
+      ...(keepData ? [] : ["Neutralising the copied data"]),
       ...steps.slice(at + 1),
     ];
   }
@@ -2003,14 +2030,21 @@ function createInstance(
               level: "info",
             },
           ]
-        : fromBackup && fromBackup.instance !== name
+        : fromBackup && keepData
           ? [
               {
-                text: `The backup of ${fromBackup.instance} was neutralised: outgoing mail, scheduled actions and integrations are off.`,
-                level: "info",
+                text: `The data of ${name} was kept as it is, as asked: its scheduled actions and integrations work as they did.${stage === "production" ? " Its e-mail goes out." : ""}`,
+                level: "warning",
               },
             ]
-          : [],
+          : fromBackup
+            ? [
+                {
+                  text: `The backup of ${fromBackup.instance} was neutralised: outgoing mail, scheduled actions and integrations are off.`,
+                  level: "info",
+                },
+              ]
+            : [],
     onDone: () => {
       const commits = known ? commitsOf(known, known.branches.includes(branch) ? branch : known.defaultBranch) : [];
       const head = commits[0];
@@ -2047,6 +2081,7 @@ route("PATCH", "/instances/:name", ({ params, body }) => {
     throw new Problem(409, "This instance is still being created. Try again when its creation has finished.");
   const s = instance.settings;
   if (body.stage && body.stage !== instance.stage) {
+    needOn(instance.name, "projects.manage"); // as moving its branch
     const stage = body.stage as Stage;
     if (instance.stage === "production" && !body.confirm_production)
       throw new Problem(400, 'Moving an instance out of production needs "confirm_production": true.');
@@ -2179,6 +2214,7 @@ function newAppCommit(instance: Instance, project: AppProject, app: string) {
 
 function wake(instance: Instance) {
   applied(instance.name);
+  instance.unfinished_copy = null; // a rebuild or a restore finished it
   instance.status = "online";
   instance.last_visit_at = iso(Date.now());
   instance.pauses_at = instance.settings.auto_pause ? iso(Date.now() + Number(setting("idle_hours")) * HOUR) : null;
@@ -2414,6 +2450,8 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       409,
       `${instance.name} is busy with "${instance.current_job.action}". Try again when it has finished.`,
     );
+  if (instance.unfinished_copy && ["start", "restart", "update"].includes(action))
+    throw new Problem(409, `${instance.name} is not finished: restore a backup into it, or delete it.`);
   if (runsOdoo(instance) && instance.source === "plain" && REPOSITORY_ACTIONS.includes(action))
     throw new Problem(
       409,
@@ -2728,6 +2766,7 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
     status: "busy",
     onDone: () => {
       addBackup(instance, "deletion", Date.now());
+      noteDeleted(instance);
       for (const old of backups.filter(
         (b) => b.instance === instance.name && b.kind !== "manual" && b.kind !== "deletion",
       ))
@@ -6160,6 +6199,7 @@ function deleteWithInstances(project: DemoProject, body: Record<string, unknown>
         const instance = instances.get(name);
         if (!instance) continue;
         addBackup(instance, "deletion", Date.now());
+        noteDeleted(instance);
         instances.delete(name);
         fleet.forget(name);
         profiles.delete(name);

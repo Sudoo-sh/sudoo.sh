@@ -14,7 +14,7 @@ from sudoo.core.shell import capture
 _SKIP_DIRS = {"__pycache__", "node_modules", "setup"}
 
 
-_NETWORK = {"clone", "fetch", "ls-remote", "pull"}
+NETWORK = {"clone", "fetch", "ls-remote", "pull"}
 _PUBLIC = {  # the only rules git gets then, in place of those of github.configure_git
     "credential.helper": "",  # no helper, so no token of the GitHub App
     "url.https://github.com/.insteadOf": "git@github.com:",
@@ -25,15 +25,20 @@ NO_SSH = ("-c", "protocol.ssh.allow=never")  # no deploy key either
 def git(path: str | Path, *args: str) -> list[str]:
     """`git -C <path> <args>`; without the panel's access when `path` is code that is read without it (public_only)."""
     command = ["git", "-C", str(path), *args]
-    return without_access(command) if args and args[0] in _NETWORK and public_only(path) else command
+    return without_access(command) if args and args[0] in NETWORK and public_only(path) else command
+
+
+def public_env() -> dict[str, str]:
+    """The environment of a git command that has none of the panel's access to repositories; its arguments need NO_SSH."""
+    rules = {"GIT_CONFIG_COUNT": str(len(_PUBLIC))}
+    for number, (key, value) in enumerate(_PUBLIC.items()):
+        rules |= {f"GIT_CONFIG_KEY_{number}": key, f"GIT_CONFIG_VALUE_{number}": value}
+    return rules
 
 
 def without_access(command: list[str]) -> list[str]:
     """The git command with none of the panel's access to repositories: it reads what is public only."""
-    rules = [f"GIT_CONFIG_COUNT={len(_PUBLIC)}"]
-    for number, (key, value) in enumerate(_PUBLIC.items()):
-        rules += [f"GIT_CONFIG_KEY_{number}={key}", f"GIT_CONFIG_VALUE_{number}={value}"]
-    return ["env", *rules, command[0], *NO_SSH, *command[1:]]
+    return ["env", *(f"{key}={value}" for key, value in public_env().items()), command[0], *NO_SSH, *command[1:]]
 
 
 PUBLIC_ENV = "PUBLIC_CODE"

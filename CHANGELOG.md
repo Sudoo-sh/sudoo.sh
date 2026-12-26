@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
+
+### Changed
+
+- **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
+  it asks again after an update, what changed.
+- **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
+- **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
+  repository, also without quotes. Ordinary code stays readable.
+
 ### Fixed
 
 - **Servers with different processors.** A panel whose other servers run on both amd64 and arm64 keeps the builds of the

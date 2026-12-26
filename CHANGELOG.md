@@ -32,8 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
-- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, as a role that shows
-  instance passwords already does.
+- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, for example when a
+  maintainer becomes an administrator. Without a second factor, your password confirms it.
 - **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
   encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
   and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.

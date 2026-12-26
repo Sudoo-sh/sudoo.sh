@@ -157,7 +157,7 @@ _LANGUAGE = re.compile(r"^/[a-z]{2,3}(?:[_-][a-z0-9]{2,4})?(?:@[a-z]+)?(?=/)")
 
 
 def _behind_language(path: str) -> str | None:
-    """`path` (normalized) without the language it starts with, or None: Odoo's website serves the page behind a
+    """`path` (normalized) without the language it starts with, or None: the website serves the page behind a
     language's code (/fr/shop, /pt_br/web/login, /sr@latin/my) as the page itself, in that language."""
     found = _LANGUAGE.match(path)
     return path[found.end() :] if found else None
@@ -165,7 +165,7 @@ def _behind_language(path: str) -> str | None:
 
 def classify(raw_path: str) -> str:
     """ "back_office" or "public" (see BACK_OFFICE and PUBLIC_UNDER_WEB), with or without a language in front. A
-    language's code can be any word an Odoo administrator chose, so /<word>/web/... counts as /web/... too."""
+    language's code can be any word its administrator chose, so /<word>/web/... counts as /web/... too."""
     path = normalize(raw_path)
     behind = _behind_language(path)
     if behind is None:

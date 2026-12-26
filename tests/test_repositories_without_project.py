@@ -443,7 +443,7 @@ def test_a_projects_repository_is_read_only_by_who_sees_the_project(
     for client in (as_role(app, "maintainer"), as_role(app, "viewer")):
         answers = readings(client, HIDDEN)[:2]
         assert [(r.status_code, r.get_json()["detail"]) for r in answers] == [(404, SAID)] * 2
-    assert reads == []
+    assert HIDDEN not in reads
     assert [r.status_code for r in readings(as_role(app, "maintainer"), OWN)[:2]] == [200] * 2
 
 

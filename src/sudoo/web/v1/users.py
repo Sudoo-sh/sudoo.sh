@@ -141,11 +141,10 @@ def _gains_credentials(old_role: str | None, new_role: str) -> bool:
 ACCOUNT_RIGHTS = frozenset({"accounts.manage", "settings.manage"})  # over other people, and over the panel itself
 
 
-def _gains_rights_to_confirm(old_role: str, new_role: str) -> bool:
-    """Whether the new role carries the credentials permission or a right over accounts or the panel's settings that the
-    old one did not."""
+def _gains_account_rights(old_role: str, new_role: str) -> bool:
+    """Whether the new role carries a right over accounts or the panel's settings that the old one did not."""
     before, after = roles.permissions(roles.normalize(old_role)), roles.permissions(roles.normalize(new_role))
-    return bool((after - before) & (ACCOUNT_RIGHTS | {CREDENTIALS}))
+    return bool((after - before) & ACCOUNT_RIGHTS)
 
 
 def _holds_credentials(role: str | None) -> bool:
@@ -286,8 +285,12 @@ def change_user(name: str) -> Response:
             active = [n for n in others if not accounts.is_disabled(accounts.get(n))]  # a disabled one cannot sign in
             if not others or (not accounts.is_disabled(account) and not active):
                 abort(400, "The last super admin must stay a super admin.")
-        if _gains_rights_to_confirm(account["role"], role):
-            _step_up("role change that gives more rights", name, data)
+        if _gains_credentials(account["role"], role):
+            _step_up("role change that gains the credentials permission", name, data)
+        elif _gains_account_rights(account["role"], role):  # without a second factor, the password confirms it
+            credential_gate.confirmed(
+                "role change that gives more rights", name, data, key=CONFIRM, password_sign_in=False
+            )
         values["role"] = role
     if "sign_in_methods" in data:
         try:

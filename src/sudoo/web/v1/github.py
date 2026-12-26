@@ -53,7 +53,7 @@ from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, refuse_reading_repository, require, shows_technical_details
+from ..security import can, log, refuse_reading_repository, refuse_repository, require, shows_technical_details
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -580,23 +580,39 @@ def access_before_create() -> Response:
 
     The same access as creating an instance of that branch (and as GET /repositories/modules): a GitHub address only
     (never a local, private-network or file address), and for a project's repository the caller must be able to
-    create in that branch; otherwise the same 404 whether the repository or branch exists or not, before anything is
-    read, so the answer tells nothing about a project the caller cannot see."""
+    create in that branch. A project or a branch that the caller does not see is answered as one that does not exist, and
+    is not read (access_check.check_as_missing)."""
     from sudoo import projects
     from sudoo.config import settings
     from sudoo.projects import access as project_access
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
-    refuse_reading_repository(address)
-    home = projects.by_repository(gh.repo_name(address) or "")
+    name = gh.repo_name(address) or ""
+    home, missing, only_branch = projects.by_repository(name), False, False
+    if (
+        home is not None
+        and project_access.uses_free_repositories(g.user)
+        and project_access.repository_reading_refusal(g.user, name)
+    ):
+        home, missing = None, True
+    else:
+        refuse_repository(address)
     refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
+    if home is not None and refused is not None and refused[0] == 404:  # a branch they do not see
+        missing = only_branch = True
+        refused = project_access.refusal(g.user, "instances.create", home, access_check.UNUSED_BRANCH)
     if refused is not None:
         log("refused: check the code access of a repository", ok=False, detail=refused[1])
         abort(*refused)
     if not settings.create_access_check:
         return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
-    found = access_check.check(address, branch, refresh=request.args.get("refresh") == "true")
+    refresh = request.args.get("refresh") == "true"
+    if missing:
+        log("refused: check the code access of a repository", ok=False, detail=f"{address} {branch}"[:200])
+        found = access_check.check_as_missing(address, branch, only_branch=only_branch, refresh=refresh)
+    else:
+        found = access_check.check(address, branch, refresh=refresh)
     technical = shows_technical_details()
     problems = [
         {key: value for key, value in each.items() if technical or key != "technical"} for each in found["problems"]

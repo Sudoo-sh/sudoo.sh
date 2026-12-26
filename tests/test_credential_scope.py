@@ -368,8 +368,8 @@ def test_a_role_that_manages_accounts_or_settings_is_given_with_the_confirmation
     accounts.create("rights-up", "maintainer", "velvet-anchor-morning-58", must_change=False)
     try:
         url = "/api/v1/users/rights-up"
-        refused = client.patch(url, json={"role": "admin"}, headers=headers)
-        assert refused.status_code == 403
+        refused = unconfirmed(client).patch(url, json={"role": "admin"}, headers=headers)
+        assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
         assert (accounts.get("rights-up") or {})["role"] == "maintainer"
         enrol_totp("admin1")
         grant_fresh(client, "admin1")
@@ -379,3 +379,25 @@ def test_a_role_that_manages_accounts_or_settings_is_given_with_the_confirmation
         assert client.patch(url, json={"role": "developer"}, headers=headers).status_code == 200  # fewer rights
     finally:
         accounts.delete("rights-up")
+
+
+def test_without_a_second_factor_the_password_confirms_a_new_super_admin(admin: Client) -> None:
+    client, headers = admin
+    accounts.create("super-up", "admin", "velvet-anchor-morning-58", must_change=False)
+    try:
+        url = "/api/v1/users/super-up"
+        refused = unconfirmed(client).patch(url, json={"role": "super_admin"}, headers=headers)
+        assert refused.status_code == 403
+        assert (refused.get_json()["code"], refused.get_json()["methods"]) == ("confirm_required", ["password"])
+        assert (accounts.get("super-up") or {})["role"] == "admin"
+        proof = {"method": "password", "password": PASSWORD}
+        assert client.post("/api/v1/session/confirm", json=proof, headers=headers).status_code == 200
+        assert client.patch(url, json={"role": "super_admin"}, headers=headers).status_code == 200
+        accounts.update("super-up", role="admin")
+        enrol_totp("admin1")  # with a second factor, the password is not enough
+        body = {"role": "super_admin", "confirm_password": PASSWORD}
+        refused = unconfirmed(client).patch(url, json=body, headers=headers)
+        assert refused.status_code == 403 and "password" not in refused.get_json()["methods"]
+    finally:
+        accounts.update("super-up", role="viewer")
+        accounts.delete("super-up")

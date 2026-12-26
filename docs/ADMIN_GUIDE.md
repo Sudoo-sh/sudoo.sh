@@ -4880,7 +4880,8 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
   `CREATE_ACCESS_CHECK_CACHE_SECONDS`. With `BUILD_PREFLIGHT` on, the creation job runs the same check first, so an
   API or command-line creation fails at once with the same message. The check
   (`GET /api/v1/repositories/access-check`) needs `instances.create`, and for a project's repository the right to
-  create in that branch; it takes GitHub addresses only (never a local, private-network or file address).
+  create in that branch; it takes GitHub addresses only (never a local, private-network or file address). A project or a
+  branch that the caller does not see is answered as one that does not exist.
 * **Error messages.** Failure messages and e-mails are written in plain words, without tool names (no Docker, GitHub,
   git, containers or deploy keys), and show no installer commands. Turn on `ERRORS_TECHNICAL_DETAILS` to let
   administrators (`settings.manage`, super admins) see the original technical reason folded under each message.

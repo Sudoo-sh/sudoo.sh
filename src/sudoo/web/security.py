@@ -340,6 +340,13 @@ def _shut_scope() -> tuple[Mapping[str, Any] | None, str | None, bool]:
         if order is not None and order.get("project"):
             return projects.get(str(order["project"])), (str(order["branch"]) if order.get("branch") else None), False
         return None, None, False
+    if args.get("subscription_id"):  # as an order
+        from sudoo.sales import subscriptions
+
+        held = subscriptions.get(str(args["subscription_id"])) or {}
+        if held.get("project"):
+            return projects.get(str(held["project"])), (str(held["branch"]) if held.get("branch") else None), False
+        return None, None, False
     if args.get("job_id"):
         job = jobs.find(str(args["job_id"]))
         if job is not None and not jobs.is_panel_job(job.instance):
@@ -913,12 +920,24 @@ def require[**P, R](permission: str) -> Callable[[Callable[P, R]], Callable[P, R
 
 def refuse_repository(address: str) -> None:
     """404 when the caller may not use the repository they named (REPOSITORIES_WITHOUT_PROJECT); audit-logged."""
+    _refuse_repository(address, access.repository_refusal, "use a repository")
+
+
+def refuse_reading_repository(address: str) -> None:
+    """404 when the caller may not read the repository they named or its access: a project's repository is only for
+    whoever sees the project (projects/access.py repository_reading_refusal); audit-logged."""
+    _refuse_repository(address, access.repository_reading_refusal, "read a repository")
+
+
+def _refuse_repository(
+    address: str, rule: Callable[[Mapping[str, Any], str], tuple[int, str] | None], what: str
+) -> None:
     from sudoo.repos import github
 
     name = github.repo_name(address) or ""
-    found = access.repository_refusal(g.user, name)
+    found = rule(g.user, name)
     if found is not None:
-        audit.record(g.user["name"], client_ip(), "refused: use a repository", ok=False, detail=name[:200])
+        audit.record(g.user["name"], client_ip(), f"refused: {what}", ok=False, detail=name[:200])
         abort(*found)
 
 

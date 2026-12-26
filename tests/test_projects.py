@@ -1261,6 +1261,40 @@ def test_jobs_of_an_instance_this_server_does_not_know_go_only_to_who_sees_every
     access.forget_restrictions()
 
 
+def test_the_jobs_of_an_instance_that_is_gone_are_for_who_sees_its_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.core import jobs as job_list
+
+    pid = _linked(["main"])
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    viewer, chief = {"name": "projviewer", "role": "viewer"}, {"name": "admin1", "role": "super_admin"}
+    made = job_list.start("erp-main", "Delete", "delete", lambda job: None)
+    assert made.scope == [pid, "main"]
+    while made.finished is None:
+        time.sleep(0.01)
+    shutil.rmtree(store.folder("erp-main"), ignore_errors=True)
+    assert access.sees_instance(viewer, "erp-main")
+    projects.change(pid, lambda p: {**p, "access": {"mode": "restricted"}})
+    access.forget_restrictions()
+    try:
+        assert access.visible_instances(viewer, ["erp-main"]) == [] and not access.sees_instance(viewer, "erp-main")
+        assert (access.instance_refusal(viewer, "instances.view", "erp-main") or (0,))[0] == 404
+        assert access.sees_instance(chief, "erp-main")
+        # kept with the job's record too, for the panel's other processes
+        monkeypatch.setattr(job_list, "JOBS", type(job_list.JOBS)())
+        monkeypatch.setattr(job_list, "_scopes", (0.0, {}))
+        monkeypatch.setattr(job_list, "_me", lambda: "another process")
+        assert job_list.last_scope("erp-main") == [pid, "main"]
+        other = projects.create(
+            repository="Acme/Second", odoo_version="18.0", edition="community", origin="linked", user="t"
+        )
+        projects.change(other["id"], lambda p: {**p, "access": {"mode": "restricted"}})
+        projects.remove(pid)  # the project is gone too
+        access.forget_restrictions()
+        assert not access.sees_instance(viewer, "erp-main") and access.sees_instance(chief, "erp-main")
+    finally:
+        access.forget_restrictions()
+
+
 # ---------------------------------------------------------------- plain projects: no instance outside a project
 
 

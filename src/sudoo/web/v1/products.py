@@ -63,21 +63,21 @@ def _enabled() -> None:
 
 
 def _hidden_use(used: Mapping[str, str]) -> bool:
-    """Whether the branch that uses a product is shut to the caller (closed by its client)."""
+    """Whether the branch that uses a product is not the caller's to see: its project or the branch is restricted to
+    others, or shut to them (closed by its client)."""
     user = g.get("user")
     project = projects.get(used["project"])
-    return bool(user and project and access.project_shut(user, project, used["branch"]))
+    return bool(user and project and not access.sees_branch(user, project, used["branch"]))
 
 
 def _installed(product_id: str) -> list[dict[str, Any]]:
     """Where the product is: every branch that has it, with the branch's project and instances (of every server)."""
     found = []
     index = projects.index()
-    user = g.get("user")
     for used in products.users_of(product_id):
+        if _hidden_use(used):
+            continue
         project = projects.get(used["project"]) or {}
-        if user and project and access.project_shut(user, project, used["branch"]):
-            continue  # a branch shut to the caller (closed by its client) is not shown as using the product
         found.append({
             **used,
             "project_name": project.get("name") or used["project"],
@@ -94,8 +94,8 @@ def product_resource(product: Mapping[str, Any], detail: bool = False) -> dict[s
     for version in found["checks"].values():
         version["at"] = iso(version["at"])
     found["used_by"] = _installed(str(product["id"]))
-    if g.get("user") and access.repository_refusal(g.user, str(product["repository"])) is not None:
-        found["repository"] = None  # REPOSITORIES_WITHOUT_PROJECT: the product, without telling where it comes from
+    if g.get("user") and access.repository_reading_refusal(g.user, str(product["repository"])) is not None:
+        found["repository"] = None  # the product, without telling where it comes from
     if detail:
         found["description_html"] = catalog.safe_markdown(found["long_description"])[: catalog.DESCRIPTION_HTML_MAX]
         found["description_html_ar"] = catalog.safe_markdown(found["long_description_ar"])[

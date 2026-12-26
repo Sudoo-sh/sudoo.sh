@@ -375,12 +375,31 @@ def _absolute(parent: str, address: str) -> str:
     return prefix + posixpath.normpath(posixpath.join(path.rstrip("/"), address)).lstrip("/")
 
 
+def _submodule_problem(url: str, parent: str, path: str, home: str | None) -> str:
+    """Why the panel does not read a submodule's repository, by the rules it is downloaded with
+    (submodule_guard.py), or ""."""
+    from sudoo.repos import submodule_guard
+
+    try:
+        submodule_guard.check_from(url, parent, path)
+        submodule_guard.check_scope(url, home, path, parent)
+    except submodule_guard.SubmoduleRefused as refused:
+        if refused.code == "other_project":  # which project that is, is for the people who see it
+            return "It is the repository of another project, which this one is not allowed to use as a submodule."
+        return str(refused)
+    return ""
+
+
 def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
     """Can the server read the repository and every submodule of `branch` (default branch when empty)?
 
     One entry per repository: {"url", "role", "ok", "problem", "repo", "has_key", "via", "github_url", "fix"}; "fix"
-    is {"reason", "url", "label"} when the GitHub App explains a failure (github_app.explain), else None.
+    is {"reason", "url", "label"} when the GitHub App explains a failure (github_app.explain), else None. A submodule the
+    panel would not download (submodule_guard.py) is not read: its entry has "refused": true and says why.
     """
+    from sudoo import projects
+    from sudoo.repos import submodule_guard
+
     github_app.sync_if_stale()  # installations made on GitHub itself count at once
     readable, problem = _readable(address)
     report: list[dict[str, Any]] = [{"url": address, "role": "main", "ok": readable, "problem": problem}]
@@ -403,12 +422,21 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
                 capture_output=True,
                 timeout=120,
             )
-            submodule_lines = capture(git(tmp, "config", "--blob", "HEAD:.gitmodules", "--get-regexp", r"\.url$"))
-        for line in submodule_lines.splitlines():
-            sub_address = _absolute(address, line.split(" ", 1)[1].strip())
-            ok, sub_problem = _readable(sub_address)
-            report.append({"url": sub_address, "role": "submodule", "ok": ok, "problem": sub_problem})
+            listed = capture(
+                git(tmp, "config", "-z", "--blob", "HEAD:.gitmodules", "--get-regexp", submodule_guard.FIELDS)
+            )
+        project = projects.by_repository(repo_name(address) or "")
+        home = str(project["id"]) if project else None
+        for path, written in submodule_guard.parse_declared(listed):
+            sub_address = submodule_guard.absolute(written, address)
+            refused = _submodule_problem(written, address, path, home)
+            ok, sub_problem = (False, refused) if refused else _readable(sub_address)
+            found_there: dict[str, Any] = {"url": sub_address, "role": "submodule", "ok": ok, "problem": sub_problem}
+            report.append(found_there | ({"refused": True} if refused else {}))
     for entry in report:
+        if entry.get("refused"):  # giving the panel access would not change it
+            entry.update(repo=repo_id(entry["url"]), has_key=False, via="public", github_url=None, fix=None)
+            continue
         rid = repo_id(entry["url"])
         found = None if entry["ok"] else diagnose(entry["url"])
         entry.update(

@@ -270,6 +270,46 @@ def test_a_creation_is_checked_against_the_project_at_execution(monkeypatch: pyt
     assert queue.dispatch() == [] and STARTED == [] and queue.items() == []
 
 
+def test_a_creation_from_a_backup_is_checked_for_its_data_at_execution(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import projects
+    from sudoo.instances import backups
+    from sudoo.projects import access
+
+    accounts.create("queue-keeper", "maintainer", "harbor-lantern-violet-73")
+    backup = {"file": "kept.zip", "instance": "gone-one", "scope": ("", "")}
+    monkeypatch.setattr(backups, "all_backups", lambda: [backup])
+    rights = held("instances.create", "instances.restore", "backups.manage")
+    project = projects.create(repository="Acme/Queue", odoo_version="18.0", edition="community", origin="linked",
+                              user="t")  # fmt: skip
+
+    def ask(name: str, given: list[str], **data: str) -> None:
+        plan = {"name": name, "stage": "development", "project": project["id"], "branch": "main", "ports": {}, **data}
+        queue.enqueue_create(plan, "queue-keeper", "queue-keeper", given)
+
+    try:
+        ask("later-a", rights, from_backup="kept.zip")
+        assert queue.dispatch() == ["later-a"]
+        ask("later-b", held("instances.create"), from_backup="kept.zip")
+        assert queue.dispatch() == [] and queue.items() == []  # not theirs when they asked
+        ask("later-c", rights, from_backup="kept.zip")
+        hidden = projects.create(repository="Acme/Hidden-queue", odoo_version="18.0", edition="community",
+                                 origin="linked", user="t")  # fmt: skip
+        projects.change(hidden["id"], lambda p: {**p, "access": {"mode": "restricted", "grants": []}})
+        access.forget_restrictions()
+        backup["scope"] = (hidden["id"], "main")
+        assert queue.dispatch() == [] and queue.items() == []  # not theirs to see now
+        projects.remove(hidden["id"])
+        backup["scope"] = ("", "")
+        ask("later-d", rights, from_backup="kept.zip")
+        accounts.update("queue-keeper", role="developer")
+        assert queue.dispatch() == [] and queue.items() == []
+        assert [name for name, _ in STARTED] == ["later-a"]
+    finally:
+        projects.remove(project["id"])
+        accounts.delete("queue-keeper")
+        access.forget_restrictions()
+
+
 def test_an_allowed_request_still_starts() -> None:
     make("dev-a", "development", "sync1", False)
     queue.enqueue_start("dev-a", "sync1", "sync1", "development", held("instances.update"))

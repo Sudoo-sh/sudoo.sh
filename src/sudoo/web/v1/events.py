@@ -248,6 +248,8 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
         if not jobs.is_panel_job(str(instance)) and not access.sees_instance(user, str(instance)):
             return None
         return resources.job_for(user, data) if isinstance(data, dict) else data
+    if topic == "alert" and isinstance(data, dict):  # as in the list of alerts
+        return None if access.entry_shut(user, data) else data
     if topic == "inbox" and isinstance(data, dict):  # a notification of the bell: as the build of its branch
         from sudoo import projects as model
 

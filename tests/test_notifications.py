@@ -379,3 +379,33 @@ def test_a_failed_build_notification_names_the_recognised_cause(
     notifications.on_build("c1")
     assert any("A Python package could not be found." in line for line in seen[0]["details"])
     assert seen[0]["text"] == "Step failed"  # the result sentence is unchanged
+
+
+def test_a_channel_gets_the_news_of_the_branches_its_creator_sees(project: dict[str, Any]) -> None:
+    from sudoo import accounts, api_tokens
+    from sudoo.projects import access
+
+    accounts.create("tells-dev", "developer", "cinnamon-harbor-violet-19")
+    api_tokens.create("tells token", "write", "tells-dev")
+    token_id = next(str(t["id"]) for t in api_tokens.all_tokens() if t["name"] == "tells token")
+    data = {"type": "slack", "secrets": {"url": SLACK}}
+    for creator in ("tells-dev", "api:tells token", "api:tells token for Sam", "someone-gone"):
+        notifications.create(project["id"], data, creator)
+
+    def told(**values: Any) -> int:
+        return notifications.emit("build_failed", project["id"], title="Failed", text="Failed", **values)
+
+    def rule(**entry: Any) -> None:
+        projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "branches": {"quiet": entry}}})
+        access.forget_restrictions()
+
+    try:
+        assert told(branch="quiet") == 4 and told() == 4
+        rule(restricted=True, grants=[])
+        assert told(branch="quiet") == 0 and told(branch="main") == 4 and told() == 4
+        rule(restricted=True, grants=[{"type": "user", "id": "tells-dev", "level": "viewer"}])
+        assert told(branch="quiet") == 3  # not the channel of an account that is gone
+    finally:
+        api_tokens.revoke(token_id)
+        accounts.delete("tells-dev")
+        access.forget_restrictions()

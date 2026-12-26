@@ -453,3 +453,27 @@ def test_rebuild_goes_through_the_real_hold_and_a_refusal_in_its_write_is_a_403(
     finally:
         jobs._HELD.clear()
         docrun.reset()
+
+
+def test_a_restricted_branch_is_left_out_for_who_does_not_see_it(
+    app: Any, project: dict[str, Any], started: list[Any]
+) -> None:
+    from conftest import sign_in
+    from sudoo import accounts
+    from sudoo.projects import access
+
+    accounts.create("res-keeper", "maintainer", "violet-harbor-lantern-37", must_change=False)
+    name = next(iter(NAMES))
+    closed = {NAMES[name][1]: {"restricted": True, "grants": []}}
+    projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "branches": closed}})
+    access.forget_restrictions()
+    try:
+        client, headers = sign_in(app, "res-keeper", "violet-harbor-lantern-37")
+        url = f"/api/v1/projects/{project['id']}/resources"
+        shown = client.get(url).get_json()["data"]
+        assert {i["name"] for i in shown["instances"]} == {n for n, (_, b) in NAMES.items() if b not in closed}
+        body = {"stage": NAMES[name][0], "limits": {"odoo_workers": 1}, "preview": True}
+        assert name not in client.put(url, json=body, headers=headers).get_json()["data"]["changes"]
+    finally:
+        accounts.delete("res-keeper")
+        access.forget_restrictions()

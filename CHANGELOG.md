@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Servers with different processors.** A panel whose other servers run on both amd64 and arm64 keeps the builds of the
+  premium packages for each of them. It downloaded them again at every report of a server. Builds of older versions are
+  still removed.
+
 ## [3.18.1] - 2026-12-26
 
 **Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers

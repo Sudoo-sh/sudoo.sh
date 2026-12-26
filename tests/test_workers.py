@@ -752,3 +752,49 @@ def test_a_request_timed_before_a_slow_first_use_does_not_restart_the_count(monk
     decisions = [memory.MemoryRateLimiter(Settings(panel_workers=2)).hit(key, 10) for _ in range(3)]
     assert [d.allowed for d in decisions] == [True, False, False]  # the 10th request, then refused
     assert storage().get(memory.COLLECTION, key) == {"w": minute + 1, "cur": 10, "prev": 0}
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_an_hourly_limit_holds_while_requests_are_counted_by_the_minute(
+    monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
+    from sudoo.config import Settings
+    from sudoo.limits import memory
+
+    limiter = memory.MemoryRateLimiter(Settings(panel_workers=workers))
+    start = (time.time() // 3600) * 3600 + 60
+    now = [start]
+    monkeypatch.setattr(memory.time, "time", lambda: now[0])
+    name = uuid.uuid4().hex[:6]
+    answers = []
+    for minute in range(6):
+        now[0] = start + minute * 60
+        answers.append(limiter.hit(f"hourly-{name}", 3, 3600).allowed)
+        limiter.hit(f"per-minute-{name}", 100)
+    assert answers == [True, True, True, False, False, False]
+    now[0] = start + 2 * 3600
+    assert limiter.hit(f"hourly-{name}", 3, 3600).allowed
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_ended_windows_are_forgotten_whatever_their_length(monkeypatch: pytest.MonkeyPatch, workers: int) -> None:
+    from sudoo.config import Settings
+    from sudoo.limits import memory
+
+    limiter = memory.MemoryRateLimiter(Settings(panel_workers=workers))
+    now = [(time.time() // 86400) * 86400]
+    monkeypatch.setattr(memory.time, "time", lambda: now[0])
+    name = uuid.uuid4().hex[:6]
+    limiter.hit(f"hourly-{name}", 3, 3600)
+    limiter.hit(f"per-minute-{name}", 3)
+
+    def kept() -> set[str]:
+        keys = storage().all(memory.COLLECTION) if workers > 1 else {k[0]: 1 for k in limiter._counts}
+        return {key.split("-")[0] for key in keys if key.endswith(name)}
+
+    now[0] += 600
+    limiter.hit("other", 3)
+    assert kept() == {"hourly"}
+    now[0] += 3 * 3600
+    limiter.hit("other", 3)
+    assert kept() == set()

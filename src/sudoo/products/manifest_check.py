@@ -217,6 +217,16 @@ def _inside(root: Path, path: str) -> Path | None:
         return None
 
 
+def text_of(root: Path, path: str) -> str | None:
+    """The first TEXT_MAX characters of a file of the branch; None when it has no such file (a link that leaves the
+    branch is none)."""
+    found = _inside(root, path)
+    if found is None or not found.is_file():
+        return None
+    with found.open(encoding="utf-8") as file:
+        return file.read(TEXT_MAX)
+
+
 def load(text: str) -> Any:
     """The manifest's content (YAML, of which JSON is a part). Raises ValueError with a sentence."""
     import yaml  # only here: reading the manifest is the one use of YAML
@@ -230,7 +240,7 @@ def load(text: str) -> Any:
 def module_manifest(folder: Path) -> dict[str, Any] | None:
     """An Odoo module's __manifest__.py, read as data (never run), or None."""
     try:
-        found = ast.literal_eval((folder / "__manifest__.py").read_text()[:TEXT_MAX])
+        found = ast.literal_eval(text_of(folder, "__manifest__.py") or "")
     except (OSError, ValueError, SyntaxError, MemoryError, RecursionError):
         return None
     return found if isinstance(found, dict) else None
@@ -252,8 +262,9 @@ def check_branch(
     without a manifest is then only a warning, and the same checks run on what was entered (the command line has no
     such product: there a missing manifest fails)."""
     checks: list[Check] = []
-    file = root / MANIFEST
-    if not file.is_file() and described is not None:
+    found = _inside(root, MANIFEST)
+    there = found is not None and found.is_file()
+    if not there and described is not None:
         checks.append(_check("manifest", "warning", f"The branch has no {MANIFEST}; the product was defined by hand, "
                              "so what was entered is checked instead."))  # fmt: skip
         entered = {
@@ -265,11 +276,11 @@ def check_branch(
             "depends": dict(described.get("depends") or {}),
         }
         return _result(checks + _branch_checks(root, entered, branch, version, known_products), None)
-    if not file.is_file():
+    if not there:
         checks.append(_check("manifest", "error", f"The branch has no {MANIFEST} at its top level."))
         return _result(checks, None)
     try:
-        manifest = load(file.read_text()[:TEXT_MAX])
+        manifest = load(text_of(root, MANIFEST) or "")
     except (ValueError, UnicodeDecodeError) as error:
         checks.append(_check("manifest", "error", str(error)))
         return _result(checks, None)

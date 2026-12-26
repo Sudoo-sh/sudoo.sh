@@ -65,7 +65,7 @@ def urls(_: argparse.Namespace) -> None:
 
 
 def create_token(args: argparse.Namespace) -> None:
-    token, signing_secret = api_tokens.create(args.name, args.scope, "command line")
+    token, signing_secret = api_tokens.create(args.name, args.scope, api_tokens.COMMAND_LINE)
     audit.record("command line", None, "API token created", detail=f"{args.name} ({args.scope})")
     print(f"Token (shown once):          {token}\nSigning secret (shown once): {signing_secret}")
 

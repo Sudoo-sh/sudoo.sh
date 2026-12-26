@@ -53,7 +53,7 @@ from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, refuse_repository, require, shows_technical_details
+from ..security import can, log, refuse_reading_repository, refuse_repository, require, shows_technical_details
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -321,14 +321,14 @@ def name_of(rid: str, written: str = "") -> str:
 @require("github.manage")
 def list_keys() -> Response:
     listed = gh.keys()
-    return ok([key for key in listed if project_access.repository_refusal(g.user, key["repo"]) is None])
+    return ok([key for key in listed if project_access.repository_reading_refusal(g.user, key["repo"]) is None])
 
 
 @blueprint.post("/deploy-keys")
 @require("github.manage")
 def create_key() -> Response:
     reference = check.repo_reference(check.text(check.body(), "repo"))
-    refuse_repository(reference)
+    refuse_reading_repository(reference)
     rid, public_key = gh.create_key(reference)
     log("deploy key created", detail=rid)
     access_check.forget()
@@ -343,7 +343,7 @@ def create_key() -> Response:
 def delete_key(owner: str, repo: str) -> Response:
     rid = gh.repo_id(f"https://github.com/{owner}/{repo}")
     if rid is not None:
-        refuse_repository(rid)
+        _refuse_unless_managed(rid, "delete a deploy key")
     if rid is None or not gh.has_key(rid):
         abort(404, "There is no deploy key for this repository.")
     gh.delete_key(rid)
@@ -375,10 +375,10 @@ def _manages(rid: str) -> bool:
     return project_access.allowed(g.user, "projects.manage", project)
 
 
-def _refuse_unless_managed(rid: str) -> None:
-    refuse_repository(rid)
+def _refuse_unless_managed(rid: str, what: str = "instant updates") -> None:
+    refuse_reading_repository(rid)
     if not _manages(rid):
-        log("refused: instant updates", detail=rid, ok=False)
+        log(f"refused: {what}", detail=rid, ok=False)
         abort(403, "Only people who may manage this repository's project can do this.")
 
 
@@ -543,10 +543,14 @@ def panel_address_for_messages() -> str:
 @require("instances.view")
 def branches() -> Response:
     address = check.repo_address(check.text(request.args, "url"))
-    refuse_repository(address)
+    refuse_reading_repository(address)
     names, default, error = gh.branches(address)
     if error:
         abort(400, error)
+    home = projects.by_repository(gh.repo_name(address) or "")
+    if home is not None:  # as on the project's page: a restricted branch is only for whoever sees it
+        names = [name for name in names if project_access.sees_branch(g.user, home, name)]
+        default = default if default in names else None
     return ok({"branches": names, "default": default})
 
 
@@ -555,7 +559,11 @@ def branches() -> Response:
 def access() -> Response:
     branch = check.branch(check.text(request.args, "branch"), required=False)
     address = check.repo_address(check.text(request.args, "url"))
-    refuse_repository(address)
+    refuse_reading_repository(address)
+    home = projects.by_repository(gh.repo_name(address) or "")
+    if home is not None and branch and not project_access.sees_branch(g.user, home, branch):
+        log("refused: read a repository", detail=f"{home['id']} {branch}"[:200], ok=False)
+        abort(*project_access.NO_SUCH_REPOSITORY)
     report = gh.access_report(address, branch)
     return ok(
         {"repositories": report, "all_ok": all(entry["ok"] for entry in report)},
@@ -572,23 +580,39 @@ def access_before_create() -> Response:
 
     The same access as creating an instance of that branch (and as GET /repositories/modules): a GitHub address only
     (never a local, private-network or file address), and for a project's repository the caller must be able to
-    create in that branch; otherwise the same 404 whether the repository or branch exists or not, before anything is
-    read, so the answer tells nothing about a project the caller cannot see."""
+    create in that branch. A project or a branch that the caller does not see is answered as one that does not exist, and
+    is not read (access_check.check_as_missing)."""
     from sudoo import projects
     from sudoo.config import settings
     from sudoo.projects import access as project_access
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
-    refuse_repository(address)
-    home = projects.by_repository(gh.repo_name(address) or "")
+    name = gh.repo_name(address) or ""
+    home, missing, only_branch = projects.by_repository(name), False, False
+    if (
+        home is not None
+        and project_access.uses_free_repositories(g.user)
+        and project_access.repository_reading_refusal(g.user, name)
+    ):
+        home, missing = None, True
+    else:
+        refuse_repository(address)
     refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
+    if home is not None and refused is not None and refused[0] == 404:  # a branch they do not see
+        missing = only_branch = True
+        refused = project_access.refusal(g.user, "instances.create", home, access_check.UNUSED_BRANCH)
     if refused is not None:
         log("refused: check the code access of a repository", ok=False, detail=refused[1])
         abort(*refused)
     if not settings.create_access_check:
         return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
-    found = access_check.check(address, branch, refresh=request.args.get("refresh") == "true")
+    refresh = request.args.get("refresh") == "true"
+    if missing:
+        log("refused: check the code access of a repository", ok=False, detail=f"{address} {branch}"[:200])
+        found = access_check.check_as_missing(address, branch, only_branch=only_branch, refresh=refresh)
+    else:
+        found = access_check.check(address, branch, refresh=refresh)
     technical = shows_technical_details()
     problems = [
         {key: value for key, value in each.items() if technical or key != "technical"} for each in found["problems"]

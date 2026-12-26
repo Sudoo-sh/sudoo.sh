@@ -4244,4 +4244,6 @@ export interface StorageCheck {
   size?: number | null;
   error: string | null;
   reason: "full" | "unreachable" | "error" | null;
+  /** The panel has no record of its own for this copy: it was checked against the checksum beside it. */
+  notice?: string | null;
 }

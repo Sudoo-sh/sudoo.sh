@@ -161,7 +161,9 @@ instance and stops it again afterwards. The `restore` job (permission `instances
 backup, stops Odoo, drops and creates the database, loads `dump.sql` through `psql`, replaces the filestore through
 a one-off container of the instance's Odoo image, sets `web.base.url` to the current link and starts Odoo. A
 backup of another instance (checked against the Odoo series in its `manifest.json`) goes into the target's database
-name and is neutralised (`odoo neutralize` in a one-off container on Odoo 16+, SQL otherwise) before Odoo starts; a
+name and is neutralised and masked (the panel's SQL first, then `odoo neutralize` in a one-off container on Odoo 16+)
+before Odoo starts. From before that data is there until it is harmless, `COPYING` in the instance's `.env` keeps
+everything from starting it (`operations.another_instances_data`, `built_code.must_be_finished`). A
 new instance can be created from one the same way instead of an empty database. The `rollback` job restores the
 newest `before-restore` backup while it is younger than `ROLLBACK_HOURS`, after saving a `before-rollback` one (so it
 never replaces its own snapshot); a background loop removes expired snapshots every five minutes when no job runs.

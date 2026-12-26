@@ -342,6 +342,13 @@ def stage_of_instance(name: str) -> str:
     return str(job.details.get("stage") or stages.DEFAULT) if job else stages.DEFAULT
 
 
+def rights_stage(name: str) -> str:
+    """The stage whose rights decide who may do what with the instance (stages.for_rights)."""
+    from sudoo.premium import servers
+
+    return stages.for_rights(servers.env(name)) if servers.exists(name) else stage_of_instance(name)
+
+
 def by_branch(project_id: str, known: Mapping[str, list[str]] | None = None) -> dict[str, list[str]]:
     """{branch: instances following it} of a project (`known`: as for instances())."""
     found: dict[str, list[str]] = {}

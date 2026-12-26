@@ -62,7 +62,7 @@ from typing import Any
 
 from sudoo import engines
 from sudoo.config import settings
-from sudoo.core import audit, events, jobs
+from sudoo.core import audit, events, jobs, probe
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
@@ -663,7 +663,7 @@ def _status_of(port: int, path: str, deadline: float) -> int:
     status = 0
     while True:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=60) as answer:  # noqa: S310
+            with probe.local_opener().open(f"http://127.0.0.1:{port}{path}", timeout=60) as answer:
                 return int(answer.status)
         except urllib.error.HTTPError as error:
             status = error.code
@@ -681,8 +681,8 @@ def _version_info(port: int) -> str:
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310 - the candidate on 127.0.0.1
-            data = json.loads(answer.read())
+        with probe.local_opener().open(request, timeout=30) as answer:  # the candidate on 127.0.0.1
+            data = json.loads(answer.read(probe.HEAD_MAX))
     except (urllib.error.URLError, OSError, ValueError):
         return ""
     result = data.get("result") if isinstance(data, dict) else None
@@ -762,21 +762,24 @@ def run_with_input(cmd: list[str], text: str, timeout: float) -> str:
 _ASSET_RE = re.compile(r"""(?:href|src)=["'](/web/assets/[^"']+)["']""")
 
 
+PAGE_MAX = 8 * 2**20  # a login page is far smaller
+
+
 def warm_assets(job: Job, port: int, databases: list[str]) -> None:
     """Build the new version's asset bundles once (the first visitor would otherwise wait for them): every bundle the
     login page links to. Best effort: a bundle that fails is only written to the log."""
     for db in databases or [""]:
         try:
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{port}/web/login?db={db}", timeout=120
-            ) as page:  # noqa: S310
-                links = sorted(set(_ASSET_RE.findall(page.read().decode("utf-8", "replace"))))
+            with probe.local_opener().open(f"http://127.0.0.1:{port}/web/login?db={db}", timeout=120) as page:
+                links = sorted(set(_ASSET_RE.findall(page.read(PAGE_MAX).decode("utf-8", "replace"))))
         except (urllib.error.URLError, OSError):
             return
         for link in links[:20]:
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}{link}", timeout=300) as asset:  # noqa: S310
-                    asset.read()
+                with probe.local_opener().open(f"http://127.0.0.1:{port}{link}", timeout=300) as asset:
+                    until = time.monotonic() + 300
+                    while asset.read1(1 << 20) and time.monotonic() < until:  # built by being asked for; not kept
+                        pass
             except (urllib.error.URLError, OSError) as error:
                 job.write(f"Asset {link}: {error}\n")
 

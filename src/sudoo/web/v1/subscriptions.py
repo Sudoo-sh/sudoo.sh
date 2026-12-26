@@ -28,6 +28,7 @@ from flask import Blueprint, Response, abort, g
 
 from sudoo import accounts, projects, roles
 from sudoo.config import settings
+from sudoo.projects import access
 from sudoo.sales import orders, subscriptions
 
 from .. import validation as check
@@ -79,7 +80,8 @@ def _local_day(at: Any) -> str | None:
 @blueprint.get("/subscriptions")
 @require("subscriptions.manage")
 def list_subscriptions() -> Response:
-    found = subscriptions.all_subscriptions()
+    seen: dict[str, bool] = {}  # without those of a project its client closed to the caller, as for orders
+    found = [item for item in subscriptions.all_subscriptions() if not access.entry_shut(g.user, item, seen)]
     return ok([resource(dict(item)) for item in found], meta={"timezone": settings.timezone,
               "reminder_days": settings.subscription_reminder_days, "end_action": settings.subscription_end_action})  # fmt: skip
 
@@ -93,6 +95,8 @@ def create() -> Response:
         fields = orders.check_new({**data, "finance": {"term": data.get("term", "monthly")}})
     except orders.OrderError as error:
         abort(error.status, str(error))
+    if shut := access.project_shut(g.user, projects.get(fields["project"]), fields["branch"] or None):
+        abort(*shut)
     instance = check.text(data, "instance", max_length=40) or None
     from sudoo.sales import install
 
@@ -201,7 +205,9 @@ def reactivate(subscription_id: str) -> Response:
 def list_heads() -> Response:
     from sudoo.sales import heads
 
-    return ok(heads.overview(), meta={"max": settings.sales_company_heads_max})
+    seen: dict[str, bool] = {}
+    shown = [each for each in heads.overview() if not access.entry_shut(g.user, {"project": each["project"]}, seen)]
+    return ok(shown, meta={"max": settings.sales_company_heads_max})
 
 
 @blueprint.put("/sales/heads/<project_id>")

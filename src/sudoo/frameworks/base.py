@@ -231,8 +231,8 @@ class Framework(ABC):
     data_services: ClassVar[tuple[str, ...]] = ()
     """What holds an instance's data and runs none of the application's code."""
     copying_key: ClassVar[str] = ""
-    """Which of `inputs` marks a copy of another instance that is not safe yet (copies.py): `services` then gives it no
-    network with a way out, and nothing but `data_services` is started."""
+    """The .env key that marks a copy of another instance that is not safe yet (copies.py): nothing starts it. When it is
+    one of `inputs`, `services` also gives the copy no network with a way out, and nothing but `data_services` runs."""
     port_key: ClassVar[str] = ""
     """The .env key of the port on 127.0.0.1 the gateway sends visitors to. The panel reserves it before a creation."""
     disk_folders: ClassVar[Mapping[str, tuple[str, str]]] = {}

@@ -4,7 +4,8 @@ before anyone can open it.
 
 Where: backups.neutralize() runs for every copy of another instance's data (a new staging instance, a rebuild from
 production, a restore of another instance's backup, an import, an upgrade's test or rehearsal), with Odoo stopped; it
-calls apply() at its end. apply() masks when the copy is a staging or development instance and masking is on: the
+calls apply() before any code of the instance sees the data (before an upgrade's migration too:
+backups.neutralize_first). apply() masks when the copy is a staging or development instance and masking is on: the
 project's option mask_personal_data, else STAGING_MASK_PERSONAL_DATA (off by default). A copy into production is never
 changed. When masking fails, the job fails before Odoo starts, so a half-masked copy is never served.
 
@@ -224,8 +225,9 @@ def _psql(name: str, db: str, sql: str) -> str:
     return done.stdout
 
 
-def apply(job: Job, name: str, db: str) -> dict[str, Any] | None:
-    """Mask the copy in database `db` of instance `name` when it applies; the report (kept), or None."""
+def apply(job: Job, name: str, db: str, quiet: bool = False) -> dict[str, Any] | None:
+    """Mask the copy in database `db` of instance `name` when it applies; the report (kept), or None. `quiet`: the copy is
+    masked again later, so nothing is reported now."""
     if not applies(name):
         return None
     from sudoo import projects
@@ -249,6 +251,8 @@ def apply(job: Job, name: str, db: str) -> dict[str, Any] | None:
             f"Masking the personal data of the copy failed ({error}), so the copy was not opened. Try again, or ask "
             "your administrator to look at the masking rules."
         ) from error
+    if quiet:
+        return None
     applied = [
         {"model": p["model"], "field": p["field"], "kind": p["kind"], "rows": int(c) if c.isdigit() else 0}
         for p, c in zip(planned, counts, strict=False)

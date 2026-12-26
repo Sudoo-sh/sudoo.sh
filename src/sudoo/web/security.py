@@ -882,6 +882,13 @@ def refuse_unless(permission: str, what: str, instance: str | None = None) -> No
     abort(status, message)
 
 
+def refuse_support(what: str) -> None:
+    """403 for Sudoo.sh support, whose access ends with its grant: it makes nothing that goes on working after that."""
+    if g.user.get("support"):
+        audit.record(g.user["name"], client_ip(), f"refused: {what}"[:200], ok=False, detail="support access")
+        abort(403, "Sudoo.sh support cannot do this: it would stay after the support access has ended.")
+
+
 def require[**P, R](permission: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator: the endpoint needs `permission` (in the instance the path names, when it names one)."""
 

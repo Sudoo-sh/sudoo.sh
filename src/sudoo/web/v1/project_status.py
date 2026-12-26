@@ -21,7 +21,7 @@ from sudoo import projects
 from sudoo.status import checks, pages
 
 from .. import validation as check
-from ..security import log
+from ..security import log, refuse_support
 from .projects import _project
 from .responses import ok
 
@@ -46,6 +46,7 @@ def _permissions(project: dict[str, object]) -> set[str]:
 @blueprint.put("/projects/<project_id>/status/public")
 def change_public_page(project_id: str) -> Response:
     _project(project_id, "projects.manage")
+    refuse_support(f"change the public status page of {project_id}")
     data = check.body()
     enabled = check.flag(data, "enabled")
     new_link = check.flag(data, "new_link")

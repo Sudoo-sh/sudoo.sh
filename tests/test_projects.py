@@ -1153,6 +1153,30 @@ def test_a_support_grant_for_some_projects_does_not_open_instances_outside_every
     assert access.refusal(user, "instances.create", None) is None
 
 
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "notifications"),
+        ("PATCH", "notifications/abc"),
+        ("POST", "notifications/abc/signing-secret"),
+        ("POST", "workspace-token"),
+        ("POST", "connect-repository"),
+        ("PUT", "status/public"),
+    ],
+)
+def test_support_sets_up_nothing_that_stays_after_its_access(
+    app: Flask, monkeypatch: pytest.MonkeyPatch, method: str, path: str
+) -> None:
+    from sudoo.web import security
+
+    pid = _linked(["main"])
+    user = _support(monkeypatch, {"projects": [{"id": pid}]})
+    answer = app.test_client().open(
+        f"/api/v1/projects/{pid}/{path}", method=method, json={}, environ_overrides={security.SUPPORT_ENVIRON: user}
+    )
+    assert answer.status_code == 403 and "support" in answer.get_json()["detail"], answer.get_json()
+
+
 def test_connecting_a_repository_needs_access_to_the_branch_it_joins(app: Flask, started: list[Any]) -> None:
     client, headers = _maintainer(app)
     pid = _linked(["main"])

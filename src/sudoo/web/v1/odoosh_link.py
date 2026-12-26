@@ -36,7 +36,7 @@ from sudoo.projects import odoosh_link as links
 from sudoo.projects import odoosh_move as move
 
 from .. import validation as check
-from ..security import client_ip, log
+from ..security import client_ip, log, refuse_support
 from .odoosh_move import PERMISSION, _move_project
 from .projects import _branch, _refuse_unless
 from .responses import iso, no_content, ok
@@ -74,6 +74,7 @@ def _branch_of(project: dict[str, Any], branch: str) -> None:
 @blueprint.post("/projects/<project_id>/odoosh-move/<move_id>/links")
 def make(project_id: str, move_id: str) -> Response:
     project, _found = _move(project_id, move_id)
+    refuse_support(f"make an Odoo.sh upload link in {project_id}")
     branch = _branch(check.text(check.body(), "branch", max_length=255))
     _branch_of(project, branch)
     try:

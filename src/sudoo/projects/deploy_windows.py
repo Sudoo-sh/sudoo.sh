@@ -20,7 +20,8 @@ read from GitHub in the background without touching the running code, the newest
 a bell notification. tick() (every DEPLOY_WINDOW_CHECK_SECONDS, watch_forever) applies the newest code of each waiting
 instance the usual way (operations.update_code: backup first, update, put back on failure) once the window opens;
 several pushes become one update with all their commits listed. A locked branch, an unlinked panel past its deadline,
-or a busy instance keeps waiting until the next check.
+or a busy instance keeps waiting until the next check. An instance of another server waits the same way; its agent is
+asked for the update when the window opens (while that server is offline, it goes on waiting).
 
     "Apply at"   schedule(): an update at a chosen time, on a waiting update or on any branch (instances.update). A time
                  outside the windows needs deploys.force and a reason (web/v1/deploy_windows.py). At its time it runs
@@ -291,7 +292,7 @@ def branch_instances(project: Mapping[str, Any], branch: str) -> list[str]:
 
 def waiting_of(project: Mapping[str, Any], branch: str) -> dict[str, Any] | None:
     """What waits on the branch (its first instance that has something waiting)."""
-    for name in branch_instances(project, branch):
+    for name in sorted(projects.by_branch(str(project["id"])).get(branch, [])):  # of every server
         doc = storage().get(WAITING, name)
         if doc:
             return _summary(doc)
@@ -478,15 +479,29 @@ def _blocked(name: str) -> bool:
     return access.instance_lock(name) is not None or link_deadline.restricted()
 
 
+def _ask_its_server(name: str) -> bool:
+    """The update of an instance of another server, whose agent runs it. False while that server cannot be reached:
+    the update goes on waiting."""
+    from sudoo.premium import servers
+
+    if not servers.reference(servers.server_of(name)).get("online"):
+        return False
+    servers.request_update(name, "the deploy window opened")
+    audit.record("system", None, "waiting update passed to its server", name)
+    forget(name)
+    return True
+
+
 def tick() -> list[str]:
     """Apply what may be applied now: scheduled updates whose time came, and waiting pushes whose window opened (or
     every waiting push while DEPLOY_WINDOWS_ENABLED is off). Returns the instances started."""
+    from sudoo.premium import servers
     from sudoo.projects import access
 
     started = []
     at = now()
     for name, doc in sorted(storage().all(WAITING).items()):
-        if not store.exists(name):
+        if not servers.exists(name):
             forget(name)
             continue
         scheduled = doc.get("scheduled")
@@ -495,7 +510,7 @@ def tick() -> list[str]:
                 continue
             kind, by, reason = "scheduled", str(scheduled.get("by") or "system"), str(scheduled.get("reason") or "")
         else:
-            if store.read_env(name).get("AUTO_UPDATE") != "true":
+            if servers.env(name).get("AUTO_UPDATE") != "true":
                 forget(name)  # automatic updates were switched off since: the push is not applied by itself
                 continue
             if settings.deploy_windows_enabled:
@@ -505,6 +520,10 @@ def tick() -> list[str]:
                     continue
             kind, by, reason = "window", "system", ""
         if _blocked(name):
+            continue
+        if not store.exists(name):
+            if _ask_its_server(name):
+                started.append(name)
             continue
         job, _ = apply(name, kind, by, reason)
         if job is not None:

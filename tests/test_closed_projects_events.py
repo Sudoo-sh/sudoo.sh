@@ -142,3 +142,75 @@ def test_notification_and_forwarded_output_events_of_a_shut_project_do_not_reach
     assert stream.for_caller(staff, Event(3, "notification", project, notice), notice) is None
     assert stream.for_caller(staff, Event(4, "job.output", "job-x", output), output) is None
     assert stream.for_caller(staff, Event(5, "unlisted-topic", "k", {"a": 1}), {"a": 1}) is None
+
+
+def test_a_client_account_reads_its_logs_in_the_portal_only(app: Flask, project: str) -> None:
+    client, staff = _cookie(app, "cp-client"), _cookie(app, "cp-admin")
+
+    async def scenario() -> tuple[int, int, int]:
+        async with TestClient(TestServer(make_app(app))) as stream:
+            path = "/api/v1/instances/cp-main/logs/stream"
+            answers = [await stream.get(path, headers=who) for who in (client, staff)]
+            events_of_its_own = await stream.get("/api/v1/events?topics=instance", headers=client)
+            for answer in (*answers, events_of_its_own):
+                answer.close()
+            return answers[0].status, answers[1].status, events_of_its_own.status
+
+    assert asyncio.run(scenario()) == (403, 200, 200)
+
+
+def test_an_open_stream_follows_the_rights_of_its_caller(project: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import accounts, api_tokens
+    from sudoo.projects import access
+    from sudoo.web.v1 import events as stream
+    from sudoo.web.v1 import log_stream
+
+    accounts.create("cp-reader", "developer", "saffron-bridge-willow-84")
+    token = api_tokens.create("cp reader", "read", "cp-reader")
+    token_id = next(str(t["id"]) for t in api_tokens.all_tokens() if t["name"] == "cp reader")
+    assert token
+    user = {"name": "api:cp reader", "role": "viewer", "token_id": token_id, "owner": "cp-reader"}
+    try:
+        assert stream._still_allowed(user, None)
+        monkeypatch.setattr(access, "instance_refusal", lambda *_: None)
+        assert log_stream._still_reads(user, None, "cp-main")
+        monkeypatch.setattr(access, "instance_refusal", lambda *_: (404, "This instance does not exist."))
+        assert not log_stream._still_reads(user, None, "cp-main")
+        monkeypatch.setattr(access, "instance_refusal", lambda *_: None)
+        accounts.update("cp-reader", disabled=True)
+        assert not stream._still_allowed(user, None) and not log_stream._still_reads(user, None, "cp-main")
+    finally:
+        api_tokens.revoke(token_id)
+        accounts.delete("cp-reader")
+
+
+def test_an_open_stream_ends_when_the_role_changes_and_opens_again_with_the_new_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sudoo.web.v1 import events as stream
+
+    now = {"name": "cp-admin", "role": "admin"}
+    monkeypatch.setattr(stream, "user_of_session", lambda *_, **__: dict(now))
+    session: dict[str, Any] = {"user": "cp-admin"}
+    assert stream._still_allowed({"name": "cp-admin", "role": "admin"}, session)
+    now["role"] = "viewer"
+    assert not stream._still_allowed({"name": "cp-admin", "role": "admin"}, session)
+
+
+def test_a_session_that_must_finish_its_set_up_opens_no_stream() -> None:
+    from sudoo.web.security import stream_refusal
+
+    person = {"name": "cp-admin", "role": "admin"}
+    assert stream_refusal(person, {"restricted": True}, "/api/v1/events")
+    assert stream_refusal(person, {}, "/api/v1/events") is None
+    assert stream_refusal(person, None, "/api/v1/events") is None
+
+
+def test_events_that_need_a_right_reach_only_who_still_holds_it() -> None:
+    from sudoo.core.events import Event
+    from sudoo.web.v1 import events as stream
+
+    [topic, *_] = stream.RESTRICTED
+    event = Event(1, topic, "k", {"id": "k"})
+    assert stream.for_caller({"name": "cp-admin", "role": "admin"}, event, {"id": "k"}) is not None
+    assert stream.for_caller({"name": "cp-dev1", "role": "viewer"}, event, {"id": "k"}) is None

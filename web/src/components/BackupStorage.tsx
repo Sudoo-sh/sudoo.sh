@@ -133,7 +133,7 @@ function Copies({ destination }: { destination: string }) {
       ),
     onSuccess: (answer) =>
       answer.ok
-        ? toast("success", t.verifyOk)
+        ? toast("success", t.verifyOk, answer.notice ? t.verifyUnrecorded : undefined)
         : toast("error", t.problems[storageProblem(answer) ?? "error"]!, answer.error ?? ""),
     onError: (failure) => toast("error", t.failed, errorText(failure)),
   });

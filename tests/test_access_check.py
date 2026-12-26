@@ -6,6 +6,7 @@ git's answers are given; nothing reaches GitHub."""
 
 from __future__ import annotations
 
+import json
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,7 +15,7 @@ from typing import Any
 import pytest
 from flask.testing import FlaskClient
 
-from sudoo.config import Settings, live
+from sudoo.config import Settings, live, settings
 from sudoo.core import jobs
 from sudoo.instances import operations, store
 from sudoo.repos import access_check, github, mirror, preflight
@@ -266,17 +267,60 @@ def test_a_project_the_caller_cannot_see_tells_nothing_about_its_repository_or_b
     secret = {"id": "secret", "name": "Secret", "repository": "Acme/Shop", "access": {"mode": "restricted"}}
     monkeypatch.setattr(projects, "by_repository", lambda name: secret if name.lower() == "acme/shop" else None)
     other, _ = _maintainer(app)
-    answers = []
-    for git, branch in ((Git(), "main"), (Git(branch=False), "main"), (Git(unreadable=(ADDRESS,)), "nope")):
-        monkeypatch.setattr(preflight, "_git", git)
-        answer = other.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch={branch}")
-        assert git.calls == []  # nothing about the repository is read for this caller
-        answers.append((answer.status_code, answer.get_json()["detail"]))
-    assert answers == [(404, "There is no such branch.")] * 3  # the same answer whatever exists
+
+    class Only(Git):  # just the project's repository can be read
+        def __call__(self, args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
+            self.unreadable = (args[3],) if args[0] == "ls-remote" and args[3] != ADDRESS else ()
+            return super().__call__(args, cwd)
+
+    def asked(client: FlaskClient, address: str, branch: str) -> tuple[int, str]:
+        answer = client.get(f"/api/v1/repositories/access-check?url={address}&branch={branch}")
+        said = {key: value for key, value in answer.get_json().items() if key != "request_id"}
+        said.get("data", {}).pop("checked_at", None)
+        return answer.status_code, json.dumps(said, sort_keys=True)
+
+    for mode in ("creators", "project_managers"):
+        monkeypatch.setattr(settings, "repositories_without_project", mode)
+        for enabled in (True, False):
+            monkeypatch.setattr(settings, "create_access_check", enabled)
+            for branch in ("main", "nope"):
+                git = Only()
+                monkeypatch.setattr(preflight, "_git", git)
+                missing = asked(other, "https://github.com/Acme/Gone", branch)
+                hidden = asked(other, ADDRESS, branch)
+                assert hidden == (missing[0], missing[1].replace("Gone", "Shop"))  # as one that does not exist
+                assert not any(ADDRESS in args for args in git.calls)  # it is not read for this caller
+    monkeypatch.setattr(settings, "create_access_check", True)
     client, _ = admin  # who may create in the project gets the check
     monkeypatch.setattr(preflight, "_git", Git(branch=False))
     found = client.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch=main").get_json()["data"]
     assert found["problems"][0]["code"] == "branch"
+
+
+def test_a_branch_the_caller_cannot_see_is_answered_as_one_that_does_not_exist(
+    app: Any, admin: Client, monkeypatch: pytest.MonkeyPatch, no_mirror: None
+) -> None:
+    from sudoo import projects
+
+    shop = {"id": "shop", "name": "Shop", "repository": "Acme/Shop",
+            "access": {"mode": "panel_roles", "branches": {"main": {"restricted": True, "grants": []}}}}  # fmt: skip
+    monkeypatch.setattr(projects, "by_repository", lambda name: shop if name.lower() == "acme/shop" else None)
+    other, _ = _maintainer(app)
+
+    class Heads(Git):  # the repository has the branch main only
+        def __call__(self, args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
+            self.branch = args[-1] == "refs/heads/main"
+            return super().__call__(args, cwd)
+
+    git = Heads()
+    monkeypatch.setattr(preflight, "_git", git)
+    answers = []
+    for branch in ("main", "nope"):
+        answer = other.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch={branch}")
+        assert answer.status_code == 200, answer.get_json()
+        answers.append(json.dumps(answer.get_json()["data"]["problems"]).replace(branch, "BRANCH"))
+    assert answers[0] == answers[1] and '"code": "branch"' in answers[0]
+    assert not any("refs/heads/main" in args for args in git.calls)
 
 
 def test_the_locks_last_only_while_a_check_runs(monkeypatch: pytest.MonkeyPatch, no_mirror: None) -> None:

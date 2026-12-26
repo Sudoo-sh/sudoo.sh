@@ -16,6 +16,7 @@ branch being checked right now (dropped when its last caller is done).
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from typing import Any
@@ -26,6 +27,7 @@ _CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 _LOCKS: dict[tuple[str, str], list[Any]] = {}  # key -> [lock, callers using it]; only while a check runs
 _GUARD = threading.Lock()
 _KEEP = 256  # results remembered at most
+UNUSED_BRANCH = "none-such-branch"  # stands for a branch that does not exist where only the rights are asked
 
 
 def _home(address: str) -> str | None:
@@ -71,6 +73,29 @@ def check(address: str, branch: str, refresh: bool = False, trust_problems: bool
             held[1] -= 1
             if held[1] == 0 and _LOCKS.get(key) is held:
                 del _LOCKS[key]
+
+
+def check_as_missing(address: str, branch: str, *, only_branch: bool = False, refresh: bool = False) -> dict[str, Any]:
+    """check() for a repository (`only_branch`: a branch) that the caller may not know of: what it answers for one that
+    does not exist. A name nobody uses is asked for in its place, in the same account, and the answer speaks of the one
+    named in the request. So the words, the way to fix it and the time it takes are those of a missing one, and the
+    hidden one is not read."""
+    unused = "none-" + hashlib.sha256(f"{address.lower()} {branch if only_branch else ''}".encode()).hexdigest()[:24]
+    if only_branch:
+        named, found = branch, check(address, unused, refresh=refresh)
+    else:
+        account, _, named = address.rstrip("/").removesuffix(".git").rpartition("/")
+        found = check(f"{account}/{unused}", branch, refresh=refresh)
+
+    def said(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: said(each) for key, each in value.items()}
+        if isinstance(value, list):
+            return [said(each) for each in value]
+        return value.replace(unused, named) if isinstance(value, str) else value
+
+    answer: dict[str, Any] = said(found)
+    return answer
 
 
 def forget() -> None:

@@ -82,39 +82,16 @@ def keep_policy() -> Response:
 
 
 def _owned(backup: Mapping[str, Any]) -> bool:
-    """Whether the backup was taken from the instance of its name that exists now."""
-    return store.exists(backup["instance"]) and backups.belongs_to(backup["instance"], dict(backup))
+    return access.owns_backup(backup)
 
 
 def _orphan_refusal(backup: Mapping[str, Any], permission: str = "backups.manage") -> tuple[int, str] | None:
-    """Why the caller may not manage a backup that is not the own backup of an instance that exists now (its instance
-    was deleted, maybe replaced by another of the same name), or None: the project and branch recorded in the backup
-    ("scope" when given, as for a copy in backup storage) decide; a backup that recorded none (an earlier version's)
-    is only for those from whom nothing is hidden. A backup of production stays one when its branch is deleted or changes
-    its stage (access.stage_of_backup)."""
-    if _owned(backup):
-        return None
-    missing = (404, "This backup does not exist.")
-    recorded = backup["scope"] if "scope" in backup else backups.scope(backup["file"])
-    if recorded is None:
-        return None if access.sees_everything(g.user) else missing
-    project_id, branch = recorded
-    if not project_id:  # taken from an instance outside every project: the role decides
-        return None
-    project = projects.get(project_id)
-    if project is None:  # its project was deleted since
-        return None if access.sees_everything(g.user) else missing
-    then = backup["stage"] if "stage" in backup else backups.stage(backup["file"])
-    found = access.refusal(g.user, permission, project, branch or None, access.stage_of_backup(project, branch, then))
-    return missing if found and found[0] == 404 else found
+    return None if _owned(backup) else access.backup_refusal(g.user, backup, permission)
 
 
 def refusal(backup: Mapping[str, Any], permission: str = "backups.manage") -> tuple[int, str] | None:
-    """Why the caller may not use the backup with `permission`, or None: in its instance when it is that instance's
-    own, else in the project and branch it recorded (as refuse_unusable)."""
-    if _owned(backup):
-        return access.instance_refusal(g.user, permission, backup["instance"])
-    return _orphan_refusal(backup, permission)
+    """access.backup_refusal for the caller."""
+    return access.backup_refusal(g.user, backup, permission)
 
 
 def refuse_unusable(backup: Mapping[str, Any], what: str) -> None:

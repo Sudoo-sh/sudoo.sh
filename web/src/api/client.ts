@@ -148,12 +148,13 @@ export const api = {
 };
 
 /** A refusal the web app words itself, in the reader's language (the server's text is English): a sub-addressed
- *  e-mail address refused by SUB_ADDRESS_POLICY, an unfinished copy that was to become a production instance. */
+ *  e-mail address refused by SUB_ADDRESS_POLICY, an unfinished copy that was to become a production instance, a stage the reader may not change. */
 function ownWords(error: ApiError): string | null {
   const t = words(subAddress);
   if (error.code === "sub_address_tag") return t.sub_address_tag(String(error.extra.base ?? ""));
   if (error.code === "sub_address_shared") return t.sub_address_shared;
   if (error.code === "copy_unfinished") return words(refusals).copy_unfinished;
+  if (error.code === "stage_not_allowed") return words(refusals).stage_not_allowed;
   return null;
 }
 

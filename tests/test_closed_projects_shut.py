@@ -516,3 +516,42 @@ def test_the_other_lock_switch_is_not_touched(
     monkeypatch.setattr(settings, "branch_locks", False)
     clients.set_lock(project, None, True, "cp-client", "A project lock still works")
     assert clients.client_lock(projects.get(project), None) is not None
+
+
+def test_alerts_and_subscriptions_of_a_shut_project_are_for_who_is_let_in(
+    app: Flask, project: str, on_for_super: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo import alerts
+    from sudoo.core.events import Event
+    from sudoo.sales import subscriptions
+    from sudoo.storage import storage
+    from sudoo.web.v1 import events as stream
+
+    base = {"key": "k", "type": "storage", "severity": "problem", "title": "Full", "text": "Full", "details": [],
+            "at": 1.0, "last_at": 1.0, "count": 1, "facts": {}, "delivery": []}  # fmt: skip
+    records = [base | {"id": name, "instance": name} for name in ("cp-main", "cp-other")]
+    monkeypatch.setattr(alerts, "recent", lambda limit=50: [dict(record) for record in records])
+    made = subscriptions.create(
+        {"project": project, "branch": "main", "instance": "cp-main", "solution": "S", "modules": [], "term": "monthly",
+         "customer": "", "customer_name": "Acme", "starts_at": 1.0, "ends_at": None}, "admin1",
+    )  # fmt: skip
+    web, headers = _sign_in(app, "cp-admin")
+
+    def shown(path: str, key: str) -> list[str]:
+        return [str(item.get(key)) for item in web.get(f"/api/v1/{path}").get_json()["data"]]
+
+    path = f"/api/v1/subscriptions/{made['id']}"
+    event = Event(1, "alert", "k", records[0])
+    try:
+        assert {"cp-main", "cp-other"} <= set(shown("alerts", "instance"))
+        assert made["id"] in shown("subscriptions", "id") and project in shown("sales/heads", "project")
+        assert stream.for_caller(ADMIN, event, records[0]) is not None
+        clients.set_switch(project, None, "closed", "cp-client")
+        assert "cp-main" not in shown("alerts", "instance") and "cp-other" in shown("alerts", "instance")
+        assert made["id"] not in shown("subscriptions", "id") and project not in shown("sales/heads", "project")
+        assert stream.for_caller(ADMIN, event, records[0]) is None
+        assert web.patch(path, json={"ends_on": None}, headers=headers).status_code == 403
+        clients.set_allow(project, ["cp-admin"], "cp-client")
+        assert "cp-main" in shown("alerts", "instance") and made["id"] in shown("subscriptions", "id")
+    finally:
+        storage().delete(subscriptions.COLLECTION, made["id"])

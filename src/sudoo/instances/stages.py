@@ -31,6 +31,16 @@ def of(env: Mapping[str, str]) -> str:
     return value if value in STAGES else DEFAULT
 
 
+RIGHTS_ENV = "RIGHTS_STAGE"
+
+
+def for_rights(env: Mapping[str, str]) -> str:
+    """The stage whose rights decide who may do what with the instance: its own, except for one that holds the data of a
+    higher stage as it is (the temporary instance of a restore test, RIGHTS_STAGE in its .env)."""
+    value = env.get(RIGHTS_ENV, "")
+    return value if value in STAGES else of(env)
+
+
 def is_production(env: Mapping[str, str]) -> bool:
     return of(env) == PRODUCTION
 

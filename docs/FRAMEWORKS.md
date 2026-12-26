@@ -267,6 +267,10 @@ Compose file and keeps the record of what was applied for any framework:
 rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
 when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
 
+The default framework has such a mark too (`COPYING`, in the .env only): it keeps an Odoo instance off while it holds
+another instance's data that is not neutralised and masked yet, and changes no container. What follows is about the
+frameworks with a safe copy.
+
 **A safe copy of production** (`frameworks/copies.py`, `Framework.safe_copy`) is a new instance with production's data
 and code. From before the data is there until everything was checked, its .env and the panel's record have a mark
 (`copying_key`). With the mark the instance has no network with a way out, and nothing but the services that hold the

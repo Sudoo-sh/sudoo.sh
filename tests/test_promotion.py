@@ -598,6 +598,25 @@ def test_a_pull_request_gets_a_preview_and_loses_it_when_closed(
     assert previews.records(projects.get(pid) or {}) == {}
 
 
+@pytest.mark.parametrize("why", ["staging", "locked"])
+def test_a_preview_people_made_more_of_is_kept_when_the_pull_request_closes(
+    app_webhook: FlaskClient, github_stand_in: list[Any], planned: list[dict[str, Any]], started: list[Any], why: str
+) -> None:
+    HEADS.update(main="a" * 40, feature="e" * 40)
+    pid = _project(pr_previews=True)
+    _event(app_webhook, "opened", _pull(7, "feature"))
+    record = previews.records(projects.get(pid) or {})["7"]
+    _instance("pm-dev", "staging" if why == "staging" else "development", "feature", pid)
+    projects.change(pid, lambda p: {**p, "previews": {"7": {**record, "instance": "pm-dev"}}})
+    if why == "locked":
+        projects.change(pid, lambda p: {**p, "access": {**access.access_of(p), "locks": {
+            "feature": {"locked_by": "boss", "allow": []}}}})  # fmt: skip
+    closed = _event(app_webhook, "closed", _pull(7, "feature", state="closed")).get_json()
+    assert closed["deleted"] is None and not started
+    assert "Deleted" not in github_stand_in[-1][1][1] and "is kept" in github_stand_in[-1][1][1]
+    assert previews.records(projects.get(pid) or {}) == {}
+
+
 def test_previews_reuse_a_branchs_instance_and_keep_to_the_limit(
     github_stand_in: list[Any], planned: list[dict[str, Any]], started: list[Any]
 ) -> None:
@@ -653,6 +672,10 @@ def test_forks_get_no_preview_unless_the_project_allows_them(
     fork_project = projects.by_repository("Stranger/Promo") or {}
     assert plan["project"] == fork_project["id"] != pid  # never mixed with the project's own "main"
     assert fork_project["options"] == {"auto_development": False}
+    assert plan["public_code"] is True  # read as anyone can, unless an administrator lets it use the panel's access
+    live.change({"project_pr_previews_forks_access": True})
+    previews.opened(projects.get(pid) or {}, _pull(5, "other", repository="Stranger/Promo"))
+    assert "public_code" not in planned[1]
 
 
 def test_polling_opens_and_closes_previews(

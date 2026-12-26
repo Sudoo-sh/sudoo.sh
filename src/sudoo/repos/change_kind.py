@@ -16,7 +16,8 @@ module it changes has a change in:
 Files that never need an upgrade: static/ (assets), tests/, i18n/ and i18n_extra/ (translations), documentation
 (doc/, docs/, .md, .rst, .txt) and every file outside a module. Any other file in a module counts as needing an
 upgrade with the detection "safe" (the default, SEAMLESS_UPGRADE_DETECTION); "strict" also counts every Python
-change, whatever its signature. With AUTO_UPGRADE=false the panel never upgrades, so every update is code only.
+change, whatever its signature. A link in place of a Python file, or a Python file larger than CODE_CHECK_MAX_FILE_KB,
+is not read and counts as needing an upgrade. With AUTO_UPGRADE=false the panel never upgrades, so every update is code only.
 
 A missed case is caught later: the candidate's schema check (every stored field has its column) fails the switch
 and the panel falls back to the usual update.
@@ -25,11 +26,15 @@ and the panel falls back to the usual update.
 from __future__ import annotations
 
 import ast
+import os
+import stat
 import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+from sudoo.config import settings
 
 Detection = Literal["safe", "strict"]
 
@@ -150,11 +155,37 @@ def _module_of(root: Path, relative: str) -> Path | None:
     return None
 
 
-def _read(path: Path) -> str | None:
+class _NotRead(Exception):
+    """A file of the code that is there and is not read: a link, no regular file, or larger than the limit."""
+
+
+def _read(root: Path, relative: str) -> str | None:
+    """The text of `relative` in the code at `root`; None when it does not exist. Only a regular file of the code itself
+    is read: _NotRead for a link (or a file behind one), anything else that is not a file, and a file larger than
+    CODE_CHECK_MAX_FILE_KB."""
+    path = root / relative
+    folder = path.parent
+    while folder != root and root in folder.parents:
+        if folder.is_symlink():
+            raise _NotRead
+        folder = folder.parent
+    limit = settings.code_check_max_file_kb * 1024
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
-    except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+        handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except (FileNotFoundError, NotADirectoryError):
         return None
+    except OSError as error:  # a link (ELOOP), a socket, no right to read it
+        raise _NotRead from error
+    with open(handle, "rb") as file:
+        found = os.fstat(handle).st_mode
+        if stat.S_ISDIR(found):
+            return None
+        if not stat.S_ISREG(found):
+            raise _NotRead
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise _NotRead
+    return data.decode("utf-8", "replace")
 
 
 def file_reason(inside: str, old: str | None, new: str | None, detection: Detection = "safe") -> str | None:
@@ -213,7 +244,14 @@ def classify(
         if module is None:
             continue  # outside every module: README, requirements, CI files
         inside = str((root / relative).relative_to(module))
-        reason = file_reason(inside, _read(old_root / relative), _read(new_root / relative), detection)
+        old = new = None
+        try:
+            if relative.endswith(".py"):  # the only files whose text counts
+                old, new = _read(old_root, relative), _read(new_root, relative)
+            reason = file_reason(inside, old, new, detection)
+        except _NotRead:
+            if reason := file_reason(inside, None, None, "strict"):
+                reason = f"{inside}: a link or a very large file, which the panel does not read"
         if reason:
             reasons.append(f"{module.name}: {reason}")
     unique = list(dict.fromkeys(reasons))

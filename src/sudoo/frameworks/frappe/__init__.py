@@ -3,14 +3,13 @@ on. Those that exist go on being managed when it is turned off."""
 
 from __future__ import annotations
 
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import memory_bytes
+from sudoo.core import probe
 from sudoo.core.jobs import JobError
 
 from ..base import Framework, Heads, Image, Manifest, ServerProblem, ServiceRules, ServiceSet, Shell
@@ -261,11 +260,9 @@ class FrappeFramework(Framework):
         return put_back(stamp, secrets)
 
     def answers(self, env: Mapping[str, str]) -> bool:
-        asked = urllib.request.Request(f"http://127.0.0.1:{int(env[PORT])}/api/method/ping", headers={"Host": SITE})
         try:
-            with urllib.request.urlopen(asked, timeout=5) as answer:
-                return bool(answer.status == 200)
-        except (urllib.error.URLError, OSError):
+            return probe.status(f"http://127.0.0.1:{int(env[PORT])}/api/method/ping", 5, {"Host": SITE}) == 200
+        except OSError:
             return False
 
     def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:

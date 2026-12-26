@@ -51,7 +51,7 @@ from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shared import SharedLock
 from sudoo.frameworks.importing import ImportProblem as ImportProblem
-from sudoo.instances import backups, odoo, store
+from sudoo.instances import backups, integrity, odoo, store
 
 FORMATS = (".sql.gz", ".zip", ".dump", ".sql")
 """Accepted endings of the uploaded file's name (longest first)."""
@@ -392,14 +392,18 @@ def import_database(job: Job, name: str, upload_id: str, user: str, neutralize: 
             raise JobError(str(problem)) from problem
         job.note(f"The dump is of Odoo {backups.series(found) or found}.")
         saved = operations._stop_and_save(job, name, "before-restore")
-        job.note(f"The state before the import is kept for {settings.rollback_hours:g} hours as "
-                 f"{', '.join(p.name for p in saved)}")  # fmt: skip
+        if saved:
+            job.note(f"The state before the import is kept for {settings.rollback_hours:g} hours as "
+                     f"{', '.join(p.name for p in saved)}")  # fmt: skip
         job.step(f"Importing {meta['file_name']}")
-        _load(job, name, db, meta)
         if neutralize:
-            job.step("Neutralising the imported data")
-            job.note(backups.neutralize(job, name, db))
+            with operations.another_instances_data(job, name, db):
+                _load(job, name, db, meta)
+                job.step("Neutralising the imported data")
+                job.note(backups.neutralize(job, name, db))
         else:
+            _load(job, name, db, meta)
+            integrity.copy_is_safe(name, [db])  # replaced by data that whoever imports it wants as it is
             job.note("The imported data was not neutralised: it may send e-mail and run scheduled actions.", "warning")
         job.note("Users keep their passwords from the dump. Use Connect as to sign in as any of them.")
         connect_as.forget(name)

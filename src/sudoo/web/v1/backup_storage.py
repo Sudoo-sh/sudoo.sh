@@ -171,7 +171,8 @@ def verify(name: str, file: str) -> Response:
         log("backup copy check failed", ok=False, detail=f"{name}: {file}: {error}"[:300])
         return ok({"ok": False, "sha256": None, "size": None, "error": str(error),
                    "reason": backup_storage.reason(error)})  # fmt: skip
-    return ok({"ok": True, "sha256": found["sha256"], "size": found["size"], "error": None, "reason": None})
+    return ok({"ok": True, "sha256": found["sha256"], "size": found["size"], "error": None, "reason": None,
+               "notice": found.get("notice")})  # fmt: skip
 
 
 @blueprint.delete("/backup-storage/<name>/copies/<file>")

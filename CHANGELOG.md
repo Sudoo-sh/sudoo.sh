@@ -10,10 +10,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
   choice it is the first by name, as before.
-- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
-  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
-  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
-  neutralised, as before, and the form says so. `RECREATE_KEEP_DATA` turns the choice off.
 - **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or
   connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
   a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
@@ -52,6 +48,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
 - **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
   Settings page.
+- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
+  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
+  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
+  neutralised, as before, and the form says so. `RECREATE_KEEP_DATA` turns the choice off.
 
 ### Changed
 
@@ -60,10 +60,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **When an update changes how a plugin uses a saved secret, the panel asks for it again.**
 - **Ask AI hides passwords in more kinds of files:** configuration (YAML, ini, `.env` style), shell and text files of the
   repository, also without quotes. Ordinary code stays readable.
-- **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
-  for a rebuild from production, on staging, and one for its backups.
-- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
-  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
 - **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
@@ -73,6 +69,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
   subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
 - The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
+- **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
+  for a rebuild from production, on staging, and one for its backups.
+- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
+  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
 
 ### Fixed
 
@@ -103,11 +103,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it
   stays until the copy is refreshed or deleted. When the copy is deleted, a damaged backup is passed over for the one before
   it. When the state cannot be kept, only someone who may manage backups can delete the copy all the same.
-- **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
-  backup.
 - In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
 - **An instance whose import was not finished is treated in the same way:** the regular check stops it when it runs, and its
   last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.
+- **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
+  backup.
 
 ## [3.18.1] - 2026-12-26
 

@@ -18,8 +18,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
 
+- **A limit for wrong sign-in codes of one account**, whatever address they come from: 10 in 30 minutes
+  (`SIGN_IN_CODE_MAX_FAILURES`, `SIGN_IN_CODE_WINDOW_MINUTES`). A finished sign-in starts the count again, and passkeys and
+  open sessions are not affected.
+- **A limit for the files that the check of new code reads** (`CODE_CHECK_MAX_FILE_KB`, 2048 KB). A change of a larger file
+  counts as one that needs the upgrade.
+
 ### Changed
 
+- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, as a role that shows
+  instance passwords already does.
+- **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
+  encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
+  and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.
 - **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
@@ -33,6 +44,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **An API token ends with the account that made it.** A token of a deleted account is refused, as one of a disabled
+  account already was. A token made on the server's command line belongs to no account and goes on working.
+- **Open pages follow a change of rights at once.** Live updates and followed logs keep to the rules of every other
+  request, look again every minute, and connect again when somebody's role changes. Client accounts read their logs in the
+  client portal.
+- **What belongs to a project is shown to the people who see that project**: its repository's branches, submodules and
+  deploy keys, its instances' resources, its place in the list of a product's users, and the jobs of instances that were
+  deleted since. A deploy key of a project is deleted by the people who manage the project.
+- **Alerts and subscriptions of a project closed by its client** are shown to the people the client lets in, as the rest of
+  the project is.
+- **A notification channel sends the news of the branches that its creator sees.** A channel whose creator has no account any
+  more sends the news of what everybody sees: make it again for a restricted branch.
+- **The right to lock a whole project** is the one held in that project.
+- **A request that waits in the capacity queue** keeps to the rights of the moment it starts, also for the backup or the
+  production data it was asked for.
+- **Access to production: "Back office only" knows the website's languages** (`/fr/web/login` is `/web/login`), and a change
+  of the rules counts at once for browsers that are already connected.
+- **A new branch starts at a commit of the repository's own branches.**
+- **The hourly limits of access requests count the whole hour.**
+- **Checks of an instance's health** ask the instance itself and end after a set time, also when it answers slowly.
+- **The check whether new code needs an upgrade, and the reading of a Product**, use the repository's own files only: a
+  link to somewhere else is not followed.
 - **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
   under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
   of writing an address. An update that brings one that is not allowed ends with the message that names it, and the

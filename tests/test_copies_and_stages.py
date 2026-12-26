@@ -503,3 +503,24 @@ def test_the_modules_of_a_forks_submodules_are_read_without_the_panels_access(
     finally:
         projects.remove(made["id"])
         shutil.rmtree(mirror.folder(str(code)), ignore_errors=True)
+
+
+# ---------------------------------------------------------------- what the page of an unfinished copy says
+
+
+def test_the_page_says_that_a_copy_is_not_finished_and_what_finishes_it(
+    admin: Any, copying: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = admin
+
+    def shown() -> Any:
+        return client.get(f"/api/v1/instances/{NAME}").get_json()["data"]["unfinished_copy"]
+
+    _instance(NAME, stage="production")
+    assert shown() is None
+    integrity.begin_copy(NAME, "cas_one")
+    assert shown() == {"can_rebuild": False, "last_state_at": None}  # production too: only a restore finishes it
+    monkeypatch.setattr(staging, "rebuild_refusal", lambda name: None)
+    assert shown()["can_rebuild"] is True
+    integrity.copy_is_safe(NAME, ["cas_one"])  # what a restore and a rebuild end with
+    assert shown() is None

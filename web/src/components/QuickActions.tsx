@@ -7,6 +7,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import dashboard from "@/i18n/dashboard";
 import { DeleteDialog } from "@/pages/Instance";
+import { heldCopy } from "@/pages/instance/dialogs";
 import { Button } from "./app/basics";
 import { Extend, useExtendChoices } from "./ExpiringSoon";
 import { applicationOf, runsOdoo } from "@/lib/runs";
@@ -56,7 +57,7 @@ export function QuickActions({ instance }: { instance: Instance }) {
           name={instance.name}
           runs={applicationOf(instance)}
           production={instance.stage === "production"}
-          copy={instance.safe_copy}
+          copy={heldCopy(instance)}
           onClose={() => setDeleting(false)}
         />
       )}

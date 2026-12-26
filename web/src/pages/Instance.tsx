@@ -93,12 +93,20 @@ import { CodeTab } from "./instance/CodeTab";
 import { LogsTab } from "./instance/LogsTab";
 import { SettingsTab } from "./instance/SettingsTab";
 import { AccessTab } from "./instance/AccessTab";
-import { BranchDialog, ConnectDialog, DeleteDialog, SubmoduleDialog, UpgradeDialog } from "./instance/dialogs";
+import {
+  BranchDialog,
+  ConnectDialog,
+  DeleteDialog,
+  heldCopy,
+  SubmoduleDialog,
+  UpgradeDialog,
+} from "./instance/dialogs";
 export { DeleteDialog, SubmoduleDialog };
 import { ReleasesDialog } from "./instance/ReleasesDialog";
 import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
 import { RefreshCopyDialog } from "./instance/RefreshCopyDialog";
+import { UnfinishedCopy } from "./instance/UnfinishedCopy";
 import { isCopied } from "@/lib/copies";
 import { appNames, applicationOf, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
@@ -310,7 +318,8 @@ export function InstanceView({
   const plain = instance.source === "plain"; // no repository: nothing to update, no branch, no submodules
   const asleep = ["paused", "switched_off", "stopped"].includes(instance.status);
   // a copy of production that is not safe yet: the server neither starts nor updates it (built_code.must_be_finished)
-  const unfinished = !!instance.safe_copy?.unfinished;
+  // nor an instance another one's data was not made ready in (unfinished_copy)
+  const unfinished = !!instance.safe_copy?.unfinished || !!instance.unfinished_copy;
   const production = instance.stage === "production";
   const allowedTabs = TABS.filter(
     (t) =>
@@ -570,7 +579,7 @@ export function InstanceView({
                 labels={{ idle: t.restart, busy: t.restarting, done: t.restarted }}
                 running={runs("restart", "Restart")}
                 done={restarted}
-                disabled={busy}
+                disabled={busy || unfinished}
                 onClick={restart}
               />
             ))}
@@ -616,7 +625,19 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
-      {unfinished && !busy && (
+      {instance.unfinished_copy && !busy && (
+        <UnfinishedCopy
+          instance={instance}
+          mayRestore={can("instances.restore")}
+          onBackups={
+            arrangedTabs.some((each) => each.id === "backups")
+              ? () => navigate(tabLink("backups"), { viewTransition: true })
+              : null
+          }
+          onJob={setJobId}
+        />
+      )}
+      {instance.safe_copy?.unfinished && !busy && (
         <Callout tone="danger">
           <b>{r.unfinishedTitle}</b> {r.unfinishedText}
           {can("instances.restore") && (
@@ -830,7 +851,7 @@ export function InstanceView({
           name={name}
           runs={applicationOf(instance)}
           production={production}
-          copy={instance.safe_copy}
+          copy={heldCopy(instance)}
           after={afterDelete}
           onClose={() => setDialog(null)}
         />

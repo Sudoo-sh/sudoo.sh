@@ -941,6 +941,9 @@ export interface Instance {
     keeps_state: boolean;
     last_state_at?: string | null;
   } | null;
+  /** an Odoo instance that stays off: another instance's data was not made ready in it (missing from older panels).
+   * Whether a rebuild from production finishes it (restoring a backup does too), and the last state a deletion keeps */
+  unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */

@@ -281,6 +281,15 @@ export function SubmoduleDialog({
   );
 }
 
+/** What DeleteDialog has to know of a copy of another instance's data. */
+export type HeldCopy = { unfinished: boolean; last_state_at?: string | null; ofProduction: boolean };
+
+export function heldCopy(instance: Instance): HeldCopy | null {
+  if (instance.unfinished_copy)
+    return { unfinished: true, last_state_at: instance.unfinished_copy.last_state_at, ofProduction: false };
+  return instance.safe_copy ? { ...instance.safe_copy, ofProduction: true } : null;
+}
+
 export function DeleteDialog({
   name,
   runs,
@@ -293,8 +302,8 @@ export function DeleteDialog({
   /** what the instance runs: "Odoo" */
   runs: string;
   production: boolean;
-  /** a copy of production: while it is unfinished, it is deleted without a backup of what it holds */
-  copy?: Instance["safe_copy"];
+  /** a copy of another instance's data: while it is unfinished, it is deleted without a backup of what it holds */
+  copy?: HeldCopy | null;
   after?: string;
   onClose: () => void;
 }) {
@@ -345,7 +354,8 @@ export function DeleteDialog({
         <Callout tone="danger">
           <b>{t.removed(runs)}</b>
           {unfinished
-            ? t.unfinished + (copy?.last_state_at ? t.lastStateKept(dateTime(copy.last_state_at)) : t.noLastState)
+            ? (copy?.ofProduction ? t.unfinished : t.unfinishedData) +
+              (copy?.last_state_at ? t.lastStateKept(dateTime(copy.last_state_at)) : t.noLastState)
             : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
         </Callout>
         {production && (

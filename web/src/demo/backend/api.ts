@@ -2089,6 +2089,7 @@ function newCommit(instance: Instance) {
 
 function wake(instance: Instance) {
   applied(instance.name);
+  instance.unfinished_copy = null; // a rebuild or a restore finished it
   instance.status = "online";
   instance.last_visit_at = iso(Date.now());
   instance.pauses_at = instance.settings.auto_pause ? iso(Date.now() + Number(setting("idle_hours")) * HOUR) : null;
@@ -2300,6 +2301,8 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       409,
       `${instance.name} is busy with "${instance.current_job.action}". Try again when it has finished.`,
     );
+  if (instance.unfinished_copy && ["start", "restart", "update"].includes(action))
+    throw new Problem(409, `${instance.name} is not finished: restore a backup into it, or delete it.`);
   if (runsOdoo(instance) && instance.source === "plain" && REPOSITORY_ACTIONS.includes(action))
     throw new Problem(
       409,

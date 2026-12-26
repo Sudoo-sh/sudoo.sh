@@ -25,6 +25,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
   Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
   shows it once automatic updates can be turned on.
+
+### Changed
+
+- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
+  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
+  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
+- **ERPNext app code is read within the limits of other code.** A changed Python file that is a link, or larger than
+  `CODE_CHECK_MAX_FILE_KB`, is not read and counts as one that needs a migration.
+
+### Fixed
+
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
+
+## [3.18.1] - 2026-12-26
+
+**Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers
+1.0.0, a joined server that still runs 3.18.0 cannot take the settings of a 3.18.1 panel. Update the joined servers too: some of
+the new protections for copies, stages and the code of forks work on a joined server only when it runs 3.18.1 itself.
+
+### Added
+
 - **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
   highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
   opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
@@ -42,9 +67,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
-  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
-  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
 - **Changing an instance's stage needs the right to manage its project**, as changing the stage of its branch does
   (`projects.manage`; 403 with the code `stage_not_allowed` otherwise). The Settings tab says so. A new instance needs
   the right to create instances in the stage it gets.
@@ -68,11 +90,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
-  that it runs plain Odoo.
-- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
-  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
-  code cannot be downloaded for that, it migrates as before.
 - **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
   file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
   that Git itself does not allow are no longer listed.
@@ -3406,7 +3423,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0

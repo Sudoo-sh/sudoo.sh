@@ -2609,7 +2609,7 @@ class Settings(BaseSettings):
         ge=64,
         le=65536,
         description="The largest Python file, in KB, that the panel reads to decide whether an update needs a module "
-        "upgrade; a larger one that changed counts as needing it.",
+        "upgrade, or for an ERPNext app a migration; a larger one that changed counts as needing it.",
     )
     seamless_backup_code_only: Literal["on", "off"] = Field(
         "off",

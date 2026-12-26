@@ -1965,6 +1965,7 @@ route("PATCH", "/instances/:name", ({ params, body }) => {
     throw new Problem(409, "This instance is still being created. Try again when its creation has finished.");
   const s = instance.settings;
   if (body.stage && body.stage !== instance.stage) {
+    needOn(instance.name, "projects.manage"); // as moving its branch
     const stage = body.stage as Stage;
     if (instance.stage === "production" && !body.confirm_production)
       throw new Problem(400, 'Moving an instance out of production needs "confirm_production": true.');

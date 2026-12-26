@@ -55,6 +55,7 @@ from sudoo.repos.gitrepo import (
     git,
     module_folders,
     own_modules,
+    public_only,
     snapshot,
 )
 
@@ -1638,7 +1639,7 @@ def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) 
     submodule_guard.check_scope(url, home, path, parent)
     submodule_guard.check_from(url, parent, path)
     add = ["submodule", "add", *(["-b", branch] if branch else []), "--", url, path]
-    job.run(git(addons, *submodule_guard.PROTOCOLS, *add), timeout=1800)
+    job.run(submodule_guard.command(public_only(addons), "-C", str(addons), *add), timeout=1800)
     try:
         submodule_guard.update(job, addons, only=path)
     except Exception:  # one of its own submodules may not be fetched: nothing of it stays

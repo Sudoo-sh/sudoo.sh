@@ -195,6 +195,42 @@ def test_no_backup_is_taken_of_an_unfinished_copy(job: Job) -> None:
         backups.create(job, NAME)
 
 
+@pytest.mark.parametrize("no_backup", [False, True])
+def test_an_unfinished_copy_can_be_deleted(job: Job, monkeypatch: pytest.MonkeyPatch, no_backup: bool) -> None:
+    _instance()
+    store.update_env(NAME, **{MARK: "cas_one"})
+
+    class Engine:
+        def remove(self, *a: Any, **k: Any) -> None:
+            pass
+
+    monkeypatch.setattr(operations.engines, "of", lambda name: Engine())
+    monkeypatch.setattr(operations.mail_catcher, "detach", lambda name: None)
+    monkeypatch.setattr(operations.gateway, "remove", lambda name: None)
+    monkeypatch.setattr(backups, "create", lambda *a, **k: pytest.fail("what it holds now is not backed up"))
+    operations.delete(job, NAME, no_backup=no_backup)
+    assert not store.folder(NAME).exists()
+
+
+def test_writing_the_configuration_keeps_what_the_panel_noted(job: Job, monkeypatch: pytest.MonkeyPatch) -> None:
+    noted = {MARK: "cas_one", stages.RIGHTS_ENV: "production", gitrepo.PUBLIC_ENV: "true"}
+    _instance(**noted)
+
+    class Stop(Exception):
+        pass
+
+    def stop(*args: Any) -> None:
+        raise Stop
+
+    monkeypatch.setattr(integrity, "pin_images", lambda *a: {"ODOO_IMAGE_REF": "odoo:18.0@sha256:" + "a" * 64})
+    monkeypatch.setattr(type(frameworks.of(NAME)), "prepare_inputs", lambda self, name: None)
+    monkeypatch.setattr(integrity, "render", stop)  # after the .env was written
+    with pytest.raises(Stop):
+        integrity.apply(job, NAME)
+    env = store.read_env(NAME)
+    assert env["ODOO_IMAGE_REF"].startswith("odoo:18.0@") and noted.items() <= env.items()
+
+
 def test_the_mark_changes_nothing_the_containers_are_made_from() -> None:
     _instance()
     odoo = frameworks.of(NAME)
@@ -352,7 +388,7 @@ def test_the_code_of_a_fork_is_read_without_the_panels_access(monkeypatch: pytes
     )
     assert asked(where).startswith("git@github.com:")
     assert asked(gitrepo.without_access(where)).strip() == "https://github.com/Acme/Cas"
-    over_ssh = submodule_guard._command(True, "ls-remote", "git@example.com:a/b")
+    over_ssh = submodule_guard.command(True, "ls-remote", "git@example.com:a/b")
     assert "ssh-was-used" not in asked(over_ssh) and "not allowed" in asked(over_ssh)
 
 
@@ -364,6 +400,8 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     assert gitrepo.git(store.addons_dir(OTHER), *fetch)[0] == "env"
     assert gitrepo.git(store.addons_dir(OTHER), "rev-parse", "HEAD")[0] == "git"
     assert not gitrepo.public_only(store.addons_dir(OTHER) / ".sudoo-products" / "one")
+    for part in ("addons.next", "addons.next/sub/module", "addons/sub"):  # a later update's folders too
+        assert gitrepo.public_only(store.folder(OTHER) / part) and not gitrepo.public_only(store.folder(NAME) / part)
     ran: list[list[str]] = []
 
     class Runs:
@@ -373,3 +411,11 @@ def test_an_instance_of_a_fork_keeps_reading_without_the_panels_access() -> None
     submodule_guard.clone(Runs(), "https://github.com/a/b", "main", store.addons_dir(NAME) / "x", public=True)
     submodule_guard.clone(Runs(), "https://github.com/a/b", "main", store.addons_dir(NAME) / "x")
     assert [cmd[0] for cmd in ran] == ["env", "git"]
+
+    code = store.folder(OTHER) / "addons.next"  # an update that brings a submodule
+    subprocess.run(["git", "init", "-q", str(code)], check=True)
+    (code / ".gitmodules").write_text('[submodule "x"]\n\tpath = x\n\turl = https://github.com/a/x\n')
+    subprocess.run(["git", "-C", str(code), "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},x"], check=True)
+    ran.clear()
+    submodule_guard.update(Runs(), code)
+    assert ran and all(cmd[0] == "env" for cmd in ran)

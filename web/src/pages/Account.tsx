@@ -35,6 +35,7 @@ import { GitHubMark } from "@/components/app/GitHubMark";
 import { RecoveryCodesRow, RecoveryCodesSheet } from "@/components/RecoveryCodes";
 import { Tag, Button, Callout, CopyField, Field, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
+import { TextReveal } from "@/components/app/effects";
 import { SelectBox } from "@/components/app/select";
 import { OtpInput, type CodeResult } from "@/components/app/OtpInput";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -891,7 +892,9 @@ export function SetupSecondFactorPage() {
       <div className="auth-card" style={{ width: "min(560px, 100%)" }}>
         <Brand />
         <header>
-          <h1>{app ? t.appTitle : t.title}</h1>
+          <h1>
+            <TextReveal text={app ? t.appTitle : t.title} />
+          </h1>
           <p>{app ? t.appText : t.text}</p>
         </header>
         <Factors onChange={done} only={app ? "totp" : undefined} />

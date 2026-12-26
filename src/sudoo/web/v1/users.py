@@ -124,11 +124,13 @@ CREDENTIALS = "instances.credentials"
 CONFIRM = "confirm_password"  # the caller's own password: "password" already names the new one in these bodies
 
 
-def _step_up(what: str, name: str | None, data: dict[str, Any]) -> None:
+def _step_up(what: str, name: str | None, data: dict[str, Any], *, or_factor: bool = False) -> None:
     """The caller has a second factor and a valid "Confirm it's you" window of this session (web/credential_gate.py).
     An account without a second factor is refused: private proposal for review, not an enabled policy. Nothing is
-    applied before this passes."""
-    credential_gate.confirmed(what, None, data, factor_required=True, key=CONFIRM, password_sign_in=False)
+    applied before this passes. `or_factor`: also for an account without a password (credential_gate.person)."""
+    credential_gate.confirmed(
+        what, None, data, factor_required=True, key=CONFIRM, password_sign_in=False, or_factor=or_factor
+    )
 
 
 def _gains_credentials(old_role: str | None, new_role: str) -> bool:
@@ -286,10 +288,10 @@ def change_user(name: str) -> Response:
             if not others or (not accounts.is_disabled(account) and not active):
                 abort(400, "The last super admin must stay a super admin.")
         if _gains_credentials(account["role"], role):
-            _step_up("role change that gains the credentials permission", name, data)
+            _step_up("role change that gains the credentials permission", name, data, or_factor=True)
         elif _gains_account_rights(account["role"], role):  # without a second factor, the password confirms it
             credential_gate.confirmed(
-                "role change that gives more rights", name, data, key=CONFIRM, password_sign_in=False
+                "role change that gives more rights", name, data, key=CONFIRM, password_sign_in=False, or_factor=True
             )
         values["role"] = role
     if "sign_in_methods" in data:

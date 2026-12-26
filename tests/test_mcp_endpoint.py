@@ -141,6 +141,27 @@ def test_without_a_plugin_it_does_not_exist(app: Flask) -> None:
         live.change(dict.fromkeys(live.overrides()))
 
 
+def test_which_of_several_plugins_answers_is_a_setting(served: Flask, monkeypatch: pytest.MonkeyPatch) -> None:
+    other = "com.example.another"  # by name before the one of `served`
+    source = SOURCE.replace('{"ok": True}', '{"other": True}')
+    with plugin(monkeypatch, other, group="sudoo.mcp", kind="mcp", source=source, permissions=["network.inbound"]):
+        mcp._load.cache_clear()
+        token, _ = _token()
+        assert _send(served, token, "ping").get_json() == {"other": True}  # the default: the first by name
+        live.change({"mcp_plugin": PLUGIN})
+        assert _send(served, token, "ping").get_json() == {"ok": True}
+        change_record(PLUGIN, enabled=False)
+        assert _send(served, token, "ping").status_code == 404  # no other plugin takes its place
+        live.change({"mcp_plugin": None})
+        assert _send(served, token, "ping").get_json() == {"other": True}
+
+
+@pytest.mark.parametrize("value", ["not an id", "../x", "x" * 300])
+def test_the_chosen_plugin_must_be_an_id(served: Flask, value: str) -> None:
+    with pytest.raises(ValueError):
+        live.change({"mcp_plugin": value})
+
+
 # ---------------------------------------------------------------- who gets in
 
 

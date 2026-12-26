@@ -10,6 +10,7 @@ import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import { pathPart } from "@/lib/path-part";
 
 export function ReleasesDialog({
   instance,
@@ -24,7 +25,7 @@ export function ReleasesDialog({
   const c = useT(common).common;
   const { data, error } = useQuery({
     queryKey: ["instance", instance.name, "releases"],
-    queryFn: () => api.get<AppReleases[]>(`/instances/${instance.name}/releases`),
+    queryFn: () => api.get<AppReleases[]>(`/instances/${pathPart(instance.name)}/releases`),
   });
   const [chosen, setChosen] = useState<Record<string, string>>({}); // by app; "": it stays where it is
   const wanted = Object.fromEntries(Object.entries(chosen).filter(([, release]) => release));

@@ -2,6 +2,7 @@
 // most of them never need to ask again.
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pathPart, pathParts } from "@/lib/path-part";
 import type { WorkItem } from "@/lib/plugin-work";
 import { api, ApiError } from "./client";
 import type {
@@ -211,8 +212,9 @@ export const useBuilds = (id: string, perBranch?: number, enabled = true) =>
   useQuery({
     queryKey: keys.builds(id, perBranch),
     queryFn: async () => {
-      const query = perBranch ? `?per_branch=${perBranch}` : "";
-      const answer = await api.page<BranchBuilds[]>(`/projects/${encodeURIComponent(id)}/builds${query}`);
+      const answer = await api.page<BranchBuilds[]>(
+        `/projects/${encodeURIComponent(id)}/builds${perBranch ? `?per_branch=${perBranch}` : ""}`,
+      );
       return { branches: answer.data, keptPerBranch: Number(answer.meta?.kept_per_branch ?? 0) || null };
     },
     enabled: enabled && Boolean(id),
@@ -232,9 +234,8 @@ export const branchHistoryQuery = (id: string, branch: string, limit = 50, offse
   queryKey: keys.branchHistory(id, branch, limit, offset),
   queryFn: async () => {
     // a branch name may contain "/": each part is encoded on its own
-    const path = branch.split("/").map(encodeURIComponent).join("/");
     const answer = await api.page<HistoryEntry[]>(
-      `/projects/${encodeURIComponent(id)}/branches/${path}/history?limit=${limit}&offset=${offset}&commits=1`,
+      `/projects/${encodeURIComponent(id)}/branches/${pathParts(branch)}/history?limit=${limit}&offset=${offset}&commits=1`,
     );
     return { entries: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
   },
@@ -249,14 +250,13 @@ export const useBranchHistory = (id: string, branch: string, limit = 50, offset 
   });
 
 /** A branch's path in the API: a branch name may contain "/", each part is encoded on its own. */
-const branchPath = (branch: string) => branch.split("/").map(encodeURIComponent).join("/");
 
 /** A branch's build options: what applies, where each comes from, what the branch sets itself. */
 export const useBranchOptions = (id: string, branch: string, enabled = true) =>
   useQuery({
     queryKey: keys.branchOptions(id, branch),
     queryFn: () =>
-      api.get<BranchBuildOptions>(`/projects/${encodeURIComponent(id)}/branches/${branchPath(branch)}/options`),
+      api.get<BranchBuildOptions>(`/projects/${encodeURIComponent(id)}/branches/${pathParts(branch)}/options`),
     enabled: enabled && Boolean(id && branch),
   });
 
@@ -264,7 +264,7 @@ export const useBranchOptions = (id: string, branch: string, enabled = true) =>
 export const useChangeBranchOptions = (id: string, branch: string) =>
   useCall(
     (change: BuildOptionsChange) =>
-      api.put<BranchBuildOptions>(`/projects/${encodeURIComponent(id)}/branches/${branchPath(branch)}/options`, change),
+      api.put<BranchBuildOptions>(`/projects/${encodeURIComponent(id)}/branches/${pathParts(branch)}/options`, change),
     [keys.branchOptions(id, branch), keys.project(id)],
   );
 
@@ -282,7 +282,7 @@ export const useRepositoryOwners = (enabled: boolean) =>
 export const useInstance = (name: string, enabled = true) =>
   useQuery({
     queryKey: keys.instance(name),
-    queryFn: () => api.get<Instance>(`/instances/${name}`),
+    queryFn: () => api.get<Instance>(`/instances/${pathPart(name)}`),
     enabled: enabled && Boolean(name),
   });
 
@@ -292,7 +292,7 @@ export const useInstancePermissions = (name: string, lock: string) =>
   useQuery({
     queryKey: [...keys.instance(name), "permissions", lock] as const,
     queryFn: async () =>
-      ((await api.page<Instance>(`/instances/${name}`)).meta?.permissions ?? null) as Permission[] | null,
+      ((await api.page<Instance>(`/instances/${pathPart(name)}`)).meta?.permissions ?? null) as Permission[] | null,
     enabled: !!name,
     staleTime: 30_000,
   });
@@ -300,7 +300,7 @@ export const useInstancePermissions = (name: string, lock: string) =>
 export const useUpgrade = (name: string) =>
   useQuery({
     queryKey: [...keys.instance(name), "upgrade"] as const,
-    queryFn: () => api.get<Upgrade>(`/instances/${name}/upgrade`),
+    queryFn: () => api.get<Upgrade>(`/instances/${pathPart(name)}/upgrade`),
     refetchInterval: (query) =>
       ["testing", "promoting"].includes(query.state.data?.state ?? "") || query.state.data?.rollback_open
         ? 5_000
@@ -310,7 +310,7 @@ export const useUpgrade = (name: string) =>
 export const useInstanceResources = (name: string) =>
   useQuery({
     queryKey: keys.resources(name),
-    queryFn: () => api.get<InstanceResources>(`/instances/${name}/resources`),
+    queryFn: () => api.get<InstanceResources>(`/instances/${pathPart(name)}/resources`),
   });
 
 export const useJobs = (instance?: string, enabled = true) =>
@@ -321,7 +321,7 @@ export const useJobs = (instance?: string, enabled = true) =>
   });
 
 export const useJob = (id: string | null) =>
-  useQuery({ queryKey: keys.job(id ?? ""), queryFn: () => api.get<Job>(`/jobs/${id}`), enabled: !!id });
+  useQuery({ queryKey: keys.job(id ?? ""), queryFn: () => api.get<Job>(`/jobs/${pathPart(id ?? "")}`), enabled: !!id });
 
 export const useMetrics = () => useQuery({ queryKey: keys.metrics, queryFn: () => api.get<Metrics>("/metrics") });
 /** How many instances the server runs comfortably (kept current by the "metrics" live event); null until measured. */
@@ -417,7 +417,7 @@ export const useDocs = () =>
 export const useDocPage = (path: string) =>
   useQuery({
     queryKey: ["docs", path],
-    queryFn: () => api.get<DocPage>(`/docs/${path}`),
+    queryFn: () => api.get<DocPage>(`/docs/${pathParts(path)}`),
     staleTime: Infinity,
     enabled: !!path,
   });
@@ -486,29 +486,31 @@ export const useAuditFacets = () =>
 export const useProfiler = (name: string) =>
   useQuery({
     queryKey: ["profiler", name],
-    queryFn: () => api.get<ProfilerState>(`/instances/${name}/profiler`),
+    queryFn: () => api.get<ProfilerState>(`/instances/${pathPart(name)}/profiler`),
     refetchInterval: (query) => (query.state.data?.current ? 1000 : false),
   });
 export const useProfile = (name: string, id: string | null) =>
   useQuery({
     queryKey: ["profile", name, id],
-    queryFn: () => api.get<ProfileDetail>(`/instances/${name}/profiles/${id}`),
+    queryFn: () => api.get<ProfileDetail>(`/instances/${pathPart(name)}/profiles/${pathPart(id ?? "")}`),
     enabled: !!id,
     staleTime: Infinity,
   });
 export const useDomains = (name: string) =>
-  useQuery({ queryKey: keys.domains(name), queryFn: () => api.get<Domains>(`/instances/${name}/domains`) });
+  useQuery({ queryKey: keys.domains(name), queryFn: () => api.get<Domains>(`/instances/${pathPart(name)}/domains`) });
 
 export const useCredentials = (name: string, enabled: boolean) =>
   useQuery({
     queryKey: ["credentials", name],
     // a legacy answer may still carry the passwords (flag off): they are dropped here, so they never sit in the cache
     queryFn: () =>
-      api.get<Credentials>(`/instances/${name}/credentials`).then(({ login, ports, admin_password_state }) => ({
-        login,
-        ports,
-        admin_password_state,
-      })),
+      api
+        .get<Credentials>(`/instances/${pathPart(name)}/credentials`)
+        .then(({ login, ports, admin_password_state }) => ({
+          login,
+          ports,
+          admin_password_state,
+        })),
     enabled,
     staleTime: 60_000,
     gcTime: 0,
@@ -535,7 +537,7 @@ export const useAccessRequests = () =>
 export const useShellOptions = (name: string) =>
   useQuery({
     queryKey: ["shell", name],
-    queryFn: () => api.get<ShellOptions>(`/instances/${name}/shell`),
+    queryFn: () => api.get<ShellOptions>(`/instances/${pathPart(name)}/shell`),
   });
 /** Open and past shells of an instance (super admins). */
 export const useShells = (instance: string, enabled: boolean) =>
@@ -548,7 +550,7 @@ export const useShells = (instance: string, enabled: boolean) =>
 export const useOdooLog = (name: string, lines: number) =>
   useQuery({
     queryKey: ["odoo-log", name, lines],
-    queryFn: () => api.get<{ text: string }>(`/instances/${name}/logs?lines=${lines}`),
+    queryFn: () => api.get<{ text: string }>(`/instances/${pathPart(name)}/logs?lines=${lines}`),
   });
 export const usePlan = (
   repo: string,
@@ -577,7 +579,7 @@ export const usePlan = (
 export const useBranchCreateAccess = (projectId: string) =>
   useQuery({
     queryKey: ["branch-create-access", projectId],
-    queryFn: () => api.get<BranchCreateAccess>(`/projects/${projectId}/branches/create-access`),
+    queryFn: () => api.get<BranchCreateAccess>(`/projects/${pathPart(projectId)}/branches/create-access`),
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -655,7 +657,7 @@ export const useCategories = (enabled: boolean) =>
 export const useCatalogPlugin = (id: string | null) =>
   useQuery({
     queryKey: ["marketplace", "plugin", id],
-    queryFn: () => api.get<CatalogPluginDetail>(`/marketplace/catalog/${id}`),
+    queryFn: () => api.get<CatalogPluginDetail>(`/marketplace/catalog/${pathPart(id ?? "")}`),
     enabled: !!id,
     retry: false,
   });
@@ -698,7 +700,7 @@ export const useCaughtMail = (name: string, query: string, limit: number) =>
     queryKey: [...keys.mail(name), query, limit],
     queryFn: async () => {
       const answer = await api.page<CaughtMail[]>(
-        `/instances/${name}/mail?limit=${limit}&q=${encodeURIComponent(query)}`,
+        `/instances/${pathPart(name)}/mail?limit=${limit}&q=${encodeURIComponent(query)}`,
       );
       return { items: answer.data, meta: answer.meta as unknown as CaughtMailMeta };
     },
@@ -709,7 +711,7 @@ export const useCaughtMail = (name: string, query: string, limit: number) =>
 export const useCaughtMailDetail = (name: string, id: string | null) =>
   useQuery({
     queryKey: [...keys.mail(name), "detail", id],
-    queryFn: () => api.get<CaughtMailDetail>(`/instances/${name}/mail/${id}`),
+    queryFn: () => api.get<CaughtMailDetail>(`/instances/${pathPart(name)}/mail/${pathPart(id ?? "")}`),
     enabled: !!id,
     staleTime: Infinity,
   });

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD
 
 import sudoo.mail
 from sudoo import accounts, role_notices, roles
@@ -80,6 +81,11 @@ def _account(made: list[str], role: str, **fields: Any) -> str:
 def _change(admin: Client, name: str, role: str) -> Any:
     client, headers = admin
     answer = client.patch(f"/api/v1/users/{name}", json={"role": role}, headers=headers)
+    if answer.status_code == 403 and answer.get_json().get("code") == "confirm_required":  # as the web app does
+        assert answer.get_json()["methods"] == ["password"]  # this administrator has no second factor
+        proof = {"method": "password", "password": ADMIN_PASSWORD}
+        assert client.post("/api/v1/session/confirm", json=proof, headers=headers).status_code == 200
+        answer = client.patch(f"/api/v1/users/{name}", json={"role": role}, headers=headers)
     assert answer.status_code == 200, answer.get_json()
     return answer.get_json()["data"]
 

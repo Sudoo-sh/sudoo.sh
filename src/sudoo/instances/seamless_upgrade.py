@@ -48,7 +48,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import gateway, gateway_link, odoo, seamless, stages, store, undone_state
-from sudoo.repos.gitrepo import changed_modules, snapshot
+from sudoo.repos.gitrepo import changed_modules, git, snapshot
 
 MODES = ("rehearse_then_hold", "restart")
 ACTIONS = ("ask", "proceed")
@@ -501,7 +501,7 @@ def apply_pending(job: Job, name: str) -> None:
         switch.enter("preparing")
         job.step("Preparing the new version beside the running one")
         seamless._remove_leftovers(job, name)
-        job.run(["git", "-C", str(addons), "fetch", "origin"], timeout=900)
+        job.run(git(addons, "fetch", "origin"), timeout=900)
         seamless._clone_target(job, name, target)
         seamless.prepare_requirements(job, name)
     except Exception as error:

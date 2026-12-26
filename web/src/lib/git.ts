@@ -1,5 +1,7 @@
 // Links to a repository's pages from the address git uses for it (https or ssh, GitHub, GitLab, Bitbucket, Gitea...).
 
+import { pathPart } from "@/lib/path-part";
+
 /** The repository's web address: git@github.com:owner/repo.git and https://github.com/owner/repo.git both give
  *  https://github.com/owner/repo. null when the address is not one a browser can open (a local path, a file:// URL). */
 export function repositoryPage(address: string | null | undefined): string | null {
@@ -27,9 +29,9 @@ export function commitPage(address: string | null | undefined, sha: string): str
   const page = repositoryPage(address);
   if (!page || !/^[0-9a-f]{4,40}$/i.test(sha)) return null;
   const host = new URL(page).host;
-  if (host.includes("gitlab")) return `${page}/-/commit/${sha}`;
-  if (host.includes("bitbucket")) return `${page}/commits/${sha}`;
-  return `${page}/commit/${sha}`; // GitHub, Gitea, Forgejo, Codeberg
+  if (host.includes("gitlab")) return `${page}/-/commit/${pathPart(sha)}`;
+  if (host.includes("bitbucket")) return `${page}/commits/${pathPart(sha)}`;
+  return `${page}/commit/${pathPart(sha)}`; // GitHub, Gitea, Forgejo, Codeberg
 }
 
 /** A commit's page on GitHub (https://github.com/<owner>/<repo>/commit/<sha>), only for repositories on github.com:

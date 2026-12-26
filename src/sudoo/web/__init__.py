@@ -142,6 +142,7 @@ def create_app() -> Flask:
     @app.teardown_request
     def give_back_sign_in_tries(error: BaseException | None) -> None:  # noqa: ARG001 - every request, any outcome
         accounts.THROTTLE.end_request()
+        accounts.CODES.end_request()
 
     @app.after_request
     def api_request_id(response: Response) -> Response:

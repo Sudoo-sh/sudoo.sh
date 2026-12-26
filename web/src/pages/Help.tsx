@@ -8,6 +8,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/operations";
 import tourWords from "@/i18n/tour";
 import { TOUR_RESTART_EVENT } from "@/lib/tour";
+import { pathParts } from "@/lib/path-part";
 
 /** The documentation: the same Markdown files as in the repository's docs/, rendered by the backend. */
 export function HelpPage() {
@@ -50,7 +51,12 @@ export function HelpPage() {
             <div key={section.title} style={{ display: "contents" }} lang="en" dir="ltr">
               <div className="group">{section.title}</div>
               {section.pages.map((p) => (
-                <Link key={p.path} to={`/help/${p.path}`} viewTransition className={p.path === path ? "active" : ""}>
+                <Link
+                  key={p.path}
+                  to={`/help/${pathParts(p.path)}`}
+                  viewTransition
+                  className={p.path === path ? "active" : ""}
+                >
                   {p.title}
                 </Link>
               ))}

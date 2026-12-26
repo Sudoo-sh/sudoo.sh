@@ -4,6 +4,7 @@
 // or a busy server is tried again, a little later each time.
 
 import { api, ApiError, csrfHeaders } from "@/api/client";
+import { pathPart } from "@/lib/path-part";
 
 export interface DumpUpload {
   id: string;
@@ -63,13 +64,16 @@ async function sendPiece(
   piece: Blob,
   signal: AbortSignal,
 ): Promise<DumpUpload> {
-  const response = await fetch(`/api/v1/instances/${instance}/imports/${upload.id}?offset=${offset}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
-    credentials: "same-origin",
-    body: piece,
-    signal,
-  });
+  const response = await fetch(
+    `/api/v1/instances/${pathPart(instance)}/imports/${pathPart(upload.id)}?offset=${offset}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
+      credentials: "same-origin",
+      body: piece,
+      signal,
+    },
+  );
   const json = await response.json().catch(() => ({}));
   if (response.status === 409) return { ...upload, received: Number(json.meta?.received ?? offset) };
   if (!response.ok) throw new ApiError(response.status, json.detail ?? response.statusText);
@@ -89,11 +93,16 @@ export async function uploadDump(instance: string, file: File, hooks: UploadHook
   let upload: DumpUpload | null = null;
   const earlier = remembered(instance);
   if (earlier && earlier.name === file.name && earlier.size === file.size && earlier.modified === file.lastModified) {
-    upload = await api.get<DumpUpload>(`/instances/${instance}/imports/${earlier.id}`).catch(() => null);
+    upload = await api
+      .get<DumpUpload>(`/instances/${pathPart(instance)}/imports/${pathPart(earlier.id)}`)
+      .catch(() => null);
     if (upload?.received) hooks.onResume(upload.received);
   }
   if (!upload) {
-    upload = await api.post<DumpUpload>(`/instances/${instance}/imports`, { file_name: file.name, size: file.size });
+    upload = await api.post<DumpUpload>(`/instances/${pathPart(instance)}/imports`, {
+      file_name: file.name,
+      size: file.size,
+    });
     remember(instance, { id: upload.id, name: file.name, size: file.size, modified: file.lastModified });
   }
   let failures = 0;
@@ -110,7 +119,10 @@ export async function uploadDump(instance: string, file: File, hooks: UploadHook
       if (++failures > TRIES) throw problem;
       hooks.onRetry(true);
       await wait(Math.min(30_000, 1000 * 2 ** failures), hooks.signal);
-      upload = (await api.get<DumpUpload>(`/instances/${instance}/imports/${upload.id}`).catch(() => null)) ?? upload;
+      upload =
+        (await api
+          .get<DumpUpload>(`/instances/${pathPart(instance)}/imports/${pathPart(upload.id)}`)
+          .catch(() => null)) ?? upload;
     }
     hooks.onProgress(upload.received, file.size);
   }

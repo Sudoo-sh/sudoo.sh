@@ -34,6 +34,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { ago, dateTime, duration } from "@/lib/format";
 import { counts, matches, tileOf, type Tile } from "@/lib/orderQueue";
+import { pathPart } from "@/lib/path-part";
 import { LifecycleBar, OrderTiles, PlacementChoice } from "@/components/OrderQueue";
 import { ORDERS_TOUR } from "@/lib/tour";
 import { useProducts } from "@/api/products";
@@ -145,8 +146,8 @@ export function OrdersPage() {
                   key={order.id}
                   className="sales-row"
                   tabIndex={0}
-                  onClick={() => navigate(`/orders/${order.id}`, { viewTransition: true })}
-                  onKeyDown={(event) => event.key === "Enter" && navigate(`/orders/${order.id}`)}
+                  onClick={() => navigate(`/orders/${pathPart(order.id)}`, { viewTransition: true })}
+                  onKeyDown={(event) => event.key === "Enter" && navigate(`/orders/${pathPart(order.id)}`)}
                 >
                   <TableCell>
                     <bdi>{order.customer_name}</bdi>
@@ -287,12 +288,17 @@ export function OrderPage() {
       reason?: string;
       server?: string;
       override?: boolean;
-    }) => api.post<Order>(`/orders/${encodeURIComponent(id)}/${action}`, { version: order?.version, reason, ...where }),
+    }) =>
+      api.post<Order>(`/orders/${encodeURIComponent(id)}/${pathPart(action)}`, {
+        version: order?.version,
+        reason,
+        ...where,
+      }),
     refresh,
   );
   const manageCall = useCall(
     ({ action, body }: { action: "resubmit" | "cancel" | "install" | "retry"; body?: object }) =>
-      api.post(`/orders/${encodeURIComponent(id)}/${action}`, body ?? {}),
+      api.post(`/orders/${encodeURIComponent(id)}/${pathPart(action)}`, body ?? {}),
     refresh,
   );
   const [asking, setAsking] = useState<null | "return" | "cancel">(null);
@@ -683,7 +689,7 @@ function NewOrder({ onClose }: { onClose: () => void }) {
                 onSuccess: (order) => {
                   toast("success", t.form.created);
                   onClose();
-                  navigate(`/orders/${order.id}`);
+                  navigate(`/orders/${pathPart(order.id)}`);
                 },
                 onError: (e) => toast("error", t.new, errorText(e)),
               })

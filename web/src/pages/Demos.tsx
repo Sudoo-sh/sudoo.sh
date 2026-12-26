@@ -36,6 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { DEMOS_TOUR } from "@/lib/tour";
 import { fromZonedInput, todayIn, toZonedInput, zonedDateTime, zonedTime } from "@/lib/zoned";
 
@@ -74,7 +75,7 @@ export function DemosPage() {
   const zone = data?.meta.timezone ?? "UTC";
   const finish = useCall(
     ({ id, action, body }: { id: string; action: "done" | "cancel"; body?: object }) =>
-      api.post(`/demo-requests/${encodeURIComponent(id)}/${action}`, body ?? {}),
+      api.post(`/demo-requests/${encodeURIComponent(id)}/${pathPart(action)}`, body ?? {}),
     [salesKeys.demos],
   );
   const groups = useMemo(() => {

@@ -348,12 +348,47 @@ def notification(
     }
 
 
+def _creator(channel: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The person who made the channel (for one made with an API token: the token's owner), or None when they have no
+    account now."""
+    from sudoo import accounts, api_tokens
+
+    name = str(channel.get("created_by") or "")
+    if name.startswith("api:"):
+        made_with = [t for t in api_tokens.all_tokens() if name == f"api:{t['name']}"
+                     or name.startswith(f"api:{t['name']} for ")]  # fmt: skip
+        name = str(max(made_with, key=lambda t: len(t["name"])).get("created_by") or "") if made_with else ""
+    account = accounts.get(name) if name else None
+    return {"name": name, "role": str(account["role"])} if account else None
+
+
+def _may_tell(channel: Mapping[str, Any], project: Mapping[str, Any], branch: str | None) -> bool:
+    """Whether the channel gets the news of this branch (None: of the project): not of one its creator cannot see. A
+    channel whose creator has no account any more gets the news of what everybody sees. A project closed by its client
+    still sends its news."""
+    from sudoo.projects import access
+
+    creator = _creator(channel)
+    if creator is None:
+        return access.mode(project) != "restricted" and not access.branch_access(project, branch).get("restricted")
+    with access.asking():
+        return access.sees_branch(creator, project, branch) if branch else access.sees_project(creator, project)
+
+
 def emit(event: str, project_id: str | None, **values: Any) -> int:
     """Something happened in a project: queue a notification for each of its channels that wants `event`.
     Returns how many deliveries were queued."""
     if not project_id or not settings.notifications or event not in EVENTS:
         return 0
     wanted = [c for c in of_project(project_id) if c.get("enabled", True) and event in (c.get("events") or [])]
+    if not wanted:
+        return 0
+    from sudoo import projects
+
+    branch = values.get("branch") or (projects.branch_of(values["instance"]) if values.get("instance") else None)
+    found = projects.get(project_id)
+    if found is not None:
+        wanted = [c for c in wanted if _may_tell(c, found, branch)]
     if not wanted:
         return 0
     note = notification(event, project_id, **values)

@@ -31,7 +31,7 @@ from typing import Any
 from sudoo import frameworks, projects, roles
 from sudoo.config import settings
 from sudoo.frameworks.base import Shell
-from sudoo.instances import odoo, stages, store
+from sudoo.instances import integrity, odoo, stages, store
 from sudoo.projects import access
 
 from . import welcome
@@ -121,9 +121,11 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
         raise Refused(status, "missing" if status == 404 else "locked" if "locked" in message else "access", message)
     if target not in targets(name):
         raise _choose(targets(name))
+    if integrity.unfinished(name):
+        raise Refused(409, "unfinished", "The copy of another instance's data was not finished here: no shell opens.")
     default = _default(name)
     env = store.read_env(name)
-    production = stages.is_production(env)
+    production = stages.for_rights(env) == stages.PRODUCTION
     if production:
         if settings.shell_production == "off":
             raise Refused(403, "production-off", "Shells in production instances are switched off on this panel.")

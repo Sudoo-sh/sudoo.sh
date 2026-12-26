@@ -180,6 +180,8 @@ def _submodules(repository: str, readable: bool) -> dict[str, Any]:
     broken = [entry for entry in subs if not entry["ok"]]
     if broken:
         first = broken[0]
+        if first.get("refused"):
+            return _entry("submodules", "error", f"The submodule {first['url']} cannot be used: {first['problem']}")
         fix = first.get("fix") or ({"url": "/github", "label": "Open code access"} if first.get("repo") else None)
         names = ", ".join(str(e.get("repo") or e["url"]) for e in broken)
         return _entry("submodules", "error", f"{len(broken)} of {len(subs)} submodules cannot be read: {names}. "

@@ -13,6 +13,7 @@ import { diagnostics } from "@/lib/diagnostics";
 import { siteAddress, TOPIC_DOCS, topicOf } from "@/lib/help-topics";
 import { Button, Callout } from "./app/basics";
 import { Drawer, useToast } from "./app/overlay";
+import { pathParts } from "@/lib/path-part";
 
 /** True while the person is typing somewhere: "?" is then a character, not the shortcut. */
 function typing(target: EventTarget | null): boolean {
@@ -83,7 +84,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
           <h3 id="help-topic">{t.topics[topic].title}</h3>
           <p className="muted">{t.topics[topic].text}</p>
           <div className="help-links">
-            <Link to={`/help/${path}#${anchor}`} viewTransition onClick={onClose}>
+            <Link to={`/help/${pathParts(path)}#${anchor}`} viewTransition onClick={onClose}>
               <BookOpen aria-hidden="true" /> {t.readInPanel}
             </Link>
             <a href={siteAddress(docsBase, path, anchor)} target="_blank" rel="noreferrer noopener">

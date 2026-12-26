@@ -16,6 +16,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/deploy-queue";
 import { bytes, dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { useMe } from "./Session";
 import { StageTag } from "./StageTag";
 
@@ -41,7 +42,7 @@ function useActions(item: QueuedDeploy) {
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
-  const name = encodeURIComponent(item.instance);
+  const name = item.instance;
   const refresh = () => {
     void client.invalidateQueries({ queryKey: deployKey(item.instance) });
     void client.invalidateQueries({ queryKey: keys.instance(item.instance) });
@@ -50,7 +51,7 @@ function useActions(item: QueuedDeploy) {
   const restart = useMutation({
     mutationFn: () =>
       api.post<{ kind?: string }>(
-        `/instances/${name}/deploy/restart-now`,
+        `/instances/${pathPart(name)}/deploy/restart-now`,
         item.stage === "production" ? { confirm_production: true } : {},
       ),
     onSuccess: (answer) => {
@@ -60,7 +61,7 @@ function useActions(item: QueuedDeploy) {
     onError: (failure) => toast("error", t.failed, errorText(failure)),
   });
   const cancel = useMutation({
-    mutationFn: () => api.del(`/instances/${name}/deploy/queue`),
+    mutationFn: () => api.del(`/instances/${pathPart(name)}/deploy/queue`),
     onSuccess: () => {
       toast("success", t.cancelled);
       refresh();
@@ -68,7 +69,7 @@ function useActions(item: QueuedDeploy) {
     onError: (failure) => toast("error", t.failed, errorText(failure)),
   });
   const update = useMutation({
-    mutationFn: () => api.post(`/instances/${name}/actions/update`, {}),
+    mutationFn: () => api.post(`/instances/${pathPart(name)}/actions/update`, {}),
     onSuccess: () => {
       toast("success", t.updateStarted);
       refresh();
@@ -249,7 +250,7 @@ export function DeployQueueList() {
         {data.map((item) => (
           <li className="expiry-row" key={item.id}>
             <div className="expiry-name">
-              <Link to={`/i/${item.instance}`} viewTransition className="truncate">
+              <Link to={`/i/${pathPart(item.instance)}`} viewTransition className="truncate">
                 {item.instance}
               </Link>
               <span className="sub">

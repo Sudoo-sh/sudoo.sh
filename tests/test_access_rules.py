@@ -24,7 +24,7 @@ from sudoo import exposure
 from sudoo.config import live, settings
 from sudoo.core import audit
 from sudoo.core.state import STATE
-from sudoo.instances import access_confirm, access_gate, access_rules, gateway, geoip, store
+from sudoo.instances import access_confirm, access_gate, access_rules, gateway, gateway_service, geoip, store
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -222,6 +222,11 @@ def test_the_download_takes_this_month_or_the_one_before(monkeypatch: pytest.Mon
         "/web%252Flogin",
         "/web\\login",
         "/./odoo",
+        "/fr/web/login",
+        "/pt_BR/web/database/manager",
+        "/sr@latin/odoo",
+        "/es-419/xmlrpc/2/object",
+        "/english/web/login",
     ],
 )
 def test_back_office_paths(path: str) -> None:
@@ -251,6 +256,12 @@ def test_back_office_paths(path: str) -> None:
         "/json-feed",
         "/__sudoo/status",
         "/documentation",
+        "/fr",
+        "/fr/shop",
+        "/fr/web/image/website/1/logo",
+        "/blog/doc",
+        "/blog/web",
+        "/my/orders",
     ],
 )
 def test_public_paths(path: str) -> None:
@@ -551,7 +562,6 @@ def test_instances_without_rules_are_not_touched(monkeypatch: pytest.MonkeyPatch
 
 
 def test_routes_json_carries_the_rules_and_refuses_bad_ones() -> None:
-    from sudoo.instances import gateway_service
 
     base = {
         "format": 1, "mode": "service", "edge": {"listen_host": "127.0.0.1"}, "settings": {},
@@ -956,3 +966,37 @@ def test_the_used_pass_cap_is_a_setting_that_reaches_the_gateway_and_fails_close
     assert not access_gate.use_nonce("cap-nonce-new", now + 600, now=now + 1, limit=3)  # 3 remembered: full, refused
     assert access_gate.use_nonce("cap-nonce-new", now + 600, now=now + 1, limit=4)  # a higher cap: accepted
     assert not access_gate.use_nonce("cap-nonce-0", now + 600, now=now + 1, limit=4)  # and still used once only
+
+
+def test_an_exception_path_holds_in_every_language(geo: None) -> None:
+    policy = _policy(exception_paths=["/web/login", "/my"])
+    for path in ("/web/login", "/fr/web/login", "/pt_br/web/login"):
+        assert _decide(policy, "5.1.1.1", path).why == "exception"
+    assert not _decide(policy, "5.1.1.1", "/fr/web/session/authenticate").allowed
+    assert not _decide(policy, "5.1.1.1", "/web/my").allowed  # /web is no language
+
+
+def test_open_websockets_ask_again_when_the_rules_of_their_instance_change(monkeypatch: pytest.MonkeyPatch) -> None:
+
+    retired: list[str] = []
+
+    async def retire(name: str, keep: set[int]) -> int:
+        retired.append(name)
+        return 0
+
+    monkeypatch.setattr(gateway, "retire", retire)
+    monkeypatch.setattr(gateway, "reconcile", lambda *a, **k: asyncio.sleep(0))
+    rules = {name: _policy() for name in ("same", "stricter", "off")}
+    monkeypatch.setattr(access_gate, "CONFIG", access_gate.Config(policies=rules))
+    after = {"same": _policy(), "stricter": _policy(countries=["EG"], version=2), "new": _policy()}
+    service = gateway_service.Service()
+
+    def read(force: bool = False) -> None:
+        monkeypatch.setattr(access_gate, "CONFIG", access_gate.Config(policies=after))
+
+    monkeypatch.setattr(service.host, "read_routes", read)
+    asyncio.run(service.refresh())
+    assert sorted(retired) == ["new", "stricter"]
+    retired.clear()
+    asyncio.run(service.refresh())
+    assert retired == []

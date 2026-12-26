@@ -44,6 +44,7 @@ import { useOdoo } from "@/lib/odoo";
 import explainI18n from "@/i18n/explain";
 import { ExplainSettingsFields } from "@/components/ExplainWithAi";
 import { bytes } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import common from "@/i18n/common";
 import words from "@/i18n/settings";
 import salesWords from "@/i18n/sales";
@@ -577,7 +578,10 @@ export function SettingsPage() {
     (values: Record<string, Value>) => api.patch<Setting[]>("/settings", values),
     [keys.settings, keys.session, ["frameworks"]],
   );
-  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session, ["frameworks"]]);
+  const reset = useCall(
+    (key: string) => api.del(`/settings/${pathPart(key)}`),
+    [keys.settings, keys.session, ["frameworks"]],
+  );
   const pending = (settings ?? []).some((s) => s.pending_restart);
   // a setting the page does not place yet still shows, under Advanced
   const other = (settings ?? []).filter((s) => s.applies !== "env" && !KNOWN.has(s.key)).map((s) => s.key);

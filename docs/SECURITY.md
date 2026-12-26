@@ -145,6 +145,10 @@ visitor can make up:
 | `X-Forwarded-For` | Only when the request reaches the backend from `127.0.0.1`, that is from the web service, which replaces any value sent by the visitor with the address it received the request from. |
 | The connection's own address | In every other case. |
 
+The first two count only while the web service listens where `EXPOSURE` needs it (`PROXY_LISTEN` with `proxy`, else
+`127.0.0.1`). It says so itself on every request it forwards (`X-Sudoo-Listen`, replacing any copy sent), because it
+reads `EXPOSURE` from `.env` when it starts and may still listen where an earlier value said.
+
 Odoo, behind the gateway, runs in proxy mode and believes the **last** address in `X-Forwarded-For`. The gateway
 appends the address it can vouch for (the exposure's own header with `tunnel` and `proxy`, the connection's own
 address with `direct` and `host-ports`) and sets `X-Forwarded-Proto` and `X-Forwarded-Host` itself, so a visitor cannot choose the address
@@ -601,9 +605,10 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
   needs: listing, creating (not from a backup), starting, pausing, restarting, backing up, extending and deleting
   instances ([Panel API](PANEL_API.md#the-instances-scope)).
 * A token **belongs to the account that created it** (its owner): its permissions are its scope's role ∩ the owner's
-  current role, and the owner's teams, project access and locks apply to it (below). A token whose owner was deleted
-  keeps its scope's role but has no grants and no teams: restricted projects and locked branches are closed to it.
-  A token created by a token belongs to the same account, and a token whose owner was deleted cannot create one.
+  current role, and the owner's teams, project access and locks apply to it (below). A token does not work while its
+  owner is disabled, nor after its owner was deleted: create a new one from an account that stays. A token created by a
+  token belongs to the same account. A token made on the server with `sudoo.sh create-token` belongs to no account and
+  works until it is revoked.
 * Roles without `instances.credentials` never receive passwords, master passwords or ports, even in API answers.
 * Accounts of earlier versions were renamed once, when the panel started: `admin` became Super admin, the sync
   operator became Developer.
@@ -1210,6 +1215,13 @@ Project, branch and order access:
 - **The Odoo.sh move and production.** Making a branch production through the move (the stage step, and the import of a
   production step) needs what changing the stage needs: `instances.restore` judged in production, `projects.manage`
   and the production limits of the project and the plan. The check is made again right before the import.
+- **The stage of an instance.** Changing it (`PATCH /instances/<name>`) needs `projects.manage` in the stage it has and
+  the one it gets, as changing its branch's stage does. A new instance needs `instances.create` in the stage it gets.
+- **Copies of production.** The temporary instance of a restore test has a development instance's lifetime, but it holds
+  production's data, so production's rights apply to it (`RIGHTS_STAGE` in its `.env`). An upgrade's test or rehearsal
+  always belongs to the project of the instance it copies, also when it has no upgrade branch.
+- **Previews of forks** read the fork's code and submodules without the panel's GitHub App and deploy keys
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`, off).
 - **Locked and closed branches.** Installing an order, ending a subscription and reactivating one leave a branch alone
   while a lock or the client's lock or closure holds it. An order install or reactivation is refused (409); an end
   waits and runs once the branch is open. A hand-made subscription must name an instance of its own branch.

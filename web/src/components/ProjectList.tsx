@@ -33,6 +33,7 @@ import { useT } from "@/i18n";
 import cardWords from "@/i18n/project-cards";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Avatar } from "@/components/Avatar";
 import { LikeBurst } from "@/components/app/effects";
 import { RequestDialog } from "@/components/ClientAccess";
@@ -311,8 +312,8 @@ export function PinButton({ project }: { project: Project }) {
     if (!on) setBursts((n) => n + 1);
     setBusy(true);
     try {
-      if (on) await api.del(`/projects/${project.id}/pin`);
-      else await api.put(`/projects/${project.id}/pin`, {});
+      if (on) await api.del(`/projects/${pathPart(project.id)}/pin`);
+      else await api.put(`/projects/${pathPart(project.id)}/pin`, {});
       await client.invalidateQueries({ queryKey: keys.projects });
     } catch (error) {
       toast("error", t.pinFailed, errorText(error));
@@ -428,12 +429,12 @@ function useProjectActions(row: ProjectRow, onTags?: (project: Project) => void)
     if (!production) return;
     setBusy(true);
     try {
-      const job = await api.post<{ id?: string }>(`/instances/${production.name}/actions/update`, {});
+      const job = await api.post<{ id?: string }>(`/instances/${pathPart(production.name)}/actions/update`, {});
       toast("success", a.deployStarted, a.deployStartedText);
       await client.invalidateQueries({ queryKey: keys.instances });
       setConfirm(false);
       if (job && typeof job === "object" && "id" in job && job.id)
-        navigate(`/i/${production.name}/activity?job=${encodeURIComponent(job.id)}`);
+        navigate(`/i/${pathPart(production.name)}/activity?job=${encodeURIComponent(job.id)}`);
     } catch (error) {
       toast("error", a.deployFailed, errorText(error));
     } finally {
@@ -466,7 +467,7 @@ function useProjectActions(row: ProjectRow, onTags?: (project: Project) => void)
         id: "logs",
         label: a.logs,
         icon: <ScrollText aria-hidden />,
-        to: `/i/${production.name}/logs`,
+        to: `/i/${pathPart(production.name)}/logs`,
         button: { words: word(a.logs), name: a.logsLabel(project.name) },
       });
     if (can("projects.manage"))
@@ -474,7 +475,7 @@ function useProjectActions(row: ProjectRow, onTags?: (project: Project) => void)
         id: "settings",
         label: a.settings,
         icon: <Settings2 aria-hidden />,
-        to: `/projects/${project.id}/settings`,
+        to: `/projects/${pathPart(project.id)}/settings`,
         button: { words: word(a.settings), name: a.settingsLabel(project.name) },
       });
     if (onTags && shown.tags)
@@ -564,7 +565,12 @@ export function ProjectCard({
     );
   }
   return (
-    <RowMenu label={actionsLabel} items={actionItems(actions)} to={`/projects/${project.id}`} address={row.address}>
+    <RowMenu
+      label={actionsLabel}
+      items={actionItems(actions)}
+      to={`/projects/${pathPart(project.id)}`}
+      address={row.address}
+    >
       <article
         className="card pl-card"
         data-state={row.state}
@@ -580,7 +586,7 @@ export function ProjectCard({
           <div className="pl-title">
             <div className="pl-title-line">
               {shown.health && <HealthDot row={row} />}
-              <Link to={`/projects/${project.id}`} viewTransition data-row-link className="pl-name truncate">
+              <Link to={`/projects/${pathPart(project.id)}`} viewTransition data-row-link className="pl-name truncate">
                 <bdi>
                   <Highlight text={project.name} query={query} />
                 </bdi>
@@ -686,7 +692,7 @@ function ListRow({
   children: ReactNode;
 }) {
   const { actions, dialog, label } = useProjectActions(row, onTags);
-  const to = row.project.shut ? undefined : `/projects/${row.project.id}`;
+  const to = row.project.shut ? undefined : `/projects/${pathPart(row.project.id)}`;
   return (
     <>
       <RowMenu label={label} items={actionItems(actions)} to={to} address={to && row.address}>
@@ -756,7 +762,12 @@ export function ProjectTable({
             <div className="pl-cell-text">
               <span className="pl-title-line">
                 {shown.health && <HealthDot row={row} />}
-                <Link to={`/projects/${row.project.id}`} viewTransition data-row-link className="pl-name truncate">
+                <Link
+                  to={`/projects/${pathPart(row.project.id)}`}
+                  viewTransition
+                  data-row-link
+                  className="pl-name truncate"
+                >
                   <bdi>
                     <Highlight text={row.project.name} query={query} />
                   </bdi>

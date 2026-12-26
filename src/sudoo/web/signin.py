@@ -83,6 +83,15 @@ def _refuse_if_throttled(ip: str, name: str) -> None:
         abort(429, f"Too many failed attempts. Try again in {max(1, wait // 60)} minutes.")
 
 
+def _refuse_if_codes_wait(ip: str, name: str, account: dict[str, Any], first: str) -> None:
+    """Too many wrong codes for this account from any address (accounts.CODES). A passkey still works."""
+    wait = accounts.CODES.wait_for(name)
+    if wait:
+        audit.record(name, ip, "second factor refused (too many wrong codes for this account)", ok=False)
+        other = " You can use your passkey now." if passkeys.METHOD in _second_factors(account, first) else ""
+        abort(429, f"Too many wrong codes for this account. Try again in {max(1, wait // 60)} minutes.{other}")
+
+
 FIRST_FACTOR_EVENTS = {
     "password": "signed in",
     "email_code": "signed in with an e-mail code",
@@ -122,6 +131,7 @@ def _signed_in(
         account = accounts.get(name) or account
         audit.record(name, ip, "GitHub account linked (matched)", detail=str(github_link.get("login") or "")[:64])
     accounts.THROTTLE.succeeded(ip, name)
+    accounts.CODES.finished(name)
     accounts.record_sign_in(name)
     task = restriction(account, first, skip_second)
     start_session(name, account["session_version"], restricted=task)
@@ -319,11 +329,13 @@ def send_code(method: str) -> dict[str, Any]:
 
 
 def second_factor_step(data: dict[str, Any]) -> None:
-    """Step 2: the code, or a recovery code. Wrong codes count like wrong passwords (5 per 15 minutes)."""
+    """Step 2: the code, or a recovery code. Wrong codes count like wrong passwords (5 per 15 minutes), and for
+    the account from every address together (SIGN_IN_CODE_MAX_FAILURES)."""
     name, account = _pending()
     first = _first()
     ip = client_ip()
     _refuse_if_throttled(ip, name)
+    _refuse_if_codes_wait(ip, name, account, first)
     method = check.text(data, "method", max_length=20)
     if method == recovery.METHOD:
         _recovery_step(name, account, ip, check.text(data, "code", max_length=40), first)
@@ -337,6 +349,7 @@ def second_factor_step(data: dict[str, Any]) -> None:
         or not plugin.verify(name, account, code)
     ):
         accounts.THROTTLE.failed(ip, name)
+        accounts.CODES.wrong(name)
         audit.record(name, ip, f"second factor refused ({method})", ok=False)
         abort(401, "The code is not correct, or it has expired.")
     _signed_in(name, account, ip, method, first)
@@ -347,6 +360,7 @@ def _recovery_step(name: str, account: dict[str, Any], ip: str, code: str, first
     left = recovery.use(name, code) if recovery.available(account) and auth.factor("totp") else None
     if left is None:
         accounts.THROTTLE.failed(ip, name)
+        accounts.CODES.wrong(name)
         audit.record(name, ip, "second factor refused (recovery code)", ok=False)
         abort(401, "This recovery code is not correct, or it was used already.")
     audit.record(name, ip, "recovery code used", detail=f"{left} left")

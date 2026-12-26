@@ -5025,6 +5025,20 @@
     "description": "Pull requests from forks get previews too. Off by default: a fork's code is written by people outside the repository and runs on this server (each project can change it)."
   },
   {
+    "key": "project_pr_previews_forks_access",
+    "env": "PROJECT_PR_PREVIEWS_FORKS_ACCESS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Previews of forks read their code and submodules with the panel's own access to GitHub. Off by default: they read what is public only, so a preview of a private fork is not created."
+  },
+  {
     "key": "project_guard_checks",
     "env": "PROJECT_GUARD_CHECKS",
     "value": false,

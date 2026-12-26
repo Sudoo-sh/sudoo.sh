@@ -19,9 +19,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
   choice it is the first by name, as before.
+- **A limit for wrong sign-in codes of one account**, whatever address they come from: 10 in 30 minutes
+  (`SIGN_IN_CODE_MAX_FAILURES`, `SIGN_IN_CODE_WINDOW_MINUTES`). A finished sign-in starts the count again, and passkeys and
+  open sessions are not affected.
+- **A limit for the files that the check of new code reads** (`CODE_CHECK_MAX_FILE_KB`, 2048 KB). A change of a larger file
+  counts as one that needs the upgrade.
 
 ### Changed
 
+- **Changing an instance's stage needs the right to manage its project**, as changing the stage of its branch does
+  (`projects.manage`; 403 with the code `stage_not_allowed` otherwise). The Settings tab says so. A new instance needs
+  the right to create instances in the stage it gets.
+- **Previews of pull requests from forks read what is public only.** `PROJECT_PR_PREVIEWS_FORKS_ACCESS` (off) lets them
+  use the panel's own access to GitHub, for private forks. Previews that exist already go on as before.
 - **ERPNext: when new code cannot be built, the panel says what was missing.** For example the app, its branch and the
   package or version that does not exist, that the instance still has the version from before, and what to do, in English
   and Arabic. Before, it said that the error was not recognised. What the build itself wrote stays in the log, for the
@@ -29,6 +39,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, for example when a
+  maintainer becomes an administrator. Without a second factor, your password confirms it.
+- **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
+  encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
+  and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.
 - **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
   newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
   Wider screens are unchanged.
@@ -40,6 +55,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
+  file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
+  that Git itself does not allow are no longer listed.
+- **Moving from Odoo.sh over SSH works for branches with a slash** (`feature/x`).
+- **Commands to copy** put a branch name with special characters in quotes.
+- **Signing out, or a session that ended**, also clears what the browser kept of its pages, before anybody else signs in.
+- **SVG pictures** opened by their own address are only pictures, and forms or frames in them are refused on upload.
+- **The web service passes a request on once all of it has arrived**, so slow connections do not hold up other people. A
+  file of the web app that is not there answers 404 and is not cached. The visitor's address comes from a proxy's or
+  the gateway's header only while the web service listens where `EXPOSURE` needs it.
+- **The nginx example** for the panel sets `Connection` itself. Servers with a copy of the earlier example should take
+  the new `map` block and `Connection` line.
+- **Pages the panel opens in a new tab** (an instance, GitHub, a payment page) are web addresses only, and have no
+  connection back to the panel's tab.
 - **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
   under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
   of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
@@ -49,12 +78,53 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
   for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
   longer exists counts as one of production.
+- **An API token ends with the account that made it.** A token of a deleted account is refused, as one of a disabled
+  account already was. A token made on the server's command line belongs to no account and goes on working.
+- **Open pages follow a change of rights at once.** Live updates and followed logs keep to the rules of every other
+  request, look again every minute, and connect again when somebody's role changes. Client accounts read their logs in the
+  client portal.
+- **What belongs to a project is shown to the people who see that project**: its repository's branches, submodules and
+  deploy keys, its instances' resources, its place in the list of a product's users, and the jobs of instances that were
+  deleted since. A deploy key of a project is deleted by the people who manage the project.
+- **Alerts and subscriptions of a project closed by its client** are shown to the people the client lets in, as the rest of
+  the project is.
+- **A notification channel sends the news of the branches that its creator sees.** A channel whose creator has no account any
+  more sends the news of what everybody sees: make it again for a restricted branch.
+- **The right to lock a whole project** is the one held in that project.
+- **A request that waits in the capacity queue** also starts when its instance belongs to a project, for people whose role
+  in the panel allows it. It keeps to the rights of the moment it starts, also for the backup or the production data it was
+  asked for.
+- **Access to production: "Back office only" knows the website's languages** (`/fr/web/login` is `/web/login`), and a change
+  of the rules counts at once for browsers that are already connected.
+- **A new branch starts at a commit of the repository's own branches.**
+- **The hourly limits of access requests count the whole hour.**
+- **Checks of an instance's health** ask the instance itself and end after a set time, also when it answers slowly.
+- **The check whether new code needs an upgrade, and the reading of a Product**, use the repository's own files only: a
+  link to somewhere else is not followed.
 - **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
   update that may have to be put back. The images are looked at again after the next update.
 - **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
   branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
   resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
   staging has the same Arabic name everywhere.
+- **An Odoo instance stays off until the data copied into it is ready.** When a rebuild from production, a restore of
+  another instance's backup, an import or an upgrade test stops in the middle, no visit, restart or repair starts the
+  instance. A new rebuild or restore finishes it.
+- **Copied data is neutralised and masked before the copy's own code runs**, the migration of an upgrade test included.
+- **A new instance with the name of a deleted one** neutralises the deleted one's backups, as those of any other instance.
+- **Upgrade tests and rehearsals stay in the project of their instance** when there is no upgrade branch.
+- **A preview that was moved to staging or production, or whose branch is locked, is kept** when its pull request is
+  closed, and the comment on the pull request says so.
+- **The temporary instance of a restore test follows production's rights.**
+- **The panel's own names always open the panel.** With `EXPOSURE=direct`, the name of the panel (`PANEL_DOMAIN`) and of the
+  client portal (`PORTAL_DOMAIN`) are answered by the panel from the moment they are set, and their certificates stay when
+  a domain is removed. A name that is a domain of an instance cannot be set as one of them: the message says which instance.
+- **Instances on another server follow the same rules for automatic updates** as those on the panel's own: a push waits for
+  the branch's deploy window, a branch that does nothing on new commits stays as it is, and the activity log says when an
+  update was skipped. The branch shows what waits.
+- **What Sudoo.sh support does ends with its access.** Support can no longer add or change a project's notification
+  channels, connect a repository, move a Workspace to another token, make an upload link for an Odoo.sh move or change the
+  public status page.
 
 ## [3.18.0] - 2026-12-25
 

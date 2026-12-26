@@ -15,12 +15,12 @@ from typing import Any
 
 import pytest
 
-from sudoo import projects
+from sudoo import accounts, projects
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
-from sudoo.instances import backups, operations, store
-from sudoo.limits import quotas
+from sudoo.instances import backups, operations, planning, store
+from sudoo.limits import queue, quotas
 from sudoo.projects import access
 from sudoo.storage import storage
 
@@ -190,3 +190,49 @@ def test_the_creation_leaves_the_data_alone_and_checks_it_again(monkeypatch: pyt
         live.change({"recreate_keep_data": False})
         with pytest.raises(JobError, match="RECREATE_KEEP_DATA"):
             operations._create(job, plan)
+
+
+def test_a_creation_that_waited_is_checked_again_before_it_keeps_the_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    pid = _project()
+    file = _backup(pid, "staging", branch="qa")
+    began: list[str] = []
+
+    def start(plan: dict[str, Any], user: str) -> None:
+        store.release_ports(plan["ports"])
+        began.append(plan["name"])
+
+    monkeypatch.setattr(planning, "start", start)
+    real = access.refusal
+
+    def refusal(user: Any, permission: str, project: Any = None, branch: Any = None, stage: Any = None) -> Any:
+        if permission == "instances.restore" and stage == "production":  # a person who may not touch production's data
+            return 403, "not in production"
+        return real(user, permission, project, branch, stage)
+
+    monkeypatch.setattr(access, "refusal", refusal)
+
+    def dispatched(file: str) -> list[str]:
+        plan = {"name": NAME, "stage": "staging", "project": pid, "branch": "main-qa", "ports": {},
+                "from_backup": file, "keep_data": True}  # fmt: skip
+        held = ["instances.create", "instances.restore", "backups.manage"]
+        queue.enqueue_create(plan, "kd-waiting", "kd-waiting", held)
+        assert queue.dispatch() == began and queue.items() == []
+        return [began.pop()] if began else []
+
+    def why() -> str:
+        return str(audit.latest(limit=1)[0]["detail"])
+
+    accounts.create("kd-waiting", "admin", "harbor-lantern-violet-73")
+    try:
+        assert dispatched(file) == [NAME]
+        live.change({"recreate_keep_data": False})
+        assert dispatched(file) == [] and "RECREATE_KEEP_DATA" in why()
+        live.change({"recreate_keep_data": None})
+        projects.record_branch(pid, "qa", stage="production")  # its branch became production meanwhile
+        assert dispatched(file) == [] and why() == "not in production"
+        Path(settings.backups_dir, file).unlink()  # gone: the creation says so
+        assert dispatched(file) == [NAME]
+    finally:
+        for key in list(storage().all(queue.COLLECTION)):
+            storage().delete(queue.COLLECTION, key)
+        accounts.delete("kd-waiting")

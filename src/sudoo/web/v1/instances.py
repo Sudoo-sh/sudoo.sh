@@ -743,20 +743,13 @@ def _keep_data_refusal(
     file: str, name: str, project: Mapping[str, Any] | None, branch: str, stage: str
 ) -> tuple[str, str] | None:
     """Why the new instance `name` may not keep the data of the backup `file` as it is, for this caller too: (code, a
-    sentence); None when it may. It needs instances.restore in the stage the backup's instance had, which counts as
-    production when the backup does not say it."""
+    sentence); None when it may."""
     found = backups.FILE_RE.match(file)
     assert found is not None  # _usable_backup
     refused = restore_copy.keep_refusal(file, found["instance"], name, project, stage)
     if refused:
         return refused
-    then, scope = backups.stage(file), backups.scope(file)
-    if project is not None:
-        source = (scope[1] if scope else "") or branch
-        judged = access.stage_of_backup(project, source, then) if then else stages.PRODUCTION
-        denied = access.refusal(g.user, "instances.restore", project, source, stage=judged)
-    else:
-        denied = access.refusal(g.user, "instances.restore", None)
+    denied = restore_copy.keep_rights_refusal(g.user, file, project, branch)
     return ("rights", denied[1]) if denied else None
 
 

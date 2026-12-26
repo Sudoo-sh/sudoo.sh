@@ -107,6 +107,22 @@ def keep_refusal(
     return None
 
 
+def keep_rights_refusal(
+    who: Mapping[str, Any], file: str, project: Mapping[str, Any] | None, branch: str
+) -> tuple[int, str] | None:
+    """Why `who` may not bring back the data of the backup `file` as it is into `project` (None: none yet): (status,
+    message), None when they may. It needs instances.restore in the stage the backup's instance had, which counts as
+    production when the backup does not say it."""
+    from sudoo.projects import access
+
+    if project is None:
+        return access.refusal(who, "instances.restore", None)
+    then, scope = backups.stage(file), backups.scope(file)
+    source = (scope[1] if scope else "") or branch
+    judged = access.stage_of_backup(project, source, then) if then else PRODUCTION
+    return access.refusal(who, "instances.restore", project, source, stage=judged)
+
+
 def record(source: Mapping[str, Any]) -> dict[str, str]:
     """What a new instance started from backup `source` keeps in its .env."""
     return {ENV_FILE: source["file"], ENV_INSTANCE: source["instance"], ENV_AT: str(int(float(source["created"])))}

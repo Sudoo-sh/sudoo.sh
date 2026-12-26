@@ -329,6 +329,17 @@ def stage_of(project: Mapping[str, Any] | None, branch: str | None) -> str | Non
     return projects.branch_stage(project, branch)
 
 
+def stage_of_backup(project: Mapping[str, Any], branch: str, then: str | None) -> str:
+    """The stage whose rights a backup of a deleted instance asks for: the higher of its branch's now and the one its
+    instance had `then`. When neither is known (the branch is gone, and the backup is from before the stage was
+    recorded) it counts as production: its data may be."""
+    from sudoo import projects
+
+    known = branch in (project.get("branches") or {}) or bool(projects.by_branch(project["id"]).get(branch))
+    found = [stage for stage in (projects.branch_stage(project, branch) if known else None, then) if stage]
+    return max(found, key=projects.STAGE_RANK.__getitem__) if found else PRODUCTION
+
+
 def _pick(grants: Iterable[Mapping[str, Any]], name: str | None, member_of: frozenset[str]) -> str | None:
     """The level `grants` give: the person's own grant first, else the highest of their teams' (panel teams, and
     GitHub teams "org/slug" they belong to on GitHub); None when none applies."""

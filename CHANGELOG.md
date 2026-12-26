@@ -39,6 +39,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Moving from Odoo.sh over SSH works for branches with a slash** (`feature/x`).
 - **Pages the panel opens in a new tab** (an instance, GitHub, a payment page) are web addresses only, and have no
   connection back to the panel's tab.
+- **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
+  under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
+  of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
+  instance goes on with the code it had.
+- **The products of an instance are copied to its new code only from the panel's own folder.** A repository that has a link
+  named `.sudoo-products` gets a message that says to remove it.
+- **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
+  for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
+  longer exists counts as one of production.
 - **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
   update that may have to be put back. The images are looked at again after the next update.
 - **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked

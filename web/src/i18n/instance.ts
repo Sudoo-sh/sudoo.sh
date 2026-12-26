@@ -101,6 +101,8 @@ const en = {
     rollback: "Rollback to before the restore",
     updateUndone: "The last update failed and was undone",
     updateNotUndone: "The last update failed and could not be undone",
+    triedNext: "It is tried again at the next check for new code.",
+    triedAfter: (when: string) => `It is tried again after ${when}.`,
     showJob: "Show the job",
     drift: (when: string) => `Changed outside the panel ${when}.`,
     driftRestore:
@@ -239,6 +241,10 @@ const en = {
     notSaved: "Not saved",
     autoUpdate: "Get new code automatically",
     autoUpdateText: "When the branch on GitHub has new commits, update this instance.",
+    autoUpdateApps:
+      "When an app below has new commits on its branch, update this instance. Its data is backed up first.",
+    followApp: (app: string) => `Follow ${ltr(app)}`,
+    followAppText: (branch: string) => `New commits on the branch ${ltr(branch)} update this instance.`,
     autoUpgrade: "Upgrade changed modules",
     autoUpgradeText: "After an update, upgrade the modules whose code changed.",
     autoPause: "Pause when idle",
@@ -626,6 +632,8 @@ const ar: typeof en = {
     rollback: "تراجع إلى ما قبل الاستعادة",
     updateUndone: "فشل آخر تحديث وأُلغي",
     updateNotUndone: "فشل آخر تحديث وتعذّر إلغاؤه",
+    triedNext: "ستُعاد المحاولة عند الفحص التالي عن شيفرة جديدة.",
+    triedAfter: (when) => `ستُعاد المحاولة بعد ${when}.`,
     showJob: "اعرض المهمة",
     drift: (when) => `تغيّرت خارج اللوحة ${when}.`,
     driftRestore:
@@ -762,6 +770,9 @@ const ar: typeof en = {
     notSaved: "لم يُحفظ",
     autoUpdate: "اجلب الشيفرة الجديدة تلقائيًا",
     autoUpdateText: "حين تصل إيداعات جديدة إلى الفرع على GitHub، حدّث هذه البيئة.",
+    autoUpdateApps: "حين تصل إيداعات جديدة إلى فرع أحد التطبيقات أدناه، حدّث هذه البيئة. وتُنسخ بياناتها احتياطيًا أولًا.",
+    followApp: (app) => `تابِع ${ltr(app)}`,
+    followAppText: (branch) => `الإيداعات الجديدة على الفرع ${ltr(branch)} تحدّث هذه البيئة.`,
     autoUpgrade: "رقِّ الوحدات التي تغيّرت",
     autoUpgradeText: "بعد التحديث، رقِّ الوحدات التي تغيّرت شيفرتها.",
     autoPause: "أوقف مؤقتًا عند الخمول",

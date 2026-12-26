@@ -40,7 +40,8 @@ def code_of(app: App) -> Iterator[None]:
             raise
         given = (error.info or {}).get("reasons") or [reason("address", app=app.name)]
         reasons = [one | {"app": called(app), URLS: app.url} if "app" in one else one for one in given]
-        raise JobError(str(error), hint=error.hint, info=info(*reasons)) from error
+        error.info = info(*reasons)
+        raise  # still what it was: images.py goes on without code that could not be downloaded
 
 
 def _plain(name: str) -> str:

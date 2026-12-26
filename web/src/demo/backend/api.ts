@@ -2,6 +2,7 @@
 // same envelopes ({"data", "meta"}), 202 + the job for background work, 204 for deletions, RFC 9457 problem details
 // for errors, and the same permission checks per role. It changes the in-memory state and starts simulated jobs.
 
+import { SITE_PARTS, sitePart, type SitePart } from "@/lib/site-files";
 import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
   AccessLevel,
@@ -18,6 +19,7 @@ import type {
   Invitation,
   Job,
   Permission,
+  ProjectCode,
   ProjectOptions,
   Session,
   Stage,
@@ -79,6 +81,7 @@ import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
 import * as askAi from "./ask-ai";
+import * as appBranches from "./app-branches";
 import * as erpnext from "./erpnext";
 import * as centre from "./notifications";
 import * as offsite from "./offsite";
@@ -323,6 +326,7 @@ export function me(): Session {
     visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
     odoo: { offered: setting("odoo_enabled") !== false, shown: true }, // the samples are Odoo projects
+    app_projects: erpnext.offered(),
     project_list: {
       pins: setting("project_pins") !== false,
       tags: Number(setting("project_tags_max") ?? 8) > 0,
@@ -1259,9 +1263,17 @@ route("POST", "/instances/:name/imports", ({ params, body }) => {
   needOn(params.name!, "instances.restore");
   const instance = instanceOf(params.name!);
   const fileName = String(body.file_name ?? "");
-  const format = /\.sql\.gz$/i.test(fileName)
-    ? "sql.gz"
-    : (/\.(zip|dump|sql)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "");
+  const site = !instance.odoo; // the files of a backup, each a part of it (lib/site-files.ts)
+  const format = site
+    ? (sitePart(fileName) ?? "")
+    : /\.sql\.gz$/i.test(fileName)
+      ? "sql.gz"
+      : (/\.(zip|dump|sql)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "");
+  if (!format && site)
+    throw new Problem(
+      400,
+      "Upload the files that bench backup --with-files makes: the database (.sql.gz), the public and the private files (.tar or .tgz) and the site_config backup (.json).",
+    );
   if (!format) throw new Problem(400, "Upload a .zip (Odoo backup with its filestore), .dump, .sql or .sql.gz file.");
   const size = Number(body.size);
   if (!(size > 0)) throw new Problem(400, "The file is empty.");
@@ -1290,6 +1302,60 @@ route("DELETE", "/instances/:name/imports/:id", ({ params }) => {
   uploads.delete(uploadOf(params.name!, params.id!).id);
   return none();
 });
+/** Something a site's backup is without, as the panel says it (frameworks/frappe/incoming.py). */
+const LACKING: Partial<Record<SitePart, [code: string, text: string]>> = {
+  "site_config.json": [
+    "config",
+    "The site_config backup was not given. Without the key, passwords saved in the site (of e-mail accounts and other services) cannot be read and have to be entered again. People's own passwords are not affected.",
+  ],
+  "files.tar": [
+    "public_files",
+    "The archive of the public files was not given: attachments and pictures kept there will be missing.",
+  ],
+  "private-files.tar": [
+    "private_files",
+    "The archive of the private files was not given: attachments and pictures kept there will be missing.",
+  ],
+};
+function importSite(instance: Instance, upload: DemoUpload, body: Record<string, unknown>, production: boolean) {
+  const given = [upload, ...((body.uploads as string[] | undefined) ?? []).map((id) => uploadOf(instance.name, id))];
+  const parts = given.map((one) => one.format);
+  if (!parts.includes("database.sql.gz"))
+    throw new Problem(400, "The database is missing. Add the file that ends in -database.sql.gz.");
+  const missing = SITE_PARTS.filter((part) => !parts.includes(part)).map((part) => {
+    const [code, text] = LACKING[part]!;
+    return { code: code === "config" && !production ? "config_only" : code, text };
+  });
+  if (missing.length && body.accept_missing !== true)
+    throw new ProblemWith(409, missing.map((one) => one.text).join(" "), { code: "incomplete_backup", missing });
+  given.forEach((one) => uploads.delete(one.id));
+  record(ME, "import started" + (production ? " (production)" : ""), {
+    instance: instance.name,
+    detail: `${upload.file_name} with ${given.length - 1} more`,
+  });
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: "Import a database",
+      kind: "restore",
+      steps: erpnext.STEPS.importing(production),
+      seconds: 2.2,
+      status: "busy",
+      notes: [
+        {
+          text: production
+            ? "Nothing in the imported data was switched off: it sends e-mail, and runs its timed jobs when they were on."
+            : "What reaches out was switched off before the instance started, as in a copy of production.",
+          level: "info",
+        },
+      ],
+      onDone: () => {
+        keepBefore(instance);
+        wake(instance);
+      },
+    }),
+  );
+}
 route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   needOn(params.name!, "instances.restore");
   const instance = instanceOf(params.name!);
@@ -1298,6 +1364,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   if (production && (body.confirm_production !== true || body.confirm_stage !== "production"))
     throw new Problem(400, 'This is a production instance: confirm, and type "production", to replace its database.');
   if (upload.received !== upload.size) throw new Problem(400, "The upload is not complete yet.");
+  if (!instance.odoo) return importSite(instance, upload, body, production);
   if (/odoo-?1[0-6]/i.test(upload.file_name))
     throw new Problem(
       400,
@@ -1685,8 +1752,10 @@ function projectForNew(body: Record<string, unknown>, custom: string, framework?
   return id;
 }
 
+type AppProject = DemoProject & { code: ProjectCode };
+
 /** A new ERPNext instance (web/v1/instances.py _create_with_apps): from its apps, or a safe copy of a production one. */
-function createWithApps(body: Record<string, unknown>): Answer {
+function createWithApps(body: Record<string, unknown>, of?: { project: AppProject; branch: string }): Answer {
   if (body.framework !== erpnext.FRAPPE || !erpnext.offered()) throw new Problem(400, NOT_OFFERED);
   const given = ["repo", "branch", "edition", "demo", "install_modules", "modules", "starter_data", "from_backup"];
   const wrong = given.filter((key) => body[key]);
@@ -1711,16 +1780,28 @@ function createWithApps(body: Record<string, unknown>): Answer {
       `Instances of ERPNext do not update by themselves yet: send ${body.auto_update ? "auto_update" : "auto_upgrade"} false or leave it out.`,
     );
   if (body.server && body.server !== "main") throw new Problem(400, "ERPNext instances run on the main server only.");
-  const apps = source ? (source.apps ?? []) : erpnext.chosenApps(body.apps, version);
+  const apps = of
+    ? appBranches.appsFor(of.project, of.branch, source)
+    : source
+      ? (source.apps ?? [])
+      : erpnext.chosenApps(body.apps, version);
   const custom = String(body.name ?? "").trim();
-  const name = custom || planName("", "", "", version, "", "erpnext");
+  const name =
+    custom || planName(of ? repoUrl(of.project.repo!.name) : "", of?.branch ?? "", "", version, "", "erpnext");
   const waits = overCapacity(name, stage);
   if (waits) return waits;
   refuseNew(custom, stage);
-  const project =
-    source?.project && !body.project && !body.new_project
+  const project = of
+    ? of.project.id
+    : source?.project && !body.project && !body.new_project
       ? source.project.id
       : projectForNew(body, custom, erpnext.FRAPPE);
+  if (of && stage === "production") {
+    const limit = Number(setting("project_production_branches") ?? 1);
+    const others = branchList(of.project).filter((b) => b.stage === "production" && b.name !== of.branch);
+    if (limit && others.length >= limit)
+      throw new Problem(409, `${of.project.name} has a production branch already: ${others[0]!.name}.`);
+  }
   const defaults = DEFAULTS(stage);
   const now = Date.now();
   const production = stage === "production";
@@ -1728,6 +1809,7 @@ function createWithApps(body: Record<string, unknown>): Answer {
     auto_pause: !production && Boolean(body.auto_pause ?? defaults.auto_pause),
     delete_after_days: production ? 0 : Number(body.delete_after_days ?? defaults.delete_after_days),
   });
+  if (of) erpnext.onBranch(instance, repoUrl(of.project.repo!.name), of.branch);
   fleet.placeNew(instance, undefined);
   instances.set(name, instance);
   profiles.set(name, newProfile(name, production));
@@ -1736,7 +1818,7 @@ function createWithApps(body: Record<string, unknown>): Answer {
     instance: name,
     action: "Create instance",
     kind: "create",
-    steps: source ? erpnext.STEPS.copy(source.name) : erpnext.STEPS.create,
+    steps: source ? erpnext.STEPS.copy(source.name, !!of) : erpnext.STEPS.create,
     seconds: 2.6,
     status: "creating",
     notes: [...(source ? [erpnext.copyNote(source.name)] : []), erpnext.codeNote(apps)].map((text) => ({
@@ -1744,7 +1826,7 @@ function createWithApps(body: Record<string, unknown>): Answer {
       level: "info",
     })),
     onDone: () => {
-      erpnext.ready(instance, apps);
+      erpnext.ready(instance, apps, of?.branch);
       instance.disk = { ...disk };
       if (source) erpnext.markCopy(instance, source.name, now);
       const days = instance.settings.delete_after_days;
@@ -2086,6 +2168,15 @@ function newCommit(instance: Instance) {
   instance.git.commit = { sha: commit.sha, subject: commit.subject, author, age: "just now" };
 }
 
+/** The instance gets what is new on its branch: the commit it did not have yet, and one pushed just now. */
+function newAppCommit(instance: Instance, project: AppProject, app: string) {
+  const branch = instance.git.branch!;
+  const waiting = commitsOf(project.repo!, branch).filter((c) => c.when > (instance.recent_commits?.[0]?.when ?? ""));
+  instance.recent_commits = [...waiting, ...(instance.recent_commits ?? [])];
+  newCommit(instance);
+  appBranches.moveTo(instance, app, branch, instance.git.commit!.sha);
+}
+
 function wake(instance: Instance) {
   applied(instance.name);
   instance.status = "online";
@@ -2193,7 +2284,26 @@ function runForApps(
     case "start":
       if (capacity().blocked) throw new Problem(403, "This server runs as many instances as it may. Pause one first.");
       return startJob({ ...base, steps: erpnext.STEPS.start, status: "starting", onDone: () => wake(instance) });
-    case "update": // its apps are at releases, which do not move
+    case "update": {
+      const project = instance.project && projects.get(instance.project.id);
+      if (project && appBranches.isAppProject(project) && instance.git.branch) {
+        const { app } = project.code;
+        return startJob({
+          ...base,
+          steps: erpnext.STEPS.latest,
+          status: "busy",
+          notes: [{ text: `New code: ${app} (${instance.git.branch}).`, level: "info" }],
+          onStep: (_job, index) => {
+            if (index === 1) addBackup(instance, "before-update", Date.now());
+          },
+          onDone: () => {
+            newAppCommit(instance, project, app);
+            instance.update_failure = null;
+            awake();
+          },
+        });
+      }
+      // its apps are at releases, which do not move
       return startJob({
         ...base,
         steps: ["Building the newest code"],
@@ -2201,6 +2311,7 @@ function runForApps(
         status: instance.status,
         notes: [{ text: "Already up to date: there is nothing new.", level: "info" }],
       });
+    }
     case "change-release": {
       const before = instance.apps ?? [];
       const apps = erpnext.moved(instance, body.releases);
@@ -2245,10 +2356,13 @@ function runForApps(
       if (!instance.safe_copy) throw new Problem(409, `${instance.name} is not a safe copy of a production instance.`);
       if (!source) throw new Problem(409, `The instance ${instance.name} is a copy of does not exist any more.`);
       const keeps = erpnext.keepsState();
-      const apps = source.apps ?? [];
+      const project = instance.project && projects.get(instance.project.id);
+      const app = project && appBranches.isAppProject(project) && instance.git.branch ? project : null;
+      const own = app && instance.apps?.find((one) => one.name === app.code.app);
+      const apps = (source.apps ?? []).map((one) => (own && one.name === own.name ? own : one));
       return startJob({
         ...base,
-        steps: erpnext.STEPS.refresh(source.name, keeps),
+        steps: erpnext.STEPS.refresh(source.name, keeps, !!app),
         status: "busy",
         onFinish: (job) => {
           if (keeps) note(job, `The state before is kept as ${keepBefore(instance)}`);
@@ -2258,6 +2372,7 @@ function runForApps(
         onDone: () => {
           instance.apps = apps.map((app) => ({ ...app }));
           if (source.disk) instance.disk = { ...source.disk };
+          if (app) newAppCommit(instance, app, app.code.app);
           erpnext.markCopy(instance, source.name, Date.now());
           wake(instance);
         },
@@ -4392,7 +4507,9 @@ const setupState = (name: string, secret?: string, looked = false) => {
   const setup = setups.get(rid);
   const entry =
     pushRepositories.find((found) => found.repo === rid) ??
-    pushRepository(name, { connected_by: "public", app_tells: false });
+    (github.connected && REPOS.some((repo) => `${OWNER}/${repo.name}`.toLowerCase() === rid)
+      ? pushRepository(name, {}) // the App reads it, as the list of repositories says
+      : pushRepository(name, { connected_by: "public", app_tells: false }));
   const owner = name.split("/")[0]!;
   const connected = entry.connected_by !== "public";
   const step = setup
@@ -5182,6 +5299,70 @@ route("GET", "/projects/name-check", ({ query }) => {
   return ok({ name, available, message: available ? null : nameTaken(name) });
 });
 
+route("GET", "/projects/repository-app", ({ query }) => {
+  const project = query.get("project") ? projectOf(query.get("project")!) : undefined;
+  if (project) needInProject(project, "projects.manage");
+  else need("projects.manage", "/api/v1/projects");
+  if ((project ? project.framework : query.get("framework")) !== erpnext.FRAPPE || !erpnext.offered())
+    throw new Problem(400, "A project of this framework has no repository of its own.");
+  if (project && !project.plain) throw new Problem(409, `${project.name} has a repository already.`);
+  const found = appBranches.look(query.get("repository"), project);
+  freeRepository(found.repository);
+  return ok(found);
+});
+
+/** Refuses a repository that has a project. */
+function freeRepository(repository: string) {
+  const other = [...projects.values()].find((p) => p.repository.toLowerCase() === repository.toLowerCase());
+  if (other) throw new Problem(409, `${repository} belongs to the project ${other.name} already.`);
+}
+
+/** POST /projects for a framework whose projects have one app as their repository (web/v1/project_apps.py). */
+function createAppProject(body: Record<string, unknown>): Answer {
+  if (body.framework !== erpnext.FRAPPE || !erpnext.offered()) throw new Problem(400, NOT_OFFERED);
+  const repo = appBranches.appRepository(body.repository);
+  const repository = `${OWNER}/${repo.name}`;
+  freeRepository(repository);
+  const code = appBranches.chosenCode(repo, body);
+  const { id, name } = newProjectName(body, repository);
+  PROJECT_NAMES[id] = name;
+  const project: DemoProject = {
+    ...plainProject(id, name, erpnext.FRAPPE),
+    plain: false,
+    repository,
+    repo,
+    code,
+    origin: "linked",
+  };
+  projects.set(id, project);
+  record(ME, "project created", { detail: `${id}: linked ${repository}` });
+  publishProject(project);
+  return created({ ...projectResource(project), default_branch: repo.defaultBranch });
+}
+
+/** POST /projects/<id>/connect-repository for such a project: its instances on a branch of the app become the branch's. */
+function connectAppProject(project: DemoProject, body: Record<string, unknown>): Answer {
+  const repo = appBranches.appRepository(body.repository);
+  const repository = `${OWNER}/${repo.name}`;
+  freeRepository(repository);
+  const code = appBranches.chosenCode(repo, body, project);
+  const adopted = appBranches.adoptable(project, repo);
+  Object.assign(project, { repository, repo, code, plain: false });
+  for (const { instance: name, branch } of adopted) {
+    const instance = instances.get(name)!;
+    erpnext.onBranch(instance, repoUrl(repo.name), branch);
+    project.stages[branch] = instance.stage;
+    announce(instance);
+  }
+  record(ME, "repository connected", { detail: `${project.id}: ${repository}` });
+  publishProject(project);
+  return ok({
+    ...projectResource(project),
+    default_branch: repo.defaultBranch,
+    adopted: adopted.map((one) => one.instance),
+  });
+}
+
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
@@ -5195,8 +5376,27 @@ route("GET", "/projects/:id", ({ params }) => {
   return ok({ ...projectResource(project), branches_list: branches, plain_instances: plain }, projectMeta(project));
 });
 
+/** The name and the id of a new project of `repository`: the name sent, else one made from the repository's. */
+function newProjectName(body: Record<string, unknown>, repository: string): { id: string; name: string } {
+  refuseHidden(body.name);
+  let shown = cleanName(String(body.name ?? "").slice(0, 60));
+  if (shown && nameOwner(shown)) throw new Problem(409, nameTaken(shown));
+  if (!shown) {
+    const base = friendlyName(repository);
+    shown = [
+      base,
+      `${base} (${repository.split("/")[0]})`,
+      ...Array.from({ length: 98 }, (_, n) => `${base} ${n + 2}`),
+    ].find((n) => !nameOwner(n))!;
+  }
+  let id = slug(shown).slice(0, 36) || "project";
+  for (let n = 2; projects.has(id); n++) id = `${slug(shown).slice(0, 33)}-${n}`;
+  return { id, name: shown };
+}
+
 route("POST", "/projects", ({ body }) => {
   need("projects.manage", "/api/v1/projects");
+  if (body.framework && body.framework !== "odoo") return createAppProject(body);
   const version = String(body.odoo_version ?? "");
   if (!DEMO_VERSIONS.includes(version)) throw new Problem(400, "Choose an Odoo version from the list.");
   const edition = body.edition === "enterprise" ? "enterprise" : "community";
@@ -5227,19 +5427,7 @@ route("POST", "/projects", ({ body }) => {
   }
   if ([...projects.values()].some((p) => p.repository.toLowerCase() === repository.toLowerCase()))
     throw new Problem(409, `${repository} has a project already.`);
-  refuseHidden(body.name);
-  let shown = cleanName(String(body.name ?? "").slice(0, 60));
-  if (shown && nameOwner(shown)) throw new Problem(409, nameTaken(shown));
-  if (!shown) {
-    const base = friendlyName(repository);
-    shown = [
-      base,
-      `${base} (${repository.split("/")[0]})`,
-      ...Array.from({ length: 98 }, (_, n) => `${base} ${n + 2}`),
-    ].find((n) => !nameOwner(n))!;
-  }
-  let id = slug(shown).slice(0, 36) || "project";
-  for (let n = 2; projects.has(id); n++) id = `${slug(shown).slice(0, 33)}-${n}`;
+  const { id, name: shown } = newProjectName(body, repository);
   const project: DemoProject = {
     id,
     name: shown,
@@ -5268,6 +5456,7 @@ route("POST", "/projects/:id/connect-repository", ({ params, body }) => {
   if (!project) throw new Problem(404, "This project does not exist.");
   needInProject(project, "projects.manage");
   if (!project.plain) throw new Problem(409, `${project.name} has a repository already.`);
+  if (project.framework) return connectAppProject(project, body);
   const typed = String(body.repository ?? "")
     .trim()
     .replace(/^https:\/\/github\.com\//, "")
@@ -5815,6 +6004,12 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
     PROJECT_NAMES[project.id] = project.name;
     for (const instance of membersOf(project.id)) instance.project = projectReference(project.id);
   }
+  if (body.code !== undefined) {
+    if (!appBranches.isAppProject(project))
+      throw new Problem(409, "This project has no version and apps of its own to choose.");
+    const repo = appBranches.appRepository(project.repository);
+    (project as DemoProject).code = appBranches.chosenCode(repo, body.code as Record<string, unknown>, project);
+  }
   if (typeof body.odoo_version === "string") project.version = body.odoo_version;
   if (body.edition === "community" || body.edition === "enterprise") project.edition = body.edition;
   const changes = (body.options ?? {}) as Record<string, unknown>;
@@ -6013,6 +6208,25 @@ route("GET", "/projects/:id/branches/create-access", ({ params }) => {
   return ok({ available: state === "write", state, stages: ["staging", "development"] });
 });
 
+/** The instance of a branch of an app project (web/v1/project_apps.py create_instance): in staging a safe copy. */
+function createOnBranch(project: AppProject, branch: string, stage: Stage, body: Record<string, unknown>): Answer {
+  const given = Object.keys(body).filter((key) => body[key] && !["name", "another"].includes(key));
+  if (given.length) throw new Problem(400, `Instances of this project cannot be given: ${given.join(", ")}.`);
+  const source = stage === "staging" ? productionInstance(project) : null;
+  const options = projectResource(project).options;
+  const days = stage === "staging" ? options.staging_lifetime_days : options.development_lifetime_days;
+  return createWithApps(
+    {
+      framework: project.framework,
+      stage,
+      name: body.name,
+      delete_after_days: days,
+      ...(source ? { copy_of: source.name } : { version: project.code.version }),
+    },
+    { project, branch },
+  );
+}
+
 route("POST", "/projects/:id/branches", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "branches.create");
@@ -6055,6 +6269,22 @@ route("POST", "/projects/:id/branches", ({ params, body }) => {
       instance_retry: false,
     });
   const production = stage === "staging" ? productionInstance(project) : null;
+  if (appBranches.isAppProject(project)) {
+    const found = stage === "staging" && !production ? null : createOnBranch(project, name, stage, {});
+    return created({
+      branch: name,
+      stage,
+      base,
+      sha: commit,
+      instance: found ? (membersOf(project.id).find((i) => i.git.branch === name)?.name ?? null) : null,
+      instance_note: !found
+        ? "No instance was started: this project has no production instance to copy."
+        : stage === "staging"
+          ? "Started with a safe copy of production's data."
+          : "",
+      instance_retry: !found,
+    });
+  }
   const options = projectResource(project).options;
   const made = (
     createInstance(
@@ -6150,6 +6380,17 @@ route("POST", "/projects/:id/branches/:*branch/instances", ({ params, body }) =>
       409,
       `${branch} has an instance already (${members[0]!.name}). Open it, or send "another": true to create one more.`,
     );
+  if (appBranches.isAppProject(project)) {
+    if (stage === "staging") {
+      need("instances.restore");
+      if (!productionInstance(project))
+        throw new Problem(
+          409,
+          "This project has no production instance to copy. Create the one of its production branch first.",
+        );
+    }
+    return createOnBranch(project, branch, stage, body);
+  }
   const chosen = typeof body.odoo_version === "string" ? body.odoo_version : "";
   if (chosen && !DEMO_VERSIONS.includes(chosen)) throw new Problem(400, "Choose an Odoo version from the list.");
   const version = chosen || project.versions?.[branch] || project.version;
@@ -6211,6 +6452,14 @@ route("POST", "/projects/:id/branches/:*branch/rebuild", ({ params, body }) => {
   if (!production) throw new Problem(409, "This project has no production instance to copy.");
   if (instance.current_job)
     throw new Problem(409, `${instance.name} is busy with another job. Try again when it has finished.`);
+  if (appBranches.isAppProject(project)) {
+    if (!instance.safe_copy)
+      throw new Problem(409, `${instance.name} is not a safe copy of a production instance. Create a new one instead.`);
+    record(ME, "Rebuild from production", { instance: instance.name, detail: `${project.id} ${branch}` });
+    const base = { instance: instance.name, action: "Rebuild from production", kind: "restore" };
+    const was = ASLEEP.includes(instance.status) ? instance.status : "online";
+    return accepted(runForApps(instance, "refresh-copy", {}, base, was));
+  }
   addBackup(production, "staging-copy", Date.now());
   const job = startJob({
     instance: instance.name,
@@ -6827,6 +7076,7 @@ route("POST", "/projects/:id/branches/:*branch/production-switch", ({ params, bo
     throw new Problem(409, "The pre-promotion checklist has red items. Fix them, or switch anyway.");
   const instance = instances.get(plan.production.instance)!;
   const before = plan.production.branch ?? "";
+  const app = appBranches.isAppProject(project) ? project : null;
   record(ME, "production branch switch started", {
     instance: instance.name,
     detail: `${project.id}: ${before} -> ${branch}`,
@@ -6836,17 +7086,23 @@ route("POST", "/projects/:id/branches/:*branch/production-switch", ({ params, bo
       instance: instance.name,
       action: `Use ${branch} for production`,
       kind: "production-switch",
-      steps: [
-        ...(plan.maintenance ? ["Putting production in maintenance"] : []),
-        "Backing up production before the switch",
-        `Switching the code to ${branch}`,
-        "Upgrading modules",
-        "Starting Odoo on the new code",
-      ],
+      steps: app
+        ? erpnext.STEPS.switched
+        : [
+            ...(plan.maintenance ? ["Putting production in maintenance"] : []),
+            "Backing up production before the switch",
+            `Switching the code to ${branch}`,
+            "Upgrading modules",
+            "Starting Odoo on the new code",
+          ],
       status: "busy",
       onStart: () => addBackup(instance, "before-update", Date.now()),
       onDone: () => {
         instance.git.branch = branch;
+        if (app) {
+          erpnext.onBranch(instance, repoUrl(app.repo!.name), branch);
+          appBranches.moveTo(instance, app.code.app, branch);
+        }
         project.stages[branch] = "production";
         if (before) delete project.stages[before];
         record(ME, "production branch switched", {
@@ -7784,6 +8040,7 @@ export async function answer(method: string, path: string, query: URLSearchParam
           error.detail,
           path,
           error instanceof ConfirmRequired ||
+            error instanceof appBranches.RefusedApp ||
             error instanceof ProblemWith ||
             error instanceof subAddress.SubAddressRefused
             ? error.extra

@@ -89,6 +89,8 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
     instance = item.get("instance")
     job = item.get("job")
     link = f"/i/{instance}/activity?job={job}" if instance and job else f"/projects/{project_id}/builds"
+    if instance and not job and not item.get("branch"):  # a project without branches has no page for builds
+        link = f"/i/{instance}/activity"
     return {
         "id": item["id"],
         "source": "activity",

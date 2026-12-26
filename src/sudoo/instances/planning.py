@@ -132,21 +132,26 @@ def build_with_apps(
     custom_name: str = "",
     project: str = "",
     copy_of: str = "",
+    repo: str = "",
+    branch: str = "",
+    app: str = "",
 ) -> dict[str, Any]:
     """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance). `copy_of`:
-    the production instance it is a safe copy of, with the same code."""
+    the production instance it is a safe copy of, with the same code. `repo`, `branch`, `app`: of a project's branch, with
+    the app that follows it; a copy then gets this app from the branch (projects/app_instances.py)."""
     name, _ = naming.plan_name(
-        "", "", custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
+        repo, branch, custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
     )
     return {
         "framework": framework.manifest.id,
         "name": name,
         "db_name": "",  # the framework's own, never chosen
-        "repo": "",
-        "branch": "",
+        "repo": repo,
+        "branch": branch,
         "version": version,
         "edition": "",
         "apps": apps,
+        "app": app,
         "stage": stage,
         "delete_after_days": int(switches["delete_after_days"]),
         "auto_update": False,  # nothing looks for new commits of an instance's apps yet

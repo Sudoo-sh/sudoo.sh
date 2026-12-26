@@ -779,8 +779,9 @@ backup, so it needs room for about one more copy of its database and files (with
 
 The panel sends e-mail for sign-in codes, sign-in notices, alerts, plugin notices and test messages. Without e-mail
 the panel works, but the **E-mail code** second factor is not offered and nothing else is sent. Their texts can be
-changed on the [E-mail templates](#17-e-mail-templates) page. E-mails use a shared HTML layout with a plain-text part; the code in them
-can be selected with one tap, and Gmail's apps add their own **Copy code** button.
+changed on the [E-mail templates](#17-e-mail-templates) page. E-mails use a shared HTML layout with a plain-text part. A code
+stands alone on its line, large, and can be selected with one tap; it is not in the subject. Mail programs that recognise
+codes, such as Gmail's apps, add their own **Copy code** button.
 
 ### Gmail, step by step
 
@@ -1748,7 +1749,8 @@ public addresses on ports 443 and 80, and never this server, its instances or th
 
 Before a creation the panel checks what a build needs, and refuses with the reason: Docker 28 or later, Docker's build
 tool (buildx, part of the panel), free memory (`FRAPPE_BUILD_MEMORY`, 4 GB) and free disk (`FRAPPE_BUILD_DISK_GB`, 30 GB).
-`FRAPPE_CHECK_SERVER=false` lets a creation start all the same.
+Memory and disk are checked again before new code of an instance is built (`FRAPPE_UPDATE_DISK_GB`); an instance whose
+image is on the server already needs neither. `FRAPPE_CHECK_SERVER=false` lets a build start all the same.
 
 | Message | Reason | What to do |
 | :--- | :--- | :--- |
@@ -5031,17 +5033,32 @@ are the most each of them may take.
 
 **What works:** creating it from releases of ERPNext and Frappe (15 and 16) and from your own apps, projects and stages,
 starting, pausing and its public address, its logs and terminal, newer releases with a backup first and a way back when
-one fails, daily and manual backups and their restore, and a safe copy of production for staging or development.
+one fails, daily and manual backups and their restore, importing a site from another server ([User
+Manual](USER_MANUAL.md#importing-an-erpnext-site)), and a safe copy of production for staging or development.
 Such a copy cannot reach other services, unless `FRAPPE_STAGING_OUTGOING` is on. It can be refreshed from production
 in its place; when that fails it stays off until it is refreshed again or deleted.
 
-**What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
-another server. There are no automatic updates after a push, a database cannot be imported, a backup is not restored into
-another instance, and what is made for Odoo only is not there (modules, upgrades between versions, tools, the mail
-catcher, code checks). Try your apps and a new release in a development instance first, and keep backups outside this
-server.
+**Branches.** An ERPNext project can have a repository with your own app: one Frappe app at its root. Its branches
+then work as an Odoo project's do: each can run as an instance with your app at the branch's commit, a staging instance starts
+from a safe copy of production, and a change goes from development to staging to production with the project's locks,
+access and deploy windows, a backup first and a way back. Version and other apps of new instances are chosen in the project's settings. A project
+without a repository stays as it is.
 
-**Turning it off again** stops new ones: no creation, no safe copy. The ERPNext instances that exist go on, and you manage
+**What it does not do today:** ERPNext instances run on Docker only and on the panel's own server, not on Kubernetes or
+another server. There are no automatic updates after a push: **Get latest code** and newer releases are a person's
+choice, and the settings for updates after a push (`FRAPPE_FOLLOW_DEFAULT`, `FRAPPE_BUILD_WAIT_HOURS`) have no effect
+yet. A backup is not restored into another instance, and what is made for Odoo only is not there (modules, upgrades
+between versions, tools, the mail catcher, code checks, submodules, updates without a restart, previews of pull
+requests, running an app's tests, automatic restore tests). Try your apps and a new release in a development instance
+first, and keep backups outside this server.
+
+**Importing a site** needs free disk for the uploaded files, for a copy of them that the panel writes anew, and for the data
+itself; the import is refused when there is too little. The uploads wait in `BACKUPS_DIR/.imports/`, readable by the panel
+only, and are removed when the import ends or after 24 hours without a new piece; the uploaded configuration is among them,
+with its passwords. The limits are the `FRAPPE_IMPORT_*` settings and `IMPORT_MAX_GB`.
+`tests/erpnext_import.py` tries an import on real instances, on a machine with Docker that runs nothing else.
+
+**Turning it off again** stops new ones: no creation, no safe copy, no import of a site. The ERPNext instances that exist go on, and you manage
 them as before: updates, newer releases, backups, restores and deletion.
 
 **A server for ERPNext only.** The installer asks what a new server will run, and the setup page shows the answer to

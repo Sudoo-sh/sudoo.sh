@@ -15,7 +15,9 @@ from sudoo.config import settings
 from sudoo.core import build_reasons, jobs
 from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
+from sudoo.frameworks.importing import IMPORTED
 from sudoo.instances import (
+    app_updates,
     backup_schedule,
     backups,
     gateway,
@@ -27,6 +29,7 @@ from sudoo.instances import (
     stages,
     store,
 )
+from sudoo.projects import app_instances, repository_app
 from sudoo.repos.gitrepo import commits, origin_url, submodules
 
 from .responses import PREFIX, iso
@@ -61,6 +64,14 @@ def job_steps(job: jobs.Job) -> list[dict[str, Any]]:
     return shown
 
 
+def _build_reasons(found: object) -> dict[str, Any] | None:
+    """Why code could not be built (core/build_reasons.py), for the reader's own language; None for anything else."""
+    if not isinstance(found, dict) or not (reasons := build_reasons.known(found)):
+        return None
+    kept = found.get("kept")
+    return {"kept": kept if kept in build_reasons.KEPT else None, "reasons": reasons}
+
+
 def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"} and, when
     core/failure_rules.py recognised the cause, "rule" ({"id", "title", "explanation", "fix", "captured",
@@ -84,10 +95,8 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
         shown["submodule"] = {
             key: submodule.get(key) for key in ("code", "path", "address", "repository", "host", "project", "home")
         }
-    built = found.get("build")
-    if isinstance(built, dict) and (reasons := build_reasons.known(built)):
-        kept = built.get("kept")
-        shown["build"] = {"kept": kept if kept in build_reasons.KEPT else None, "reasons": reasons}
+    if built := _build_reasons(found.get("build")):
+        shown["build"] = built
     rule = found.get("rule")
     if isinstance(rule, dict) and rule.get("id"):  # older entries and unrecognised causes have no "rule" key
         shown["rule"] = {
@@ -199,7 +208,8 @@ def rollback(name: str) -> dict[str, Any] | None:
 
 def update_failure(found: dict[str, Any] | None) -> dict[str, Any] | None:
     """The instance's last update failed (operations.update_code): when, the job, the sentence that says what happened,
-    and whether the instance was put back to its previous version; None after an update that worked."""
+    and whether the instance was put back to its previous version; None after an update that worked. "build": what was
+    missing when the code could not be built, else None; "next_try": when it is tried again by itself, else None."""
     if not found:
         return None
     return {
@@ -207,6 +217,8 @@ def update_failure(found: dict[str, Any] | None) -> dict[str, Any] | None:
         "failed_at": iso(found.get("at")),
         "rolled_back": bool(found.get("rolled_back")),
         "job": f"{PREFIX}/jobs/{found['job']}" if found.get("job") else None,
+        "build": _build_reasons(found.get("build")),
+        "next_try": iso(found.get("next_try")),
     }
 
 
@@ -227,7 +239,12 @@ def code(name: str) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """(recent commits, submodules) of the instance."""
     addons_dir = store.addons_dir(name)
     version = jobs.generation(name) if not jobs.busy(name) else -time.monotonic_ns()
-    return _CODE.get(name, version, lambda: (commits(addons_dir), submodules(addons_dir)))
+
+    def read() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        found = app_instances.recent(name)
+        return (commits(addons_dir), submodules(addons_dir)) if found is None else (found, [])
+
+    return _CODE.get(name, version, read)
 
 
 def backup_resource(backup: dict[str, Any]) -> dict[str, Any]:
@@ -409,7 +426,7 @@ def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> d
     not for everybody who sees the copy, so it is not said."""
     from sudoo.instances import built_code
 
-    if not env.get(built_code.COPY_OF) or stages.is_production(env):
+    if env.get(built_code.COPY_OF, "") in ("", IMPORTED) or stages.is_production(env):
         return None
     key = frameworks.copying_key(env)
     unfinished = bool(key and env.get(key))
@@ -420,6 +437,12 @@ def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> d
         "last_state_at": iso(last["created"]) if last else None,
         "keeps_state": bool(settings.copy_refresh_backup),
     }
+
+
+def _importable(name: str, env: Mapping[str, str]) -> bool:
+    from sudoo.instances import site_import
+
+    return frameworks.id_of(env) == frameworks.DEFAULT or site_import.possible(name)
 
 
 def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
@@ -451,7 +474,12 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         ),
         **_runtime_of(env),
         # "plain": Odoo without a repository (store.plain; instances made before SOURCE was recorded: no remote)
-        "source": "plain" if store.plain(env) or not origin_url(store.addons_dir(name)) else "repository",
+        "source": (
+            "plain"
+            if store.plain(env)
+            or not (repository_app.of_instance(name) is not None or origin_url(store.addons_dir(name)))
+            else "repository"
+        ),
         "git": {
             "repository": measured.get("repo") or None,
             "branch": env["GIT_BRANCH"] or None,
@@ -464,6 +492,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         },
         "settings": {
             "auto_update": env["AUTO_UPDATE"] == "true",
+            "auto_update_possible": app_updates.possible(name),
             "auto_upgrade": env["AUTO_UPGRADE"] == "true",
             "auto_pause": env["AUTO_PAUSE"] == "true",
             "delete_after_days": int(env["DELETE_AFTER_DAYS"]),
@@ -479,6 +508,9 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
         "safe_copy": _safe_copy(name, env, state),
+        "importable": _importable(name, env),  # whether Import database is offered
+        # an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again
+        "import_unfinished": env.get(frameworks.copying_key(env) or "-") == IMPORTED,
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),
@@ -495,6 +527,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
 
     resource["managed_name"] = managed_names.resource(name)  # its name under Sudoo.sh's domain (every plan), or None
     if full:
+        resource["apps"] = app_updates.shown_apps(env, resource["apps"])
         recent_commits, found_submodules = code(name)
         from sudoo.instances import disk_use
 

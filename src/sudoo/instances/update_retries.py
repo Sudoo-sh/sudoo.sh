@@ -25,7 +25,7 @@ from sudoo.core.state import STATE
 from sudoo.instances import store
 
 DOWNLOAD = "downloading the code"
-BACKUP = ("stopping Odoo", "backing up the database")
+BACKUP = ("stopping Odoo", "backing up the database", "backing up the data")
 LONGEST_PAUSE = 24 * 3600.0
 
 

@@ -37,7 +37,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from sudoo import link_deadline, projects
+from sudoo import frameworks, link_deadline, projects
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job
@@ -259,6 +259,8 @@ def opened(
     against the person linked to it (projects/charged.py)."""
     if not projects.option(project, "pr_previews"):
         return {"preview": None, "reason": "pull-request previews are off for this project"}
+    if projects.framework_of(project) != frameworks.DEFAULT:
+        return {"preview": None, "reason": "this project's instances have no pull-request previews"}
     facts = _pull_facts(pull, project)
     if facts is None:
         return {"preview": None, "reason": "not a pull request the panel can preview"}
@@ -377,7 +379,9 @@ def pull_request(payload: Mapping[str, Any]) -> dict[str, Any]:
 def poll(project: Mapping[str, Any]) -> dict[str, list[int]]:
     """Compare the project's open pull requests on GitHub with its previews (when webhooks did not arrive)."""
     report: dict[str, list[int]] = {"opened": [], "closed": []}
-    if projects.no_repository(project) or not projects.option(project, "pr_previews") or not github_app.connected():
+    if projects.framework_of(project) != frameworks.DEFAULT or projects.no_repository(project):
+        return report
+    if not projects.option(project, "pr_previews") or not github_app.connected():
         return report
     try:
         pulls = github_app.open_pulls(str(project["repository"]))

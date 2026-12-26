@@ -57,7 +57,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("triggers/__init__.py", "update", "True"): (1, HOLD),
     ("triggers/__init__.py", "update", None): (1, NOT_STARTING),
     ("upgrades/run.py", "db-upgrade", "True"): (1, HOLD),
-    ("web/v1/imports.py", "restore", "True"): (1, HOLD),
+    ("web/v1/imports.py", "restore", "True"): (2, HOLD),  # a database, or the files of a site
     ("web/v1/instances.py", "restart", "True"): (1, HOLD),
     ("web/v1/instances.py", "credentials", None): (1, NOT_STARTING),
     ("web/v1/instances.py", "<dynamic>", "True if action in STARTING_ACTIONS else None"): (1, HOLD),

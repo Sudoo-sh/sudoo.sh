@@ -22,20 +22,29 @@ from . import step_up
 from . import validation as check
 from .security import client_ip, log
 
+NOTHING_TO_CONFIRM = (
+    "Your account has no password and no second factor, so the panel cannot check that it is you. Ask another "
+    "administrator to do this, or to set a password for your account."
+)
 
-def person(what: str, name: str | None, *, password_sign_in: bool = True) -> dict[str, Any]:
+
+def person(what: str, name: str | None, *, password_sign_in: bool = True, or_factor: bool = False) -> dict[str, Any]:
     """The account of the caller when it is a person signed in with a password (not an API token, not a connected
-    app); refused otherwise."""
+    app); refused otherwise. `or_factor`: an account that has no password counts too when it has a second factor or a
+    passkey to confirm with."""
     user = g.user["name"]
     account = accounts.get(user) if not user.startswith("api:") and session.get("csrf") else None
     if (
         account is None
         or g.user["role"] in (roles.CONNECTED_APP, roles.DEVELOPER_TOKEN)
-        or not account.get("hash")
+        or not (account.get("hash") or or_factor)
         or (password_sign_in and not methods.allows(account, "password"))
     ):
         log(f"{what} refused: needs a person signed in with a password", instance=name, ok=False)
         abort(403, "Only a person signed in with a password can do this. Sign in with your password and try again.")
+    if not account.get("hash") and not auth.has_second_factor(account):
+        log(f"{what} refused: the account has no password and no second factor", instance=name, ok=False)
+        abort(403, NOTHING_TO_CONFIRM)
     return account
 
 
@@ -119,10 +128,11 @@ def confirmed(
     key: str = "password",
     message: str | None = None,
     password_sign_in: bool = True,
+    or_factor: bool = False,
 ) -> dict[str, Any]:
     """Person, then (`factor_required`: no account without a second factor) a valid confirmation of this session
     (require_fresh). Returns the account. Nothing is renewed."""
-    account = person(what, name, password_sign_in=password_sign_in)
+    account = person(what, name, password_sign_in=password_sign_in, or_factor=or_factor)
     if factor_required and not auth.has_second_factor(account):
         refuse_without_factor(what, name, message)
     require_fresh(account, what, name, data, key)

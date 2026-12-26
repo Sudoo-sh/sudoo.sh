@@ -9,7 +9,8 @@ Add a webhook to each repository on GitHub (repository Settings, Webhooks, Add w
 
 Every call is checked with GitHub's signature (X-Hub-Signature-256: HMAC-SHA256 of the body with the secret), so
 only GitHub, which knows the secret, can trigger updates. A push updates every instance that follows the pushed
-repository and branch and has "Update automatically" on.
+repository and branch and has "Update automatically" on, and those that follow it for one of their apps
+(instances/app_updates.py).
 
 The panel needs an address that does not change (EXPOSURE=direct or proxy with a name): with a tunnel the
 address changes when the server restarts and the webhook would have to be edited each time. Keep "polling" enabled
@@ -26,7 +27,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 
 from sudoo.config import Settings
 from sudoo.core.state import STATE
-from sudoo.instances import store
+from sudoo.instances import app_updates, store
 from sudoo.repos import github
 from sudoo.repos.gitrepo import origin_url
 from sudoo.triggers import arrivals, deliveries
@@ -103,7 +104,10 @@ class GitHubWebhook:
             if name != created:
                 triggers.note_pusher(name, pusher)
                 self._request_update(name, f"push to {repository} {branch}")
-        return jsonify(ok=True, instances=updated, created=created)
+        apps = app_updates.following(repository, branch)
+        for name in apps:  # who pushed is not kept: they may not see the instance, nor its people the app's repository
+            self._request_update(name, app_updates.PUSHED)
+        return jsonify(ok=True, instances=[*updated, *apps], created=created)
 
     def branch_event(self, event: str, payload: dict[str, Any]) -> Response:
         """A branch was created or deleted (the events "create" and "delete"): the instances following it show or

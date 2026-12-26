@@ -51,7 +51,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from sudoo import projects
+from sudoo import frameworks, projects
 from sudoo.core.odoo_args import parse_modules, parse_submodule_paths, parse_test_tags
 from sudoo.instances import stages
 
@@ -123,6 +123,12 @@ def clean(key: str, value: Any) -> Any:
             raise ValueError(f"{key}: true or false.")
         return value
     raise ValueError(f"Unknown option {key[:40]!r}. Options: {', '.join(KEYS)}.")
+
+
+def keys_of(project: Mapping[str, Any]) -> tuple[str, ...]:
+    """The options that mean something for the branches of this project: all, or for a framework without modules only
+    what a new commit does."""
+    return KEYS if "modules" in frameworks.capabilities(projects.framework_of(project)) else ("on_new_commit",)
 
 
 def own(project: Mapping[str, Any], branch: str) -> dict[str, Any]:

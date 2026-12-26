@@ -295,6 +295,14 @@ def test_retention_keeps_the_last_builds_of_each_branch() -> None:
 # ---------------------------------------------------------------- stage changes
 
 
+def test_the_web_app_says_what_a_stage_does_in_both_languages() -> None:
+    source = Path(__file__).resolve().parents[1] / "web/src/i18n/builds.ts"
+    english, arabic = source.read_text(encoding="utf-8").split("const ar: typeof en")
+    for stage, text in builds.STAGE_MEANING.items():
+        assert f'{stage}:\n        "{text}"' in english, stage
+    assert "stageMeaning: {" in arabic and not any(text in arabic for text in builds.STAGE_MEANING.values())
+
+
 def test_stage_changes_are_timeline_entries(admin: Client) -> None:
     client, headers = admin
     pid = _project()

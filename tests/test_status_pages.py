@@ -7,6 +7,7 @@ import asyncio
 import json
 import re
 import shutil
+import socket
 import subprocess
 import time
 from collections.abc import Awaitable, Callable
@@ -161,11 +162,13 @@ NAME = "sp-test"
 
 def _run(scenario: Callable[[TestClient[web.Request, web.Application]], Awaitable[None]], odoo_up: bool) -> None:
     async def main() -> None:
-        odoo = TestServer(web.Application())
-        await odoo.start_server()
-        port = odoo.port
-        if not odoo_up:
-            await odoo.close()
+        odoo, held = TestServer(web.Application()), socket.socket()
+        if odoo_up:
+            await odoo.start_server()
+            port = odoo.port
+        else:  # kept without listening: a port given back could become the gateway's own, which then answers itself
+            held.bind(("127.0.0.1", 0))
+            port = held.getsockname()[1]
         folder = store.folder(NAME)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "docker-compose.yml").write_text("services: {}\n")
@@ -182,8 +185,8 @@ def _run(scenario: Callable[[TestClient[web.Request, web.Application]], Awaitabl
             await client.close()
             assert gateway._SESSION is not None
             await gateway._SESSION.close()
-            if odoo_up:
-                await odoo.close()
+            await odoo.close()
+            held.close()
             shutil.rmtree(folder)
             STATE.remove(NAME)
             gateway._STATUS_ASKS.clear()

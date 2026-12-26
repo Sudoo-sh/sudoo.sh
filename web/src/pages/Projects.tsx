@@ -69,6 +69,8 @@ import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { ProjectInstances } from "@/components/ProjectInstances";
 import { PlainInstances } from "@/components/ProjectConnect";
+import { NewAppProject, ProjectCode, useAppFrameworks } from "@/components/AppProject";
+import { RunsChoice } from "@/components/NewInstanceParts";
 import { OdooshMove } from "@/components/OdooshMove";
 import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
@@ -104,11 +106,12 @@ import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/l
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
-import { useOdoo } from "@/lib/odoo";
+import { useNewProjects, useOdoo } from "@/lib/odoo";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
+import appWords from "@/i18n/app-projects";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { pathPart } from "@/lib/path-part";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
@@ -236,7 +239,8 @@ export function ProjectsPage() {
     setQuery("");
     setFilters(bucket === "all" ? NO_FILTERS : { bucket });
   };
-  const { offered } = useOdoo(); // a project is made on its own for Odoo only; another one comes with its instance
+  // a project is made on its own from a repository: of Odoo, or of an app of another framework that takes one
+  const offered = useNewProjects();
   const newProject = offered && can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
@@ -533,6 +537,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const [name, setName] = useState(project.name);
   const nameState = useProjectNameCheck(name, project.id, project.name);
   const updatesWords = useT(odooUpdateWords);
+  const appSettings = useT(appWords).settings;
   const nameHint = useT(words).names;
   const editable = can("projects.manage");
   const save = useCall(
@@ -553,8 +558,12 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <Switch checked={Boolean(value(key))} disabled={!editable} onChange={(v) => setOption(key, v)} label="" />
     </OptionRow>
   );
-  const choice = (key: "staging_on_push" | "branch_deleted" | "branch_create_start_instance", options: string[]) => (
-    <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
+  const choice = (
+    key: "staging_on_push" | "branch_deleted" | "branch_create_start_instance",
+    options: string[],
+    hint?: string,
+  ) => (
+    <OptionRow label={s[key]} hint={hint ?? s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <SelectBox
         value={String(value(key))}
         disabled={!editable}
@@ -644,6 +653,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
+          "project-settings:code": project.code && <ProjectCode project={project} editable={editable} />,
           "project-settings:address": <ProjectAddress project={project} />,
           "project-settings:pictures": <ProjectPictures project={project} />,
           "project-settings:automation": project.repository && (
@@ -652,10 +662,11 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <h2>{s.automation}</h2>
               </div>
               <div className="card-body stack">
-                <p className="small muted">{s.automationText}</p>
+                {project.odoo && <p className="small muted">{s.automationText}</p>}
                 <div className="settings-list card-flush">
-                  {flag("auto_development")}
-                  {days("max_auto_development")}
+                  {/* what a push starts by itself: only for Odoo until the others are updated by one (app_updates.py) */}
+                  {project.odoo && flag("auto_development")}
+                  {project.odoo && days("max_auto_development")}
                   {project.odoo && (
                     <OptionRow
                       label={s.new_branch_version}
@@ -675,11 +686,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                       </SelectBox>
                     </OptionRow>
                   )}
-                  {choice("staging_on_push", ["rebuild", "keep_data"])}
+                  {project.odoo && choice("staging_on_push", ["rebuild", "keep_data"])}
                   {choice("branch_deleted", ["keep", "archive", "delete"])}
-                  {choice("branch_create_start_instance", ["true", "development_only", "false"])}
+                  {choice(
+                    "branch_create_start_instance",
+                    ["true", "development_only", "false"],
+                    project.code && appSettings.newBranch,
+                  )}
                   {project.odoo && flag("upgrade_test_on_push")}
-                  {flag("email_pusher")}
+                  {project.odoo && flag("email_pusher")}
                 </div>
               </div>
             </section>
@@ -696,7 +711,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:build-defaults": project.odoo && project.repository && (
             <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
           ),
-          "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
+          "project-settings:submodules": project.odoo && !project.workspace && project.kind !== "plain" && (
             <SubmoduleProjects project={project} editable={editable} />
           ),
           "project-settings:masking": project.odoo && <ProjectMasking project={project.id} editable={editable} />,
@@ -706,7 +721,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:deploy-windows": project.kind !== "plain" && !project.workspace && (
             <ProjectDeployWindows project={project} />
           ),
-          "project-settings:code-checks": !project.workspace && project.kind !== "plain" && (
+          "project-settings:code-checks": project.odoo && !project.workspace && project.kind !== "plain" && (
             <ProjectCodeChecks project={project} />
           ),
           "project-settings:servers": (
@@ -737,12 +752,14 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <div className="settings-list card-flush">
                   {days("development_lifetime_days")}
                   {days("staging_lifetime_days")}
-                  {days("restore_test_every_days")}
+                  {project.odoo && days("restore_test_every_days")}
                 </div>
               </div>
             </section>
           ),
-          "project-settings:github-check": project.odoo && project.repository && <GitHubCheckCard project={project} />,
+          "project-settings:github-check": (project.odoo || project.code) && project.repository && (
+            <GitHubCheckCard project={project} />
+          ),
           "project-settings:repo-guard": project.odoo && project.repository && <RepoGuard project={project} />,
           "project-settings:handoff": <ProjectHandoff project={project} />,
         }}
@@ -992,7 +1009,25 @@ export function ProjectPage() {
 
 export function NewProjectPage() {
   const t = useT(words).wizard;
-  if (useOdoo().offered) return <NewProjectForm />;
+  const app = useT(appWords).wizard;
+  const { offered: odoo } = useOdoo();
+  const others = useAppFrameworks();
+  const [runs, setRuns] = useState("");
+  const other = others.find((one) => one.id === runs) ?? (odoo ? undefined : others[0]);
+  const choice = others.length > 0 && (odoo || others.length > 1) && (
+    <RunsChoice odoo={odoo} others={others} runs={other?.id ?? "odoo"} onChange={setRuns} />
+  );
+  if (other)
+    return (
+      <Page>
+        <PageHead title={t.title}>{app.text}</PageHead>
+        <div className="stack narrow-page">
+          {choice}
+          <NewAppProject key={other.id} framework={other} />
+        </div>
+      </Page>
+    );
+  if (odoo) return <NewProjectForm choice={choice} />;
   return (
     <Page>
       <PageHead title={t.title} />
@@ -1001,7 +1036,8 @@ export function NewProjectPage() {
   );
 }
 
-function NewProjectForm() {
+/** `choice`: what the project runs, where this panel offers more than Odoo. */
+function NewProjectForm({ choice }: { choice: ReactNode }) {
   const t = useT(words).wizard;
   const githubWord = useT(common).nav.github;
   useSubCrumb(t.title);
@@ -1077,6 +1113,7 @@ function NewProjectForm() {
     <Page>
       <PageHead title={t.title}>{t.text}</PageHead>
       <div className="stack narrow-page">
+        {choice}
         <section className="card">
           <div className="card-head">
             <FolderGit2 />

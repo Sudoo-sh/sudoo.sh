@@ -20,6 +20,9 @@ than UNPACKED_RATIO times IMPORT_MAX_GB. The Odoo version of the dump (manifest.
 module recorded in the dump itself, version_in_sql) must be of the instance's major version: a database of another
 version is refused, with what to do instead (an upgrade).
 
+For an instance whose framework takes the files of its own backup, several at once, only the uploads here are used;
+site_import.py checks and imports them.
+
 The import (import_database, a job) then works like a restore: Odoo stops, the instance's current state is backed up
 (before-restore: Rollback is offered for ROLLBACK_HOURS; when it fails, Odoo starts again), the database and the
 filestore are replaced, the copy is neutralised unless the person said otherwise (no e-mail, no scheduled actions, no
@@ -43,9 +46,11 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shared import SharedLock
+from sudoo.frameworks.importing import ImportProblem as ImportProblem
 from sudoo.instances import backups, integrity, odoo, store
 
 FORMATS = (".sql.gz", ".zip", ".dump", ".sql")
@@ -63,10 +68,6 @@ FREE_SPACE_MARGIN = 2 * 2**30
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,40}$")
 FOLDER = ".imports"
 _LOCK = SharedLock("imports")
-
-
-class ImportProblem(ValueError):
-    """The file cannot be imported; the message says why, for the person importing."""
 
 
 # ---------------------------------------------------------------- uploads
@@ -88,6 +89,18 @@ def format_of(file_name: str) -> str | None:
     return next((ending[1:] for ending in FORMATS if lower.endswith(ending)), None)
 
 
+def _kind(instance: str, file_name: str) -> str:
+    """The format of an uploaded file, or which part of a backup it is for a framework that takes several files
+    (Framework.import_part, site_import.py). Raises ImportProblem for any other file."""
+    framework = frameworks.of(instance) if store.exists(instance) else frameworks.named(frameworks.DEFAULT)
+    kind = framework.import_part(file_name) if framework.import_files else format_of(file_name)
+    if kind is None:
+        raise ImportProblem(
+            framework.import_files or "Upload a .zip (Odoo backup with its filestore), .dump, .sql or .sql.gz file."
+        )
+    return kind
+
+
 def _meta_path(upload_id: str) -> Path:
     return folder() / f"{upload_id}.json"
 
@@ -106,9 +119,7 @@ def _write_meta(meta: dict[str, Any]) -> None:
 
 def start(instance: str, user: str, file_name: str, size: int) -> dict[str, Any]:
     """A new upload of `size` bytes for `instance`; raises ImportProblem when it cannot be taken."""
-    kind = format_of(file_name)
-    if kind is None:
-        raise ImportProblem("Upload a .zip (Odoo backup with its filestore), .dump, .sql or .sql.gz file.")
+    kind = _kind(instance, file_name)
     if size <= 0:
         raise ImportProblem("The file is empty.")
     if size > max_bytes():

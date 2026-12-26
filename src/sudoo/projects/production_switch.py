@@ -29,6 +29,10 @@ address is allowed) and that none of its modules is written for another Odoo ver
 answers 422 otherwise. A production instance switched to another branch (POST .../actions/switch-branch) is checked
 the same way.
 
+An instance whose code is a set of apps (repository_app.py) goes the way of its other updates (built_code.py
+switch_branch): the branch's code of the project's app is built while production serves, then the backup, the exchange,
+the migration when it is needed and the start, and everything back when one fails. The other apps stay as they are.
+
 The route (web/v1/branch_flows.py) checks first: projects.manage in both branches, instances.update on production,
 the pre-promotion checklist (red items block unless "promote_anyway", audit-logged), "confirm_production", the
 project's name typed, and the "Confirm it's you" window.
@@ -47,8 +51,9 @@ from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import backups, managed_names, operations, stages, store, undone_state
-from sudoo.projects import builds, promotion, staging
+from sudoo.frameworks.base import Framework
+from sudoo.instances import backups, built_code, managed_names, operations, stages, store, undone_state
+from sudoo.projects import app_instances, branches, builds, promotion, repository_app, staging
 from sudoo.repos import mirror, preflight, submodule_guard
 from sudoo.repos import modules as repository_modules
 from sudoo.repos.gitrepo import changed_modules, git, origin_url, snapshot
@@ -60,6 +65,12 @@ WARNING = (
     "The production database is kept and upgraded with the branch's modules. If anything fails, the panel puts the "
     "earlier code back; a database change is undone only by restoring the backup taken first, which loses what was "
     "written in between."
+)
+
+
+WARNING_APP = (
+    "The production database is kept, and migrated when the branch's code needs that. If anything fails, the panel puts the "
+    "earlier code back, and the backup taken first when the data was changed, which loses what was written in between."
 )
 
 
@@ -113,7 +124,7 @@ def offer(project: Mapping[str, Any], branch: str, user: Mapping[str, Any] | Non
         },
         "checklist": checklist,
         "maintenance": bool(settings.branch_production_switch_maintenance),
-        "warning": WARNING,
+        "warning": WARNING if repository_app.framework_of(project) is None else WARNING_APP,
         "default_branch": default_branch_steps(project, branch),
     }
 
@@ -145,6 +156,8 @@ def branch_refusal(name: str, branch: str) -> str | None:
         address, home = origin_url(store.addons_dir(name)), None
     if not address:
         return None
+    if project and (framework := repository_app.framework_of(project)) is not None:
+        return _app_refusal(project, framework, env, branch)
     problems = preflight.check(address, branch, home)
     if problems:
         return f"{problems[0]['message']} Nothing was changed."
@@ -158,8 +171,46 @@ def branch_refusal(name: str, branch: str) -> str | None:
     return None
 
 
+def _app_refusal(project: Mapping[str, Any], framework: Framework, env: Mapping[str, str], branch: str) -> str | None:
+    heads, _, error = branches.heads(project, refresh=True)
+    if error:
+        return f"{error} Nothing was changed."
+    if branch not in heads:
+        return f"The branch {branch} is not in the repository. Nothing was changed."
+    if problem := framework.branch_problem(branch):
+        return f"{problem} Nothing was changed."
+    try:
+        app_instances.check_branch(project, heads[branch], framework.version_of(env))
+    except projects.ProjectError as refused:
+        return f"{refused} Nothing was changed."
+    return None
+
+
+def _run_with_apps(job: Job, project_id: str, name: str, branch: str, user: str, app: str, maintenance: bool) -> None:
+    old = store.read_env(name).get("GIT_BRANCH", "")
+
+    def stopped() -> None:
+        if maintenance:  # from the moment production stops, its visitors see the maintenance page
+            with _lock:
+                MAINTENANCE.add(name)
+
+    try:
+        built_code.switch_branch(job, name, app, branch, stopped)
+    except Exception as error:
+        audit.record(job.user, None, "production branch switch failed", name, ok=False, detail=str(error)[:500])
+        raise
+    finally:
+        with _lock:
+            MAINTENANCE.discard(name)
+    _record(project_id, name, old, branch, user)
+    job.note(f"Production now runs {branch}.")
+
+
 def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenance: bool) -> None:
     """The switch itself (a job on the production instance `name`)."""
+    if (found := repository_app.of_instance(name)) is not None:
+        _run_with_apps(job, project_id, name, branch, user, found[2], maintenance)
+        return
     addons = store.addons_dir(name)
     old = store.read_env(name).get("GIT_BRANCH", "")
     before = snapshot(addons)

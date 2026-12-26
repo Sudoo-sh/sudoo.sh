@@ -16,6 +16,9 @@ Each item is green ("ok"), amber ("warning": worth reading, never blocks) or red
                 upgrade of production; staging should have run them first)
     odoo        the branch's instances and production run the same Odoo series, and the branch's modules are of it:
                 a difference is red (a database cannot go back or forward by changing code)
+    version     instead of the two before it, for a project whose repository is one app (repository_app.py): the branch and
+                production run the same major version of the framework; its migrations item says whether production's
+                data is migrated for the change
     lock        the branch, or production's branch, is locked: red for someone the lock does not let through, amber
                 for whom it does
     capacity    the project's and the plan's production limits (red: the move would be refused anyway), the server's
@@ -36,8 +39,9 @@ from typing import Any
 from sudoo import projects
 from sudoo.config import settings
 from sudoo.core import jobs
+from sudoo.frameworks.base import Framework
 from sudoo.instances import backups, capacity, stages, store
-from sudoo.projects import access, builds, compare, staging
+from sudoo.projects import access, builds, compare, repository_app, staging
 
 OK, WARNING, BLOCKED = "ok", "warning", "blocked"
 ORDER = ("build", "backup", "modules", "migrations", "odoo", "lock", "capacity")
@@ -179,6 +183,40 @@ def module_items(result: Mapping[str, Any] | None, problem: str | None) -> list[
     return [first, second]
 
 
+def app_items(result: Mapping[str, Any] | None, problem: str | None) -> list[dict[str, Any]]:
+    """The one item for a project whose repository is one app: whether production's data is migrated."""
+    app = (result or {}).get("app")
+    if not app:
+        text = problem or "The branch was not compared with production."
+        return [_item("migrations", WARNING, f"What the change needs could not be looked at: {text}")]
+    data = {"app": app, "ahead": (result or {}).get("ahead"), "behind": (result or {}).get("behind")}
+    if app["conflicts"]:
+        files = ", ".join(app["conflicts"][:5])
+        return [_item("migrations", BLOCKED, f"The code has unresolved merge conflicts in {files}.", **data)]
+    if app["migration"] == "no":
+        return [_item("migrations", OK, "The change does not need production's data to be migrated.", **data)]
+    paths = ", ".join(one["path"] for one in app["reasons"][:5])
+    sure = "is" if app["migration"] == "yes" else "may have to be"
+    return [_item("migrations", WARNING, f"Production's data {sure} migrated for this change ({paths}). Production is "
+                  "stopped while that runs. Try it on staging first.", **data)]  # fmt: skip
+
+
+def version_item(
+    project: Mapping[str, Any], branch: str, production: str | None, framework: Framework
+) -> dict[str, Any]:
+    """Whether the branch and production run the same major version of the framework."""
+    names = [name for name in projects.by_branch(project["id"]).get(branch, []) if store.exists(name)]
+    chosen = str(repository_app.code_of(project).get("version") or "")
+    mine = {framework.version_of(store.read_env(name)) for name in names} or {chosen}
+    target = framework.version_of(store.read_env(production)) if production else chosen
+    title, shown = framework.manifest.name, ", ".join(sorted(mine))
+    data = {"branch_series": sorted(mine), "production_series": [target]}
+    if mine != {target}:
+        return _item("version", BLOCKED, f"{branch} runs version {shown} of {title}, production version {target}: code "
+                     "for one cannot be used on the other.", **data)  # fmt: skip
+    return _item("version", OK, f"{branch} and production both run version {target} of {title}.", **data)
+
+
 def _series_of(names: list[str]) -> set[str]:
     return {s for name in names if store.exists(name) and (s := backups.series(store.read_env(name)["ODOO_VERSION"]))}
 
@@ -255,14 +293,19 @@ def check(project: Mapping[str, Any], branch: str, user: Mapping[str, Any] | Non
             result = compare.compare(project, production_branch, branch, refresh=refresh)
         except compare.CompareError as error:
             problem = str(error)
+    framework = repository_app.framework_of(project)
     items = [build_item(str(project["id"]), branch), *ci_items(project, branch), backup_item(production)]
     if deep:
         if production_branch and production_branch != branch:
-            items += module_items(result, problem)
-        else:
+            items += module_items(result, problem) if framework is None else app_items(result, problem)
+        elif framework is None:
             items += [_item("modules", OK, "There is no other production branch to compare with."),
                       _item("migrations", OK, "No pending migrations.", migrations=[])]  # fmt: skip
-    items += [odoo_item(project, branch, production, result), lock_item(project, branch, production, user)]
+    if framework is None:
+        items.append(odoo_item(project, branch, production, result))
+    else:
+        items.append(version_item(project, branch, production, framework))
+    items.append(lock_item(project, branch, production, user))
     if not merge and projects.branch_stage(project, branch) != stages.PRODUCTION:
         items.append(capacity_item(project, branch))
     blocked = [item["key"] for item in items if item["status"] == BLOCKED]

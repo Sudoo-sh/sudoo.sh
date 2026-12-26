@@ -121,8 +121,8 @@ class FakeMailer:
         self.sent: list[tuple[str, str]] = []
 
     def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
-        code = subject.split(" ", 1)[0]
-        assert html and code in html and code in text and "<script" not in html
+        code = next(line for line in text.split("\n") if line.isdigit())  # alone on its line
+        assert html and code in html and code not in subject and "<script" not in html
         self.html = html
         self.sent.append((to, code))
 
@@ -285,7 +285,7 @@ def test_email_shows_where_the_request_came_from_and_escapes_values() -> None:
          "request": details_block([("When", "now"), ("From", origin.ip), ("Device", origin.browser)])},
     )  # fmt: skip
     html, text = message.html, message.text
-    assert message.subject == "123456 is your Sudoo.sh sign-in code"
+    assert message.subject == "Your Sudoo.sh verification code"
     assert "123456" in html and "user-select:all" in html and "203.0.113.9" in html and "Chrome on Windows" in html
     assert "&lt;b&gt;sam&lt;/b&gt;" in html and "<b>sam</b>" in text  # escaped in HTML only
 

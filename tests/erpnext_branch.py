@@ -37,8 +37,9 @@ from sudoo.instances import built_code, gateway, integrity, monitor, operations,
 from sudoo.projects import repository_app
 
 BRANCH, APP = "staging", "payments"
-COMMITS = {"good": "a" * 40, "bad": "b" * 40, "repaired": "c" * 40}
-at = {BRANCH: "good"}  # the commit the branch is at now
+real.APPS[APP] = "main"  # production runs the branch "main" of the project's app, at the commit in the image
+COMMITS = {"start": "1978965f38b8a1f0ea30c5f5dfd1c37d4888afe3", "good": "a" * 40, "bad": "b" * 40, "repaired": "c" * 40}
+at = {"main": "start", BRANCH: "good"}  # the commit each branch is at now
 
 HELPERS = """
 import socket, urllib.request
@@ -126,11 +127,11 @@ def play_the_branch(given: str) -> None:
     asked = code._commit_of
 
     def commit_of(app: Any, settings: Any) -> str:
-        return COMMITS[at[BRANCH]] if (app.name, app.ref) == (APP, BRANCH) else asked(app, settings)
+        return COMMITS[at[app.ref]] if app.name == APP else asked(app, settings)
 
     def ensure(job: Any, recipe: Any, apps: Iterable[Any], *args: Any, **more: Any) -> str:
-        commit = next((of_commit[app.commit] for app in apps if app.commit in of_commit), "")
-        return image_of(commit) if commit else given
+        commit = next(of_commit[app.commit] for app in apps if app.commit in of_commit)
+        return given if commit == "start" else image_of(commit)
 
     code._commit_of = commit_of
     images.ensure = ensure  # type: ignore[assignment]

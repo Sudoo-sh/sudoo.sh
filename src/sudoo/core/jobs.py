@@ -33,6 +33,7 @@ import time
 import uuid
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from sudoo.config import settings
@@ -102,6 +103,11 @@ class CommandFailed(JobError):
 
 class TimedOut(JobError):
     """A command was stopped because its time was over."""
+
+
+def _without(name: str, found: re.Match[str]) -> str:
+    """What stands in the log for a name that was found: `name` is hidden, the job's own instance is not."""
+    return "********" if found[0] == name else found[0]
 
 
 class Job:
@@ -211,7 +217,7 @@ class Job:
         for secret in self._masked:
             text = text.replace(secret, "********")
         for name, either in self._names:
-            text = either.sub(lambda found, name=name: "********" if found[0] == name else found[0], text)
+            text = either.sub(partial(_without, name), text)
         return text
 
     def write(self, text: str) -> None:

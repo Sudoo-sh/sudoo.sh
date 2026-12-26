@@ -412,7 +412,7 @@ function StageCard({ entry }: { entry: StageChange }) {
           <bdi>{entry.by && entry.by !== "system" ? entry.by : t.system}</bdi> · <When at={entry.at} />
         </span>
       </div>
-      {entry.explanation && <blockquote className="bh-quote">{entry.explanation}</blockquote>}
+      <blockquote className="bh-quote">{t.stageMeaning[entry.to] ?? entry.explanation}</blockquote>
       {entry.reason && <p className="small muted">{entry.reason}</p>}
     </article>
   );

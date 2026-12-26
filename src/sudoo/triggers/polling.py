@@ -5,6 +5,9 @@ cost is a delay of up to POLL_MINUTES after a push. Each repository is read once
 follow it (repos/readings.py), and an instance downloads only a commit it does not have yet. A repository
 whose push messages are proven to arrive may be read less often (arrivals.py). When a branch has been deleted on GitHub, the instance is marked
 (a warning on its page) instead of being polled.
+
+An instance whose code is a set of apps (instances/app_updates.py) has one branch for each app it follows. It is updated
+when one of them has a new commit, and nothing is downloaded for the look.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from sudoo.config import Settings
 from sudoo.core import jobs
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import store, update_retries
+from sudoo.instances import app_updates, store, update_retries
 from sudoo.repos import mirror, readings
 from sudoo.repos.gitrepo import git, head, origin_url, public_only
 from sudoo.triggers import arrivals
@@ -81,6 +84,8 @@ class Polling:
     def has_new_commits(name: str) -> bool:
         """True when the instance's branch on GitHub is ahead of its code. Marks branches deleted on GitHub. A
         repository that could not be read, or that lists no branch at all, changes nothing."""
+        if app_updates.has_apps(name):  # no code of its own here: only the branches of its apps are looked at
+            return app_updates.waiting_target(name, arrivals.heads) is not None
         env, addons = store.read_env(name), store.addons_dir(name)
         address = origin_url(addons) if env["AUTO_UPDATE"] == "true" else ""
         if not address:

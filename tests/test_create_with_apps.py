@@ -21,6 +21,7 @@ from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.instances import backups, built_code, capacity, planning, resources, store
 from sudoo.limits import queue, quotas
 from sudoo.projects import access, address
+from sudoo.repos import access_check
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -143,7 +144,9 @@ def test_the_code_of_a_project_needs_access_to_it(
 
     monkeypatch.setattr(instances.access, "refusal", refusal)
     assert post(admin).status_code == 404
-    assert asked == [("instances.create", "shop", "main")] and not started
+    # a branch they do not see is asked for as one that does not exist
+    assert asked == [("instances.create", "shop", branch) for branch in ("main", access_check.UNUSED_BRANCH)]
+    assert not started
 
 
 def test_it_waits_in_the_capacity_queue(admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:

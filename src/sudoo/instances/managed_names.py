@@ -147,7 +147,8 @@ def wanted(name: str) -> tuple[str, str] | None:
         return None
     env = servers.env(name)
     stage = stages.of(env)
-    found = label(env.get("GIT_BRANCH") or name)
+    kept = env.get("ADDRESS_WITHOUT_BRANCH") == "true"  # it got its branch later (projects/repository_app.py)
+    found = label((not kept and env.get("GIT_BRANCH")) or name)
     return (found, stage) if found and stage in STAGES else None
 
 

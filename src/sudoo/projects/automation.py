@@ -38,10 +38,19 @@ from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
-from sudoo.instances import capacity, operations, planning, stages, store
+from sudoo.instances import app_updates, capacity, operations, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.premium import servers
-from sudoo.projects import access, branches, build_options, module_versions, previews, staging
+from sudoo.projects import (
+    access,
+    app_instances,
+    branches,
+    build_options,
+    module_versions,
+    previews,
+    repository_app,
+    staging,
+)
 from sudoo.projects import charged as charge
 from sudoo.repos import readings
 
@@ -133,6 +142,8 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
     project = projects.by_repository(repository)
     if project is None or not branch:
         return None
+    if repository_app.framework_of(project) is not None:
+        return _app_branch_created(project, branch, user, github_id)
     # the version is read from the branch's modules before the locks are taken: git may need a moment
     version = _version_for(project, branch)
     with quotas.LOCK, projects.LOCK:
@@ -182,6 +193,64 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
     # the branch pane shows the creation at once (instead of "No instance" and a Create button that would make a second)
     events.publish("project", project["id"])
     return str(plan["name"])
+
+
+def _app_branch_created(project: Mapping[str, Any], branch: str, user: str, github_id: int | None) -> str | None:
+    """As branch_created, for a project whose repository is one app (repository_app.py). By itself it does this only once such
+    instances may update by themselves at all (app_updates.OPEN); for a person who made the branch in the panel, now."""
+    asked = user != charge.SYSTEM
+    with quotas.LOCK, projects.LOCK:
+        current = projects.get(project["id"])
+        if current is None:
+            return None
+        project = current
+        known = _seen(project, branch)
+        if branch in known and not asked:
+            return None
+        _remember(project["id"], add={branch}, base=known)
+        branches.forget(project["id"])
+        for name in projects.by_branch(project["id"]).get(branch, []):
+            STATE.update(name, branch_missing=False)  # it was deleted, and is there again
+        charged, how = charge.of(project, github_id)
+        refused = (
+            (None if asked or app_updates.OPEN else "instances for new branches are not created by themselves yet")
+            or charge.disabled_sender(github_id)
+            or creation_refusal(project, branch, charged)
+            or _server_refusal(project)
+        )
+        plan: dict[str, Any] = {}
+        if not refused:
+            switches = {
+                **stages.defaults(stages.DEVELOPMENT),
+                "delete_after_days": projects.lifetime_days(project, stages.DEVELOPMENT),
+            }
+            try:
+                plan = app_instances.plan(
+                    project, branch, stages.DEVELOPMENT, user if charged == charge.SYSTEM else charged, switches
+                )
+            except projects.ProjectError as error:
+                refused = str(error)
+        if refused:
+            audit.record(user, None, "no instance for a new branch", detail=f"{project['id']} {branch}: {refused}")
+            return None
+        planning.start(plan, user)
+        projects.record_branch(
+            project["id"], branch, stage=stages.DEVELOPMENT, auto_created=plan["name"], changed_by=user
+        )
+    audit.record(
+        user, None, "instance created for a new branch", plan["name"],
+        detail=f"{project['id']} {branch}; counts against {charge.label(charged, how)}",
+    )  # fmt: skip
+    events.publish("project", project["id"])
+    return str(plan["name"])
+
+
+def _server_refusal(project: Mapping[str, Any]) -> str | None:
+    framework = repository_app.framework_of(project)
+    if framework is None or not framework.offered():
+        return "this panel does not offer it for new instances"
+    problem = framework.server_problem()
+    return problem.text if problem else None
 
 
 # ---------------------------------------------------------------- deleted branches
@@ -252,6 +321,8 @@ def builds_nothing(name: str) -> bool:
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
         return False
+    if app_updates.has_apps(name) and not env.get("GIT_BRANCH"):  # so nobody chose this for a branch
+        return False
     return bool(_behaviour(project, name, stage) == "nothing")
 
 
@@ -277,7 +348,7 @@ def update_for(name: str) -> tuple[str, str, Any, tuple[Any, ...]] | None:
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
-    if project is None or stage == stages.PRODUCTION:
+    if project is None or stage == stages.PRODUCTION or app_updates.has_apps(name):
         return None
     if access.held(project, projects.branch_of(name)) is not None:
         return None  # a locked branch: triggers.request_update skips it anyway

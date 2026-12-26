@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 Read = Callable[[str], str | None]
-"""The text of a file as it is after the change, by its path in the repository; None when there is no such file."""
+"""The text of a file as it is after the change, by its path in the repository; None when there is no such file. Raises
+NotRead for one that is there and not read (repos/change_kind.py read_file): a link, or larger than CODE_CHECK_MAX_FILE_KB."""
 
 
 class Answer(Enum):

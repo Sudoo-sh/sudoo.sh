@@ -7,12 +7,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
-import type { BranchCompare, ModuleChange, ProjectDetail } from "@/api/types";
+import type { AppChange, BranchCompare, ModuleChange, ProjectDetail } from "@/api/types";
 import { Migrations } from "@/components/PromotionChecklist";
 import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
 import { Modal } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
+import appWords from "@/i18n/app-projects";
 import common from "@/i18n/common";
 import words from "@/i18n/promotion";
 import { ago, number } from "@/lib/format";
@@ -36,31 +37,56 @@ const BUMP_TONE: Record<ModuleChange["bump"], "positive" | "negative" | undefine
   unknown: undefined,
 };
 
-export function CompareResult({ data }: { data: BranchCompare }) {
+/** What a change to a project's one app needs: whether the data is migrated, and because of which files. */
+function AppChangeNeeds({ change }: { change: AppChange | undefined }) {
+  const t = useT(appWords).change;
+  return (
+    <section className="bc-section" data-testid="app-change">
+      <h3>{t.title}</h3>
+      {!change ? (
+        <p className="small muted">{t.unknown}</p>
+      ) : (
+        <>
+          <p className="small">
+            {t[change.migration]} {change.migration !== "no" && t.stops}
+          </p>
+          <Files label={t.because} files={change.reasons.map((one) => one.path)} />
+          {change.conflicts.length > 0 && (
+            <Callout tone="danger">
+              <Files label={t.conflicts} files={change.conflicts} />
+            </Callout>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Files({ label, files }: { label: string; files: string[] }) {
+  if (!files.length) return null;
+  return (
+    <>
+      <p className="small muted">{label}</p>
+      <ul className="bc-modules">
+        {files.map((file) => (
+          <li key={file}>
+            <bdi className="bc-name" dir="ltr">
+              {file}
+            </bdi>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ModulesAndMigrations({ data }: { data: BranchCompare }) {
   const t = useT(words).compare;
   const bump = { up: t.upgraded, down: t.downgraded, same: t.unchanged, unknown: t.unknown };
   const { added, removed, changed } = data.modules;
   const modules = added.length + removed.length + changed.length;
   return (
-    <div className="stack">
-      <p className="small muted">
-        {t.bringsInto(data.head.branch, data.base.branch)}
-        {data.source === "github" ? ` ${t.fromGitHub}.` : ""}
-      </p>
-      <div className="bc-stats">
-        <div>
-          <span className="bc-number tabular">{number(data.ahead)}</span>
-          <span className="small muted">{t.ahead}</span>
-        </div>
-        <div>
-          <span className="bc-number tabular">{number(data.behind)}</span>
-          <span className="small muted">{t.behind}</span>
-        </div>
-        <div>
-          <span className="bc-number tabular">{number(data.files_changed)}</span>
-          <span className="small muted">{t.files}</span>
-        </div>
-      </div>
+    <>
       <section className="bc-section">
         <h3>{t.modules}</h3>
         {!data.modules.known && <p className="small muted">{t.modulesUnknown}</p>}
@@ -119,6 +145,34 @@ export function CompareResult({ data }: { data: BranchCompare }) {
         )}
         <Migrations migrations={data.migrations} />
       </section>
+    </>
+  );
+}
+
+/** `app`: of a project whose repository is one app, which has no modules. */
+export function CompareResult({ data, app = false }: { data: BranchCompare; app?: boolean }) {
+  const t = useT(words).compare;
+  return (
+    <div className="stack">
+      <p className="small muted">
+        {t.bringsInto(data.head.branch, data.base.branch)}
+        {data.source === "github" ? ` ${t.fromGitHub}.` : ""}
+      </p>
+      <div className="bc-stats">
+        <div>
+          <span className="bc-number tabular">{number(data.ahead)}</span>
+          <span className="small muted">{t.ahead}</span>
+        </div>
+        <div>
+          <span className="bc-number tabular">{number(data.behind)}</span>
+          <span className="small muted">{t.behind}</span>
+        </div>
+        <div>
+          <span className="bc-number tabular">{number(data.files_changed)}</span>
+          <span className="small muted">{t.files}</span>
+        </div>
+      </div>
+      {app ? <AppChangeNeeds change={data.app} /> : <ModulesAndMigrations data={data} />}
       <section className="bc-section">
         <h3>{t.commits}</h3>
         {data.commits.length ? (
@@ -218,7 +272,7 @@ export function CompareDialog({
         ) : query.error ? (
           <Callout tone="warning">{errorText(query.error)}</Callout>
         ) : (
-          <CompareResult data={query.data} />
+          <CompareResult data={query.data} app={!!project.code} />
         )}
       </div>
     </Modal>

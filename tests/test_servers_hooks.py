@@ -4,6 +4,7 @@ panel passes on and takes the panel's decisions; premium packages reach an agent
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sys
@@ -236,6 +237,60 @@ def test_an_agent_gets_the_panels_packages_bound_to_that_panel(hub: FakeHub, tmp
         assert loader.forget_agent_packages() and not loader.records()
     finally:
         servers._ROLE[0] = "panel"
+
+
+def _offer_builds(hub: FakeHub, version: str, builds: list[tuple[str, str]]) -> None:
+    """The hub offers `version` of the servers package for these Python tags and platforms, and the panel runs it."""
+    hub.premium_builds = [
+        PremiumBuild("servers", version, make_premium_package("servers", version, python_tag=tag, platform=platform),
+                     tag, platform)
+        for tag, platform in builds
+    ]  # fmt: skip
+    hub.premium["servers"] = hub.premium_builds[0]
+    tag, platform = builds[0]
+    rec = {**(loader.record("servers") or {}), "version": version, "python_tag": tag, "platform": platform}
+    storage().put(loader.COLLECTION, "servers", rec)
+
+
+def _kept_builds() -> set[str]:
+    return {p.name.removeprefix("servers-") for p in loader._agents_dir().iterdir()}
+
+
+def test_servers_of_several_platforms_keep_their_builds(hub: FakeHub) -> None:
+    """One server's download leaves the builds of the others: nothing is downloaded again until the version changes."""
+    amd64, arm64 = ("cp315", "x86_64-linux-musl"), ("cp315", "aarch64-linux-musl")
+    older_python = ("cp314", "x86_64-linux-musl")  # a server that still runs an older panel image
+    every = [amd64, arm64, older_python]
+    _panel_runs_servers()
+
+    def downloads_of_three_heartbeats() -> int:
+        before = hub.premium_requests.count("servers/download")
+        for _ in range(3):
+            for tag, platform in every:
+                package, headers = loader.build_for_agent("servers", tag, platform)
+                assert headers["X-Sudoo-Premium-Python-Tag"] == tag
+                assert headers["X-Sudoo-Premium-Platform"] == platform
+                assert hashlib.sha256(package.read_bytes()).hexdigest() == headers["X-Sudoo-Package-SHA256"]
+        return hub.premium_requests.count("servers/download") - before
+
+    for version in ("1.1.0", "1.2.0-rc1", "1.2.0"):
+        _offer_builds(hub, version, every)
+        assert downloads_of_three_heartbeats() == len(every)
+        # the older version is gone, so the folder holds one package and its record per build
+        assert _kept_builds() == {f"{version}-{tag}-{platform}.{kind}"
+                                  for tag, platform in every for kind in ("zip", "json")}  # fmt: skip
+
+
+def test_a_build_the_hub_does_not_have_leaves_the_others(hub: FakeHub) -> None:
+    amd64, arm64 = ("cp315", "x86_64-linux-musl"), ("cp315", "aarch64-linux-musl")
+    _panel_runs_servers()
+    _offer_builds(hub, "1.1.0", [amd64])
+    loader.build_for_agent("servers", *amd64)
+    kept = _kept_builds()
+    for _ in range(2):
+        with pytest.raises(client.HubRefused):
+            loader.build_for_agent("servers", *arm64)
+        assert _kept_builds() == kept
 
 
 def test_a_joining_agent_learns_a_rotated_binding_key_only_from_its_endorsement(

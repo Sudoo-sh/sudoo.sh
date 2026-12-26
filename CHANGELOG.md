@@ -14,6 +14,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
   scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
   neutralised, as before, and the form says so. `RECREATE_KEEP_DATA` turns the choice off.
+- **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or
+  connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
+  a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
+  the app from a branch already become that branch's, without a restart and with the same address. Projects without a repository stay as they are.
+- **ERPNext projects with a repository have branches.** The **Branches** tab shows them by stage with their newest commit,
+  and each can run as an instance: ERPNext and the other apps as the project chose them, and your app at the branch's
+  commit. A staging instance starts from a safe copy of production with the branch's code, and can be rebuilt from
+  production. Locks, access, deploy windows, backup schedules and deleted branches work as for Odoo.
+- **History and builds of an ERPNext branch:** which commit was built, by whom, how it went, the log and the reason of a
+  failure, with a link to the commit. **Get latest code** updates the instance to the branch's newest commit. A push does not
+  start anything for ERPNext yet, no new branch gets an instance by itself, and nothing starts after the panel's update.
+- **ERPNext changes go from development to staging to production** as Odoo's do. Comparing branches and the merge review
+  say whether the data has to be migrated, and because of which files. The checklist before production looks at the last build, the
+  backup, the versions, locks and capacity. **Use this branch for production** builds the branch's code first, makes
+  a backup, and puts the code, the data and the branch back when something fails.
+- **The public demo shows ERPNext branches.** Orchard Foods has a made-up repository with four branches: production, staging and
+  two in development, one of them with a build that failed and says why.
+- **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
+  public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
+  replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
+  instance holds is backed up first and put back when a step fails. The encryption key is taken over into production, so saved
+  passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
+  copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
+  instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
+- **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
+  first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
+- **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
+  about a push, Instant updates and the regular check need for that is in place: one update for pushes that arrive
+  together, the deploy windows of the stage and the project, locks, waiting for free memory and disk, and trying again
+  after a failed download or backup. It stays switched off until a later version, no existing instance starts anything
+  after the panel's update, and the API refuses to turn it on. Production will never be updated this way.
+  `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
+  Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
+  shows it once automatic updates can be turned on.
+- **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
+  creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
+- **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
+  Settings page.
 
 ### Changed
 
@@ -29,6 +67,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   is created. A new instance of a private fork needs that setting, or a deploy key for the fork. Instances that exist
   update as before. The panel recognises the projects that previews made, earlier ones as long as their preview is still
   listed; `PROJECT_FORK_REPOSITORIES` names others.
+- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
+  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
+- **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
+  (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
+  the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
+- **ERPNext app code is read within the limits of other code.** A changed Python file that is a link, or larger than
+  `CODE_CHECK_MAX_FILE_KB`, is not read and counts as one that needs a migration.
+- **E-mails with a code show it alone on its line, large and once,** in English and Arabic and in the plain-text part, so it is
+  easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
+  subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
+- The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
+
+### Fixed
+
+- **Servers with different processors.** A panel whose other servers run on both amd64 and arm64 keeps the builds of the
+  premium packages for each of them. It downloaded them again at every report of a server. Builds of older versions are
+  still removed.
+- Automatic restore tests (`RESTORE_TEST_EVERY_DAYS`) leave ERPNext instances out. Their checks are made for Odoo, so the test of an
+  ERPNext production instance could only fail. The project's setting for it is hidden there.
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
+- **An address that names a tab an instance does not have opens its first tab** instead of an empty page.
+- **The notice about a failed ERPNext update gives the reason in the reader's language**, as the build below it does. In
+  the API, `update_failure` of an instance has `build` and `next_try`.
+- **What a branch's new stage does is said in Arabic too**, in the branch's history.
+- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
+  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
+  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
+  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
+- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
+  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
+- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
+  neither, the message says whom to ask.
+- **ERPNext: an unfinished copy of production that runs is stopped by the regular check**, with a note that says why and what
+  to do. If it could not be stopped, it is tried again after `COPY_STOP_RETRY_SECONDS` (300). A finished copy is never touched.
+- **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it
+  stays until the copy is refreshed or deleted. When the copy is deleted, a damaged backup is passed over for the one before
+  it. When the state cannot be kept, only someone who may manage backups can delete the copy all the same.
+- **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
+  backup.
+- In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
+- **An instance whose import was not finished is treated in the same way:** the regular check stops it when it runs, and its
+  last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.
 
 ## [3.18.1] - 2026-12-26
 

@@ -120,6 +120,8 @@ export interface Session extends Profile {
   /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
    *  offered, or something of it exists); missing from older panels: both */
   odoo?: { offered: boolean; shown: boolean };
+  /** whether a new project can be made here of a repository that holds one app (AppProject.tsx) */
+  app_projects?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
@@ -533,7 +535,8 @@ export interface InstanceDeploy {
 }
 
 /** Why an update waits in the deploy queue (instances/deploy_queue.py) */
-export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit";
+export type QueueReason =
+  "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit" | "memory" | "disk";
 
 /** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
 export interface QueuedDeploy {
@@ -557,6 +560,9 @@ export interface QueuedDeploy {
   settles_at?: string | null;
   when_full: "wait" | "wait_then_restart" | "restart";
   when_full_source: "branch" | "project" | "server";
+  /** false: its code is prepared on this server first, so "Update now with a restart" is not offered (missing from
+   *  older panels) */
+  can_restart?: boolean;
   /** wait_then_restart: when it falls back to a restart */
   restart_at: string | null;
   restart_now: boolean;
@@ -896,7 +902,15 @@ export interface Instance {
     database: string | null;
   };
   /** the apps it is built from, for a framework whose code is a set of apps */
-  apps?: { name: string; url: string; ref: string; commit: string }[];
+  apps?: {
+    name: string;
+    url: string;
+    ref: string;
+    commit: string;
+    /** whether a push updates it, and whether people may choose that; on the instance's own page only */
+    followed?: boolean;
+    can_follow?: boolean;
+  }[];
   /** what its framework supports beyond what every one does (docs/FRAMEWORKS.md, section 6) */
   capabilities?: string[];
   /** "plain": the official Odoo only, created without a repository (no code to update, no branch, no submodules) */
@@ -910,14 +924,30 @@ export interface Instance {
     branch_archived?: { at: number | null; backup: string | null } | null;
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
-  settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
+  settings: {
+    auto_update: boolean;
+    /** whether auto_update may be turned on; missing from an older panel */
+    auto_update_possible?: boolean;
+    auto_upgrade: boolean;
+    auto_pause: boolean;
+    delete_after_days: number;
+  };
   usage: Usage | null;
   uptime: string | null;
   gateway_error: string | null;
   /** changes made outside the panel: what they are, and whether the panel puts its configuration back */
   drift: { detected_at: string | null; items: string[]; action: "restore" | "warn" } | null;
   /** the last code update failed (until one works): what happened, and whether the instance was put back */
-  update_failure: { message: string; failed_at: string | null; rolled_back: boolean; job: string | null } | null;
+  update_failure: {
+    message: string;
+    failed_at: string | null;
+    rolled_back: boolean;
+    job: string | null;
+    /** what was missing when the code could not be built: `message` in the reader's language */
+    build?: BuildFailure | null;
+    /** when it is tried again by itself */
+    next_try?: string | null;
+  } | null;
   created_at: string | null;
   last_visit_at: string | null;
   pauses_at: string | null;
@@ -944,6 +974,12 @@ export interface Instance {
   /** an Odoo instance that stays off: another instance's data was not made ready in it (missing from older panels).
    * Whether a rebuild from production finishes it (restoring a backup does too), and the last state a deletion keeps */
   unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
+  /** whether data made elsewhere can be imported (missing from older panels) */
+  importable?: boolean;
+  /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
+  import_unfinished?: boolean;
+  /** then: when the last state was taken that a deletion keeps (missing from older panels) */
+  import_last_state_at?: string | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */
@@ -1297,6 +1333,8 @@ export interface Project {
   /** what that supports beyond what every framework does (docs/FRAMEWORKS.md, section 6); missing from older panels */
   capabilities?: string[];
   odoo: { version: string; edition: "community" | "enterprise" } | null;
+  /** of a project whose repository is one app (capability "repository_app"): that app, and what new instances get */
+  code?: ProjectCode;
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
   created_at: string | null;
@@ -1343,6 +1381,31 @@ export interface Project {
   /** people with access, for the card (PROJECT_CARD_PEOPLE), or null: not shown */
   people?: { shown: { name: string; display_name: string; picture_url?: string | null }[]; total: number } | null;
   links: { self: string };
+}
+
+/** An app of a project's instances: its name, its repository, and a release or a branch. */
+export type AppChoice = { name: string; url: string; ref: string };
+
+export interface ProjectCode {
+  app: string;
+  /** the versions the app says it works with; empty when it does not say */
+  supports: string[];
+  version: string;
+  /** the other apps */
+  apps: AppChoice[];
+}
+
+/** GET /projects/repository-app: what a repository holds, before a project gets it */
+export interface RepositoryAppInfo {
+  app: string;
+  supports: string[];
+  requires: string[];
+  versions: string[];
+  repository: string;
+  default_branch: string;
+  suggested: { version: string; apps: AppChoice[] };
+  /** the project's instances that become a branch's when it is connected */
+  adopts: { instance: string; branch: string }[];
 }
 
 export interface PictureDetails {
@@ -3311,7 +3374,7 @@ export interface SupportStatus {
 // ---------------------------------------------------------------- promotion (web/v1/promotion.py)
 
 export type CheckStatus = "ok" | "warning" | "blocked";
-export type CheckKey = "build" | "ci" | "backup" | "modules" | "migrations" | "odoo" | "lock" | "capacity";
+export type CheckKey = "build" | "ci" | "backup" | "modules" | "migrations" | "odoo" | "version" | "lock" | "capacity";
 
 export interface ModuleVersion {
   name: string;
@@ -3354,6 +3417,7 @@ export interface CheckItem {
   max_hours?: number;
   busy?: boolean;
   modules?: ModuleChanges;
+  app?: AppChange;
   ahead?: number | null;
   behind?: number | null;
   migrations?: PendingMigration[];
@@ -3404,6 +3468,7 @@ export interface BranchCompare {
   base: { branch: string; sha: string };
   head: { branch: string; sha: string };
   github_url: string;
+  app?: AppChange;
   odoo_series: string;
 }
 
@@ -3836,7 +3901,18 @@ export interface MergeAction {
 }
 
 /** GET /projects/<id>/merge-review?source=&target= */
+/** What a change to a project's one app needs (projects/compare.py): whether its data is migrated, and because of what */
+export interface AppChange {
+  name: string;
+  migration: "no" | "unsure" | "yes";
+  reasons: { path: string; why: string }[];
+  /** files with merge conflict marks left in them */
+  conflicts: string[];
+}
+
 export interface MergeReview {
+  /** of a project whose repository is one app, which has no modules */
+  app?: AppChange;
   source: { branch: string; sha: string };
   target: { branch: string; sha: string; stage: Stage };
   ahead: number;

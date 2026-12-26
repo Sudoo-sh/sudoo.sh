@@ -266,6 +266,7 @@ class FakeHub:
         # the bindings are signed with a key of their own (it can never sign a package), endorsed by the premium key
         self.binding_key = HubKey(Ed25519PrivateKey.generate())
         self.premium: dict[str, PremiumBuild] = {}
+        self.premium_builds: list[PremiumBuild] = []  # builds of the same packages for other platforms
         self.premium_binding_days = 30
         self.premium_requests: list[str] = []
         # managed subdomains (hub contract "Managed subdomains")
@@ -756,6 +757,13 @@ class FakeHub:
                     return self._problem(404, "No such premium package.", "unknown_package")
                 if build.id not in included:
                     return self._problem(403, "The plan does not include this package.", "premium_not_included")
+                if hub.premium_builds:  # as the hub does: the build for the platform asked for, or none
+                    wanted = {key: (query.get(key) or [""])[0] for key in ("version", "python_tag", "platform")}
+                    if parts[5] == "download":
+                        build = next((b for b in hub.premium_builds if b.id == build.id
+                                      and all(getattr(b, key) == value for key, value in wanted.items())), None)  # fmt: skip
+                    if build is None:
+                        return self._problem(409, "No build for this platform.", "incompatible")
                 fingerprint = (query.get("fingerprint") or [""])[0]
                 if fingerprint != hub.fingerprints.get(installation):
                     return self._problem(403, "Another machine.", "fingerprint_mismatch")

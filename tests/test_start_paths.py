@@ -31,6 +31,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("instances/integrity.py", "repair", "True"): (1, HOLD),
     ("instances/built_code.py", "restart", "True"): (1, HOLD),  # a copy of production gets a closed network
     ("instances/built_code.py", "restart", None): (1, NOT_STARTING),  # only says that it could not get one
+    ("instances/built_code.py", "pause", None): (1, NOT_STARTING),  # stops an unfinished copy of production
     ("instances/restore_test.py", "restore-test", "True"): (1, HOLD),
     ("web/v1/mail_checks.py", "inbound-mail", None): (1, NOT_STARTING),
     ("limits/queue.py", "wake", None): (1, HOLD),
@@ -57,7 +58,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("triggers/__init__.py", "update", "True"): (1, HOLD),
     ("triggers/__init__.py", "update", None): (1, NOT_STARTING),
     ("upgrades/run.py", "db-upgrade", "True"): (1, HOLD),
-    ("web/v1/imports.py", "restore", "True"): (1, HOLD),
+    ("web/v1/imports.py", "restore", "True"): (2, HOLD),  # a database, or the files of a site
     ("web/v1/instances.py", "restart", "True"): (1, HOLD),
     ("web/v1/instances.py", "credentials", None): (1, NOT_STARTING),
     ("web/v1/instances.py", "<dynamic>", "True if action in STARTING_ACTIONS else None"): (1, HOLD),

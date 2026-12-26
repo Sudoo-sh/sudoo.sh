@@ -204,11 +204,13 @@ reaches the application's data in any case ([Security](SECURITY.md#what-a-shell-
 | `staging_neutralise` | staging instances on a harmless copy of production |
 | `python_requirements` | installing the repository's `requirements.txt` |
 | `starter_data` | starter templates for a new database |
-| `import` | creating an instance from a database made elsewhere |
+| `import` | bringing data made elsewhere into an instance |
 | `connect_as` | signing in as a chosen user |
 | `profiler` | recording a performance profile |
 | `mail_catcher` | sending the e-mail of non-production instances to the mail catcher |
 | `odoosh_tools` | the Odoo.sh comparison and move |
+| `push_updates` | updates after a push for an instance whose code is several apps in one image ([below](#7-the-engine-after-the-change), New code after a push; the switch is still closed) |
+| `repository_app` | a project whose repository is one app: its branches run as instances, each with the other apps the project chooses ([ERPNext projects with branches](ERPNEXT_BRANCHES.md)) |
 
 Creating, starting, stopping, backing up, restoring, updating and deleting are not capabilities: every framework has
 them.
@@ -282,12 +284,46 @@ restored into another instance. Refreshing a copy (`built_code.refresh`) sets th
 copy and goes through the same steps; its code becomes production's. A failure leaves it off, with the mark. A state
 kept from before a change of code this way is put back together with the code it was made with (STATE `code_then`).
 
+**Data from elsewhere** (`frameworks/importing.py`, `instances/site_import.py`): a framework that sets `import_files` takes
+the files of its application's own backup. `import_part` tells them by their names, `import_missing` looks at them quickly
+while somebody waits, and `incoming` checks all of them and writes them anew, with a `SafeCopy` that says how they get in.
+The instance gets the mark of a copy while its data is replaced (`IMPORTED` in `copying_key`), and `put_back` is how its own backup returns.
+Data may be of an older version, so `SafeCopy.settle` switches off what it can before the application migrates it, and
+`clean` does the rest. Odoo's import (`instances/imports.py`) is its own; both share the uploads.
+
 **Building an image** (`engines/docker_build.py`) runs code of the apps, so the build is shut in
 (`engines/build_network.py`). Its network is internal and the server has no address on it. The only other thing there is
 the exit (`engines/build_exit.py`), a proxy that connects to public addresses it checked. The exit is on that network
 for one build, and answers nowhere else. The panel holds its standard input open, so it ends with the panel, however
 that stops. Before each build the panel checks the builder's networks and routes and asks the exit for a local address;
 when that is not refused, nothing is built. `FRAPPE_BUILD_NETWORK` turns this off.
+
+**New code after a push** (`instances/app_updates.py`). An instance whose code is a folder follows one branch of one
+repository. One whose code is a set of apps follows a branch for each app its framework names (`Framework.followed`):
+for Frappe those on a branch of a repository the panel has its own access to (`FRAPPE_FOLLOW_DEFAULT`), never Frappe or
+ERPNext. People can choose otherwise for each app on a branch (`Framework.choose_followed`; `follow` in the API).
+**The switch is closed** (`app_updates.OPEN`): nothing starts for any such instance, whatever its `.env` says,
+and the API refuses to turn it on. The change that opens it comes after a real build and a real push were tried.
+
+* Messages of the GitHub App, the shared webhook and Instant updates ask for an update of each instance that follows
+  the pushed app and branch. The regular check reads the same branches, each repository once in a round, and asks
+  `Framework.pushed_target` which code an update would bring; nothing is downloaded for that.
+* From there on it is the path every push takes: the wait for more pushes (`PUSH_SETTLE_SECONDS`), one update however
+  many came, a newer push that replaces an update which has changed nothing yet, the deploy queue. The update takes the
+  newest code of all followed apps (`Framework.pushed_code`).
+* The deploy window of the instance's stage applies, else the project's, and a lock of the project. A person's
+  **Get latest code** is not held back by a window: there is no branch where **Apply now** could be chosen instead.
+* Production is never updated by itself, nor an unfinished copy. This is asked again when an update leaves the queue and
+  when its job starts.
+* Too little memory or disk for the build (`Framework.update_problem`): the update waits with the reason, and fails with
+  it after `FRAPPE_BUILD_WAIT_HOURS`. Only time without room counts. When another build took the room between the look and
+  the build, the job ends without a failure and its pushes wait again.
+* Several instances that need the same image build it once: each looks again when its turn to build comes.
+* What failed is kept with the code it was (`update_retries.py`). The same code is not tried again by itself, except
+  after a failed download or backup, with the pauses and limits every instance has.
+* Nobody is told whose repository was pushed, and who pushed gets no e-mail: an app can be another project's. Those who
+  see the project of the instance find a failure in the bell, once for the same code.
+* The web app shows the choices once `settings.auto_update_possible` is true, so opening `OPEN` is all that is left to do.
 
 **On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
 Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are

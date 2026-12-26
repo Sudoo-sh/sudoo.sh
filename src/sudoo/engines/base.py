@@ -167,7 +167,13 @@ class Engine(ABC):
 
     def runs(self, name: str) -> bool:
         """Whether anything of the instance runs now. Raises JobError when that cannot be told."""
-        return name in (seen := self.observe([name])) and bool(seen[name].services)
+        return bool(self.services_running(name))
+
+    def services_running(self, name: str) -> frozenset[str]:
+        """The services of the instance that run now, without commands that run once beside them. Raises JobError when
+        that cannot be told."""
+        seen = self.observe([name])
+        return frozenset(seen[name].services) if name in seen else frozenset()
 
     # ------------------------------------------------------------ commands
 

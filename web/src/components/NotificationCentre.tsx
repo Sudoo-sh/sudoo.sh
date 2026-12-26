@@ -158,7 +158,7 @@ function useWording() {
         };
       return { title: item.title, text: item.text };
     }
-    const branch = item.branch ?? "";
+    const branch = item.branch ?? item.instance ?? ""; // an instance of several apps has no branch
     const title = item.kind !== "alert" ? t.titles[item.kind](branch) : item.title;
     const parts: string[] = [];
     if (item.commit?.sha) parts.push(`${item.commit.sha.slice(0, 7)} ${item.commit.subject}`.trim());

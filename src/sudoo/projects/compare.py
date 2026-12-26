@@ -8,6 +8,9 @@ paths, without their versions).
 Modules are compared through their __manifest__.py at both commits: added, removed, and changed version ("bump":
 "up", "down" or "same" when files changed but the version did not). A module whose version goes up runs its
 migration scripts on the next upgrade: those found at head in <module>/migrations/<new version>/ are listed.
+
+For a project whose repository is one app (repository_app.py) there are no modules to list. "app" says instead what its
+framework says of the changed files (Framework.needs): whether the data is migrated, and because of which files.
 """
 
 from __future__ import annotations
@@ -20,8 +23,10 @@ from typing import Any
 from urllib.parse import quote
 
 from sudoo import projects
+from sudoo.frameworks.base import Framework
+from sudoo.frameworks.update import Read
 from sudoo.instances import backups
-from sudoo.projects import branches
+from sudoo.projects import branches, repository_app
 from sudoo.repos import github_app, mirror
 
 CACHE_SECONDS = 60
@@ -93,6 +98,22 @@ def _modules(
     return modules, pending
 
 
+REASONS_SHOWN = 20
+
+
+def _app(framework: Framework, app: str, changed: list[str], read: Read) -> dict[str, Any]:
+    """{"name", "migration" ("no", "unsure", "yes"), "reasons": [{"path", "why"}], "conflicts": [paths]}: what the change
+    needs. As the build finds it out (Framework.needs), without the hooks other apps have in its migrations."""
+    needs = framework.needs(app, changed, read)
+    reasons = [{"path": one.path, "why": one.why} for one in needs.reasons]
+    return {
+        "name": app,
+        "migration": needs.migration.value,
+        "reasons": reasons[:REASONS_SHOWN],
+        "conflicts": list(needs.unresolved),
+    }
+
+
 def _from_github(project: Mapping[str, Any], base_sha: str, head_sha: str) -> dict[str, Any]:
     if projects.no_repository(project):  # its repository is the Product's, not its own: nothing of it is read
         raise CompareError("A Workspace has no code repository of its own.", 502)
@@ -114,12 +135,14 @@ def _from_github(project: Mapping[str, Any], base_sha: str, head_sha: str) -> di
         sha = str(item.get("sha") or "")
         commits.append({"sha": sha[:7], "full_sha": sha, "subject": str(details.get("message") or "").split("\n")[0][:200],
                         "author": str(author.get("name") or ""), "when": str(author.get("date") or "")})  # fmt: skip
+    if repository_app.framework_of(project) is not None:
+        files = []  # no modules; what its files need cannot be said without them
     touched = sorted({file.split("/")[-2] for file in files if file.endswith("__manifest__.py") and "/" in file})
     return {
         "ahead": int(answer.get("ahead_by") or 0),
         "behind": int(answer.get("behind_by") or 0),
         "commits": commits,
-        "files_changed": len(files),
+        "files_changed": len(answer.get("files") or []),
         "modules": {"added": [], "removed": [], "changed": [{"name": n, "from": "", "to": "", "bump": "unknown"}
                                                               for n in touched], "known": False},  # fmt: skip
         "migrations": [],
@@ -146,7 +169,11 @@ def compare(project: Mapping[str, Any], base: str, head: str, refresh: bool = Fa
         path = mirror.refresh(f"https://github.com/{project['repository']}", force=refresh)
         ahead, behind = mirror.counts(path, base_sha, head_sha)
         changed = mirror.changed_files(path, base_sha, head_sha)
-        modules, pending = _modules(path, base_sha, head_sha, changed, series)
+        framework = repository_app.framework_of(project)
+        modules: dict[str, Any] = {"added": [], "removed": [], "changed": [], "known": True}
+        pending: list[dict[str, Any]] = []
+        if framework is None:
+            modules, pending = _modules(path, base_sha, head_sha, changed, series)
         result: dict[str, Any] = {
             "ahead": ahead,
             "behind": behind,
@@ -156,6 +183,9 @@ def compare(project: Mapping[str, Any], base: str, head: str, refresh: bool = Fa
             "migrations": pending,
             "source": "git",
         }
+        if framework is not None:
+            app = str(repository_app.code_of(project)["app"])
+            result["app"] = _app(framework, app, changed, mirror.reader(path, head_sha))
     except mirror.GitError as problem:
         try:
             result = _from_github(project, base_sha, head_sha)

@@ -44,7 +44,7 @@ from sudoo.core import events, failure, jobs
 from sudoo.core.hints import GENERAL_HINT
 from sudoo.core.jobs import Job
 from sudoo.instances import stages, store, update_retries
-from sudoo.projects import module_outcome
+from sudoo.projects import app_instances, module_outcome, repository_app
 from sudoo.repos import gitrepo
 from sudoo.storage import Document, storage
 
@@ -334,7 +334,11 @@ def _where(job: Job) -> tuple[str, str]:
 
 def _code(name: str) -> dict[str, str] | None:
     """The commits checked out in the instance (repository and submodules), or None before it has any."""
-    if not store.exists(name) or not (store.addons_dir(name) / ".git").exists():
+    if not store.exists(name):
+        return None
+    if (apps := app_instances.code_of(name)) is not None:
+        return apps
+    if not (store.addons_dir(name) / ".git").exists():
         return None
     return gitrepo.snapshot(store.addons_dir(name))
 
@@ -574,7 +578,12 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
             commit_status.finished(project_id, branch, stage, "success", "Nothing new to build", pending)
         return
     commit = None
-    if store.exists(job.instance):  # a failed update was put back: the commit it tried is the one fetched
+    project = projects.get(project_id) or {}
+    if repository_app.framework_of(project):  # there also when the creation failed and nothing of the instance is left
+        failed = job.status == "failed"
+        sha = (failed and app_instances.tried(job.details, project)) or repository_app.commit_of(job.instance)
+        commit = app_instances.commit(project, sha) if sha else None
+    elif store.exists(job.instance):  # a failed update was put back: the commit it tried is the one fetched
         commit = gitrepo.commit(store.addons_dir(job.instance), "@{upstream}" if job.status == "failed" else "HEAD")
     status, result, messages = outcome(job, trigger)
     found_failure = build_failure(job, status, result)
@@ -596,7 +605,8 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
     pushes = pushes_covered(job)
     if pushes > 1 and commit and code_before and store.exists(job.instance):
         try:  # several pushes became this one build: the commits it included
-            addons, sha = store.addons_dir(job.instance), str(commit.get("full_sha") or "")
+            addons = app_instances.history_folder(job.instance) or store.addons_dir(job.instance)
+            sha = str(commit.get("full_sha") or "")
             before = str(code_before.get(".") or "")
             found_commits = included_commits(addons, before, sha)
             total = max(included_total(addons, before, sha), len(found_commits) + 1) if before else 1

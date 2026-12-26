@@ -8,6 +8,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
+  creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
+
+### Fixed
+
+- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
+  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
+  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
+  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
+- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
+  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
+- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
+  neither, the message says whom to ask.
+
+## [3.18.1] - 2026-12-26
+
+**Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers
+1.0.0, a joined server that still runs 3.18.0 cannot take the settings of a 3.18.1 panel. Update the joined servers too: some of
+the new protections for copies, stages and the code of forks work on a joined server only when it runs 3.18.1 itself.
+
+### Added
+
 - **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
   highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
   opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
@@ -48,14 +70,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **A repository that cannot be read, or a branch that does not exist, is said when an instance is asked for**, or when
-  a repository or a submodule is added to one, before anything is prepared. Until now the work started and then failed. A
-  branch the panel knows is accepted when the repository does not answer. `CREATE_REPOSITORY_CHECK` turns the question
-  off, and `CREATE_REPOSITORY_CHECK_SECONDS` (10) is the longest it may take.
-- **What a person does not see is answered as something that does not exist**: the repository of a project or a branch, when
-  its branches, access or modules are read, when an instance is created and when a repository or a submodule is added.
-- **An administrator whose account has no password can give a role** with the second factor or passkey of the account. With
-  neither, the message says whom to ask.
 - **Names in the web app's addresses are always written as one name**, whatever characters a branch, an instance or a
   file has in it, so a button acts on exactly what it shows. A check in the web app's tests keeps it so. Branch names
   that Git itself does not allow are no longer listed.
@@ -3389,7 +3403,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0

@@ -741,7 +741,7 @@ def _keep_last_state(job: Job, name: str, without_backup: bool) -> str | None:
 
 
 LAST_STATE_NOT_KEPT = (
-    "The last state this copy had could not be kept, so the instance was not deleted. Someone who may delete instances "
+    "The last state this instance had could not be kept, so the instance was not deleted. Someone who may delete instances "
     'and manage backups can delete it all the same (Delete, then "Delete even if its last state cannot be kept").'
 )
 

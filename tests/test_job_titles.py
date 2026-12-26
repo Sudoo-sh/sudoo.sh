@@ -43,6 +43,10 @@ BY_HAND_JOBS = {
     "Maintenance: Update Odoo": ("maintenance.py", '"odoo_images": ("Update Odoo"'),
     "Close the copy's network": ("instances/built_code.py", 'CLOSE_COPY = "Close the copy\'s network"'),
     "Stop the unfinished copy": ("instances/built_code.py", 'STOP_UNFINISHED = "Stop the unfinished copy"'),
+    "Stop the instance of an unfinished import": (
+        "instances/built_code.py",
+        'STOP_IMPORT = "Stop the instance of an unfinished import"',
+    ),
     "Update Odoo (automatic)": ("instances/odoo_updates.py", 'AUTO_TITLE = "Update Odoo (automatic)"'),
     "Maintenance: Restart": ("maintenance.py", '"restart": ("Restart"'),
     "Maintenance: Maintenance work": ("maintenance.py", '"Maintenance work"'),

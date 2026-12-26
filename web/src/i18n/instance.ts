@@ -485,6 +485,8 @@ const en = {
     lastStateKept: (when: string) => `; the last state it had before, from ${when}, is kept under Backups.`,
     noLastState: ", and there is no earlier state of it to keep.",
     unfinishedStarted: "No backup is taken: this copy was not finished",
+    importUnfinished: " The import into this instance is not finished, so no backup is taken of what it holds now",
+    importStarted: "No backup is taken: the import into it was not finished",
   },
   creating: {
     waiting: "Waiting to start",
@@ -1001,6 +1003,8 @@ const ar: typeof en = {
     lastStateKept: (when) => `؛ وتُحفظ آخر حالة كانت لها قبل ذلك، بتاريخ ${when}، في النسخ الاحتياطية.`,
     noLastState: "، ولا توجد حالة سابقة لها لتُحفظ.",
     unfinishedStarted: "لا تُؤخذ نسخة احتياطية: لم تكتمل هذه النسخة",
+    importUnfinished: " لم يكتمل الاستيراد إلى هذه البيئة، ولذلك لا تُؤخذ نسخة احتياطية مما فيها الآن",
+    importStarted: "لا تُؤخذ نسخة احتياطية: لم يكتمل الاستيراد إلى هذه البيئة",
   },
   creating: {
     waiting: "في انتظار البدء",

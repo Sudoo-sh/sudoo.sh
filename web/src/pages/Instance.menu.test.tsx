@@ -298,6 +298,28 @@ describe("a safe copy of production", () => {
     }
   });
 
+  it("says so of an import that was not finished, which is no copy of production", async () => {
+    const name = copy(false);
+    shown.more = {
+      ...shown.more,
+      safe_copy: null,
+      import_unfinished: true,
+      import_last_state_at: "2026-12-20T10:00:00Z",
+    };
+    await show(name);
+    await settle();
+    await menu();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (one) => one.textContent?.trim() === t.delete,
+    )!;
+    await act(async () => fireEvent.click(item));
+    const said = (await until("the question", () => document.querySelector('[role="dialog"]'))).textContent!;
+    expect(said).toContain(words.en.remove.importUnfinished);
+    expect(said).toContain(words.en.remove.lastStateKept(dateTime("2026-12-20T10:00:00Z")));
+    expect(said).toContain(words.en.remove.withoutLastState);
+    expect(said).not.toContain("copy of production");
+  });
+
   it("says that it stays off while it is unfinished", async () => {
     await show(copy(true));
     await settle();

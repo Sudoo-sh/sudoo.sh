@@ -204,6 +204,7 @@
   "Starting the database": "تشغيل قاعدة البيانات",
   "Starting the new Odoo": "تشغيل Odoo الجديد",
   "Stop the unfinished copy": "إيقاف النسخة غير المكتملة",
+  "Stop the instance of an unfinished import": "إيقاف البيئة التي لم يكتمل الاستيراد إليها",
   "Stopped at the end of its lifetime": "الإيقاف عند انتهاء المدة",
   "Stopping Odoo": "إيقاف Odoo",
   "Stopping my-value_1.2": "إيقاف ⁦my-value_1.2⁩",

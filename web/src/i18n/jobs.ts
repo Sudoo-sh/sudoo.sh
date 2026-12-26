@@ -34,6 +34,7 @@ const AR_EXACT: Record<string, string> = {
   "Update Odoo (automatic)": "تحديث Odoo (تلقائي)",
   "Stopping the instance": "إيقاف البيئة",
   "Stop the unfinished copy": "إيقاف النسخة غير المكتملة",
+  "Stop the instance of an unfinished import": "إيقاف البيئة التي لم يكتمل الاستيراد إليها",
   "Close the copy's network": "إغلاق شبكة النسخة",
   "Restore the panel's configuration": "استعادة إعدادات اللوحة",
   "Restore a backup": "استعادة نسخة احتياطية",

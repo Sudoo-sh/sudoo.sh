@@ -945,6 +945,8 @@ export interface Instance {
   importable?: boolean;
   /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
   import_unfinished?: boolean;
+  /** then: when the last state was taken that a deletion keeps (missing from older panels) */
+  import_last_state_at?: string | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */

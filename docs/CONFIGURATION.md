@@ -1392,6 +1392,7 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | `PUBLIC_IPV6` | text | empty | **live** | The same for IPv6. |
 | `HUB_PUBLIC_KEYS` | text | empty | `.env` only | The hub's root public keys (Ed25519, base64url, comma-separated). Every answer, lease, command and package must be signed by one of them, or by a newer key one of them endorsed. Empty: the keys this release ships for `hub.sudoo.sh`; for another hub (while testing), the keys it lists the first time the panel reaches it. |
 | `MCP_ENABLED` | bool | `false` | **live** | Answer assistant programs at `/mcp`, through an installed MCP plugin, with an API token that was allowed for MCP. `false`: `/mcp` does not exist. See [MCP](PLUGINS.md#mcp). |
+| `MCP_PLUGIN` | str | empty | **live** | The MCP plugin that answers at `/mcp` when several are installed, by its id such as `com.sudoo.mcp`. Empty: the first by name. While the chosen one does not run, no other takes its place and `/mcp` does not exist. |
 | `MCP_REQUESTS_PER_MINUTE` | int | `60` | **live** | MCP requests one API token may send per minute (1 to 10000). More are refused with 429. |
 | `MCP_STREAM_SECONDS` | int | `60` | **live** | How long one streamed MCP answer may stay open, in seconds (1 to 600). |
 | `MCP_MAX_STREAMS` | int | `4` | **live** | Streamed MCP answers open at once, in each of the panel's processes (1 to 64). |

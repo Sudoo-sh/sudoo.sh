@@ -23,7 +23,8 @@ changes that comment when a build of the preview starts and ends. A new commit o
 updates the branch's instance like any push; a fork's preview is updated when its pull request is.
 
 When the pull request is closed or merged, a preview the panel created is deleted, without a backup (its data is
-throw-away); an instance that existed before the pull request is left alone.
+throw-away). An instance that existed before the pull request is left alone, and so is a preview that people made more of:
+one moved to staging or production, or whose branch is locked or closed by its client.
 
 Each project keeps its previews in its document: "previews": {number: {"number", "title", "url", "branch",
 "repository", "head_sha", "fork", "instance", "existing", "comment_id", "status", "reason", "opened_at"}}.
@@ -42,7 +43,7 @@ from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job
 from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
-from sudoo.projects import build_options
+from sudoo.projects import access, build_options
 from sudoo.projects import charged as charge
 from sudoo.repos import github, github_app
 
@@ -128,6 +129,7 @@ STATUS_TEXT = {
     "ready": "Ready",
     "failed": "The latest build failed",
     "deleted": "Deleted: the pull request was closed",
+    "kept": "The pull request was closed; the instance is kept",
     "refused": "No preview",
 }
 
@@ -240,6 +242,8 @@ def _create(project: Mapping[str, Any], facts: Mapping[str, Any], charged: str =
         install_modules=True,
         project=fork_project or str(project["id"]),
     )
+    if facts["fork"] and not settings.project_pr_previews_forks_access:
+        plan["public_code"] = True  # written by people outside the repository: read without the panel's access
     from sudoo.premium import servers
 
     servers.start_planned(plan, "system", str(project.get("default_server") or ""))
@@ -309,19 +313,36 @@ def opened(
 # ---------------------------------------------------------------- closing
 
 
+def _kept_because(name: str) -> str | None:
+    """Why the preview `name` stays when its pull request is closed, or None."""
+    stage = projects.stage_of_instance(name)
+    if stage != stages.DEVELOPMENT:
+        return f"it is a {stage} instance now"
+    return "its branch is locked" if access.instance_lock(name) is not None else None
+
+
 def closed(project: Mapping[str, Any], number: int) -> dict[str, Any]:
-    """A pull request was closed or merged: its preview is deleted (without a backup) when the panel created it."""
+    """A pull request was closed or merged: its preview is deleted (without a backup) when the panel created it and it is
+    still a development instance that nobody locked."""
     found = records(project).get(str(number))
     if not found:
         return {"deleted": None}
     name = found.get("instance")
     deleted = None
-    if name and not found.get("existing") and (store.exists(name) or jobs.creating(name)):
-        jobs.start(name, "Delete (pull request closed)", "delete", operations.delete, name, False, True)
-        deleted = name
-        audit.record("system", None, "pull-request preview deleted", name, detail=f"{project['id']} #{number}")
+    kept = False
+    if name and not found.get("existing"):
+        with quotas.LOCK:  # a change of its stage holds it too
+            if store.exists(name) or jobs.creating(name):
+                why = _kept_because(name)
+                kept = why is not None
+                if why is None:
+                    jobs.start(name, "Delete (pull request closed)", "delete", operations.delete, name, False, True)
+                    deleted = name
+        if deleted or kept:
+            audit.record("system", None, f"pull-request preview {'kept' if kept else 'deleted'}", name,
+                         detail=f"{project['id']} #{number}{f': {why}' if kept else ''}")  # fmt: skip
     if found.get("comment_id"):
-        _save(str(project["id"]), number, {"status": "deleted"})
+        _save(str(project["id"]), number, {"status": "kept" if kept else "deleted"})
         _comment(project, number)
 
         def drop() -> None:  # after the comment is written

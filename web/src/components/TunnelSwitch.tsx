@@ -10,6 +10,7 @@ import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/tunnel-switch";
+import { pathPart } from "@/lib/path-part";
 
 const key = ["tunnel-switch"] as const;
 const base = "/settings/tunnel-switch";
@@ -41,7 +42,7 @@ export function TunnelSwitch() {
     try {
       client.setQueryData(
         key,
-        await api.post<Switch>(`${base}/${action}`, action === "confirm" ? { confirm: true } : {}),
+        await api.post<Switch>(`${base}/${pathPart(action)}`, action === "confirm" ? { confirm: true } : {}),
       );
       toast("success", done);
       await client.invalidateQueries({ queryKey: ["settings"] });

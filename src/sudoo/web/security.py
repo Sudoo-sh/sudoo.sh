@@ -26,6 +26,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from functools import wraps
+from ipaddress import ip_address
 from typing import Any, Protocol, cast
 from urllib.parse import urlsplit
 
@@ -33,7 +34,7 @@ from flask import Flask, Response, abort, current_app, g, redirect, request, ses
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-from sudoo import accounts, api_tokens, exposure, licence, limits, roles
+from sudoo import accounts, api_tokens, config, exposure, licence, limits, roles
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.projects import access
@@ -48,7 +49,8 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'"
+SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox"
+"""An SVG opened by its own address is a picture with its own colours: no script, form, frame or link acts there."""
 
 FORWARDED_POLICY = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox"
 """What an answer another server's agent built gets (premium/servers.py: it marks it with X-Sudoo-Forwarded): never a
@@ -88,14 +90,34 @@ def _limit_rate() -> None:
         abort(429, f"Too many requests. Try again in {decision.reset_seconds} seconds.")
 
 
+LISTEN_HEADER = "X-Sudoo-Listen"
+"""The address the web service listens on, set by itself on every request it forwards (web/Caddyfile)."""
+
+
+def _behind_what_is_configured(headers: Headers) -> bool:
+    """Whether the web service listens where EXPOSURE needs it (web/entrypoint.sh reads .env when it starts, so it
+    may still listen where an earlier value said): only then has a request passed what sets the visitor's address."""
+    listens = headers.get(LISTEN_HEADER, "").strip()
+    if not listens:  # not from the web service, or from one of an earlier release
+        return True
+    proxied = config.exposure_mode(settings.exposure) == "proxy"
+    try:
+        found = ip_address(listens.strip("[]"))
+    except ValueError:
+        return False
+    return found == ip_address(str(settings.proxy_listen) if proxied else "127.0.0.1")
+
+
 def client_ip_of(headers: Headers, remote: str) -> str:
     """The visitor's address. The backend listens on 127.0.0.1 behind the web service, which sets X-Forwarded-For
     to the address it received the request from (replacing any sent by the visitor); in front of that, the
     exposure may name a header set by what is in front (Cloudflare's CF-Connecting-IP, the owner's proxy's
     X-Real-IP; for a list, its last address), and with EXPOSURE=direct the gateway sends it in X-Sudoo-Client-IP
-    (the web service listens on 127.0.0.1 only, so nobody else can send that)."""
+    (the web service listens on 127.0.0.1 only, so nobody else can send that). Those headers count only while the web
+    service listens where the exposure needs it."""
     provider = exposure.provider()
-    for trusted in (getattr(provider, "panel_client_ip_header", None), getattr(provider, "client_ip_header", None)):
+    named = (getattr(provider, "panel_client_ip_header", None), getattr(provider, "client_ip_header", None))
+    for trusted in named if _behind_what_is_configured(headers) else ():
         if trusted and headers.get(trusted, "").strip():
             return headers.get(trusted, "").split(",")[-1].strip()
     forwarded = headers.get("X-Forwarded-For", "")
@@ -340,6 +362,13 @@ def _shut_scope() -> tuple[Mapping[str, Any] | None, str | None, bool]:
         if order is not None and order.get("project"):
             return projects.get(str(order["project"])), (str(order["branch"]) if order.get("branch") else None), False
         return None, None, False
+    if args.get("subscription_id"):  # as an order
+        from sudoo.sales import subscriptions
+
+        held = subscriptions.get(str(args["subscription_id"])) or {}
+        if held.get("project"):
+            return projects.get(str(held["project"])), (str(held["branch"]) if held.get("branch") else None), False
+        return None, None, False
     if args.get("job_id"):
         job = jobs.find(str(args["job_id"]))
         if job is not None and not jobs.is_panel_job(job.instance):
@@ -535,7 +564,7 @@ def _authenticate_browser_call() -> None:
     if g.user["role"] == roles.CLIENT and not _may_call(CLIENT_ENDPOINTS, request.method, request.path):
         audit.record(g.user["name"], client_ip(), "refused: outside the client portal", ok=False,
                      detail=f"{request.method} {request.path}"[:300])  # fmt: skip
-        abort(403, "Client accounts use the client portal only.")
+        abort(403, CLIENTS_USE_THE_PORTAL)
     if g.user["role"] == "super_admin" and not request.path.startswith(LICENCE_PREFIXES) and licence.pending():
         # instances keep running and serving; only managing them waits for the acceptance (licence/__init__.py)
         abort(403, "Accept the Sudoo.sh Licence Agreement first.")
@@ -722,6 +751,21 @@ def refuse_outside_scope(scope: str, name: str, ip: str | None, method: str, pat
         )
 
 
+CLIENTS_USE_THE_PORTAL = "Client accounts use the client portal only."
+
+
+def stream_refusal(
+    user: Mapping[str, Any], session_data: Mapping[str, Any] | None, path: str, client_events: bool = False
+) -> str | None:
+    """Why a session may not open the live address `path`, or None: the same rules as for every other call of the API
+    (_authenticate_browser_call). `client_events`: the address serves client accounts itself, with their own part."""
+    if session_data is not None and session_data.get("restricted") and not path.startswith(RESTRICTED_PREFIXES):
+        return "Finish setting up your sign-in first."
+    if access.is_client(user) and not client_events and not _may_call(CLIENT_ENDPOINTS, "GET", path):
+        return CLIENTS_USE_THE_PORTAL
+    return None
+
+
 def user_of_token(token: Mapping[str, Any], name: str) -> dict[str, str]:
     """The user a verified token acts as."""
     return {
@@ -755,9 +799,9 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
         audit.record("api", ip, "API call refused", ok=False, detail=str(error))
         raise PermissionError(str(error), 401) from error
     name = f"api:{token['name']}" + (f" for {person}" if person else "")
-    if accounts.is_disabled(accounts.get(str(token.get("created_by") or ""))):  # its owner was disabled
-        audit.record(name, ip, "API call refused (the token's owner is disabled)", ok=False)
-        raise PermissionError("The account that owns this API token is disabled.", 403)
+    if refused := api_tokens.owner_refusal(token):
+        audit.record(name, ip, "API call refused (the token's owner is disabled or deleted)", ok=False)
+        raise PermissionError(refused, 403)
     refuse_outside_scope(str(token["scope"]), name, ip, method, path_with_query)
     return user_of_token(token, name)
 
@@ -905,12 +949,24 @@ def require[**P, R](permission: str) -> Callable[[Callable[P, R]], Callable[P, R
 
 def refuse_repository(address: str) -> None:
     """404 when the caller may not use the repository they named (REPOSITORIES_WITHOUT_PROJECT); audit-logged."""
+    _refuse_repository(address, access.repository_refusal, "use a repository")
+
+
+def refuse_reading_repository(address: str) -> None:
+    """404 when the caller may not read the repository they named or its access: a project's repository is only for
+    whoever sees the project (projects/access.py repository_reading_refusal); audit-logged."""
+    _refuse_repository(address, access.repository_reading_refusal, "read a repository")
+
+
+def _refuse_repository(
+    address: str, rule: Callable[[Mapping[str, Any], str], tuple[int, str] | None], what: str
+) -> None:
     from sudoo.repos import github
 
     name = github.repo_name(address) or ""
-    found = access.repository_refusal(g.user, name)
+    found = rule(g.user, name)
     if found is not None:
-        audit.record(g.user["name"], client_ip(), "refused: use a repository", ok=False, detail=name[:200])
+        audit.record(g.user["name"], client_ip(), f"refused: {what}", ok=False, detail=name[:200])
         abort(*found)
 
 

@@ -48,7 +48,15 @@ from sudoo.instances import (
 from sudoo.instances.store import compose
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.repos import github, submodule_guard
-from sudoo.repos.gitrepo import branch_on_github, changed_modules, git, module_folders, own_modules, snapshot
+from sudoo.repos.gitrepo import (
+    PUBLIC_ENV,
+    branch_on_github,
+    changed_modules,
+    git,
+    module_folders,
+    own_modules,
+    snapshot,
+)
 
 # --------------------------------------------------------------------------- helpers
 
@@ -108,6 +116,7 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     if frameworks.of(name).built_image:
         built_code.start(job, name, strict)
         return
+    built_code.must_be_finished(name)
     refresh_addons_path(job, name)
     resources.write_conf(name)  # workers and limits in odoo.conf, as the compose file gets them
     mail_catcher.prepare(name)  # staging and development: e-mail goes to the mail catcher
@@ -123,6 +132,30 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
         STATE.record_visit(name)
     job.step("Waiting for Odoo to be ready")
     _wait_until_ready(job, name, strict)
+
+
+@contextmanager
+def another_instances_data(job: Job, name: str, db: str) -> Iterator[None]:
+    """Around loading another instance's data into database `db` and making it harmless (neutralised, masked, with this
+    instance's admin password). Until all of it is done nothing starts the instance (integrity.begin_copy): when a step
+    fails, or the panel stops in the middle, it stays off."""
+    integrity.begin_copy(name, db)
+    try:
+        yield
+    except Exception:
+        job.mark_failure()
+        try:
+            engines.of(name).stop(job, name)
+        except Exception as error:  # noqa: BLE001 - the mark keeps it from starting; why it failed is what people need
+            job.write(f"The instance could not be stopped: {error}\n")
+        monitor.mark_stopped(name)
+        job.note(
+            f"{name} stays off: the copy of another instance's data was not finished here. Rebuild it from production if "
+            "it is a staging instance, restore a backup into it, or delete it.",
+            "warning",
+        )
+        raise
+    integrity.copy_is_safe(name, [db])
 
 
 def _catch_mail(job: Job, name: str) -> None:
@@ -204,6 +237,8 @@ def _check_code_access(job: Job, plan: dict[str, Any]) -> None:
     cannot be read (the same check as the New instance form; a remembered problem is checked again)."""
     from sudoo.repos import access_check, preflight
 
+    if plan.get("public_code"):  # the check reads with the panel's access, the clone of this code does not
+        return
     job.step("Checking the repository before the build")
     found = access_check.check(str(plan["repo"]), str(plan.get("branch") or "main"), trust_problems=False)
     if found["problems"]:
@@ -232,7 +267,7 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
     for attempt in range(1, tries + 1):
         start = len(job.log)
         try:
-            submodule_guard.clone(job, plan["repo"], plan["branch"], addons)
+            submodule_guard.clone(job, plan["repo"], plan["branch"], addons, public=bool(plan.get("public_code")))
             return
         except JobError as error:
             not_ready = bool(failure_rules.BRANCH_NOT_READY.search("".join(job.log[start:])))
@@ -289,7 +324,9 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         + bool(plan.get("starter_data"))  # loading the starter data
     )
     source = _backup_to_start_from(job, plan)
-    foreign = source is not None and source["instance"] != name
+    # a new instance: a backup of an earlier one with its name is another instance's data too (backups.belongs_to); one
+    # that comes from another server is the same instance
+    foreign = source is not None and not (plan.get("moved") and source["instance"] == name)
     engine.prepare_images(job, framework.images(version))
     job.step("Preparing the instance")
     (store.folder(name) / "config").mkdir()
@@ -302,6 +339,14 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         try:
             clone_branch(job, plan, addons)
         except JobError:
+            if plan.get("public_code"):
+                job.write(
+                    panel_hint(
+                        "A preview of a fork reads what is public only. If the fork or one of its submodules is private, "
+                        "an administrator can let previews of forks use the panel's access (Settings, Projects)."
+                    )
+                )
+                raise
             found = github.diagnose(plan["repo"])  # the GitHub App says what keeps it from the repository
             if found:
                 job.write(panel_hint(found["message"]))
@@ -326,6 +371,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "DB_PASSWORD": db_password,
             "GIT_BRANCH": plan["branch"] if plan["repo"] or plan.get("workspace") else "",
             **({} if plan["repo"] else {"SOURCE": "plain"}),
+            **({PUBLIC_ENV: "true"} if plan.get("public_code") else {}),
             # an instance moved from another server keeps its admin password (the servers package's moves)
             "ODOO_ADMIN_PASSWORD": "" if own_admin else plan.get("admin_password") or configured_admin,
             **({store.ADMIN_SEALED: vault.encrypt(own_admin, store.admin_password_label(name))} if own_admin else {}),
@@ -341,6 +387,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "INSTANCE_ID": planned_instance_id(plan) or secrets.token_hex(16),
             "ENTERPRISE_FOLDER": str(enterprise_folder or ""),
             "STAGE": plan.get("stage") or stages.DEFAULT,
+            **({stages.RIGHTS_ENV: plan["rights_stage"]} if plan.get("rights_stage") else {}),
+            **({framework.copying_key: db} if foreign else {}),  # nothing starts it before its data is harmless
             **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
             **({frameworks.ENV_KEY: framework.manifest.id} if framework.manifest.id != frameworks.DEFAULT else {}),
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),  # projects/: its repository's project
@@ -441,7 +489,9 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     else:  # direct or proxy without a known address yet: Odoo gets it once there is one (monitor.py)
         job.note("No public address yet: the instance gets one with its managed name or a custom domain.")
 
+    integrity.copy_is_safe(name, [db])
     job.step("Starting Odoo")
+    built_code.must_be_finished(name)
     engines.of(name).up(job, name)
     _catch_mail(job, name)
     _wait_until_ready(job, name)
@@ -833,16 +883,21 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
     job.expect(5 + 2 * foreign)  # the last step, waiting for Odoo, is _start_odoo's
     saved = _stop_and_save(job, name, "before-restore")
     hours = f"{settings.rollback_hours:g}"
-    job.note(f"The state before the restore is kept for {hours} hours as {', '.join(p.name for p in saved)}")
+    if saved:
+        job.note(f"The state before the restore is kept for {hours} hours as {', '.join(p.name for p in saved)}")
     origin = chosen["instance"] if chosen["instance"] != name else f"an earlier instance named {name}"
     job.step(f"Restoring the backup of {taken}" + (f" from {origin}" if foreign else ""))
-    backups.restore(job, name, chosen, db)
     if foreign:
-        job.step("Neutralising the copied data")
-        job.note(backups.neutralize(job, name, db))
-        job.step("Setting the admin password")
-        login = _adopt_admin(job, name, db)
+        with another_instances_data(job, name, db):
+            backups.restore(job, name, chosen, db)
+            job.step("Neutralising the copied data")
+            job.note(backups.neutralize(job, name, db))
+            job.step("Setting the admin password")
+            login = _adopt_admin(job, name, db)
         job.note(f"The administrator ({login}) now has this instance's admin password, shown on its Access tab.")
+    else:
+        backups.restore(job, name, chosen, db)
+        integrity.copy_is_safe(name, [db])  # its own data is back
     _finish_restore(job, name)
     job.note(f"Restored {chosen['file']}" + (f" into database {db}" if db != chosen["db"] else ""))
 
@@ -874,6 +929,9 @@ def _stop_and_save(job: Job, name: str, kind: str, required: bool = True) -> lis
     with _or_as_it_was(job, name):
         job.step("Stopping Odoo")
         engines.of(name).stop(job, name, "odoo")
+        if integrity.unfinished(name):
+            job.note("The current state is not saved: the copy of another instance's data was not finished here.")
+            return []
         job.step("Saving the current state first")
         try:
             return backups.create(job, name, kind)
@@ -917,6 +975,7 @@ def _rollback(job: Job, name: str, snapshot: list[dict[str, Any]]) -> None:
     job.step(f"Rolling back to {taken}, before the restore")
     for chosen in snapshot:
         backups.restore(job, name, chosen)
+    integrity.copy_is_safe(name, [chosen["db"] for chosen in snapshot])
     _finish_restore(job, name)
     STATE.update(name, rolled_back=snapshot[0]["file"])
     job.note(f"Rolled back to {', '.join(b['file'] for b in snapshot)}")

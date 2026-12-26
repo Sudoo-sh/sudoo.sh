@@ -30,6 +30,7 @@ import failureWords from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
 import { ago, duration, elapsed, fullDateTime } from "@/lib/format";
 import { githubCommitUrl } from "@/lib/git";
+import { pathParts } from "@/lib/path-part";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const PER_BRANCH = 4;
@@ -194,7 +195,7 @@ function BranchRow({
         <div className="pb-actions">
           {branch.on_github !== false && project.repository && (
             <Button asChild size="sm" variant="ghost">
-              <a href={`${project.repository.url}/tree/${branch.name}`} target="_blank" rel="noreferrer">
+              <a href={`${project.repository.url}/tree/${pathParts(branch.name)}`} target="_blank" rel="noreferrer">
                 <FolderGit2 /> {t.github}
               </a>
             </Button>

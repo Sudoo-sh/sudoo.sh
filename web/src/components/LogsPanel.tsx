@@ -61,6 +61,7 @@ import {
   viewLines,
   type LevelView,
 } from "@/lib/log-view";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Segmented, Switch } from "./app/basics";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal, useToast } from "./app/overlay";
 import {
@@ -154,7 +155,7 @@ export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boole
   const toast = useToast();
   const files = useQuery({
     queryKey: ["log-files", name],
-    queryFn: () => api.page<LogFile[]>(`/instances/${name}/logs/files`),
+    queryFn: () => api.page<LogFile[]>(`/instances/${pathPart(name)}/logs/files`),
     refetchInterval: 30_000,
   });
   // the lines the live view opens with and keeps while it follows (LOG_VIEW_LINES)
@@ -308,7 +309,7 @@ export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boole
         ...(context ? { around: context } : {}),
       });
       api
-        .page<ServerEntry[]>(`/instances/${name}/logs/entries?${query}`)
+        .page<ServerEntry[]>(`/instances/${pathPart(name)}/logs/entries?${query}`)
         .then((page: Envelope<ServerEntry[]>) => {
           if (ended) return;
           const got = fromServer(page.data, !!runs);
@@ -342,7 +343,7 @@ export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boole
       resumeStream.current = null;
       const query = new URLSearchParams({ log, tail: after || again ? "0" : String(recentLines), ...params });
       if (after) query.set("after", after);
-      const current = new EventSource(`/api/v1/instances/${name}/logs/stream?${query}`);
+      const current = new EventSource(`/api/v1/instances/${pathPart(name)}/logs/stream?${query}`);
       source = current;
       // opened again while Odoo is not running: nothing changes until it writes a line (no flashing every check)
       current.onopen = () => setState((s) => (s === "connecting" ? "open" : s));
@@ -402,7 +403,7 @@ export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boole
     setLoadingEarlier(true);
     const params = new URLSearchParams({ log, limit: String(PAGE), before: first.id, ...filterParams(serverFilters) });
     api
-      .page<ServerEntry[]>(`/instances/${name}/logs/entries?${params}`)
+      .page<ServerEntry[]>(`/instances/${pathPart(name)}/logs/entries?${params}`)
       .then((page) => {
         const earlier = fromServer(page.data, !!runs);
         setEntries((now) => (now[0]?.id === first.id ? [...earlier, ...now] : now));
@@ -536,7 +537,7 @@ export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boole
 
   // ---------------------------------------------------------------- drawing
   const available = files.data?.data ?? (runs ? [] : [{ name: "odoo.log", started_at: null }]);
-  const base = `/api/v1/instances/${name}/logs/download?`;
+  const base = `/api/v1/instances/${pathPart(name)}/logs/download?`;
   const downloadAll = base + new URLSearchParams({ log });
   const downloadShown = base + new URLSearchParams({ log, ...filterParams(serverFilters) });
   const patternProblem = matcher.ok ? null : t.pattern[matcher.reason];

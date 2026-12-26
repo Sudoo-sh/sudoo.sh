@@ -39,6 +39,7 @@ import hmac
 import ipaddress
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -152,12 +153,31 @@ def matches(path: str, entry: str) -> bool:
     return path == entry or path.startswith(entry + "/")
 
 
+_LANGUAGE = re.compile(r"^/[a-z]{2,3}(?:[_-][a-z0-9]{2,4})?(?:@[a-z]+)?(?=/)")
+
+
+def _behind_language(path: str) -> str | None:
+    """`path` (normalized) without the language it starts with, or None: the website serves the page behind a
+    language's code (/fr/shop, /pt_br/web/login, /sr@latin/my) as the page itself, in that language."""
+    found = _LANGUAGE.match(path)
+    return path[found.end() :] if found else None
+
+
 def classify(raw_path: str) -> str:
-    """ "back_office" or "public" (see BACK_OFFICE and PUBLIC_UNDER_WEB)."""
+    """ "back_office" or "public" (see BACK_OFFICE and PUBLIC_UNDER_WEB), with or without a language in front. A
+    language's code can be any word its administrator chose, so /<word>/web/... counts as /web/... too."""
     path = normalize(raw_path)
+    behind = _behind_language(path)
+    if behind is None:
+        after = path.find("/", 1)
+        behind = path[after:] if after > 0 and path[after:].startswith("/web/") else None
+    return "back_office" if _back_office(path) or (behind is not None and _back_office(behind)) else "public"
+
+
+def _back_office(path: str) -> bool:
     if path.startswith("/web") and any(matches(path, entry) for entry in PUBLIC_UNDER_WEB):
-        return "public"
-    return "back_office" if any(matches(path, entry) for entry in BACK_OFFICE) else "public"
+        return False
+    return any(matches(path, entry) for entry in BACK_OFFICE)
 
 
 # --------------------------------------------------------------------------- addresses
@@ -319,6 +339,12 @@ def load(raw: Any) -> bool:
     return True
 
 
+def tightened(before: Config, after: Config) -> list[str]:
+    """The instances whose rules in `after` are not those they had in `before`: their open WebSockets were let in by the
+    old rules, so they are closed and ask again."""
+    return [name for name, policy in after.policies.items() if before.policies.get(name) != policy]
+
+
 @dataclass(frozen=True)
 class Decision:
     allowed: bool
@@ -341,7 +367,11 @@ def decide(
     shortcuts = not ambiguous(path)  # a path read two ways is judged as back office and by who is asking
     if shortcuts and policy.scope == "back_office" and classify(normalized) == "public":
         return Decision(True, "public", country)
-    if shortcuts and any(matches(normalized, entry) for entry in policy.exception_paths):
+    paths = [normalized]
+    behind = _behind_language(normalized)
+    if policy.scope == "back_office" and behind is not None and not _back_office(normalized):
+        paths.append(behind)  # an exception path holds in every language of the website
+    if shortcuts and any(matches(path, entry) for path in paths for entry in policy.exception_paths):
         return Decision(True, "exception", country)
     if in_any(address, policy.exception_networks):
         return Decision(True, "exception", country)

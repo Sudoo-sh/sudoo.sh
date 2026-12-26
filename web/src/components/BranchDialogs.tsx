@@ -22,6 +22,7 @@ import promotionWords from "@/i18n/promotion";
 import moduleWords from "@/i18n/modules";
 import { ago } from "@/lib/format";
 import { odooSeries } from "@/lib/naming";
+import { pathPart, pathParts } from "@/lib/path-part";
 import { useStarterDataChoice } from "@/components/StarterDataRules";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { projectVersion } from "@/lib/runs";
@@ -82,7 +83,7 @@ export function StageDialog({
   const stopped = promoting && Boolean(check.data?.blocking) && !anyway;
   const save = useCall(
     () =>
-      api.put<ProjectBranch>(`/projects/${project.id}/branches/${branch.name}/stage`, {
+      api.put<ProjectBranch>(`/projects/${pathPart(project.id)}/branches/${pathParts(branch.name)}/stage`, {
         stage,
         confirm_production: production,
         ...(promoting && anyway ? { promote_anyway: true } : {}),
@@ -200,7 +201,7 @@ export function CreateDialog({
   const codeAccess = useCodeAccessCheck(project.repository?.url ?? "", branch.name);
   const create = useCall(
     () =>
-      api.post<Job>(`/projects/${project.id}/branches/${branch.name}/instances`, {
+      api.post<Job>(`/projects/${pathPart(project.id)}/branches/${pathParts(branch.name)}/instances`, {
         ...(nameEdited && name.trim() ? { name: name.trim() } : {}),
         // sent when changed, and for a staging instance that starts empty (another series than production's)
         ...(version !== recorded || otherSeries ? { odoo_version: version } : {}),
@@ -316,7 +317,10 @@ export function RebuildDialog({
   const branch = useMemo(() => project.branches_list.find((b) => b.instances.includes(instance)), [project, instance]);
   const typed = useTypedConfirm(instance, "rebuild");
   const rebuild = useCall(
-    () => api.post<Job>(`/projects/${project.id}/branches/${branch?.name ?? ""}/rebuild`, { instance }),
+    () =>
+      api.post<Job>(`/projects/${pathPart(project.id)}/branches/${pathParts(branch?.name ?? "")}/rebuild`, {
+        instance,
+      }),
     [keys.instance(instance), keys.jobs(instance)],
   );
   return (
@@ -371,7 +375,7 @@ export function DeleteInstanceDialog({
   const all = useT(words);
   const t = all.page;
   const c = useT(common).common;
-  const remove = useCall(() => api.del<Job>(`/instances/${instance.name}`, typed.deletion), [keys.jobs()]);
+  const remove = useCall(() => api.del<Job>(`/instances/${pathPart(instance.name)}`, typed.deletion), [keys.jobs()]);
   return (
     <Modal
       title={t.deleteInstance}

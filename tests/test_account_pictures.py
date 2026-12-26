@@ -144,11 +144,13 @@ def test_bad_uploads_are_refused(admin: Client) -> None:
 
 
 def test_an_svg_is_served_with_a_policy_that_runs_and_loads_nothing(admin: Client) -> None:
+    from sudoo.web.security import SVG_POLICY
+
     client, headers = admin
     client.put("/api/v1/accounts/me/picture", data=SVG, content_type=OCTETS, headers=headers)
     served = client.get("/api/v1/accounts/admin1/picture")
     assert served.mimetype == "image/svg+xml"
-    assert served.headers["Content-Security-Policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+    assert served.headers["Content-Security-Policy"] == SVG_POLICY
 
 
 def test_nobody_sets_another_persons_picture_and_the_route_is_signed_in_only(admin: Client, app: Any) -> None:

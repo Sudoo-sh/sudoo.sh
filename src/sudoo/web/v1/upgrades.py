@@ -158,9 +158,12 @@ def _create_test(name: str, target: str, doc: dict[str, Any], code: Secret | Non
     env = store.read_env(name)
     branch = doc.get("branch")
     repo = origin_url(store.addons_dir(name)) if branch and not store.plain(env) else ""
-    project = projects.get(env.get("PROJECT", "")) if repo else None
-    if project is not None:  # an instance of the upgrade branch: the caller's access in that branch
-        instances_api._refuse_in_branch("instances.create", project, str(branch), f"test the upgrade of {name}")
+    branch = branch if repo else None
+    project = projects.get(env.get("PROJECT", ""))  # the copy belongs where its data comes from
+    if project is not None:  # the caller's access in the upgrade branch, or in the project without one
+        instances_api._refuse_in_branch(
+            "instances.create", project, str(branch or ""), f"test the upgrade of {name}", stages.STAGING
+        )
     with quotas.LOCK:  # from the limits until the test instance's job is registered: two tests cannot both pass
         if (upgrades.get(name) or {}).get("state") in BUSY_STATES:  # one started a moment ago (sent twice)
             abort(409, "A test or an upgrade of this instance is running already.")
@@ -369,9 +372,12 @@ def start_rehearsal(name: str) -> Response:
     env = store.read_env(name)
     branch = report["branch"] if report.get("branch_exists") else None
     repo = origin_url(store.addons_dir(name)) if branch and not store.plain(env) else ""
-    project = projects.get(env.get("PROJECT", "")) if repo else None
+    branch = branch if repo else None
+    project = projects.get(env.get("PROJECT", ""))  # the copy belongs where its data comes from
     if project is not None:
-        instances_api._refuse_in_branch("instances.create", project, str(branch), f"rehearse the upgrade of {name}")
+        instances_api._refuse_in_branch(
+            "instances.create", project, str(branch or ""), f"rehearse the upgrade of {name}", stages.STAGING
+        )
     with quotas.LOCK:
         instances_api._refuse_over_capacity(
             "upgrade rehearsal refused (running instances)", stages.STAGING, g.user["name"], queued=False

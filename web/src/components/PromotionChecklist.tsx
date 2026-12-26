@@ -23,15 +23,13 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/promotion";
-
-/** A branch name in a path: each segment encoded, the "/" between them kept (the server reads it as one path). */
-export const branchSegment = (branch: string) => branch.split("/").map(encodeURIComponent).join("/");
+import { pathPart, pathParts } from "@/lib/path-part";
 
 export const promotionKey = (project: string, branch: string, merge = false) =>
   ["project", project, "promotion-check", branch, merge ? "merge" : "move"] as const;
 const checkPath = (project: string, branch: string, merge: boolean, refresh = false) => {
   const query = [merge ? "mode=merge" : "", refresh ? "refresh=1" : ""].filter(Boolean).join("&");
-  return `/projects/${encodeURIComponent(project)}/branches/${branchSegment(branch)}/promotion-check${query ? `?${query}` : ""}`;
+  return `/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/promotion-check${query ? `?${query}` : ""}`;
 };
 
 /** The checklist; `merge`: the branch is merged into production's branch on GitHub (no capacity item). */
@@ -110,7 +108,7 @@ export function Migrations({ migrations }: { migrations: PendingMigration[] }) {
 function BackUpNow({ item, onStarted }: { item: CheckItem; onStarted: () => void }) {
   const t = useT(words).check;
   const toast = useToast();
-  const backup = useCall(() => api.post<Job>(`/instances/${item.instance}/actions/backup`, {}));
+  const backup = useCall(() => api.post<Job>(`/instances/${pathPart(item.instance ?? "")}/actions/backup`, {}));
   return (
     <Button
       size="sm"

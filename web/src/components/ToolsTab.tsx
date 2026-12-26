@@ -16,6 +16,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/profiler";
 import { ago, bytes, dateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { FlameGraph } from "./FlameGraph";
 import { versionOf } from "@/lib/runs";
 
@@ -42,11 +43,14 @@ export function ToolsTab({ instance }: { instance: Instance }) {
 
   const start = useCall(
     (confirmed: boolean) =>
-      api.post<ProfilerRun>(`/instances/${name}/profiler`, { minutes, confirm_production: confirmed }),
+      api.post<ProfilerRun>(`/instances/${pathPart(name)}/profiler`, { minutes, confirm_production: confirmed }),
     [["profiler", name]],
   );
-  const stop = useCall(() => api.post<ProfilerRun>(`/instances/${name}/profiler/stop`), [["profiler", name]]);
-  const remove = useCall((id: string) => api.del(`/instances/${name}/profiles/${id}`), [["profiler", name]]);
+  const stop = useCall(() => api.post<ProfilerRun>(`/instances/${pathPart(name)}/profiler/stop`), [["profiler", name]]);
+  const remove = useCall(
+    (id: string) => api.del(`/instances/${pathPart(name)}/profiles/${pathPart(id)}`),
+    [["profiler", name]],
+  );
 
   // a recording that just finished opens by itself
   const current = state?.current ?? null;

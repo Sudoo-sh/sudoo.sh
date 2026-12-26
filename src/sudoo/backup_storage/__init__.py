@@ -7,11 +7,14 @@ fetches and deletes files; the panel does the rest, the same way for every desti
 
     put(name, path)        encrypt the backup (sealed.py; while BACKUP_STORAGE_ENCRYPT is on, the key in the vault) and
                            upload it as "<file>.sealed" (or "<file>" unencrypted), then "<stored>.sha256" with the
-                           SHA-256 of what was uploaded; where the backup was taken (its instance id, project and
-                           branch) is recorded in the panel, for deciding who may use the copy (origin)
+                           SHA-256 of what was uploaded; that SHA-256, whether the copy is encrypted, and where the
+                           backup was taken (its instance id, project and branch) are recorded in the panel, for
+                           checking the copy (fetch) and deciding who may use it (origin)
     copies(name)           the copies a destination holds, as backups ({"file", "instance", "kind", ...})
-    fetch(name, file, to)  download a copy, check it against its SHA-256 and decrypt it into `to`: a copy that does
-                           not match is never written there
+    fetch(name, file, to)  download a copy, check it against the SHA-256 the panel recorded and decrypt it into `to`: a
+                           copy that does not match, or is not in the form it was stored in, is never written there. A
+                           copy from before the panel recorded that is checked against the checksum beside it
+                           (unrecorded() says so)
     verify(name, file)     the same into a temporary file, removed afterwards
     origin(name, file)     the copy as a backup: who may see, delete or restore it is decided as for a backup still
                            here (backups.belongs_to, else the project and branch it was taken in)
@@ -177,14 +180,14 @@ def put(name: str, path: Path) -> dict[str, Any]:
         if encrypt:
             upload = Path(tmp) / stored
             with open(path, "rb") as source, open(upload, "wb") as out:
-                sealed.seal(source, out, key())
+                sealed.seal(source, out, key(), path.name)
         digest = _sha256(upload)
         checksum = Path(tmp) / (stored + CHECKSUM)
         checksum.write_text(f"{digest}  {stored}\n")
         _call(name, lambda d: d.upload(upload, stored))
         _call(name, lambda d: d.upload(checksum, stored + CHECKSUM))
         size = upload.stat().st_size
-    storage().put(COLLECTION, _origin_key(name, path.name), _recorded(path))
+    storage().put(COLLECTION, _origin_key(name, path.name), _recorded(path) | {"sha256": digest, "encrypted": encrypt})
     return {"destination": name, "file": path.name, "stored": stored, "encrypted": encrypt, "sha256": digest,
             "size": size}  # fmt: skip
 
@@ -254,20 +257,54 @@ def _stored_name(name: str, file: str) -> str:
     return file + SEALED if file + SEALED in held else file
 
 
+UNRECORDED = (
+    "This copy was made before the panel kept its own record of copies: it was checked only against the checksum "
+    "stored beside it, not against a record of the panel."
+)
+
+
+def _record(name: str, file: str) -> dict[str, Any] | None:
+    """What put() recorded about the copy itself ({"sha256", "encrypted", ...}); None for a copy made before that."""
+    found = storage().get(COLLECTION, _origin_key(name, file))
+    return found if found and found.get("sha256") else None
+
+
+def unrecorded(name: str, file: str) -> str | None:
+    """What to tell about a copy the panel has no checksum of its own for, or None."""
+    return None if _record(name, file) else UNRECORDED
+
+
+def _recorded_name(name: str, file: str, record: dict[str, Any]) -> str:
+    """The name the copy was stored under. Another form of it at the destination is not what the panel stored."""
+    stored = file + (SEALED if record["encrypted"] else "")
+    held = {c["stored"] for c in copies(name) if c["file"] == file}
+    if not held:
+        raise DestinationError(f"There is no copy of {file} in {label(name)}.")
+    if stored not in held:
+        raise DestinationError(f"The copy of {file} in {label(name)} is not the one the panel stored: it was "
+                               f"{'encrypted' if record['encrypted'] else 'not encrypted'}. It was not used.")  # fmt: skip
+    return stored
+
+
+def _checksum_beside(name: str, file: str, stored: str, into: Path) -> str:
+    try:
+        _call(name, lambda d: d.download(stored + CHECKSUM, into))
+        return into.read_text(errors="replace").split()[0].lower()
+    except (DestinationError, IndexError) as error:
+        raise DestinationError(f"The copy of {file} has no checksum to check it against.") from error
+
+
 def fetch(name: str, file: str, into: Path) -> str:
     """Download the copy of `file`, check it against its SHA-256 and decrypt it into `into`; nothing is written there
-    unless it is intact. Returns the SHA-256 of the stored copy."""
+    unless it is intact and in the form it was stored in. Returns the SHA-256 of the stored copy."""
     if not backups.FILE_RE.match(file):
         raise DestinationError("That is not the name of a backup.")
-    stored = _stored_name(name, file)
+    record = _record(name, file)
+    stored = _recorded_name(name, file, record) if record else _stored_name(name, file)
     with _work_dir() as tmp:
         data, checksum = Path(tmp) / "copy", Path(tmp) / "checksum"
         _call(name, lambda d: d.download(stored, data))
-        try:
-            _call(name, lambda d: d.download(stored + CHECKSUM, checksum))
-            expected = checksum.read_text(errors="replace").split()[0].lower()
-        except (DestinationError, IndexError) as error:
-            raise DestinationError(f"The copy of {file} has no checksum to check it against.") from error
+        expected = str(record["sha256"]) if record else _checksum_beside(name, file, stored, checksum)
         if _sha256(data) != expected:
             raise DestinationError(f"The copy of {file} does not match its checksum: it was changed or damaged at "
                                    "the destination. It was not used.")  # fmt: skip
@@ -275,7 +312,7 @@ def fetch(name: str, file: str, into: Path) -> str:
         try:
             if stored.endswith(SEALED):
                 with open(data, "rb") as source, open(partial, "wb") as out:
-                    sealed.unseal(source, out, key())
+                    sealed.unseal(source, out, key(), file)
             else:
                 shutil.copyfile(data, partial)
             partial.replace(into)
@@ -289,11 +326,14 @@ def fetch(name: str, file: str, into: Path) -> str:
 
 
 def verify(name: str, file: str) -> dict[str, Any]:
-    """Download the copy, check its checksum and that it decrypts; DestinationError when it does not."""
+    """Download the copy, check its checksum and that it decrypts; DestinationError when it does not. "notice" is there
+    when the panel has no record of its own to check it against (UNRECORDED)."""
     with _work_dir() as tmp:
         target = Path(tmp) / file
         digest = fetch(name, file, target)
-        return {"ok": True, "file": file, "size": target.stat().st_size, "sha256": digest}
+        notice = unrecorded(name, file)
+        found = {"ok": True, "file": file, "size": target.stat().st_size, "sha256": digest}
+        return found | ({"notice": notice} if notice else {})
 
 
 def delete(name: str, file: str) -> bool:
@@ -437,6 +477,8 @@ def restore_from(job: Job, name: str, destination_name: str, file: str, foreign:
             raise JobError(str(error)) from error
         fetched = True
         job.write("The copy matches its checksum and was decrypted.\n")
+        if notice := unrecorded(destination_name, file):
+            job.note(notice, "warning")
     if not foreign:
         here = next((b for b in backups.all_backups() if b["file"] == file), None)
         taken = {**here, "created": origin(destination_name, file)["created"]} if fetched and here else here

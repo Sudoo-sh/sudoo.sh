@@ -8,11 +8,18 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
+# the web service answers as it should, checked once with the app it will serve
+FROM --platform=$BUILDPLATFORM caddy:2-alpine AS checked
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=755 entrypoint.sh check-service.sh /
+COPY --from=build /app/dist /srv
+RUN /check-service.sh
+
 FROM caddy:2-alpine
 LABEL org.opencontainers.image.title="Sudoo.sh web" \
       org.opencontainers.image.source="https://github.com/Sudoo-sh/sudoo.sh" \
       org.opencontainers.image.authors="Sudoo.sh"
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
-COPY --from=build /app/dist /srv
+COPY --from=checked /srv /srv
 ENTRYPOINT ["/entrypoint.sh"]

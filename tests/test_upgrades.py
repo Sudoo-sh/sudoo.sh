@@ -210,6 +210,23 @@ def test_the_test_creates_a_staging_instance_on_the_target(monkeypatch: pytest.M
     assert again.status_code == 409  # one test at a time
 
 
+@pytest.mark.parametrize("repo", [None, "Acme/Shop"])
+def test_a_test_without_an_upgrade_branch_stays_in_the_project(
+    monkeypatch: pytest.MonkeyPatch, admin: Any, maintainer: Any, started: list[Any], repo: str | None
+) -> None:
+    project = projects.create(repository="Acme/Shop", odoo_version="18.0", edition="community", origin="linked",
+                              user="t")  # fmt: skip
+    _instance("shop-prod", repo, PROJECT=project["id"])
+    monkeypatch.setattr(github, "heads", lambda address: ({"main": "a" * 40}, "main", None))
+    _checked(monkeypatch, admin)
+    client, headers = admin
+    answer = client.post("/api/v1/instances/shop-prod/upgrade/test", json={"target": "19.0"}, headers=headers)
+    assert answer.status_code == 202, answer.get_json()
+    plan = started[-1][3][0]
+    store.release_ports(plan["ports"])
+    assert plan["project"] == project["id"] and plan["repo"] == ""
+
+
 def test_enterprise_needs_the_terms_and_the_code(monkeypatch: pytest.MonkeyPatch, admin: Any,
                                                  started: list[Any]) -> None:  # fmt: skip
     monkeypatch.setattr(addons, "available", lambda version: True)
@@ -246,8 +263,12 @@ def test_openupgrade_runs_the_pinned_sources_in_a_temporary_container(monkeypatc
     job = Job("shop-prod-odoo19", "Create instance", "create", "t")
     commands: list[list[str]] = []
     monkeypatch.setattr(job, "run_unchecked", lambda cmd, **_: commands.append(cmd) or 0)
+    switched: list[str] = []
+    monkeypatch.setattr(backups, "neutralize_first", lambda job, name, db: switched.append(db))
     monkeypatch.setattr(methods, "database_version", lambda name, db: "19.0.1.3")
     upgrade_run.migrate_copy(job, "shop-prod-odoo19", "shop_prod_odoo19", {"target": "19.0", "method": "openupgrade"})
+    # the copy is switched off first: the upgrade runs the branch's code
+    assert switched == ["shop_prod_odoo19"]
     command = commands[0]
     assert command[:2] == ["docker", "compose"] and "run" in command and "--rm" in command
     pinned = upgrades.openupgrade_refs()["19.0"]

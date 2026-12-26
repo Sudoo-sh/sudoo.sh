@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.core import probe
 from sudoo.core.shell import capture, succeeds
 from sudoo.engines.compose import (
     LABEL_HASH,
@@ -354,14 +355,12 @@ def answers(env: Mapping[str, str], timeout: float = 2) -> bool:
 
 def responds(port: int | str, timeout: float = 2, host: str = "127.0.0.1") -> bool:
     """True when Odoo answers HTTP on <host>:<port> (any status code means it is up); the host is 127.0.0.1 for
-    Docker, the Service's cluster address for Kubernetes (gateway.odoo_host)."""
+    Docker, the Service's cluster address for Kubernetes (gateway.odoo_host). `timeout`: for the whole question."""
     host = f"[{host}]" if ":" in host else host
     try:
-        urllib.request.urlopen(f"http://{host}:{port}/web/health", timeout=timeout)
+        probe.status(f"http://{host}:{port}/web/health", timeout)
         return True
-    except urllib.error.HTTPError:
-        return True
-    except (urllib.error.URLError, OSError):
+    except (OSError, ValueError):
         return False
 
 

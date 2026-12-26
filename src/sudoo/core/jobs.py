@@ -133,6 +133,7 @@ class Job:
         self._progress_at = 0.0  # when the progress of a step was last published
         self.expected_steps: int | None = None  # set by operations that know how many steps they take
         self.details: dict[str, Any] = {}  # what the caller knows in advance (a creation's plan, without secrets)
+        self.scope: list[str] | None = None  # [project id, branch] of the instance when the job started (_scope)
         self._masked: list[str] = []  # secrets never written to the log (mask)
         self._names: list[tuple[str, re.Pattern[str]]] = []  # instances its readers are not told of (mask_name)
         self._request_key: str | None = None
@@ -434,6 +435,46 @@ def is_panel_job(instance: str) -> bool:
     return ":" in instance
 
 
+def _scope(instance: str, details: dict[str, Any]) -> list[str] | None:
+    """[project id, branch] of `instance` now ("" for none), kept with its job: who may see the job of an instance
+    that is gone goes by it (last_scope). None when it cannot be told."""
+    from sudoo.instances import store
+
+    if is_panel_job(instance):
+        return None
+    try:
+        if store.exists(instance):
+            env = store.read_env(instance)
+            return [str(env.get("PROJECT") or ""), str(env.get("GIT_BRANCH") or "")]
+    except (OSError, ValueError, KeyError):
+        return None
+    if "project" in details:  # a creation: its plan
+        return [str(details.get("project") or ""), str(details.get("branch") or "")]
+    return None
+
+
+_SCOPES_SECONDS = 5.0
+_scopes: tuple[float, dict[str, list[str]]] = (0.0, {})
+
+
+def last_scope(instance: str) -> list[str] | None:
+    """[project id, branch] that the newest job of `instance` kept, or None: where an instance that is gone was. What
+    the other worker processes recorded is read at most every few seconds."""
+    global _scopes
+    with _JOBS_LOCK:
+        own = [j for j in JOBS.values() if j.instance == instance and j.scope is not None]
+    if own:
+        return max(own, key=lambda j: j.started).scope
+    read_at, found = _scopes
+    if time.monotonic() - read_at > _SCOPES_SECONDS or not read_at:
+        found = {}
+        for job in all_jobs():  # newest first
+            if job.scope is not None:
+                found.setdefault(job.instance, job.scope)
+        _scopes = (time.monotonic(), found)
+    return found.get(instance)
+
+
 def start(
     instance: str,
     action: str,
@@ -459,6 +500,7 @@ def start(
     looks like until its files exist (web/v1/resources.py)."""
     job = Job(instance, action, kind, user)
     job.details = dict(details or {})
+    job.scope = _scope(instance, job.details)
     job.holds_slot = (kind in ("create", "wake")) if holds_slot is None else holds_slot
     holds = job.holds_slot and not is_panel_job(instance)
     if holds:
@@ -826,7 +868,7 @@ LIVE = "jobs_live"  # queued and running jobs, by id: {"owner": slots owner id, 
 ENDED = "jobs_ended"  # ended jobs, by id; the newest KEEP_SHARED are kept
 KEEP_SHARED = 600
 _FIELDS = ("id", "instance", "action", "kind", "user", "status", "steps", "notes", "hint", "failure", "started",
-           "finished", "expected_steps")  # fmt: skip
+           "finished", "expected_steps", "scope")  # fmt: skip
 _ENDS = [0]
 
 

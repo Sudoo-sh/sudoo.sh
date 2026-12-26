@@ -31,6 +31,7 @@ import type { ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/status";
 import { ago, day as dayText, duration, fullDateTime, ms, number } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { dayTone } from "@/lib/uptime";
 import { Sparkline } from "./charts/Sparkline";
 import { ProjectHealth } from "./ProjectHealth";
@@ -313,7 +314,7 @@ function PublicPage({ project, state }: { project: ProjectDetail; state: PublicP
   const client = useQueryClient();
   const change = useCall(
     (body: { enabled: boolean; new_link?: boolean }) =>
-      api.put<PublicPageState>(`/projects/${project.id}/status/public`, body),
+      api.put<PublicPageState>(`/projects/${pathPart(project.id)}/status/public`, body),
     [statusKeys.status(project.id)],
   );
   const save = (body: { enabled: boolean; new_link?: boolean }) =>

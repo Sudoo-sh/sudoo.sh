@@ -39,8 +39,10 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Mapping
 from typing import Any
 
+from sudoo import accounts
 from sudoo.config import settings
 from sudoo.core import vault
 from sudoo.core.shared import SharedLock, SharedMap
@@ -68,6 +70,7 @@ _LAST_WRITTEN: dict[str, float] = {}
 
 
 TOKENS = "api_tokens"
+COMMAND_LINE = "command line"  # the maker of a token made on the server itself, which belongs to no account
 
 
 def _digest(secret: str) -> str:
@@ -126,9 +129,25 @@ def revoke(token_id: str) -> str:
     return str(record["name"])
 
 
-def exists(token_id: str) -> bool:
-    """Whether the token still exists (it was not revoked); a long-lived event stream checks this now and then."""
-    return storage().get(TOKENS, token_id) is not None
+def owner_refusal(record: Mapping[str, Any]) -> str | None:
+    """Why the token cannot be used because of the account it belongs to, or None: the account is disabled, or it was
+    deleted (a token never outlives its owner). A token made on the server's command line has no account."""
+    owner = str(record.get("created_by") or "")
+    if not owner or owner == COMMAND_LINE:
+        return None
+    account = accounts.get(owner)
+    if account is None:
+        return "The account that owned this API token was deleted. Create a new token."
+    if accounts.is_disabled(account):
+        return "The account that owns this API token is disabled."
+    return None
+
+
+def usable(token_id: str) -> bool:
+    """Whether the token still works: not revoked, and its owner neither disabled nor deleted. A long-lived stream
+    checks this now and then."""
+    record = storage().get(TOKENS, token_id)
+    return record is not None and owner_refusal(record) is None
 
 
 def string_to_sign(

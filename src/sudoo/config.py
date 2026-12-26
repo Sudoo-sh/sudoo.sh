@@ -309,6 +309,20 @@ class Settings(BaseSettings):
         description="How long someone has to finish a sign-in after the password (or the first step) was right: "
         "the second-factor screen waits this many seconds (60 to 1800), then returns to the start of the sign-in.",
     )
+    sign_in_code_max_failures: int = Field(
+        10,
+        ge=3,
+        le=1000,
+        description="Wrong second-factor and recovery codes for one account, from all addresses together and after the "
+        "first step was right, before codes wait. Passkeys and open sessions go on working.",
+    )
+    sign_in_code_window_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="For how long a wrong second-factor or recovery code counts toward SIGN_IN_CODE_MAX_FAILURES; a "
+        "sign-in that finishes forgets them.",
+    )
     credential_fresh_factor_seconds: int = Field(
         300,
         ge=60,
@@ -2113,6 +2127,11 @@ class Settings(BaseSettings):
         description="Pull requests from forks get previews too. Off by default: a fork's code is written by people "
         "outside the repository and runs on this server (each project can change it).",
     )
+    project_pr_previews_forks_access: bool = Field(
+        False,
+        description="Previews of forks read their code and submodules with the panel's own access to GitHub. Off by "
+        "default: they read what is public only, so a preview of a private fork is not created.",
+    )
     project_guard_checks: bool = Field(
         False,
         description="The repository guard's CI checks start turned on for a project that has not chosen (turning "
@@ -2591,6 +2610,13 @@ class Settings(BaseSettings):
         "safe",
         description="How the panel decides that an update needs no module upgrade: safe (manifests, data, security, "
         "migrations and model fields count; other Python changes do not) or strict (every Python change counts too).",
+    )
+    code_check_max_file_kb: int = Field(
+        2048,
+        ge=64,
+        le=65536,
+        description="The largest Python file, in KB, that the panel reads to decide whether an update needs a module "
+        "upgrade; a larger one that changed counts as needing it.",
     )
     seamless_backup_code_only: Literal["on", "off"] = Field(
         "off",
@@ -6220,6 +6246,7 @@ EDITABLE = (
     "seamless_drain_seconds",
     "seamless_schema_check",
     "seamless_upgrade_detection",
+    "code_check_max_file_kb",
     "seamless_backup_code_only",
     "seamless_keep_previous_hours",
     "project_update_mode",
@@ -6352,6 +6379,8 @@ EDITABLE = (
     "confirm_window_minutes",
     "confirm_idle_minutes",
     "sign_in_pending_seconds",
+    "sign_in_code_max_failures",
+    "sign_in_code_window_minutes",
     "sign_in_confirms",
     *RESOURCE_SETTINGS,
     "container_pids_limit",

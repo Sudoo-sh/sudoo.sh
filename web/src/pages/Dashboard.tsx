@@ -40,6 +40,7 @@ import { useOdoo } from "@/lib/odoo";
 import dashboard from "@/i18n/dashboard";
 import { expiringSoon } from "@/lib/expiry";
 import { bytes, duration, ms, number, percent } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { readRemembered } from "@/lib/remembered";
 import { oneOf, usePreference } from "@/lib/preferences";
 import { OVERVIEW_TOUR } from "@/lib/tour";
@@ -233,7 +234,7 @@ function Charts({ instances }: { instances: Instance[] | undefined }) {
             <Bars
               bars={bars}
               format={chosen.format}
-              onPick={(name) => navigate(`/i/${name}`, { viewTransition: true })}
+              onPick={(name) => navigate(`/i/${pathPart(name)}`, { viewTransition: true })}
             />
           ) : (
             <p className="faint small" style={{ padding: "24px 4px" }}>

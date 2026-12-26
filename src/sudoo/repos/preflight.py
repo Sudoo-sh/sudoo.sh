@@ -117,7 +117,8 @@ def _head(address: str, branch: str, seconds: int | None = None) -> tuple[str, d
     from sudoo.repos import mirror
 
     try:
-        address, branch = mirror.safe_address(address), mirror.safe_ref(branch) if branch else ""
+        # only the short question may leave the branch out
+        address, branch = mirror.safe_address(address), mirror.safe_ref(branch) if branch or seconds is None else ""
     except mirror.GitError as refused:
         return "", problem("access", "This repository address cannot be used. Check it and try again.",
                            technical=str(refused))  # fmt: skip

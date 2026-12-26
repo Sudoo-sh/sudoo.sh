@@ -255,3 +255,17 @@ def test_a_product_defined_by_hand_is_checked_against_what_was_entered(tmp_path:
     missing = manifest_check.check_branch(root, "19.0", "19.0", described={**entered, "modules": ["nope"]})
     assert missing["status"] == "failed"
     assert manifest_check.check_branch(root, "19.0", "19.0")["status"] == "failed"  # the command line: no manifest
+
+
+def test_only_the_files_of_the_branch_are_read(tmp_path: Path) -> None:
+    root = _branch(tmp_path / "b", _example())
+    outside = tmp_path / "outside.yaml"
+    (root / "sudoo-product.yaml").rename(outside)
+    (root / "sudoo-product.yaml").symlink_to(outside)
+    checks = manifest_check.check_branch(root, "19.0", "19.0")["checks"]
+    assert [c["text"] for c in checks] == ["The branch has no sudoo-product.yaml at its top level."]
+    module = next(root.rglob("__manifest__.py"))
+    assert manifest_check.module_manifest(module.parent) is not None
+    module.rename(tmp_path / "outside.py")
+    module.symlink_to(tmp_path / "outside.py")
+    assert manifest_check.module_manifest(module.parent) is None

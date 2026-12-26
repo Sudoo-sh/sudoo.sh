@@ -80,12 +80,12 @@ def default_manifest(address: str, branch: str = "") -> dict[str, Any]:
 
             found = github.diagnose(address)
             raise RuntimeError(found["message"] if found else f"{address} could not be downloaded.")
-        file = target / manifest_check.MANIFEST
-        if not file.is_file():
+        text = manifest_check.text_of(target, manifest_check.MANIFEST)
+        if text is None:
             raise RuntimeError(f"The repository has no {manifest_check.MANIFEST} at the top of its "
                                f"{branch or 'default'} branch. See docs/PRODUCT_MANIFEST.md.")  # fmt: skip
         try:
-            manifest = manifest_check.load(file.read_text()[: manifest_check.TEXT_MAX])
+            manifest = manifest_check.load(text)
         except ValueError as error:
             raise RuntimeError(str(error)) from None
         problems = manifest_check.validate(manifest)
@@ -222,11 +222,9 @@ def import_starter_data(product: dict[str, Any], user: str) -> list[str]:
     root = folder(product["id"], manifest["read_from"])
     for item in manifest.get("starter_data") or []:
         template_id = f"{product['id']}-{item['id']}"[:40].strip("-")
-        found = manifest_check._inside(root, item["path"])
         try:
-            raw = (
-                manifest_check.load(found.read_text()[: manifest_check.TEXT_MAX]) if found and found.is_file() else None
-            )
+            text = manifest_check.text_of(root, item["path"])
+            raw = manifest_check.load(text) if text is not None else None
         except (ValueError, UnicodeDecodeError):
             raw = None
         if not isinstance(raw, dict):

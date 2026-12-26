@@ -8,11 +8,13 @@ the backup when the data may have been changed.
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 import subprocess
 import tempfile
 import time
+import zipfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -1006,10 +1008,16 @@ def create(job: Job, name: str, facts: dict[str, str], stamp: str, kind: str) ->
 
 
 def is_whole(file: str) -> bool:
-    """Whether every file in the backup `file` is the one that was saved."""
+    """Whether every file in the backup `file` is the one that was saved. A backup of a framework with a folder of code
+    lists no files of its own: the archive's checksums say it, and its database has to be in it."""
+    path = settings.backups_dir / file
     try:
-        data.verify(settings.backups_dir / file)
-    except (data.BackupError, OSError, EOFError, zlib.error):
+        with zipfile.ZipFile(path) as archive:
+            about = json.loads(archive.read("manifest.json"))
+            if "files" not in about:  # backups._backup_database
+                return "dump.sql" in archive.namelist() and archive.testzip() is None
+        data.verify(path)
+    except (ValueError, KeyError, TypeError, OSError, EOFError, zipfile.BadZipFile, zlib.error):  # and BackupError
         return False
     return True
 

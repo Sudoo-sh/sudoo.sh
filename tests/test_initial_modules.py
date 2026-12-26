@@ -86,7 +86,9 @@ def repositories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
     _git(shop, "branch", "feature-x")
     local = {ADDRESS.lower(): shop, SHARED.lower(): shared}
     real = mirror.refresh
-    monkeypatch.setattr(mirror, "refresh", lambda address, force=False: real(str(local[address.lower()]), force))
+    monkeypatch.setattr(
+        mirror, "refresh", lambda address, force=False, public=None: real(str(local[address.lower()]), force)
+    )
     return local
 
 

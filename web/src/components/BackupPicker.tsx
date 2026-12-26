@@ -112,8 +112,10 @@ export function BackupPicker({
                   <Tag tone="negative">{problem}</Tag>
                 ) : (
                   <Tag mono>
-                    {backup.series}
-                    {backup.edition === "enterprise" ? " EE" : ""}
+                    <bdi dir="ltr">
+                      {backup.series}
+                      {backup.edition === "enterprise" ? " EE" : ""}
+                    </bdi>
                   </Tag>
                 )}
               </button>

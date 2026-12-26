@@ -8,7 +8,9 @@ gets a complete copy instead, and a light copy whose server stopped supporting t
 otherwise fetch every missing object on its own, one `git fetch` each. git never fetches a missing object behind the
 panel's back (GIT_NO_LAZY_FETCH), and at most GIT_MAX_PARALLEL git processes run at once (run_git). It is fetched
 again at most every FETCH_SECONDS. git reaches GitHub the usual way (github.configure_git: the GitHub App's token, a deploy key or
-anonymously), so a repository the panel can build is a repository it can compare. Nothing in it is ever checked out
+anonymously), so a repository the panel can build is a repository it can compare. The repository of a project made for the
+preview of a fork is read without that access, and so are its submodules (public_only), into copies of their own
+(mirrors/public): what a copy read with access holds is never shown there. Nothing in it is ever checked out
 or run: the manifests are read as Python literals (ast.literal_eval), never executed.
 
     refresh(address)               the clone, made or fetched; GitError when git cannot read the repository
@@ -40,7 +42,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core.shared import KeyedLocks
 from sudoo.repos import change_kind
-from sudoo.repos.gitrepo import git
+from sudoo.repos.gitrepo import NO_SSH, git, public_env
 
 FETCH_SECONDS = 30
 LOG_LIMIT = 50
@@ -120,6 +122,7 @@ NO_LAZY_FETCH = {"GIT_NO_LAZY_FETCH": "1"}
 def run_git(
     args: list[str],
     *,
+    public: bool = False,
     stdin: str | bytes | None = None,
     timeout: float = 120,
     text: bool = True,
@@ -134,6 +137,8 @@ def run_git(
     for a free slot too (TimeoutError when there is none in time)."""
     if not args or args[0] != "git":
         raise GitError("Only git runs here.")
+    if public or _in_public_copy(args):  # without the panel's access, as the copy was read
+        args, env = _without_ssh(args), {**public_env(), **(env or {})}
     extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
     until = time.monotonic() + timeout if in_all else None
     with SLOTS.held(until):
@@ -144,17 +149,50 @@ def run_git(
         )  # fmt: skip
 
 
-def folder(address: str) -> Path:
-    """Where the copy of the repository at `address` lives."""
+def _without_ssh(args: list[str]) -> list[str]:
+    """The git command with NO_SSH as the last of its options: a later one counts."""
+    end = 1
+    while end < len(args) and args[end] in ("-c", "-C"):
+        end += 2
+    return [*args[:end], *NO_SSH, *args[end:]]
+
+
+def _public_folder() -> Path:
+    return settings.manager_dir / "mirrors" / "public"
+
+
+def _in_public_copy(args: list[str]) -> bool:
+    """Whether the git command runs in a copy that is read without the panel's access."""
+    where = args.index("-C") + 1 if "-C" in args else len(args)
+    return where < len(args) and Path(args[where]).parent == _public_folder()
+
+
+def public_only(address: str) -> bool:
+    """Whether the repository at `address` is read without the panel's access: a fork whose project was made for a
+    preview (projects.read_as_public), unless it has a deploy key of its own."""
+    from sudoo import projects
     from sudoo.repos import github
 
+    rid = github.repo_id(address)
+    project = projects.by_repository(rid) if rid else None
+    return project is not None and projects.read_as_public(project) and not github.has_key(rid)
+
+
+def folder(address: str, public: bool | None = None) -> Path:
+    """Where the copy of the repository at `address` lives. `public`: the copy read without the panel's access (None: as
+    the repository's project says, public_only)."""
+    from sudoo.repos import github
+
+    public = public_only(address) if public is None else public
+
     name = github.repo_id(address) or re.sub(r"[^a-z0-9_.-]+", "_", address.lower()).strip("_")[-80:]
-    return settings.manager_dir / "mirrors" / (name.replace("/", "__") + ".git")
+    where = _public_folder() if public else settings.manager_dir / "mirrors"
+    return where / (name.replace("/", "__") + ".git")
 
 
-def _run(args: list[str], timeout: float = 120, lazy: bool = False) -> str:
+def _run(args: list[str], timeout: float = 120, lazy: bool = False, public: bool = False) -> str:
     try:
-        result = run_git(args, timeout=timeout, lazy=lazy)
+        result = run_git(args, timeout=timeout, lazy=lazy, public=public)
     except subprocess.TimeoutExpired:
         raise GitError("GitHub did not answer in time.") from None
     except OSError as error:
@@ -166,19 +204,21 @@ def _run(args: list[str], timeout: float = 120, lazy: bool = False) -> str:
     return result.stdout
 
 
-def refresh(address: str, force: bool = False) -> Path:
-    """The copy of the repository, made the first time and fetched again when it is older than FETCH_SECONDS."""
+def refresh(address: str, force: bool = False, public: bool | None = None) -> Path:
+    """The copy of the repository, made the first time and fetched again when it is older than FETCH_SECONDS. `public`: as
+    for folder()."""
     address = safe_address(address)
-    path = folder(address)
-    with _locks[path.name]:
+    public = public_only(address) if public is None else public
+    path = folder(address, public)
+    with _locks[f"public-{path.name}" if public else path.name]:
         if not force and (path / "HEAD").exists() and time.time() - _fetched_at(path) < FETCH_SECONDS:
             return path
         if not (path / "HEAD").exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            light = ["--filter=blob:none"] if server_filters(address) is True else []
-            _run(["git", "clone", "-q", "--bare", *light, "--", address, str(path)], timeout=600)
-        elif partial(path) and server_filters(address) is False:
-            _make_whole(path, address)
+            light = ["--filter=blob:none"] if server_filters(address, public) is True else []
+            _run(["git", "clone", "-q", "--bare", *light, "--", address, str(path)], timeout=600, public=public)
+        elif partial(path) and server_filters(address, public) is False:
+            _make_whole(path, address, public)
         else:
             _run(git(path, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/heads/*"), timeout=600)
         stamp = path / STAMP
@@ -189,28 +229,29 @@ def refresh(address: str, force: bool = False) -> Path:
 
 FILTERS_SECONDS = 3600
 _FILTER_CAPABILITY = re.compile(r"(?:ls-remote< fetch=|\\0)[^\n]*\bfilter\b")
-_filters: dict[str, tuple[bool, float]] = {}
+_filters: dict[tuple[str, bool], tuple[bool, float]] = {}
 _filters_lock = threading.Lock()
 
 
-def server_filters(address: str) -> bool | None:
+def server_filters(address: str, public: bool = False) -> bool | None:
     """Whether the git server at `address` supports partial clone filters (its capabilities name "filter"): False
     for one that does not, or does not speak git's smart protocol (plain HTTP); None when it could not be asked.
     Remembered for an hour."""
     address = safe_address(address)
     with _filters_lock:
-        known = _filters.get(address)
+        known = _filters.get((address, public))
     if known is not None and time.monotonic() - known[1] < FILTERS_SECONDS:
         return known[0]
     try:
-        done = run_git(["git", "ls-remote", "--heads", "--", address], timeout=60, env={"GIT_TRACE_PACKET": "1"})
+        done = run_git(["git", "ls-remote", "--heads", "--", address], timeout=60, env={"GIT_TRACE_PACKET": "1"},
+                       public=public)  # fmt: skip
     except (subprocess.TimeoutExpired, OSError):
         return None
     if done.returncode != 0:
         return None
     supported = bool(_FILTER_CAPABILITY.search(done.stderr or ""))
     with _filters_lock:
-        _filters[address] = (supported, time.monotonic())
+        _filters[address, public] = (supported, time.monotonic())
     return supported
 
 
@@ -226,7 +267,7 @@ def partial(path: Path) -> bool:
     return found.stdout.strip() == "true"
 
 
-def _make_whole(path: Path, address: str) -> None:
+def _make_whole(path: Path, address: str, public: bool = False) -> None:
     """A light copy whose server no longer supports filters is replaced by a complete one (a new clone), so git never
     looks for a missing object on that server one by one. When the clone fails the light copy stays, unchanged."""
     address = safe_address(address)
@@ -234,7 +275,7 @@ def _make_whole(path: Path, address: str) -> None:
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     try:
-        _run(["git", "clone", "-q", "--bare", "--", address, str(fresh)], timeout=1800)
+        _run(["git", "clone", "-q", "--bare", "--", address, str(fresh)], timeout=1800, public=public)
     except GitError:
         shutil.rmtree(fresh, ignore_errors=True)
         raise

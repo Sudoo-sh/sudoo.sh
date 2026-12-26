@@ -51,13 +51,14 @@ def build(
     from_production: str | None = None,
     project: str | None = None,
     starter_data: Any = BY_RULE,
+    keep_data: bool = False,
 ) -> dict[str, Any]:
     """The plan: name, database, ports (reserved: release them if the plan is not used), and what to start from.
 
     `switches`: auto_update, auto_upgrade, auto_pause, delete_after_days. `install_modules`: the repository's
     modules (or its project branch's choice, operations._modules_to_install). `modules`: more modules (Odoo's apps,
     any other technical name) installed with them in the same first run; a repository is not needed for those.
-    `from_production`: a production instance
+    `keep_data`: the backup's data stays as it is (restore_copy.keep_refusal). `from_production`: a production instance
     whose data a new staging instance copies (neutralised). `project`: its id; for an instance of a repository
     without one, the repository's project is found or created. `starter_data`: the template picked
     (starter_data.resolve), or None: the rule of the branch's stage decides (a database started from a backup or a
@@ -109,6 +110,7 @@ def build(
         "created_by": user,
         "from_backup": from_backup,
         "from_production": from_production,
+        **({"keep_data": True} if keep_data and from_backup else {}),
         "project": project or "",
         "starter_data": starter_data,
         # the branch's products (products/apply.py); an agent of an older version on another server leaves them out

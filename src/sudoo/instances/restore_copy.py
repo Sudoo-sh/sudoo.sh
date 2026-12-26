@@ -24,6 +24,7 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.instances import backups, naming
+from sudoo.instances.stages import PRODUCTION
 
 ENV_FILE = "FROM_BACKUP"
 ENV_INSTANCE = "FROM_BACKUP_INSTANCE"
@@ -78,6 +79,48 @@ def branches(
         )
         found.append({"name": name, "stage": stage, "problem": problem})
     return found
+
+
+def keep_refusal(
+    file: str, instance: str, name: str, project: Mapping[str, Any] | None, stage: str
+) -> tuple[str, str] | None:
+    """Why the new instance `name` (`project`: the one it goes to, None for none yet) may not keep the data of the backup
+    `file` of `instance` as it is, with e-mail and scheduled actions on: (a code, a sentence for people); None when it
+    may (RECREATE_KEEP_DATA). Only an instance that brings back the one the backup was taken from: the same name and,
+    where the backup recorded it, the same project. Never where copies are masked, nor production's data outside
+    production. Who may do it is the caller's to check."""
+    from sudoo.instances import masking
+
+    if not settings.recreate_keep_data:
+        return "off", "Keeping the data as it is, is switched off on this panel (RECREATE_KEEP_DATA)."
+    if name != instance:
+        if naming.taken(instance):
+            return "exists", f"{instance} still exists: only an instance that brings back a deleted one keeps its data."
+        return "name", f"Only a new instance with the name {instance} can keep the data of its backup as it is."
+    recorded = (backups.scope(file) or ("", ""))[0]
+    if recorded and recorded != (project or {}).get("id"):
+        return "project", f"Only a new instance in the project that {instance} was in can keep the data as it is."
+    if stage != PRODUCTION and (backups.stage(file) or PRODUCTION) == PRODUCTION:
+        return "stage", f"{instance} was a production instance: only a production instance can keep its data as it is."
+    if stage != PRODUCTION and masking.option_of(project):
+        return "masked", "Personal data is masked in this project's staging and development instances."
+    return None
+
+
+def keep_rights_refusal(
+    who: Mapping[str, Any], file: str, project: Mapping[str, Any] | None, branch: str
+) -> tuple[int, str] | None:
+    """Why `who` may not bring back the data of the backup `file` as it is into `project` (None: none yet): (status,
+    message), None when they may. It needs instances.restore in the stage the backup's instance had, which counts as
+    production when the backup does not say it."""
+    from sudoo.projects import access
+
+    if project is None:
+        return access.refusal(who, "instances.restore", None)
+    then, scope = backups.stage(file), backups.scope(file)
+    source = (scope[1] if scope else "") or branch
+    judged = access.stage_of_backup(project, source, then) if then else PRODUCTION
+    return access.refusal(who, "instances.restore", project, source, stage=judged)
 
 
 def record(source: Mapping[str, Any]) -> dict[str, str]:

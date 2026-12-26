@@ -672,6 +672,7 @@ def test_forks_get_no_preview_unless_the_project_allows_them(
     fork_project = projects.by_repository("Stranger/Promo") or {}
     assert plan["project"] == fork_project["id"] != pid  # never mixed with the project's own "main"
     assert fork_project["options"] == {"auto_development": False}
+    assert projects.read_as_public(fork_project)  # its module lists too
     assert plan["public_code"] is True  # read as anyone can, unless an administrator lets it use the panel's access
     live.change({"project_pr_previews_forks_access": True})
     previews.opened(projects.get(pid) or {}, _pull(5, "other", repository="Stranger/Promo"))

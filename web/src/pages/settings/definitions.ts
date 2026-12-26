@@ -509,7 +509,13 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       },
       {
         id: "restoreToNew",
-        keys: ["restore_to_new_instance", "restore_to_new_stages", "restore_to_new_name", "restore_to_new_date_format"],
+        keys: [
+          "restore_to_new_instance",
+          "restore_to_new_stages",
+          "restore_to_new_name",
+          "restore_to_new_date_format",
+          "recreate_keep_data",
+        ],
       },
       {
         id: "backupStorage",

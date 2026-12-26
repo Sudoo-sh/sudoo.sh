@@ -971,6 +971,9 @@ export interface Instance {
     keeps_state: boolean;
     last_state_at?: string | null;
   } | null;
+  /** an Odoo instance that stays off: another instance's data was not made ready in it (missing from older panels).
+   * Whether a rebuild from production finishes it (restoring a backup does too), and the last state a deletion keeps */
+  unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
   /** whether data made elsewhere can be imported (missing from older panels) */
   importable?: boolean;
   /** an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again */
@@ -2212,6 +2215,15 @@ export interface Plan {
   servers?: ServerChoice[];
   /** the engines a new instance may run on: "docker", and "kubernetes" while its beta is on */
   engines?: Engine[];
+}
+
+/** Whether a new instance may keep the data of its backup as it is (GET /instance-plan/keep-data); `code`: why not. */
+export interface KeepDataOffer {
+  offered: boolean;
+  /** the instance the backup was taken from */
+  instance: string;
+  code: "off" | "exists" | "name" | "project" | "stage" | "masked" | "rights" | null;
+  reason: string | null;
 }
 
 export type PlanDefaults = {

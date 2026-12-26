@@ -48,6 +48,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
 - **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
   Settings page.
+- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
+  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
+  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
+  neutralised, as before, and the form says so. `RECREATE_KEEP_DATA` turns the choice off.
 
 ### Changed
 
@@ -65,6 +69,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
   subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
 - The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
+- **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
+  for a rebuild from production, on staging, and one for its backups.
+- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
+  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
 
 ### Fixed
 
@@ -98,6 +106,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
 - **An instance whose import was not finished is treated in the same way:** the regular check stops it when it runs, and its
   last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.
+- **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
+  backup.
 
 ## [3.18.1] - 2026-12-26
 

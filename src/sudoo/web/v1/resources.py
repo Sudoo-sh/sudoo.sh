@@ -439,6 +439,25 @@ def _safe_copy(name: str, env: Mapping[str, str], state: Mapping[str, Any]) -> d
     }
 
 
+def _unfinished_copy(name: str, env: Mapping[str, str]) -> dict[str, Any] | None:
+    """For an instance that stays off because another instance's data was not made ready in it (integrity.begin_copy):
+    whether a rebuild from production would finish it (`can_rebuild`; the restore of a backup does too), and when the
+    last state was taken that a deletion keeps (None: there is none). None for every other instance, for a safe
+    copy (_safe_copy) and for an import that was cut off (import_unfinished). Which instance the data is of is not said.
+    """
+    from sudoo.instances import built_code
+    from sudoo.projects import staging
+
+    key = frameworks.copying_key(env)
+    if not key or env.get(key, "") in ("", IMPORTED) or env.get(built_code.COPY_OF):
+        return None
+    last = backups.last_state(name)
+    return {
+        "can_rebuild": staging.rebuild_refusal(name) is None,
+        "last_state_at": iso(last["created"]) if last else None,
+    }
+
+
 def _importable(name: str, env: Mapping[str, str]) -> bool:
     from sudoo.instances import site_import
 
@@ -508,6 +527,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
         "safe_copy": _safe_copy(name, env, state),
+        "unfinished_copy": _unfinished_copy(name, env),
         "importable": _importable(name, env),  # whether Import database is offered
         # an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again
         "import_unfinished": (cut_off := env.get(frameworks.copying_key(env) or "-") == IMPORTED),

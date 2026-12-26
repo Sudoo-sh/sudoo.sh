@@ -55,6 +55,7 @@ import type {
   Permission,
   RangeCode,
   RangeHistory,
+  KeepDataOffer,
   Plan,
   PlanStatus,
   Project,
@@ -583,6 +584,16 @@ export const usePlan = (
       ),
     staleTime: Infinity, // a plain instance's suggested name has a random part: keep the one shown
     placeholderData: keepPreviousData,
+  });
+
+/** Whether a new instance from backup `file` may keep its data as it is; `request`: what it would be created with. */
+export const useKeepDataOffer = (file: string | null, request: Record<string, string>) =>
+  useQuery({
+    queryKey: ["keep-data", file, request],
+    queryFn: () =>
+      api.get<KeepDataOffer>(`/instance-plan/keep-data?${new URLSearchParams({ file: file ?? "", ...request })}`),
+    enabled: !!file,
+    retry: false,
   });
 
 /** What the GitHub App may do on the project's repository, read each time the New branch dialog opens (the server

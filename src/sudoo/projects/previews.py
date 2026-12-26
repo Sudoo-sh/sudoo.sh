@@ -229,7 +229,8 @@ def _create(project: Mapping[str, Any], facts: Mapping[str, Any], charged: str =
         found = projects.for_repository(facts["repository"], project["odoo_version"], project["edition"], "system")
         fork_project = str(found["id"])
         if existed is None:  # made for this preview: it never creates instances by itself
-            projects.change(fork_project, lambda p: {**p, "seen": [], "options": {"auto_development": False}})
+            made = {"seen": [], "options": {"auto_development": False}, "made_for_fork": True}
+            projects.change(fork_project, lambda p: {**p, **made})
     plan = planning.build(
         repo=f"https://github.com/{facts['repository']}",
         branch=facts["branch"],

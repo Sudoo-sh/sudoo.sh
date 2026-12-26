@@ -152,7 +152,7 @@ def _data_refused(who: Mapping[str, Any], plan: Mapping[str, Any], project: Mapp
     """Why the new instance may not start with the data it was asked for (a backup, or a copy of production's), or
     None: the same rights as when it was asked for, as they are now. A backup that is gone is the creation's to tell."""
     from sudoo import projects
-    from sudoo.instances import backups
+    from sudoo.instances import backups, restore_copy
     from sudoo.projects import access
 
     file_name, production = str(plan.get("from_backup") or ""), str(plan.get("from_production") or "")
@@ -165,6 +165,11 @@ def _data_refused(who: Mapping[str, Any], plan: Mapping[str, Any], project: Mapp
         if "backups.manage" not in access.reach_permissions(who):
             return "the person may no longer use backups"
         refused = access.backup_refusal(who, backup) if backup is not None else None
+        if refused is None and backup is not None and plan.get("keep_data"):  # with its e-mail and scheduled actions on
+            kept = restore_copy.keep_refusal(file_name, str(backup["instance"]), str(plan.get("name")), project, stage)
+            if kept is not None:
+                return kept[1]
+            refused = restore_copy.keep_rights_refusal(who, file_name, project, branch or "")
     if refused is None and production:
         lock = access.lock_of(project, projects.branch_of(production))
         if lock is not None and not access.lock_allows(who, lock):

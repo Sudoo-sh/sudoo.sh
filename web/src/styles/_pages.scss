@@ -985,6 +985,9 @@
   }
   .choice {
     align-items: center;
+    > [data-slot="badge"] {
+      min-width: 0; // as wide as its words
+    }
   }
 }
 

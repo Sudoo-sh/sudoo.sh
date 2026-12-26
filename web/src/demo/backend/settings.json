@@ -9837,6 +9837,20 @@
     "description": "Offer \"Restore to a new instance\" next to Restore: a backup goes into a new instance of the same branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not touched. Off: backups only go back into their instance, or into a new instance from New instance."
   },
   {
+    "key": "recreate_keep_data",
+    "env": "RECREATE_KEEP_DATA",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let a new instance that brings back a deleted one keep the data of its backup as it is, with e-mail and scheduled actions on, when the person asks for it. Only under the deleted instance's name and in its project, and never where copies are masked. Off: such a backup is always neutralised, as it is by default."
+  },
+  {
     "key": "restore_to_new_stages",
     "env": "RESTORE_TO_NEW_STAGES",
     "value": "development,staging",

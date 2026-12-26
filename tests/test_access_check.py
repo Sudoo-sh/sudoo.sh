@@ -23,8 +23,8 @@ Client = tuple[FlaskClient, dict[str, str]]
 ADDRESS = "https://github.com/Acme/Shop"
 HEAD = "a" * 40
 GITMODULES = (
-    "submodule.payroll.path vendor/payroll\nsubmodule.payroll.url https://github.com/Acme/payroll-private\n"
-    "submodule.web.path vendor/web\nsubmodule.web.url ../web.git\n"
+    "submodule.payroll.path\nvendor/payroll\0submodule.payroll.url\nhttps://github.com/Acme/payroll-private\0"
+    "submodule.web.path\nvendor/web\0submodule.web.url\n../web.git\0"
 )
 TOOL_WORDS = ("github", "git ", "docker", "deploy key", "ssh", "container")
 

@@ -8,13 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
-  on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
-- **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
-  its menu (`refresh-copy` in the API): it gets production's
-  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
-  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
-  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
 - **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
   first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
 - **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
@@ -25,16 +18,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
   Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
   shows it once automatic updates can be turned on.
+- **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
+  highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
+  opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
+  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
+  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
+  setting (`RIGHT_SIZE_*`).
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
 
 ### Changed
 
-- **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
-  too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
-  when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
-  for too little memory or disk names the setting that lowers it.
 - **ERPNext: new code is built only when there is room for it.** Before an update builds, the server's free memory
   (`FRAPPE_BUILD_MEMORY`) and disk (`FRAPPE_UPDATE_DISK_GB`, new; 0: as `FRAPPE_BUILD_DISK_GB`) are checked. Without room,
   the update stops with the reason and the instance runs on as it was. `FRAPPE_CHECK_SERVER=false` builds all the same.
@@ -45,6 +40,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
+  newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
+  Wider screens are unchanged.
+
+### Fixed
+
+- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
+  that it runs plain Odoo.
+- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
+  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
+  code cannot be downloaded for that, it migrates as before.
+- **Submodules follow the project's rules in every case.** The rule that a submodule from another project has to be allowed
+  under **Projects allowed as submodules** now also covers relative addresses, submodules inside submodules and every way
+  of writing an address. An update that brings one that is not allowed ends with the message that names it, and the
+  instance goes on with the code it had.
+- **The products of an instance are copied to its new code only from the panel's own folder.** A repository that has a link
+  named `.sudoo-products` gets a message that says to remove it.
+- **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
+  for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
+  longer exists counts as one of production.
+- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
+  update that may have to be put back. The images are looked at again after the next update.
+- **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
+  branches card, no right to create a branch, no steps for going back to Odoo.sh, and no branches in the texts of its
+  resources, Open Odoo, backup schedule and handoff pack, or in its instances' settings. One right is "1 right", and
+  staging has the same Arabic name everywhere.
+
+## [3.18.0] - 2026-12-25
+
+### Added
+
+- **The public demo shows ERPNext.** It has one more made-up project, Orchard Foods, with a production and a staging instance
+  on ERPNext 16 and an app of its own, and ERPNext can be chosen for new instances.
+- **Refresh a safe copy of an ERPNext production instance** in its place, with **Refresh from production** in
+  its menu (`refresh-copy` in the API): it gets production's
+  data and code of now through the same steps as a new copy, and keeps its name, address, settings and administrator
+  password. What it held before is kept in a backup that Rollback puts back (`COPY_REFRESH_BACKUP`, on by default). When a
+  refresh fails, the copy stays off, so that it cannot act for production, and can be refreshed again.
+
+### Changed
+
+- **ERPNext: preparing an instance needs 4 GB of free memory and 30 GB of free disk by default** (before: 3 GB and 15 GB,
+  too little for a full build when measured). The server needs 8 GB of memory and 50 GB of free disk; the setup page warns
+  when it has too little. A server where `FRAPPE_BUILD_MEMORY` or `FRAPPE_BUILD_DISK_GB` is set keeps its value. A refusal
+  for too little memory or disk names the setting that lowers it.
 
 ### Fixed
 
@@ -69,13 +109,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The health score's card has its margin back**, and its chart stays inside.
 - **`REPOSITORIES_WITHOUT_PROJECT` applies to the apps of a new ERPNext instance too**, except those the panel offers.
 - **Ask AI about an instance follows the right to read that instance's logs**, not only its branch's.
-- **Turning on automatic updates for an ERPNext instance through the API is refused in words that fit it.** The answer said
-  that it runs plain Odoo.
-- **ERPNext updates migrate only when they need to, also with an image that is there already.** When another instance had
-  the same code before, the update did not look at what changed and always migrated the data. It now looks first. If the
-  code cannot be downloaded for that, it migrates as before.
-- **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
-  update that may have to be put back. The images are looked at again after the next update.
 
 ## [3.17.1] - 2026-12-24
 
@@ -3296,7 +3329,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.15.1...v3.16.0

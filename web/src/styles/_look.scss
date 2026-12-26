@@ -799,7 +799,7 @@
 }
 // on a phone: from the bottom edge, at most 88% of the screen tall; its body scrolls
 [data-slot="drawer-content"].modal-sheet {
-  max-height: 88dvh;
+  max-height: min(88dvh, calc(100dvh - var(--notice-end, 0px))); // a notice on a phone stays above it
   margin-top: 0;
   border-color: var(--hairline);
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;

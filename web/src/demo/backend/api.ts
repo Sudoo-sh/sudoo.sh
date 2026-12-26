@@ -68,6 +68,7 @@ import {
   markPending,
   planFor,
   resourcesOf,
+  rightSizeOf,
   setOwn,
   stageDefaults as stageLimits,
   warningsOf,
@@ -1054,7 +1055,10 @@ route("POST", "/instances/:name/deploy/apply", ({ params, body }) => {
 });
 route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");
-  return ok(resourcesOf(instanceOf(params.name!)));
+  const instance = instanceOf(params.name!);
+  const advised = can("instances.resources") && mayShowFigures();
+  const right_size = advised ? rightSizeOf(instance) : null;
+  return ok(runsOdoo(instance) ? { ...resourcesOf(instance), right_size } : { right_size });
 });
 route("PUT", "/instances/:name/resources", ({ params, body }) => {
   needOn(params.name!, "instances.resources", `/api/v1/instances/${params.name}/resources`);

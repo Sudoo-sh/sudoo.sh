@@ -195,16 +195,16 @@ def _origin_key(name: str, file: str) -> str:
 
 def _recorded(path: Path) -> dict[str, Any]:
     """Where the backup at `path` was taken, as backups decide who may use one: the instance id, the project and
-    branch (None when the backup does not say) and when it was taken."""
+    branch (None when the backup does not say), its stage then and when it was taken."""
     scope = backups.scope(path.name)
     return {"instance_id": backups.instance_id(path.name), "scope": list(scope) if scope is not None else None,
-            "created": path.stat().st_mtime}  # fmt: skip
+            "stage": backups.stage(path.name), "created": path.stat().st_mtime}  # fmt: skip
 
 
 def origin(name: str, file: str) -> dict[str, Any]:
     """The copy of `file` in the destination `name` as a backup, for deciding who may use it as for a backup still
     here (backups.belongs_to, else the project and branch it was taken in): {"file", "instance", "created",
-    "instance_id", "scope"}. For a copy made before put() recorded this: from the backup when it is still here,
+    "instance_id", "scope", "stage"}. For a copy made before put() recorded this: from the backup when it is still here,
     else when it was taken (its file name) and no instance id, project or branch."""
     match = backups.FILE_RE.match(file)
     if not match:
@@ -214,9 +214,11 @@ def origin(name: str, file: str) -> dict[str, Any]:
     if record is not None:
         scope = record.get("scope")
         return found | {"created": float(record["created"]), "instance_id": record.get("instance_id") or None,
-                        "scope": (str(scope[0]), str(scope[1])) if scope else None}  # fmt: skip
+                        "scope": (str(scope[0]), str(scope[1])) if scope else None,
+                        "stage": record.get("stage") or backups.stage(file)}  # fmt: skip
     taken = time.mktime(time.strptime(match["stamp"], "%Y%m%d-%H%M%S"))
-    return found | {"created": taken, "instance_id": backups.instance_id(file), "scope": backups.scope(file)}
+    return found | {"created": taken, "instance_id": backups.instance_id(file), "scope": backups.scope(file),
+                    "stage": backups.stage(file)}  # fmt: skip
 
 
 def copies(name: str, instance: str | None = None) -> list[dict[str, Any]]:

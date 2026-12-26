@@ -45,7 +45,7 @@ export function ProjectHandoff({ project }: { project: ProjectDetail }) {
         </span>
       </div>
       <div className="card-body stack">
-        <p className="small muted">{t.text}</p>
+        <p className="small muted">{project.repository ? t.text : t.textAlone}</p>
         <div className="row-wrap">
           {mayDownload && (
             <Button asChild size="sm">

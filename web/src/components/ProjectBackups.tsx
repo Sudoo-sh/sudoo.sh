@@ -122,7 +122,8 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
         ))
       )}
       {jobId && <JobDrawer id={jobId} onClose={() => setJobId(null)} />}
-      {project.odoo && <BackToOdoosh />}
+      {/* the way back to Odoo.sh goes through the repository and its branches */}
+      {project.odoo && project.repository && <BackToOdoosh />}
     </div>
   );
 }

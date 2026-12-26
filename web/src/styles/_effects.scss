@@ -530,8 +530,10 @@ body:has(.create-menu) {
     bottom: var(--create-menu-room);
     inset-inline-end: calc(max(var(--s5), env(safe-area-inset-right, 0px)) + (var(--create-menu-size) - 40px) / 2);
   }
-  .toasts {
-    bottom: var(--create-menu-room);
+  @media (min-width: 640px) {
+    .toasts {
+      bottom: var(--create-menu-room);
+    }
   }
 }
 body:has(.customise-bar) .create-menu {

@@ -26,14 +26,15 @@ export const openOdooKey = (project: string, branch?: string) =>
   ["project", project, "open-odoo", branch ?? ""] as const;
 
 export function ProjectOpenOdoo({ project }: { project: ProjectDetail }) {
-  return <OpenOdooCard project={project.id} />;
+  return <OpenOdooCard project={project.id} alone={!project.repository} />;
 }
 
 export function BranchOpenOdoo({ project, branch }: { project: ProjectDetail; branch: ProjectBranch }) {
   return <OpenOdooCard project={project.id} branch={branch.name} />;
 }
 
-function OpenOdooCard({ project, branch }: { project: string; branch?: string }) {
+/** `alone`: a project without a repository, so without branches. */
+function OpenOdooCard({ project, branch, alone }: { project: string; branch?: string; alone?: boolean }) {
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
@@ -89,7 +90,7 @@ function OpenOdooCard({ project, branch }: { project: string; branch?: string })
         <h2 id={`${id}-title`}>{t.title}</h2>
       </div>
       <div className="card-body stack">
-        <p className="small muted">{branch ? t.branchText : t.projectText}</p>
+        <p className="small muted">{branch ? t.branchText : alone ? t.aloneText : t.projectText}</p>
         {!data.can_change && <Callout tone="info">{t.readOnly}</Callout>}
 
         <div className="bo-field">
@@ -170,7 +171,8 @@ function OpenOdooCard({ project, branch }: { project: string; branch?: string })
           {data.can_change && !data.can_change_production && <p className="xsmall faint">{t.productionReadOnly}</p>}
         </div>
 
-        {!branch && (
+        {/* the lock holds branches: without any it is shown only when it is on, so it can be taken off */}
+        {!branch && (!alone || data.own.production_confirmation_locked) && (
           <Switch
             checked={locked}
             disabled={!canProduction}

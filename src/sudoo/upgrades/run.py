@@ -3,6 +3,7 @@ promotion of production and its rollback, and the watch over a promoted instance
 
 from __future__ import annotations
 
+import contextlib
 import time
 from datetime import datetime
 from typing import Any
@@ -16,6 +17,7 @@ from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.instances import backups, integrity, odoo, operations, sleeping, stages, store
 from sudoo.instances.store import compose
+from sudoo.repos import submodule_guard
 from sudoo.repos.gitrepo import git
 from sudoo.upgrades import Secret, get, method_for, methods, remember, rollback_open, test_identity, update
 
@@ -133,7 +135,7 @@ def _switch_code(job: Job, name: str, branch: str) -> None:
     job.run(git(addons, "fetch", "origin", branch), timeout=900)
     job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
     job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
-    job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+    submodule_guard.update(job, addons)
     store.update_env(name, GIT_BRANCH=branch)
 
 
@@ -267,7 +269,8 @@ def _put_back(job: Job, name: str, previous: dict[str, str], saved: list[str]) -
         addons = store.addons_dir(name)
         job.run(git(addons, "checkout", "-B", branch, head))
         job.run_unchecked(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
-        job.run_unchecked(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+        with contextlib.suppress(JobError):
+            submodule_guard.update(job, addons, kept=True)
         store.update_env(name, GIT_BRANCH=branch)
     store.update_env(name, ODOO_VERSION=previous["ODOO_VERSION"])
     integrity.retarget(job, name, previous["ODOO_IMAGE_REF"], previous["ENTERPRISE_FOLDER"])

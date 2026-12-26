@@ -974,6 +974,10 @@ when the server is busy.
 * **Usage.** The processor and memory this instance uses now, against its limits ("no limit" by default).
 * **Storage.** The database and files of the instance, measured every hour, against its stage's soft quota. Near
   the quota the bar turns amber, over it red, and the administrators are alerted; nothing is stopped.
+* **Do the limits fit?** For administrators: when a memory or processor limit is far above the highest use measured,
+  or nearly reached, the card says so, with that use, the period it comes from and a value that would fit. It needs a
+  week of measurements with the same limits first, two for production; until then it says from which date. **Review the change** opens the same question as
+  **Apply**, with the value filled in; nothing changes until you confirm it there.
 * **Limits.** By default there are none. An administrator can set, for this instance only, the Odoo workers and
   cron workers, the memory per worker, the time a request may take (the HTTP timeout), the scheduled actions
   timeout, the database connections, and the processor and memory of its Odoo and its database server. An empty
@@ -2000,7 +2004,7 @@ you have not seen yet, and changes as they arrive.
 The list works with the keyboard: Tab moves between the notifications and their buttons, Enter opens one.
 
 **My account, Notifications** chooses, for each event (push received, build started, build succeeded, build failed or
-error, warning), whether it plays a **sound**, shows a **toast** at the corner of the page, and shows a **desktop**
+error, warning), whether it plays a **sound**, shows a **toast** at the corner of the page (on a phone, at the top below the header), and shows a **desktop**
 notification while the panel's tab is in the background:
 
 | Event | Sound | Toast | Desktop |
@@ -2018,7 +2022,8 @@ notification while the panel's tab is in the background:
 - **Mute all sounds** silences them all; the same switch is in the bell's menu.
 - **How long toasts stay**: 4 seconds (7 for errors), the default, twice or three times as long, or until you close
   them. A toast waits while the pointer is on it or the keyboard is in it, and a toast with a button (such as **Open
-  the log**) stays until you close it.
+  the log**) stays until you close it. On a phone one toast is shown and the others are counted behind it; a waiting
+  toast's time starts when it is shown, and a swipe to either side removes the one in front.
 - **Desktop notifications** must be allowed once with **Allow desktop notifications**: the browser asks you then,
   never when a page opens. When a desktop notification is shown, no sound plays for it.
 

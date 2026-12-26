@@ -44,12 +44,12 @@ def test_the_defaults() -> None:
     assert Settings.model_fields["build_preflight_pinned"].default is False
 
 
-def test_parse_gitmodules_pairs_paths_and_addresses() -> None:
+def test_parse_declared_pairs_paths_and_addresses() -> None:
     out = (
-        "submodule.lib.path vendor/lib\nsubmodule.lib.url https://github.com/acme/lib\n"
-        "submodule.solo.path only/path\nsubmodule.x.url https://github.com/acme/x\nnonsense\n"
+        "submodule.my lib.path\nvendor/my lib\0submodule.my lib.url\nhttps://github.com/acme/lib\0"
+        "submodule.solo.path\nonly/path\0submodule.x.url\nhttps://github.com/acme/x\0nonsense\0"
     )
-    assert preflight.parse_gitmodules(out) == [("vendor/lib", "https://github.com/acme/lib")]
+    assert submodule_guard.parse_declared(out) == [("vendor/my lib", "https://github.com/acme/lib")]
 
 
 def test_parse_pinned_reads_commit_entries() -> None:
@@ -78,7 +78,7 @@ def test_a_clean_repository_has_no_problems(monkeypatch: pytest.MonkeyPatch, no_
 
 
 def test_a_refused_submodule_is_named(monkeypatch: pytest.MonkeyPatch, no_mirror: None) -> None:
-    out = "submodule.lib.path vendor/lib\nsubmodule.lib.url file:///etc\n"
+    out = "submodule.lib.path\nvendor/lib\0submodule.lib.url\nfile:///etc\0"
     monkeypatch.setattr(preflight, "_git", Git({"ls-remote": (True, f"{HEAD}\trefs/heads/main\n", ""),
                                                 "config": (True, out, "")}))  # fmt: skip
     (found,) = preflight.check(ADDRESS, "main")
@@ -86,12 +86,12 @@ def test_a_refused_submodule_is_named(monkeypatch: pytest.MonkeyPatch, no_mirror
 
 
 def test_pinned_commits_are_checked_only_when_asked(monkeypatch: pytest.MonkeyPatch, no_mirror: None) -> None:
-    out = "submodule.lib.path vendor/lib\nsubmodule.lib.url https://github.com/acme/lib\n"
+    out = "submodule.lib.path\nvendor/lib\0submodule.lib.url\nhttps://github.com/acme/lib\0"
     git = Git({"ls-remote": (True, f"{HEAD}\trefs/heads/main\n", ""), "config": (True, out, ""),
                "ls-tree": (True, f"160000 commit {'b' * 40}\tvendor/lib\n", ""), "fetch": (False, "", "")})  # fmt: skip
     monkeypatch.setattr(preflight, "_git", git)
     monkeypatch.setattr(submodule_guard, "check_address", lambda url, path=None: None)
-    monkeypatch.setattr(submodule_guard, "check_scope", lambda url, home, path=None: None)
+    monkeypatch.setattr(submodule_guard, "check_scope", lambda url, home, path=None, parent="": None)
     assert preflight.check(ADDRESS, "main") == []
     live.change({"build_preflight_pinned": True})
     (found,) = preflight.check(ADDRESS, "main")

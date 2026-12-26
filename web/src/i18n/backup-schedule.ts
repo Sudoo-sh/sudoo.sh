@@ -8,6 +8,8 @@ const en = {
   title: "Backup schedule",
   projectText:
     "How often this project's instances are backed up automatically. A project may back up more often than the server's setting for a stage, never less; its branches may back up more often still.",
+  aloneText:
+    "How often this project's instances are backed up automatically. A project may back up more often than the server's setting for a stage, never less.",
   branchText:
     "How often this branch's instances are backed up automatically. A branch may back up more often than its project, never less.",
   inherit: (value: string) => `Inherit (${value})`,
@@ -95,6 +97,8 @@ const ar: typeof en = {
   title: "جدول النسخ الاحتياطي",
   projectText:
     "عدد مرات النسخ الاحتياطي التلقائي لبيئات هذا المشروع. يمكن للمشروع أن ينسخ أكثر من إعداد الخادم لأي مرحلة، لا أقل؛ ويمكن لفروعه أن تنسخ أكثر منه.",
+  aloneText:
+    "عدد مرات النسخ الاحتياطي التلقائي لبيئات هذا المشروع. يمكن للمشروع أن ينسخ أكثر من إعداد الخادم لأي مرحلة، لا أقل.",
   branchText: "عدد مرات النسخ الاحتياطي التلقائي لبيئات هذا الفرع. يمكن للفرع أن ينسخ أكثر من مشروعه، لا أقل.",
   inherit: (value: string) => `وراثة (${value})`,
   values: {

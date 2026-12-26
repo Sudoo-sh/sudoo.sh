@@ -328,7 +328,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.17.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.18.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -360,6 +360,36 @@ server measurement and shows its inputs and the age of the measurement.
 - The suggestion has no stage weight: the instance's own reservation is not counted in the room. The suggested values
   are not applied. **Copy into the fields** only fills the form: nothing is sent, applied or restarted until an admin applies the form. The button shows only when applying the values would raise no warning.
 - **No suggestion** when there is no measurement, when it is older than 15 minutes, or when the room is too small. A measurement dated in the future counts as no measurement.
+
+#### Right-size advice
+
+An instance's **Resources** card also says whether its limits fit what it was measured to use. It is advice only: the
+panel changes nothing. **Review the change** opens the card's own question with the value filled in, and a person
+confirms it. Only people who may change the instance's resources and see resource figures get it. The settings are
+`RIGHT_SIZE_*` ([Configuration](CONFIGURATION.md#right-size-advice)); `RIGHT_SIZE_ADVICE` turns all of it off.
+
+- **Based on peaks**, kept for Odoo and its database apart, one row an hour in `manager/metrics.db`. The chart's figures
+  cannot serve: after two days they are hourly averages, and they count Odoo and its database together. Peaks are kept
+  from the update that brought this on, so the first advice comes a week after it (two for production).
+- **Too high**: the highest measurement, and the margin (25%, production 50%), rounded up to 256 MB or half a core, is
+  still at least 30% below the limit.
+- **Nearly reached**: Odoo's memory peak is at 90% of its limit, or the busiest whole five minutes are at 90% of a
+  processor limit (short moments at a processor limit are ordinary). What the instance would use without the limit
+  cannot be measured, so the value is the limit and the margin; look again some days after the change.
+- **Never below** what Odoo needs (`RESOURCES_BASE_MEMORY_MB`, half of what its workers may take, the stage's memory
+  reservation, the `RIGHT_SIZE_MIN_*` settings), and never above what the server has.
+- **What it costs**: no measuring of its own (it uses the monitor's measurements) and about 110 KB on disk per instance
+  with the default 30 days, beside the 210 KB of the chart's figures; older peaks are removed. The peaks are written
+  apart from the chart's figures, so a failure there is logged and never stops those.
+- **Until there are enough days** the card says from which date there can be advice.
+- **No advice** before enough days with the same limits (any change of a limit starts them again), for an instance that
+  sleeps or was off for more than a fifth of the time, is not running or is an unfinished copy, or while other limits
+  wait for a restart. There is no advice yet for ERPNext instances, as their limits are settings of the stage, nor for
+  instances on Kubernetes, where Odoo and its database are not measured apart; their **Settings** tab says so.
+- **What it cannot know**: use shorter than the time between two measurements (`METRICS_INTERVAL_SECONDS`), and peaks
+  rarer than the period, such as closing the year. Measured memory includes some files kept in memory that could be
+  given back, so a memory limit can look fuller than it is. A database server fills the memory it is given that way,
+  so more memory is never advised for it.
 
 ### Docker network defaults
 
@@ -944,10 +974,11 @@ file of its own, apart from `sudoo.db`:
 | Every measurement | 2 hours | `METRICS_RAW_HOURS` |
 | One point per 5 minutes (the average) | 48 hours | `METRICS_FIVE_MINUTE_HOURS` |
 | One point per hour (the average) | 7 days, at most 90 | `METRICS_HISTORY_DAYS` |
+| The peaks of each hour, Odoo and its database apart ([Right-size advice](#right-size-advice)) | 30 days, at most 90 | `RIGHT_SIZE_PERIOD_DAYS` |
 
 Measurements are written together every 60 seconds (`METRICS_WRITE_SECONDS`), so a restart loses at most that much.
 A range longer than `METRICS_HISTORY_DAYS` is greyed out in the chart with the reason. Deleting an instance deletes
-its figures. With the defaults the file holds about 210 KB per instance (measured with
+its figures. With the defaults the chart's figures take about 210 KB per instance (measured with
 `perf/metrics_history_cost.py`: 6 MB for 30 instances over 7 days). Writing it takes well under a thousandth of one
 processor core, and about 2 MB of disk writes per hour per instance (60 MB an hour for 30 instances); a longer
 `METRICS_WRITE_SECONDS` writes less often and less in total. To start the figures afresh, delete `metrics.db` (and `metrics.db-wal`, `metrics.db-shm`) while
@@ -1883,7 +1914,8 @@ One installation token reads every repository the GitHub App is installed on. So
 submodule that is the repository of **another project** of this panel: otherwise anyone who may work in project A
 could get the code of a project B they were never given, by naming B's repository in A's `.gitmodules`. The job stops
 at **Downloading the code from GitHub** and says which submodule (its path and repository), which project it belongs
-to and what to do, with a button to the setting.
+to and what to do, with a button to the setting. This holds for a relative address (`../other`) and for the submodules of
+a submodule too. Putting back the code an instance had before an update uses what is on the server and is not refused.
 
 When project A really uses project B's repository as a submodule (a shared module repository that is also deployed on
 its own), allow it on A:

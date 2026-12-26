@@ -165,8 +165,13 @@ def test_a_public_submodule_is_checked_then_fetched_with_the_limit(
     monkeypatch.setattr(guard, "check_address", lambda url, path=None: (checked.append(url), real(url, path))[1])
     # no network: record what would run instead of running the submodule updates
     job = FakeJob()
+    _git(parent, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},mid")
     monkeypatch.setattr(job, "run", lambda cmd, timeout=None: job.commands.append(cmd))
     guard.fetch_submodules(job, parent)
     assert checked == ["https://github.com/a/mid.git"]
-    assert job.commands[0][-3:] == ["submodule", "update", "--init"]
-    assert job.commands[0][3:9] == list(guard.PROTOCOLS)
+    assert [command[9:] for command in job.commands] == [
+        ["submodule", "init", "--", "mid"],
+        ["submodule", "sync", "--", "mid"],
+        ["submodule", "update", "--init", "--", "mid"],
+    ]
+    assert all(command[3:9] == list(guard.PROTOCOLS) for command in job.commands)

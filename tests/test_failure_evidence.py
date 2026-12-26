@@ -267,7 +267,7 @@ def _record_waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 def test_a_new_branch_not_on_github_yet_is_tried_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[int] = []
 
-    def clone(job: Job, repo: str, branch: str, target: Path) -> None:
+    def clone(job: Job, repo: str, branch: str, target: Path, public: bool | None = None) -> None:
         calls.append(1)
         if len(calls) < 3:
             job.write(f"fatal: Remote branch {branch} not found in upstream origin\n")
@@ -283,7 +283,7 @@ def test_a_new_branch_not_on_github_yet_is_tried_again(monkeypatch: pytest.Monke
 
 
 def test_a_new_branch_that_never_appears_says_so(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    def clone(job: Job, repo: str, branch: str, target: Path) -> None:
+    def clone(job: Job, repo: str, branch: str, target: Path, public: bool | None = None) -> None:
         job.write(f"fatal: Remote branch {branch} not found in upstream origin\n")
         raise JobError("command failed: git clone")
 
@@ -307,7 +307,7 @@ def test_other_failures_and_other_creations_are_not_tried_again(
 ) -> None:
     calls: list[int] = []
 
-    def clone(job: Job, repo: str, branch: str, target: Path) -> None:
+    def clone(job: Job, repo: str, branch: str, target: Path, public: bool | None = None) -> None:
         calls.append(1)
         job.write("fatal: Remote branch x not found in upstream origin\n" if len(calls) == 1 else "fatal: other\n")
         raise JobError("command failed: git clone")

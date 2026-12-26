@@ -81,6 +81,11 @@ def _instance_view(name: str) -> dict[str, Any]:
     }
 
 
+def _shown(names: list[str]) -> list[str]:
+    """Those of `names` the caller sees: a restricted branch and its instances are only for whoever sees it."""
+    return [name for name in names if access.sees_instance(g.user, name)]
+
+
 def _local(names: list[str]) -> list[str]:
     """The instances of this server (an instance on another server is sized there)."""
     from sudoo.instances import store
@@ -89,7 +94,7 @@ def _local(names: list[str]) -> list[str]:
 
 
 def project_resources(project: Mapping[str, Any]) -> dict[str, Any]:
-    names = _local(projects.instances(project["id"]))
+    names = _shown(_local(projects.instances(project["id"])))
     bounds = resources.maxima()
     return {
         "project": project["id"],
@@ -123,6 +128,7 @@ def _below(project: Mapping[str, Any], branch: str, stage: str | None = None) ->
 def branch_resources(project: Mapping[str, Any], branch: str) -> dict[str, Any]:
     names = _local(projects.by_branch(project["id"]).get(branch, []))
     stage = projects.branch_stage(project, branch, names)
+    names = _shown(names)
     bounds = resources.maxima()
     entry = (project.get("branches") or {}).get(branch) or {}
     below = _below(project, branch, stage)
@@ -175,7 +181,7 @@ def _apply(
     changed = [name for name in names if before[name] != after[name][1]]
     found = resources.plan({name: after[name] for name in changed})
     if check.flag(data, "preview") is True:
-        return ok({"plan": found, "changes": changed, "view": view})
+        return ok({"plan": found, "changes": _shown(changed), "view": view})
     if found["refusal"]:
         log(f"refused: {what}", ok=False, detail=found["refusal"])
         abort(409, found["refusal"])
@@ -202,7 +208,7 @@ def _apply(
             waiting.append(name)
             continue
         started.append(job_resource(job))
-    return {"plan": found, "jobs": started, "waiting": waiting}
+    return {"plan": found, "jobs": started, "waiting": _shown(waiting)}
 
 
 @blueprint.get("/projects/<project_id>/resources")

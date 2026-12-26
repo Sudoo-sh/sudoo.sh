@@ -24,6 +24,13 @@ describe("a refused sub-addressed e-mail address", () => {
     expect(errorText(refused)).toContain("لا يمكن أن تصبح بيئة إنتاج");
   });
 
+  it("says in the reader's language that the stage is not theirs to change", () => {
+    const refused = new ApiError(403, "server text", undefined, undefined, "stage_not_allowed");
+    expect(errorText(refused)).toContain("cannot change the stage");
+    setLocale("ar", false);
+    expect(errorText(refused)).toContain("تغيير مرحلة هذه البيئة");
+  });
+
   it("leaves other refusals as the server wrote them", () => {
     expect(errorText(new ApiError(400, "Enter a valid e-mail address."))).toBe("Enter a valid e-mail address.");
   });

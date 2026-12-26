@@ -1015,3 +1015,26 @@ def test_the_new_code_gets_the_linked_products_and_nothing_else(admin: Client, t
     seamless._carry_products("pr-main", tmp_path)
     assert (tmp_path / ".sudoo-products" / "crm-plus" / "crm_plus" / "__manifest__.py").is_file()
     assert sorted(p.name for p in (tmp_path / ".sudoo-products").iterdir()) == ["crm-plus"]
+
+
+def test_a_product_names_only_the_projects_the_caller_sees(app: Flask, admin: Client) -> None:
+    from sudoo.projects import access
+
+    client, headers = admin
+    pid = _project()
+    projects.record_branch(pid, "dev", stage="development")
+    _create(admin)
+    used = client.post(f"/api/v1/projects/{pid}/branches/dev/products", json={"product": "crm-plus"}, headers=headers)
+    assert used.status_code == 200
+    accounts.create("prod-keeper", "admin", "lantern-violet-harbor-91", must_change=False)
+    try:
+        keeper, own = sign_in(app, "prod-keeper", "lantern-violet-harbor-91")
+        assert [u["project"] for u in keeper.get("/api/v1/products/crm-plus").get_json()["data"]["used_by"]] == [pid]
+        projects.change(pid, lambda p: {**p, "access": {"mode": "restricted", "grants": []}})
+        access.forget_restrictions()
+        assert keeper.get("/api/v1/products/crm-plus").get_json()["data"]["used_by"] == []
+        refused = keeper.delete("/api/v1/products/crm-plus", headers=own)
+        assert refused.status_code == 409 and pid not in refused.get_json()["detail"]
+    finally:
+        accounts.delete("prod-keeper")
+        access.forget_restrictions()

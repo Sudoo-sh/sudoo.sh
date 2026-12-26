@@ -246,3 +246,41 @@ def test_a_submodule_whose_changes_cannot_be_read_is_a_problem(tmp_path: Path) -
     )
     assert files == []
     assert problems and "sub" in problems[0]
+
+
+# ---------------------------------------------------------------- which files are read
+
+
+def test_a_link_in_the_code_is_not_read_and_needs_an_upgrade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    outside = tmp_path / "outside.py"
+    outside.write_text(MODEL)
+    old, new = tmp_path / "old", tmp_path / "new"
+    _module(old, files={"models/sale.py": MODEL, "lib/tool.py": "A = 1\n"})
+    _module(new, files={"models/sale.py": MODEL})
+    (new / "shop/models/sale.py").unlink()
+    (new / "shop/models/sale.py").symlink_to(outside)  # the same text, behind a link
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib/tool.py").write_text("A = 2\n")
+    (new / "shop/lib").symlink_to(tmp_path / "lib")  # a folder that is a link
+    parsed: list[str] = []
+    real = change_kind.schema_signature
+    monkeypatch.setattr(change_kind, "schema_signature", lambda text: parsed.append(text) or real(text))
+    for changed in ("shop/models/sale.py", "shop/lib/tool.py"):
+        verdict = _verdict(old, new, [changed])
+        assert not verdict.code_only and "does not read" in verdict.reasons[0]
+    assert not parsed
+
+
+def test_a_very_large_python_file_is_not_read(tmp_path: Path) -> None:
+    from sudoo.config import live
+
+    old, new = tmp_path / "old", tmp_path / "new"
+    _module(old, files={"models/data.py": "A = 1\n"})
+    _module(new, files={"models/data.py": "A = 1\n" + "# filler\n" * 10_000})
+    assert _verdict(old, new, ["shop/models/data.py"]).code_only
+    live.change({"code_check_max_file_kb": 64})
+    try:
+        assert not _verdict(old, new, ["shop/models/data.py"]).code_only
+        assert _verdict(old, new, ["shop/static/data.py"]).code_only  # static files never count
+    finally:
+        live.change({"code_check_max_file_kb": None})

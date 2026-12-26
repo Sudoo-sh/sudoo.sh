@@ -153,6 +153,31 @@ def test_the_submodules_of_a_repository_are_read_as_it_writes_them(added: Path) 
     assert submodule["github_url"] == f"{HTTPS}/settings/keys/new"
 
 
+def test_a_submodule_the_panel_does_not_download_is_reported_without_reading_it(
+    added: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_in_lower_case()
+    added.touch()
+    served = added.parent / "served"
+    other = projects.create(repository="odoox/inner", odoo_version="19.0", edition="community", origin="linked",
+                            user="test")  # fmt: skip
+    lines = [("a", "https://github.com/OdooX/Inner"), ("b", "ext::sh"), ("c", "https://10.0.0.8/x/y")]
+    text = "".join(f'[submodule "{name}"]\n\tpath = {name}\n\turl = {url}\n' for name, url in lines)
+    (served / ".gitmodules").write_text(text)
+    commit = ["git", "-C", str(served), "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qam", "two"]
+    subprocess.run(commit, check=True)
+    read: list[str] = []
+    readable = github._readable
+    monkeypatch.setattr(github, "_readable", lambda address: (read.append(address), readable(address))[1])
+    try:
+        main, *found = github.access_report(f"https://github.com/{RID}")
+    finally:
+        projects.remove(other["id"])
+    assert main["ok"] and read == [f"https://github.com/{RID}"]
+    assert [entry["ok"] for entry in found] == [False] * 3 and all(entry["refused"] for entry in found)
+    assert "another project" in found[0]["problem"] and str(other["name"]) not in found[0]["problem"]
+
+
 def test_githubs_own_message_corrects_the_name(admin: Client, added: Path) -> None:
     stored_in_lower_case()
     made = ask(admin, f"/{RID}/messages")["messages"]

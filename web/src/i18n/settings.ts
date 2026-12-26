@@ -802,6 +802,7 @@ const en = {
     project_pr_previews: "Pull request previews",
     project_pr_preview_limit: "Pull request previews per project",
     project_pr_previews_forks: "Previews for pull requests from forks",
+    project_pr_previews_forks_access: "Previews of forks use the panel's access",
     project_guard_checks: "Repository guard: CI checks on by default",
     project_guard_strictness: "Repository guard: strictness of the checks",
     project_guard_production_approvals: "Repository guard: approvals for production",
@@ -2173,6 +2174,8 @@ const en = {
       "Previews one project may have at the same time; 0: no limit (the server's limits still apply). Each project can change it.",
     project_pr_previews_forks:
       "A fork's code is written by people outside the repository and runs on this server: keep this off unless you trust them (each project can change it).",
+    project_pr_previews_forks_access:
+      "Previews of forks read their code and submodules with the panel's own access to GitHub. When off, they read what is public only, so a private fork gets no preview.",
     project_guard_checks:
       "What a project that has not chosen yet starts with; nothing reaches GitHub until a project Admin saves (each project can change it).",
     project_guard_strictness:
@@ -3444,6 +3447,7 @@ const ar: typeof en = {
     project_pr_previews: "معاينات طلبات الدمج",
     project_pr_preview_limit: "معاينات طلبات الدمج لكل مشروع",
     project_pr_previews_forks: "معاينات طلبات الدمج القادمة من النسخ المتفرعة",
+    project_pr_previews_forks_access: "معاينات النسخ المتفرعة تستخدم صلاحية اللوحة",
     project_guard_checks: "حارس المستودع: فحوصات CI مفعّلة افتراضيًا",
     project_guard_strictness: "حارس المستودع: صرامة الفحوصات",
     project_guard_production_approvals: "حارس المستودع: الموافقات للإنتاج",
@@ -4742,6 +4746,8 @@ const ar: typeof en = {
       "عدد المعاينات التي يمكن أن يملكها مشروع واحد في الوقت نفسه؛ 0: بلا حد (وتبقى حدود الخادم سارية). ويمكن لكل مشروع تغييره.",
     project_pr_previews_forks:
       "يكتب شيفرة النسخة المتفرعة أشخاص من خارج المستودع، وتعمل على هذا الخادم: أبقِ هذا معطلًا إلا إذا كنت تثق بهم (ويمكن لكل مشروع تغييره).",
+    project_pr_previews_forks_access:
+      "تقرأ معاينات النسخ المتفرعة شيفرتها ووحداتها الفرعية بصلاحية اللوحة على GitHub. عند تعطيله تقرأ ما هو عام فقط، ولذلك لا تُنشأ معاينة لنسخة متفرعة خاصة.",
     project_guard_checks:
       "ما يبدأ به مشروع لم يختر بعد؛ لا يصل شيء إلى GitHub حتى يحفظ مسؤول المشروع (ويمكن لكل مشروع تغييره).",
     project_guard_strictness:

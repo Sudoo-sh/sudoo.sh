@@ -1293,8 +1293,11 @@ What the panel does for every destination:
 * **Encrypts** each copy before it leaves the server (AES-256-GCM, `BACKUP_STORAGE_ENCRYPT`, on by default). The key is
   made once and kept encrypted with the vault key: keep a copy of the vault key, or the copies cannot be read on a
   rebuilt server.
-* Keeps a **SHA-256** beside each copy (`<copy>.sha256`) and checks it whenever the copy is read back (**Check**, and
-  before a restore). A copy that does not match is never used.
+* Records the **SHA-256** of each copy, and whether it is encrypted, in the panel and checks both whenever the copy is
+  read back (**Check**, and before a restore). A copy that does not match, or that is not in the form it was stored in,
+  is never used; an encrypted copy also opens only under the name of its own backup. The SHA-256 is written beside the
+  copy too (`<copy>.sha256`), for checking it without the panel. Copies made before the panel recorded this stay
+  restorable: they are checked against the file beside them, and the check and the restore say so.
 * Limits each upload and download to `BACKUP_STORAGE_BANDWIDTH_KBPS` (0: no limit).
 * Copies the kinds in `BACKUP_STORAGE_KINDS` (`manual,daily,hourly,deletion`) after each backup, in the background.
   The last result of each destination is shown on the Backups page; a failed copy says whether the destination was
@@ -1335,14 +1338,20 @@ maintainer only restores an instance's own backups), and creating also needs `in
 
 The backup's database is loaded under the target instance's database name (the dump has no database name or owner
 in it), and its filestore goes to the target's `filestore/<database>`. Then, because the data comes from another
-instance, the job neutralises it: on Odoo 16 and later it runs `odoo neutralize -d <database>` in a temporary
-copy of the instance's Odoo, which switches off mail servers, scheduled actions, payment providers and the other
-integrations each installed app declares; on older versions, or if that command fails, it switches off
-`ir_mail_server`, incoming mail servers and every scheduled action except Odoo's database cleanup directly in SQL.
-In both cases the copy gets a new `database.uuid` and `database.secret`, so it is not taken for the original and
+instance, the job neutralises it, before any code of the instance runs on the data: it switches off
+`ir_mail_server`, incoming mail servers, payment providers and every scheduled action except Odoo's database cleanup
+directly in SQL, and masks personal data where that is on ([Personal data in copies](#personal-data-in-copies)). Then,
+on Odoo 16 and later, it runs `odoo neutralize -d <database>` in a temporary copy of the instance's Odoo, which
+switches off the other integrations each installed app declares. The copy gets a new `database.uuid` and `database.secret`, so it is not taken for the original and
 sessions of the original do not work in it. The job's notes say it was neutralised. Finally web.base.url is set to
-the instance's own address, as for every restore. The instance's own backups are not neutralised. A backup of an
-earlier, deleted instance with the same name is not the instance's own: each instance has a random `INSTANCE_ID`
+the instance's own address, as for every restore. The instance's own backups are not neutralised.
+
+Until all of this is done, nothing starts the instance: when a step fails, or the panel stops in the middle, it stays
+off, no visit, restart or repair starts it, no shell opens in it and no backup of it is taken. Rebuild it from
+production (staging), restore a backup into it, or delete it. The same holds for a rebuild from production, a repeated
+upgrade test and an import that is neutralised.
+
+A backup of an earlier, deleted instance with the same name is not the instance's own: each instance has a random `INSTANCE_ID`
 (in its `.env`, and in the `manifest.json` of every backup taken from it), so such a backup needs `backups.manage`,
 is never picked by **Restore the latest backup**, and is neutralised like any other instance's data. Instances and
 backups from before `INSTANCE_ID` was recorded are told apart by time: a backup without an id is the instance's own
@@ -1506,8 +1515,8 @@ choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps t
 
 When production's data is copied into a staging or development instance (a new staging instance, a rebuild from
 production, a restore of another instance's backup, an import, an upgrade's test or rehearsal), the panel can mask
-the copy's personal data right after neutralising it, with Odoo still stopped, so nobody can open the copy before
-it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
+the copy's personal data with Odoo still stopped and before any code of the copy runs, the migration of an upgrade
+included, so nobody can open the copy before it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
 server decides**, **On** or **Off** on its **Settings** tab, card **Personal data in copies**. A copy into a
 production instance is never changed.
 
@@ -3558,12 +3567,15 @@ development instance of its branch:
   pull requests: with **Pull requests: Read** alone previews work without the comment; without it, there are no
   previews.
 * When the pull request is closed or merged, a preview the panel created is deleted **without a backup** (its data is
-  throw-away).
+  throw-away). A preview that was moved to staging or production, or whose branch is locked or closed by its client, is
+  kept, and the comment says so.
 * **Forks.** Pull requests from forks get no preview unless the project's **Previews of forks**
   (`PROJECT_PR_PREVIEWS_FORKS`) is on: a fork's code is written by people outside your repository, and a preview runs
   it on your server, with the server's resources and network. When it is on, a fork's preview follows the fork's
   branch and belongs to a project of its own for the fork's repository (it creates nothing by itself), so it never
-  mixes with your branches.
+  mixes with your branches. It reads the fork and its submodules as anyone can, without the panel's GitHub App and
+  deploy keys, so a private fork gets no preview unless **Previews of forks use the panel's access**
+  (`PROJECT_PR_PREVIEWS_FORKS_ACCESS`) is on. Previews made before this setting existed keep reading as they did.
 
 The project's Settings tab lists the previews with their status. Each creation, refusal and deletion is in the audit
 log.
@@ -4228,7 +4240,9 @@ and the shop open:
 | `/report` (printed reports), `/doc` (the API documentation), `/__sudoo/connect` (Connect as links) | |
 
 Paths are compared after decoding (also twice-encoded characters), with `.` and `..` resolved, repeated slashes
-merged and in lower case, so `/WEB//login`, `/shop/../web/login` and `/web%2Flogin` are all the back office.
+merged and in lower case, so `/WEB//login`, `/shop/../web/login` and `/web%2Flogin` are all the back office. The
+website's language in front of a path does not matter either: `/fr/web/login` is `/web/login`, and an exception for `/my`
+also holds for `/fr/my`.
 
 Customers who sign in to the portal use `/web/login` too: with **Back office only**, they can sign in only from the
 allowed places unless you add **Customers' portal sign-in** to the exceptions. Routes the website and the back office
@@ -4875,7 +4889,8 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
   `CREATE_ACCESS_CHECK_CACHE_SECONDS`. With `BUILD_PREFLIGHT` on, the creation job runs the same check first, so an
   API or command-line creation fails at once with the same message. The check
   (`GET /api/v1/repositories/access-check`) needs `instances.create`, and for a project's repository the right to
-  create in that branch; it takes GitHub addresses only (never a local, private-network or file address).
+  create in that branch; it takes GitHub addresses only (never a local, private-network or file address). A project or a
+  branch that the caller does not see is answered as one that does not exist.
 * **Error messages.** Failure messages and e-mails are written in plain words, without tool names (no Docker, GitHub,
   git, containers or deploy keys), and show no installer commands. Turn on `ERRORS_TECHNICAL_DETAILS` to let
   administrators (`settings.manage`, super admins) see the original technical reason folded under each message.

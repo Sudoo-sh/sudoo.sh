@@ -127,6 +127,13 @@ async def handle(request: web.Request) -> web.StreamResponse:
             del _OPEN[key]
 
 
+def _still_reads(user: dict[str, str], session: dict[str, Any] | None, name: str) -> bool:
+    """The caller's session or token still works, and their rights in the instance still include its logs."""
+    from .events import _still_allowed
+
+    return _still_allowed(user, session) and access.instance_refusal(user, "instances.logs", name) is None
+
+
 class Follow:
     """Sends the entries of one log that pass the filters to one client, in batches, until MAX_SECONDS have passed.
 
@@ -204,14 +211,12 @@ class Follow:
         await self.flush()
         await self.response.write(_frame("end", {"reason": reason}, self.last_id))
 
-    async def allowed(self) -> bool:
-        """Whether the caller may still read (checked every minute, as the live events do)."""
-        from .events import _still_allowed
-
+    async def allowed(self, name: str) -> bool:
+        """Whether the caller may still read this instance's logs (checked every minute, as the live events do)."""
         if self.loop.time() - self.checked < _RECHECK_SECONDS:
             return True
         self.checked = self.loop.time()
-        return bool(await self.loop.run_in_executor(None, _still_allowed, self.user, self.session))
+        return await self.loop.run_in_executor(None, _still_reads, self.user, self.session, name)
 
     def remaining(self) -> float:
         return self.deadline - self.loop.time()
@@ -231,7 +236,7 @@ class Follow:
                 if self.remaining() <= 0:
                     await self.end("max_duration")
                     return
-                if not await self.allowed():
+                if not await self.allowed(name):
                     return
                 waiting = self.batch or self.entry is not None
                 wait = BATCH_SECONDS if waiting else min(HEARTBEAT_SECONDS, self.remaining())

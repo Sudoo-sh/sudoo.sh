@@ -1,4 +1,4 @@
-import { safeNext } from "@/lib/safe-path";
+import { safeNext, webAddress } from "@/lib/safe-path";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
@@ -28,6 +28,7 @@ import clientWords from "@/i18n/clients";
 import { redirectTarget, signInLookFor } from "@/lib/frame";
 import { TextReveal } from "@/components/app/effects";
 import { useDocumentTitle } from "@/lib/page-title";
+import { startSession } from "@/lib/session-cache";
 import common from "@/i18n/common";
 
 // the story beside the form: its own small file, loaded once the form is drawn (the form never waits for it); the
@@ -165,7 +166,7 @@ export function LoginPage() {
     // the session is kept (and the page left) once the tick has drawn; at once with reduced motion
     setTimeout(
       () => {
-        client.setQueryData(keys.session, me);
+        startSession(client, me);
         navigate(next, { replace: true, viewTransition: true });
       },
       reducedMotion() ? 0 : 900,
@@ -228,7 +229,7 @@ export function LoginPage() {
   const github = () =>
     run("github", async () => {
       const { url } = await api.post<{ url: string }>("/session/github", {});
-      window.location.assign(url);
+      window.location.assign(webAddress(url));
     });
 
   // a passkey on its own (no e-mail address), or as the second step: the browser's prompt, then the panel checks it
@@ -727,7 +728,7 @@ export function GitHubReturnPage() {
           navigate("/login", { replace: true, state: { challenge: answer.second_factor } });
         } else {
           setCsrfToken(answer.csrf_token);
-          client.setQueryData(keys.session, answer);
+          startSession(client, answer);
           navigate("/", { replace: true, viewTransition: true });
         }
       } catch (err) {

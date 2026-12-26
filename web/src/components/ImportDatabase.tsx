@@ -13,6 +13,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import toolWords from "@/i18n/tools";
 import { bytes } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { typedReady } from "@/lib/typed-confirm";
 import { Button, Callout, Field, Progress, Switch } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
@@ -78,13 +79,16 @@ async function sendPiece(
   piece: Blob,
   signal: AbortSignal,
 ): Promise<Upload> {
-  const response = await fetch(`/api/v1/instances/${instance}/imports/${upload.id}?offset=${offset}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
-    credentials: "same-origin",
-    body: piece,
-    signal,
-  });
+  const response = await fetch(
+    `/api/v1/instances/${pathPart(instance)}/imports/${pathPart(upload.id)}?offset=${offset}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
+      credentials: "same-origin",
+      body: piece,
+      signal,
+    },
+  );
   const json = await response.json().catch(() => ({}));
   if (response.status === 409) return { ...upload, received: Number(json.meta?.received ?? offset) };
   if (!response.ok) throw new ApiError(response.status, json.detail ?? response.statusText);
@@ -147,11 +151,13 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
         earlier.size === chosen.size &&
         earlier.modified === chosen.lastModified
       ) {
-        upload = await api.get<Upload>(`/instances/${instance.name}/imports/${earlier.id}`).catch(() => null);
+        upload = await api
+          .get<Upload>(`/instances/${pathPart(instance.name)}/imports/${pathPart(earlier.id)}`)
+          .catch(() => null);
         if (upload?.received) setNote(t.resumed(bytes(upload.received)));
       }
       if (!upload) {
-        upload = await api.post<Upload>(`/instances/${instance.name}/imports`, {
+        upload = await api.post<Upload>(`/instances/${pathPart(instance.name)}/imports`, {
           file_name: chosen.name,
           size: chosen.size,
         });
@@ -179,12 +185,14 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
           setNote(t.retrying);
           await wait(Math.min(30_000, 1000 * 2 ** failures), controller.signal);
           upload =
-            (await api.get<Upload>(`/instances/${instance.name}/imports/${upload.id}`).catch(() => null)) ?? upload;
+            (await api
+              .get<Upload>(`/instances/${pathPart(instance.name)}/imports/${pathPart(upload.id)}`)
+              .catch(() => null)) ?? upload;
         }
         setProgress({ done: upload.received, total: chosen.size });
       }
       setNote(t.checking);
-      const job = await api.post<Job>(`/instances/${instance.name}/imports/${upload.id}/restore`, {
+      const job = await api.post<Job>(`/instances/${pathPart(instance.name)}/imports/${pathPart(upload.id)}/restore`, {
         neutralize,
         ...(production ? { confirm_production: true, confirm_stage: "production" } : {}),
       });
@@ -210,7 +218,7 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
   const cancel = () => {
     running.current?.abort();
     if (uploadId.current) {
-      api.del(`/instances/${instance.name}/imports/${uploadId.current}`).catch(() => undefined);
+      api.del(`/instances/${pathPart(instance.name)}/imports/${pathPart(uploadId.current)}`).catch(() => undefined);
       remember(instance.name, null);
     }
     onClose();

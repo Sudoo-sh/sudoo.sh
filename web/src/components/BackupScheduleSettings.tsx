@@ -20,12 +20,11 @@ import { useT } from "@/i18n";
 import words from "@/i18n/backup-schedule";
 import { scheduleParts, schedulePermitted, SCHEDULES } from "@/lib/backup-schedule";
 import { ago } from "@/lib/format";
+import { pathParts } from "@/lib/path-part";
 
 const INHERIT = "inherit";
 const pathOf = (project: string, branch?: string) =>
-  `/projects/${encodeURIComponent(project)}` +
-  (branch ? `/branches/${branch.split("/").map(encodeURIComponent).join("/")}` : "") +
-  "/backup-schedule";
+  `/projects/${encodeURIComponent(project)}` + (branch ? `/branches/${pathParts(branch)}` : "") + "/backup-schedule";
 const keyOf = (project: string, branch?: string) => ["project", project, "backup-schedule", branch ?? ""] as const;
 
 export function ProjectBackupSchedule({ project }: { project: ProjectDetail }) {

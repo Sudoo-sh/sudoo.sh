@@ -10,6 +10,7 @@ import type { Cutover, CutoverStep, Instance } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/readiness";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Segmented } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { Checkbox } from "./ui/checkbox";
@@ -23,7 +24,7 @@ export function CutoverChecklist({ instance }: { instance: Instance }) {
   const toast = useToast();
   const { data } = useQuery({
     queryKey: cutoverKey(instance.name),
-    queryFn: () => api.get<Cutover>(`/instances/${instance.name}/cutover`),
+    queryFn: () => api.get<Cutover>(`/instances/${pathPart(instance.name)}/cutover`),
     enabled: instance.stage === "production",
   });
   const [operation, setOperation] = useState<"upgrade" | "move">("upgrade");
@@ -39,7 +40,7 @@ export function CutoverChecklist({ instance }: { instance: Instance }) {
   }, [data?.saved]);
   const save = useCall(
     () =>
-      api.put<Cutover>(`/instances/${instance.name}/cutover`, {
+      api.put<Cutover>(`/instances/${pathPart(instance.name)}/cutover`, {
         operation,
         ticked,
         downtime_minutes: downtime === "" ? null : Number(downtime),

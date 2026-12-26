@@ -9,6 +9,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/expiry";
 import { extendChoices, expiringSoon, extendedLifetime, stayedStopped, urgency } from "@/lib/expiry";
 import { ago, fullDateTime } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button } from "./app/basics";
 import { Menu, MenuItem, MenuLabel, Modal, useToast } from "./app/overlay";
 import { RowMenu, type RowItems } from "./app/row-menu";
@@ -26,7 +27,7 @@ function useExtend(instance: Instance, choices: number[]) {
   const [value, setValue] = useState("");
   const save = useCall(
     (add: number) =>
-      call<Instance>("PATCH", `/instances/${instance.name}`, {
+      call<Instance>("PATCH", `/instances/${pathPart(instance.name)}`, {
         delete_after_days: extendedLifetime(instance.settings.delete_after_days, add),
       }),
     [keys.instances, keys.instance(instance.name)],
@@ -139,7 +140,7 @@ export function ExpiryRow({ instance, at, choices }: { instance: Instance; at: n
   const mayExtend = may("instances.operate");
   const { items, dialog, saving } = useExtend(instance, choices);
   const c = useT(common).common;
-  const to = `/i/${instance.name}`;
+  const to = `/i/${pathPart(instance.name)}`;
   const state = urgency(at);
   return (
     <>

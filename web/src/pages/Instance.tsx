@@ -100,6 +100,7 @@ import { useRun } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
 import { RefreshCopyDialog } from "./instance/RefreshCopyDialog";
 import { isCopied } from "@/lib/copies";
+import { pathPart } from "@/lib/path-part";
 import { appNames, applicationOf, kindOf, runsOdoo, versionOf } from "@/lib/runs";
 export { useRun };
 
@@ -233,7 +234,7 @@ export function InstancePage() {
 export function InstanceView({
   name,
   tab,
-  tabLink = (id: string) => `/i/${name}${id ? `/${id}` : ""}`,
+  tabLink = (id: string) => `/i/${pathPart(name)}${id ? `/${pathPart(id)}` : ""}`,
   embedded = false,
   afterDelete = "/",
   lead,
@@ -477,7 +478,7 @@ export function InstanceView({
               <div className="row-wrap small muted">
                 {instance.project && !embedded && (
                   <Link
-                    to={`/projects/${instance.project.id}`}
+                    to={`/projects/${pathPart(instance.project.id)}`}
                     viewTransition
                     className="row xsmall"
                     style={{ gap: 4 }}

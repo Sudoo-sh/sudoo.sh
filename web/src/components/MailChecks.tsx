@@ -10,6 +10,7 @@ import type { InboundMail, Instance, MailStatus } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/readiness";
 import { ago, number } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, CopyField, Field } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { Input } from "./ui/input";
@@ -21,13 +22,15 @@ export function InboundMailCard({ instance, canSend }: { instance: Instance; can
   const toast = useToast();
   const { data } = useQuery({
     queryKey: ["inbound-mail", instance.name],
-    queryFn: () => api.get<InboundMail>(`/instances/${instance.name}/inbound-mail`),
+    queryFn: () => api.get<InboundMail>(`/instances/${pathPart(instance.name)}/inbound-mail`),
   });
   const [alias, setAlias] = useState("");
   const [from, setFrom] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const send = useCall(() => api.post(`/instances/${instance.name}/inbound-mail`, { alias, from, subject, body }));
+  const send = useCall(() =>
+    api.post(`/instances/${pathPart(instance.name)}/inbound-mail`, { alias, from, subject, body }),
+  );
   if (!data?.enabled) return null;
   return (
     <section className="card">
@@ -84,7 +87,7 @@ export function MailStatusCard({ instance }: { instance: Instance }) {
   const t = useT(words).mailStatus;
   const { data } = useQuery({
     queryKey: ["mail-status", instance.name],
-    queryFn: () => api.get<MailStatus>(`/instances/${instance.name}/mail-status`),
+    queryFn: () => api.get<MailStatus>(`/instances/${pathPart(instance.name)}/mail-status`),
     enabled: instance.stage === "production",
     refetchInterval: 60_000,
   });

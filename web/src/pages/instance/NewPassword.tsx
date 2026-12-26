@@ -12,6 +12,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import credential from "@/i18n/credential";
+import { pathPart } from "@/lib/path-part";
 import { ended } from "@/lib/quiet-actions";
 
 export function NewPassword({
@@ -32,7 +33,7 @@ export function NewPassword({
   const [job, setJob] = useState<string | null>(null);
   const { data } = useQuery({
     queryKey: keys.job(job ?? ""),
-    queryFn: () => api.get<Job>(`/jobs/${job}`),
+    queryFn: () => api.get<Job>(`/jobs/${pathPart(job ?? "")}`),
     enabled: !!job,
     refetchInterval: (query) => (ended(query.state.data?.status) ? false : 3000),
   });
@@ -46,7 +47,7 @@ export function NewPassword({
   const change = async () => {
     setAsking(false);
     try {
-      setJob((await api.post<Job>(`/instances/${instance.name}/admin-password/rotate`, {})).id);
+      setJob((await api.post<Job>(`/instances/${pathPart(instance.name)}/admin-password/rotate`, {})).id);
       onStart();
     } catch (error) {
       toast("error", t.notStarted, errorText(error));

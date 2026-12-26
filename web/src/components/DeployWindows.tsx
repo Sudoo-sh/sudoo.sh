@@ -37,11 +37,12 @@ import {
   windowCrossesMidnight,
   withDay,
 } from "@/lib/deploy-windows";
+import { pathParts } from "@/lib/path-part";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}/deploy-windows`;
 const branchPath = (project: string, branch: string) =>
-  `/projects/${encodeURIComponent(project)}/branches/${branch.split("/").map(encodeURIComponent).join("/")}/deploy-windows`;
+  `/projects/${encodeURIComponent(project)}/branches/${pathParts(branch)}/deploy-windows`;
 export const deployKey = (project: string, branch?: string) =>
   ["project", project, "deploy-windows", branch ?? ""] as const;
 

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { getLocale, useT } from "@/i18n";
 import words from "@/i18n/ask-ai";
 import { ago } from "@/lib/format";
+import { pathPart } from "@/lib/path-part";
 import { Button, Callout, Field, Spinner, Tag } from "./app/basics";
 
 const POLL_MS = 1500;
@@ -23,7 +24,7 @@ export type AskAiTarget = { project: string; kind: "build" | "check" | "instance
 export function AskAi({ project, kind, target }: AskAiTarget) {
   const t = useT(words);
   const key = ["ask-ai", project, kind, target];
-  const path = `/projects/${encodeURIComponent(project)}/ask-ai/${kind}/${encodeURIComponent(target)}`;
+  const path = `/projects/${encodeURIComponent(project)}/ask-ai/${pathPart(kind)}/${encodeURIComponent(target)}`;
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState("");
   const state = useQuery({
@@ -36,7 +37,7 @@ export function AskAi({ project, kind, target }: AskAiTarget) {
     () => api.post<AskAiQuestion>(path, { question: text.trim(), language: getLocale() === "ar" ? "ar" : "en" }),
     [key],
   );
-  const stop = useCall((id: string) => api.post(`/ask-ai/questions/${id}/cancel`), [key]);
+  const stop = useCall((id: string) => api.post(`/ask-ai/questions/${pathPart(id)}/cancel`), [key]);
   const found = state.data;
   if (!found || state.error) return null;
   const spent = SPENT.includes(found.reason ?? "");

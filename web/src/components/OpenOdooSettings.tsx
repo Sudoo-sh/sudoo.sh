@@ -16,12 +16,11 @@ import { useT } from "@/i18n";
 import words from "@/i18n/open-odoo";
 import { ago } from "@/lib/format";
 import { CONFIRMATIONS, permitted, sourceLine } from "@/lib/open-odoo";
+import { pathParts } from "@/lib/path-part";
 
 const INHERIT = "inherit";
 const pathOf = (project: string, branch?: string) =>
-  `/projects/${encodeURIComponent(project)}` +
-  (branch ? `/branches/${branch.split("/").map(encodeURIComponent).join("/")}` : "") +
-  "/open-odoo";
+  `/projects/${encodeURIComponent(project)}` + (branch ? `/branches/${pathParts(branch)}` : "") + "/open-odoo";
 export const openOdooKey = (project: string, branch?: string) =>
   ["project", project, "open-odoo", branch ?? ""] as const;
 

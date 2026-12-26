@@ -67,6 +67,7 @@ import dict from "@/i18n/plugins";
 import effectWords from "@/i18n/visual-effects";
 import { ago, day, dayOfYear, money, number } from "@/lib/format";
 import { useReducedMotion } from "@/lib/motion";
+import { pathPart } from "@/lib/path-part";
 import {
   cardState,
   effectNote,
@@ -79,6 +80,7 @@ import {
 import { waitForBackend } from "@/lib/restart";
 import { useVisualEffect } from "@/lib/visual-effects";
 import { useTilt } from "@/components/app/effects";
+import { webAddress } from "@/lib/safe-path";
 
 /** An amount without ".00" when it is whole: 10000, "usd" -> "$100". */
 function price(cents: number, currency: string) {
@@ -370,7 +372,7 @@ function PluginSheet({
       if (stop || checking) return;
       checking = true;
       try {
-        const current = await api.get<CheckoutSession>(`/marketplace/checkout-sessions/${session.id}`);
+        const current = await api.get<CheckoutSession>(`/marketplace/checkout-sessions/${pathPart(session.id)}`);
         if (stop) return;
         setSession(current);
         if (current.status === "succeeded") {
@@ -436,9 +438,9 @@ function PluginSheet({
       if (!opened.url) throw new Error(t.noPaymentPage);
       if (tab) {
         tab.opener = null;
-        tab.location.href = opened.url;
+        tab.location.href = webAddress(opened.url);
       } else {
-        window.open(opened.url, "_blank", "noopener");
+        window.open(webAddress(opened.url), "_blank", "noopener");
       }
       setSession(opened);
       setStep("paying");
@@ -819,7 +821,7 @@ function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
     if (plugin.type === "effect") return turn(plugin, on);
     try {
-      await api.post(`/plugins/${plugin.id}/${on ? "enable" : "disable"}`);
+      await api.post(`/plugins/${pathPart(plugin.id)}/${on ? "enable" : "disable"}`);
       toast("info", t.switched(plugin.name, on), t.restartsToApply);
       await waitForBackend();
       await client.invalidateQueries();
@@ -828,10 +830,10 @@ function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
     }
   };
   const update = (plugin: InstalledPlugin) =>
-    void start(plugin, "updated", () => api.post<Job>(`/plugins/${plugin.id}/update`));
+    void start(plugin, "updated", () => api.post<Job>(`/plugins/${pathPart(plugin.id)}/update`));
   const uninstall = () => {
     if (!removing) return;
-    void start(removing, "uninstalled", () => api.del<Job>(`/plugins/${removing.id}`, { confirm }));
+    void start(removing, "uninstalled", () => api.del<Job>(`/plugins/${pathPart(removing.id)}`, { confirm }));
     setRemoving(null);
     setConfirm("");
   };
@@ -869,7 +871,7 @@ function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
                 <MenuItem
                   onSelect={() => {
                     close();
-                    navigate(`/plugins/installed/${p.id}`, { viewTransition: true });
+                    navigate(`/plugins/installed/${pathPart(p.id)}`, { viewTransition: true });
                   }}
                 >
                   {openSettings}
@@ -911,7 +913,7 @@ function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
                 key={p.id}
                 label={c.actionsFor(p.name)}
                 items={manage && !busy ? items : undefined}
-                to={manage ? `/plugins/installed/${p.id}` : undefined}
+                to={manage ? `/plugins/installed/${pathPart(p.id)}` : undefined}
               >
                 <TableRow>
                   <TableCell>
@@ -1208,7 +1210,7 @@ export function PluginsPage() {
         {TABS.map((id) => (
           <NavLink
             key={id}
-            to={`/plugins${id ? `/${id}` : ""}`}
+            to={`/plugins${id ? `/${pathPart(id)}` : ""}`}
             end
             viewTransition
             className={({ isActive }) => (isActive ? "active" : "")}

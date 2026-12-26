@@ -20,6 +20,7 @@ import { currentSize, sizeHint } from "@/components/PictureHint";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useT } from "@/i18n";
 import words from "@/i18n/pictures";
+import { pathPart } from "@/lib/path-part";
 import {
   CENTRED,
   type Crop,
@@ -383,7 +384,7 @@ export function PictureModal({
         await upload("/api/v1/accounts/me/picture", body, setPercent);
         await refreshPeople();
       } else {
-        await upload(`/api/v1/projects/${project!.id}/images/${kind}`, body, setPercent);
+        await upload(`/api/v1/projects/${pathPart(project!.id)}/images/${pathPart(kind)}`, body, setPercent);
         await Promise.all([
           client.invalidateQueries({ queryKey: keys.project(project!.id) }),
           client.invalidateQueries({ queryKey: keys.projects }),

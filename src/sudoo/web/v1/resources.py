@@ -443,7 +443,8 @@ def _unfinished_copy(name: str, env: Mapping[str, str]) -> dict[str, Any] | None
     """For an instance that stays off because another instance's data was not made ready in it (integrity.begin_copy):
     whether a rebuild from production would finish it (`can_rebuild`; the restore of a backup does too), and when the
     last state was taken that a deletion keeps (None: there is none). None for every other instance, for a safe
-    copy (_safe_copy) and for an import that was cut off (import_unfinished). Which instance the data is of is not said."""
+    copy (_safe_copy) and for an import that was cut off (import_unfinished). Which instance the data is of is not said.
+    """
     from sudoo.instances import built_code
     from sudoo.projects import staging
 

@@ -103,6 +103,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext: the last state of an unfinished copy is kept more reliably.** It no longer expires after `ROLLBACK_HOURS`; it
   stays until the copy is refreshed or deleted. When the copy is deleted, a damaged backup is passed over for the one before
   it. When the state cannot be kept, only someone who may manage backups can delete the copy all the same.
+- **The last state of an unfinished copy of an Odoo instance is kept too when it is deleted**, and stays as its deletion
+  backup.
 - In the log of a copy's job, the copy's own name stays whole when production's name is part of it.
 - **An instance whose import was not finished is treated in the same way:** the regular check stops it when it runs, and its
   last state is kept when it is deleted. The delete dialog says so. In the API: `import_last_state_at` of an instance.

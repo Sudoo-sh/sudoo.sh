@@ -19,7 +19,7 @@ from sudoo import accounts, projects
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
-from sudoo.instances import backups, operations, planning, store
+from sudoo.instances import backups, integrity, operations, planning, store
 from sudoo.limits import queue, quotas
 from sudoo.projects import access
 from sudoo.storage import storage
@@ -132,6 +132,52 @@ def test_it_is_only_for_the_same_instance(admin: Any, started: list[dict[str, An
     live.change({"recreate_keep_data": True})
     refused(_body(mine), "exists")  # the name planned is another one, as this one is taken
     assert started == []
+
+
+def test_the_last_state_kept_of_an_unfinished_copy_is_the_instances_own(
+    admin: Any, started: list[dict[str, Any]]
+) -> None:
+    """Deleted while another instance's data was not made ready in it, an instance leaves the state it had before: that
+    may come back as it is, by the same rules; what the copy held is in no backup."""
+    client, headers = admin
+    pid = _project()
+    earlier = _backup(pid, "staging", branch="qa")  # of an instance of this name that was deleted before
+    store.folder(NAME).mkdir(parents=True)
+    store.write_env(NAME, {"ODOO_VERSION": "18.0", "EDITION": "community", "DB_NAME": "kd", "STAGE": "staging",
+                           "PROJECT": pid, "GIT_BRANCH": "qa", "INSTANCE_ID": "a" * 32,
+                           "CREATED_AT": int(time.time()) - 3600})  # fmt: skip
+    integrity.begin_copy(NAME, "kd")
+    job = Job(NAME, "Delete instance", "delete", "t")
+    with pytest.raises(JobError, match="not finished"):
+        backups.create(job, NAME, "deletion")
+    assert backups.keep_last_state(job, NAME) is None  # nothing of its own: the earlier instance's is not taken for it
+
+    about = {"version": "18.0", "edition": "community", "project": pid, "branch": "qa", "stage": "staging",
+             "instance_id": "a" * 32}  # fmt: skip
+    before = f"{NAME}__kd__20261225-101500__before-restore.zip"
+    with zipfile.ZipFile(Path(settings.backups_dir) / before, "w") as archive:
+        archive.writestr("dump.sql", "-- its own\n")
+        archive.writestr("manifest.json", json.dumps(about))
+    broken = Path(settings.backups_dir) / before.replace("101500", "111500")  # newer, but its database is damaged
+    shutil.copy(Path(settings.backups_dir) / before, broken)
+    broken.write_bytes(broken.read_bytes().replace(b"-- its own", b"-- its 0wn"))
+    without = Path(settings.backups_dir) / before.replace("101500", "121500")  # and one without its database
+    with zipfile.ZipFile(without, "w") as archive:
+        archive.writestr("manifest.json", json.dumps(about))
+    os.utime(Path(settings.backups_dir) / before, (time.time() - 60,) * 2)
+    kept = backups.keep_last_state(job, NAME)
+    assert sum("damaged" in note["text"] for note in job.notes) == 2
+    assert kept == before.replace("before-restore", "deletion")
+    shutil.rmtree(store.folder(NAME))
+
+    qa = _body(kept, branch="qa", stage="staging")
+    assert _offer(client, qa) == {"offered": True, "instance": NAME, "code": None, "reason": None}
+    assert client.post("/api/v1/instances", json=qa, headers=headers).status_code == 202
+    assert started[-1]["from_backup"] == kept and started[-1]["keep_data"] is True
+    assert _offer(client, {**qa, "name": "kd-other"})["code"] == "name"
+    projects.change(pid, lambda p: {**p, "options": {"mask_personal_data": True}})
+    assert _offer(client, qa)["code"] == "masked"
+    assert earlier in {backup["file"] for backup in backups.all_backups()}
 
 
 def test_it_needs_the_right_to_restore_in_the_stage_the_backup_recorded(

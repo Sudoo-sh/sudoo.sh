@@ -287,6 +287,7 @@ export function DeleteDialog({
   runs,
   production,
   copy,
+  cutOffImport,
   after = "/",
   onClose,
 }: {
@@ -296,11 +297,14 @@ export function DeleteDialog({
   production: boolean;
   /** a copy of production: while it is unfinished, it is deleted without a backup of what it holds */
   copy?: Instance["safe_copy"];
+  /** an import into it was not finished: deleted in the same way */
+  cutOffImport?: { last_state_at?: string | null } | null;
   after?: string;
   onClose: () => void;
 }) {
   const typed = useTypedConfirm(name, "delete", production);
-  const unfinished = !!copy?.unfinished;
+  const unfinished = !!cutOffImport || !!copy?.unfinished;
+  const lastState = (cutOffImport ?? copy)?.last_state_at;
   const [withoutBackup, setWithoutBackup] = useState(false);
   const can = useCan();
   const navigate = useNavigate();
@@ -330,7 +334,11 @@ export function DeleteDialog({
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: () => {
-                  toast("success", t.started, unfinished ? t.unfinishedStarted : t.startedText);
+                  toast(
+                    "success",
+                    t.started,
+                    cutOffImport ? t.importStarted : unfinished ? t.unfinishedStarted : t.startedText,
+                  );
                   navigate(after, { viewTransition: true });
                 },
                 onError: (e) => toast("error", t.notDeleted, errorText(e)),
@@ -346,7 +354,8 @@ export function DeleteDialog({
         <Callout tone="danger">
           <b>{t.removed(runs)}</b>
           {unfinished
-            ? t.unfinished + (copy?.last_state_at ? t.lastStateKept(dateTime(copy.last_state_at)) : t.noLastState)
+            ? (cutOffImport ? t.importUnfinished : t.unfinished) +
+              (lastState ? t.lastStateKept(dateTime(lastState)) : t.noLastState)
             : t.backupFirst + (withoutBackup ? t.evenIfFails : t.nothingIfFails)}
         </Callout>
         {production && (
@@ -356,8 +365,12 @@ export function DeleteDialog({
           </Callout>
         )}
         {typed.field}
-        {can("backups.manage") && !unfinished && (
-          <Switch checked={withoutBackup} onChange={setWithoutBackup} label={t.withoutBackup} />
+        {can("backups.manage") && (!unfinished || lastState) && (
+          <Switch
+            checked={withoutBackup}
+            onChange={setWithoutBackup}
+            label={unfinished ? t.withoutLastState : t.withoutBackup}
+          />
         )}
       </div>
     </Modal>

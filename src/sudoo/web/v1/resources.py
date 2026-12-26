@@ -510,7 +510,9 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "safe_copy": _safe_copy(name, env, state),
         "importable": _importable(name, env),  # whether Import database is offered
         # an import replaced its data and did not end: it stays off until it is rolled back, restored or imported again
-        "import_unfinished": env.get(frameworks.copying_key(env) or "-") == IMPORTED,
+        "import_unfinished": (cut_off := env.get(frameworks.copying_key(env) or "-") == IMPORTED),
+        # when the last state was taken that a deletion keeps then (None: there is none)
+        "import_last_state_at": iso(last["created"]) if cut_off and (last := backups.last_state(name)) else None,
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),

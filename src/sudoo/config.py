@@ -362,6 +362,13 @@ class Settings(BaseSettings):
         description="How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn "
         "(also while the server's memory is at or above CAPACITY_WARNING_PERCENT).",
     )
+    drift_restore_retry_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="DRIFT_ACTION=restore puts an instance back once for the same differences. When they are still "
+        "there, it is tried again after this many minutes.",
+    )
     drift_action: Literal["warn", "restore"] = Field(
         "restore",
         description="What happens when an instance's Odoo, database server or files were changed outside the panel: "
@@ -5834,6 +5841,13 @@ class Settings(BaseSettings):
         description="Before a safe copy of production is refreshed, keep what it holds in a backup, which Rollback puts "
         "back for ROLLBACK_HOURS. Off: what was written in the copy is lost.",
     )
+    copy_stop_retry_seconds: int = Field(
+        300,
+        ge=20,
+        le=86400,
+        description="An unfinished copy of production that runs is stopped by the regular check. When that did not work, "
+        "it is tried again after this many seconds.",
+    )
     frappe_staging_keep: str = Field(
         "",
         description="What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, "
@@ -6465,6 +6479,7 @@ EDITABLE = (
     "container_log_max_files",
     "drift_action",
     "drift_restore_parallel",
+    "drift_restore_retry_minutes",
     "enterprise_path",
     "enterprise_git_url",
     "enterprise_git_branch",

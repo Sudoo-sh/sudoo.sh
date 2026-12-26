@@ -462,7 +462,7 @@ def test_a_restricted_branch_is_left_out_for_who_does_not_see_it(
     from sudoo import accounts
     from sudoo.projects import access
 
-    accounts.create("res-keeper", "maintainer", "violet-harbor-lantern-37", must_change=False)
+    accounts.create("res-keeper", "admin", "violet-harbor-lantern-37", must_change=False)
     name = next(iter(NAMES))
     closed = {NAMES[name][1]: {"restricted": True, "grants": []}}
     projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "branches": closed}})

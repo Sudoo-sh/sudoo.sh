@@ -275,7 +275,7 @@ def test_a_creation_from_a_backup_is_checked_for_its_data_at_execution(monkeypat
     from sudoo.instances import backups
     from sudoo.projects import access
 
-    accounts.create("queue-keeper", "maintainer", "harbor-lantern-violet-73")
+    accounts.create("queue-keeper", "admin", "harbor-lantern-violet-73")
     backup = {"file": "kept.zip", "instance": "gone-one", "scope": ("", "")}
     monkeypatch.setattr(backups, "all_backups", lambda: [backup])
     rights = held("instances.create", "instances.restore", "backups.manage")
@@ -301,7 +301,7 @@ def test_a_creation_from_a_backup_is_checked_for_its_data_at_execution(monkeypat
         projects.remove(hidden["id"])
         backup["scope"] = ("", "")
         ask("later-d", rights, from_backup="kept.zip")
-        accounts.update("queue-keeper", role="developer")
+        accounts.update("queue-keeper", role="maintainer")  # makes instances, without the backups
         assert queue.dispatch() == [] and queue.items() == []
         assert [name for name, _ in STARTED] == ["later-a"]
     finally:

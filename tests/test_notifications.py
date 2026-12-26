@@ -403,7 +403,7 @@ def test_a_channel_gets_the_news_of_the_branches_its_creator_sees(project: dict[
         assert told(branch="quiet") == 4 and told() == 4
         rule(restricted=True, grants=[])
         assert told(branch="quiet") == 0 and told(branch="main") == 4 and told() == 4
-        rule(restricted=True, grants=[{"type": "user", "id": "tells-dev", "level": "viewer"}])
+        rule(restricted=True, grants=[{"type": "user", "id": "tells-dev", "level": "view"}])
         assert told(branch="quiet") == 3  # not the channel of an account that is gone
     finally:
         api_tokens.revoke(token_id)

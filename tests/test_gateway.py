@@ -403,7 +403,7 @@ def test_only_a_path_of_the_instance_is_passed_on(method: str, target: str) -> N
             await writer.drain()
             status = (await asyncio.wait_for(reader.read(65536), 10)).split(b"\r\n", 1)[0]
             writer.close()
-            assert b" 400 " in status, status
+            assert b" 400 " in status or b" 404 " in status, status  # 404: aiohttp itself knows no such address
             assert not asked
         finally:
             await other.close()

@@ -474,7 +474,7 @@ def test_the_access_key_of_a_project_is_for_who_manages_it(app: Flask, member: C
     assert answer.status_code == 404 and github.has_key(hidden)
     project = projects.by_repository(OWN)
     assert project is not None
-    grants = [{"type": "user", "id": "rp-maintainer", "level": "viewer"}]
+    grants = [{"type": "user", "id": "rp-maintainer", "level": "view"}]
     projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": grants}})
     access.forget_restrictions()
     assert client.delete(f"/api/v1/deploy-keys/{OWN}", headers=headers).status_code == 403 and github.has_key(OWN)

@@ -328,10 +328,10 @@ def test_a_copy_from_before_the_record_is_restored_with_a_notice(
     _instance()
     source = _zip(settings.backups_dir)
     content = source.read_bytes()
-    monkeypatch.setattr(sealed, "MAGIC", sealed.MAGIC_UNNAMED)
-    monkeypatch.setattr(sealed, "_aad", lambda magic, name, index, last: magic + struct.pack(">IB", index, int(last)))
-    result = backup_storage.put("local", source)
-    monkeypatch.undo()
+    with monkeypatch.context() as earlier:
+        earlier.setattr(sealed, "MAGIC", sealed.MAGIC_UNNAMED)
+        earlier.setattr(sealed, "_aad", lambda magic, name, index, last: magic + struct.pack(">IB", index, int(last)))
+        result = backup_storage.put("local", source)
     assert (nas / result["stored"]).read_bytes().startswith(b"SUDOOBK1")
     storage().change(
         backup_storage.COLLECTION,

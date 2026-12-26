@@ -563,6 +563,7 @@ def test_temporary_access_never_opens_a_restricted_branch_to_someone_it_leaves_o
 def test_the_project_lock_is_for_people_who_manage_this_project(app: Flask, project: dict[str, Any]) -> None:
     other = projects.create(repository=f"Acme/other-{time.time_ns()}", odoo_version="18.0", edition="community",
                             origin="linked", user="admin1")  # fmt: skip
+    projects.change(other["id"], lambda p: {**p, "access": {**p["access"], "model": "project_roles"}})
     person = _person("member")
     _grant(project, person["name"], "developer")
     _grant(other, person["name"], "admin")

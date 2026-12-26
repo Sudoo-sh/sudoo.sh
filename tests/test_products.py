@@ -1026,7 +1026,7 @@ def test_a_product_names_only_the_projects_the_caller_sees(app: Flask, admin: Cl
     _create(admin)
     used = client.post(f"/api/v1/projects/{pid}/branches/dev/products", json={"product": "crm-plus"}, headers=headers)
     assert used.status_code == 200
-    accounts.create("prod-keeper", "maintainer", "lantern-violet-harbor-91", must_change=False)
+    accounts.create("prod-keeper", "admin", "lantern-violet-harbor-91", must_change=False)
     try:
         keeper, own = sign_in(app, "prod-keeper", "lantern-violet-harbor-91")
         assert [u["project"] for u in keeper.get("/api/v1/products/crm-plus").get_json()["data"]["used_by"]] == [pid]

@@ -67,8 +67,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   more sends the news of what everybody sees: make it again for a restricted branch.
 - **The right to lock a whole project** is the one held in that project.
 - **A request that waits in the capacity queue** starts for an instance of a project too, and keeps to the rights of the
-  moment it starts, also for the backup or the
-  production data it was asked for.
+  moment it starts, also for the backup or the production data it was asked for.
 - **Access to production: "Back office only" knows the website's languages** (`/fr/web/login` is `/web/login`), and a change
   of the rules counts at once for browsers that are already connected.
 - **A new branch starts at a commit of the repository's own branches.**

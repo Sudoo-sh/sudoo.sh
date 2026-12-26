@@ -45,6 +45,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Instances on another server follow the same rules for automatic updates** as those on the panel's own: a push waits for
   the branch's deploy window, a branch that does nothing on new commits stays as it is, and the activity log says when an
   update was skipped. The branch shows what waits.
+- **What Sudoo.sh support does ends with its access.** Support can no longer add or change a project's notification
+  channels, connect a repository, move a Workspace to another token, make an upload link for an Odoo.sh move or change the
+  public status page.
 
 ## [3.18.0] - 2026-12-25
 

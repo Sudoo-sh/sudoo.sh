@@ -1951,7 +1951,7 @@ function createInstance(
         : fromBackup && keepData
           ? [
               {
-                text: `The data of ${name} was kept as it is, as asked: e-mail and scheduled actions are as they were.`,
+                text: `The data of ${name} was kept as it is, as asked: its scheduled actions and integrations work as they did.${stage === "production" ? " Its e-mail goes out." : ""}`,
                 level: "warning",
               },
             ]

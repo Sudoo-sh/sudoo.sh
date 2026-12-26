@@ -21,17 +21,17 @@ afterEach(() => {
   host.remove();
 });
 
-function Form({ name }: { name: string }) {
+function Form({ name, stage = "production" }: { name: string; stage?: string }) {
   const [keep, setKeep] = useState(false);
   kept = keep;
-  return <KeepData file="a.zip" request={{ name }} value={keep} onChange={setKeep} />;
+  return <KeepData file="a.zip" request={{ name, stage }} value={keep} onChange={setKeep} />;
 }
-function show(name: string) {
+function show(name: string, stage?: string) {
   if (!host?.isConnected) {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
   }
-  act(() => root.render(<Form name={name} />));
+  act(() => root.render(<Form name={name} stage={stage} />));
 }
 const t = words.en;
 const box = () => host.querySelector<HTMLElement>('[role="switch"], input[type="checkbox"]');
@@ -44,6 +44,11 @@ it("is off until chosen, warns when chosen, and is asked again when the instance
   act(() => void fireEvent.click(box()!));
   expect(kept).toBe(true);
   expect(host.textContent).toContain(t.keepDataOn);
+  expect(host.textContent).not.toContain(t.keepDataOnElsewhere);
+  show("shop-main", "staging");
+  expect(kept).toBe(false); // another stage: asked again
+  act(() => void fireEvent.click(box()!));
+  expect(host.textContent).toContain(t.keepDataOnElsewhere);
   show("shop-other");
   expect(kept).toBe(false);
 });

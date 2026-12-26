@@ -1347,7 +1347,8 @@ the instance's own address, as for every restore. The instance's own backups are
 starts from the backup of a deleted one is neutralised too. To bring back a production instance as it was, choose its
 backup under **Start from a backup** on the New instance form, give the new instance the **same name** and stage, in the
 same project, and switch on **Keep the data as it is**: outgoing e-mail, scheduled actions, payment providers and
-integrations then work as they did as soon as it starts. The form says what is missing when the choice is not there. It
+integrations then work as they did as soon as it starts. (The e-mail of a staging or development instance still goes to
+its Mail tab while the mail catcher is on.) The form says what is missing when the choice is not there. It
 needs the right to restore in the stage the deleted instance had, it is written to the audit log ("data kept as it is"),
 and it is never offered in staging and development where personal data is masked, nor for production's data in another
 stage. The administrator of the instance gets the panel's password, as in every new instance.

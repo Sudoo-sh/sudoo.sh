@@ -33,7 +33,9 @@ export function KeepData({
   return (
     <>
       <Switch checked={value} onChange={onChange} label={t.keepData} hint={t.keepDataHint(offer.instance)} />
-      {value && <Callout tone="warning">{t.keepDataOn}</Callout>}
+      {value && (
+        <Callout tone="warning">{request.stage === "production" ? t.keepDataOn : t.keepDataOnElsewhere}</Callout>
+      )}
     </>
   );
 }

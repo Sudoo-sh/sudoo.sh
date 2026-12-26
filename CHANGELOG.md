@@ -14,13 +14,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
   instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
   setting (`RIGHT_SIZE_*`).
+- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
+  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
+  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is neutralised, as before, and the form says so. `RECREATE_KEEP_DATA`
+  turns the choice off.
 - **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
   GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
   a deletion. An image that an instance runs or that a kept backup needs is never removed.
-- **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
-  one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
-  scheduled actions stay on. Without it the data is neutralised, as before, and the form says so. `RECREATE_KEEP_DATA`
-  turns the choice off.
 
 ### Changed
 

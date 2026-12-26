@@ -61,6 +61,8 @@ const en = {
     `This brings back the deleted instance ${ltr(name)}. Off: its data is neutralised, as described above.`,
   keepDataOn:
     "Outgoing e-mail, scheduled actions, payment providers and integrations work as they did as soon as the instance starts. Choose this only if no other instance runs with the same data.",
+  keepDataOnElsewhere:
+    "Scheduled actions, payment providers and integrations work as they did as soon as the instance starts. Its e-mail follows the rule of staging and development instances. Choose this only if no other instance runs with the same data.",
   keepDataNot: {
     name: (name: string) =>
       `To bring back ${ltr(name)} with its data as it was, give the new instance that name. You can then choose it here.`,
@@ -206,6 +208,8 @@ const ar: typeof en = {
   keepDataHint: (name) => `هذه إعادة للبيئة المحذوفة ${ltr(name)}. عند الإيقاف تُحيَّد بياناتها كما هو موضح أعلاه.`,
   keepDataOn:
     "يعمل البريد الصادر والإجراءات المجدولة ومزودو الدفع والتكاملات كما كانت فور بدء البيئة. اختر هذا فقط إن لم تكن بيئة أخرى تعمل بالبيانات نفسها.",
+  keepDataOnElsewhere:
+    "تعمل الإجراءات المجدولة ومزودو الدفع والتكاملات كما كانت فور بدء البيئة. ويتبع بريدها قاعدة بيئات التجهيز والتطوير. اختر هذا فقط إن لم تكن بيئة أخرى تعمل بالبيانات نفسها.",
   keepDataNot: {
     name: (name) => `لإعادة ${ltr(name)} ببياناتها كما كانت، أعطِ البيئة الجديدة هذا الاسم. عندها يمكنك اختيار ذلك هنا.`,
     project: (name) => `لا يمكن إبقاء بيانات ${ltr(name)} كما كانت إلا في المشروع الذي كانت فيه. أما هنا فتُحيَّد.`,

@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 from sudoo.config import settings
@@ -75,27 +76,52 @@ def check(address: str, branch: str, refresh: bool = False, trust_problems: bool
                 del _LOCKS[key]
 
 
-def check_as_missing(address: str, branch: str, *, only_branch: bool = False, refresh: bool = False) -> dict[str, Any]:
-    """check() for a repository (`only_branch`: a branch) that the caller may not know of: what it answers for one that
-    does not exist. A name nobody uses is asked for in its place, in the same account, and the answer speaks of the one
-    named in the request. So the words, the way to fix it and the time it takes are those of a missing one, and the
-    hidden one is not read."""
-    unused = "none-" + hashlib.sha256(f"{address.lower()} {branch if only_branch else ''}".encode()).hexdigest()[:24]
-    if only_branch:
-        named, found = branch, check(address, unused, refresh=refresh)
-    else:
-        account, _, named = address.rstrip("/").removesuffix(".git").rpartition("/")
-        found = check(f"{account}/{unused}", branch, refresh=refresh)
+def stand_in(address: str) -> tuple[str, Callable[[Any], Any]]:
+    """For a repository that the caller may not know of: (the address of a name nobody uses in the same account, what
+    turns an answer about it into one about `address`). So the words, the way to fix it and the time it takes are those
+    of a repository that does not exist, and the hidden one is not read."""
+    from sudoo.repos import github
+
+    name = github.repo_name(address) or address
+    named, unused = name.rpartition("/")[2], _unused(name.lower())
+    before, _, after = address.rpartition(named)
 
     def said(value: Any) -> Any:
-        if isinstance(value, dict):
-            return {key: said(each) for key, each in value.items()}
-        if isinstance(value, list):
-            return [said(each) for each in value]
-        return value.replace(unused, named) if isinstance(value, str) else value
+        if isinstance(value, dict):  # "repo" is a repository's id: always in lower case
+            return {key: _named(each, unused, named.lower() if key == "repo" else named) for key, each in value.items()}
+        return [said(each) for each in value] if isinstance(value, list) else _named(value, unused, named)
 
-    answer: dict[str, Any] = said(found)
-    return answer
+    return f"{before}{unused}{after}", said
+
+
+def _unused(text: str) -> str:
+    return "none-" + hashlib.sha256(text.encode()).hexdigest()[:24]
+
+
+def unused_branch(address: str, branch: str) -> str:
+    """The name of a branch nobody uses, in the place of one that the caller may not know of."""
+    return _unused(f"{address.lower()} {branch}")
+
+
+def _named(value: Any, unused: str, named: str) -> Any:
+    """`value` (a text, or what holds texts) with `named` for `unused`."""
+    if isinstance(value, dict):
+        return {key: _named(each, unused, named) for key, each in value.items()}
+    if isinstance(value, list):
+        return [_named(each, unused, named) for each in value]
+    return value.replace(unused, named) if isinstance(value, str) else value
+
+
+def check_as_missing(address: str, branch: str, *, only_branch: bool = False, refresh: bool = False) -> dict[str, Any]:
+    """check() for a repository (`only_branch`: a branch) that the caller may not know of: what it answers for one that
+    does not exist."""
+    if only_branch:
+        unused = unused_branch(address, branch)
+        found: dict[str, Any] = _named(check(address, unused, refresh=refresh), unused, branch)
+        return found
+    other, said = stand_in(address)
+    found = said(check(other, branch, refresh=refresh))
+    return found
 
 
 def forget() -> None:

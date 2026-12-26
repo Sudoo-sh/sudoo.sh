@@ -5,6 +5,7 @@ whether the repository exists."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -436,14 +437,41 @@ def test_a_product_does_not_tell_its_repository(
 
 
 @pytest.mark.parametrize("choice", ["creators", "project_managers"])
-def test_a_projects_repository_is_read_only_by_who_sees_the_project(
-    app: Flask, member: Client, reads: list[str], monkeypatch: pytest.MonkeyPatch, choice: str
+def test_a_projects_repository_is_answered_as_a_missing_one_to_who_does_not_see_the_project(
+    app: Flask, member: Client, monkeypatch: pytest.MonkeyPatch, choice: str
 ) -> None:
     monkeypatch.setattr(settings, "repositories_without_project", choice)
-    for client in (as_role(app, "maintainer"), as_role(app, "viewer")):
-        answers = readings(client, HIDDEN)[:2]
-        assert [(r.status_code, r.get_json()["detail"]) for r in answers] == [(404, SAID)] * 2
-    assert HIDDEN not in reads
+    there, asked = {HIDDEN, OWN}, []
+
+    def missing(address: str) -> str:
+        asked.append(github.repo_id(address))
+        return "" if github.repo_id(address) in there else f"{github.repo_name(address)} was not found."
+
+    def branches(address: str) -> tuple[list[str], str | None, str | None]:
+        return ([], None, said) if (said := missing(address)) else (["main"], "main", None)
+
+    monkeypatch.setattr(github, "branches", branches)
+    monkeypatch.setattr(github_app, "sync_if_stale", lambda *a, **k: None)
+    monkeypatch.setattr(github, "_readable", lambda address: (not (said := missing(address)), said))
+
+    def answers(client: Client, name: str) -> list[tuple[int, str]]:
+        found = []
+        for answer in readings(client, name)[:2]:
+            body = {key: value for key, value in answer.get_json().items() if key != "request_id"}
+            found.append((answer.status_code, json.dumps(body, sort_keys=True)))
+        return found
+
+    for role in ("maintainer", "viewer"):
+        client = as_role(app, role)
+        for hidden in (HIDDEN, "RP/App-Of-Secret-Project", f"{HIDDEN}.git"):
+            absent = hidden.replace("app-of-secret-project", "none").replace("App-Of-Secret-Project", "None")
+            expected = [
+                (status, said.replace("rp/none", HIDDEN).replace("RP/None", "RP/App-Of-Secret-Project"))
+                for status, said in answers(client, absent)
+            ]
+            assert answers(client, hidden) == expected, (role, hidden)
+    assert HIDDEN not in asked
+    monkeypatch.setattr(github, "access_report", lambda address, branch="": [])
     assert [r.status_code for r in readings(as_role(app, "maintainer"), OWN)[:2]] == [200] * 2
 
 
@@ -453,15 +481,18 @@ def test_the_branches_listed_are_those_the_caller_sees(
     project = projects.by_repository(OWN)
     assert project is not None
     monkeypatch.setattr(github, "branches", lambda address: (["main", "quiet"], "quiet", None))
-    monkeypatch.setattr(github, "access_report", lambda address, branch="": [])
+    asked: list[str] = []
+    monkeypatch.setattr(github, "access_report", lambda address, branch="": (asked.append(branch), [])[1])
     closed = {"quiet": {"restricted": True, "grants": []}}
     projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": [], "branches": closed}})
     access.forget_restrictions()
     maintainer = as_role(app, "maintainer")
     shown = readings(maintainer, OWN)[0].get_json()["data"]
     assert shown == {"branches": ["main"], "default": None}
-    asked = {"url": f"https://github.com/{OWN}", "branch": "quiet"}
-    assert maintainer[0].get("/api/v1/repositories/access", query_string=asked).status_code == 404
+    for named in ({"branch": "quiet"}, {}):  # by its name, and as the default branch
+        query = {"url": f"https://github.com/{OWN}", **named}
+        assert maintainer[0].get("/api/v1/repositories/access", query_string=query).status_code == 200
+    assert "quiet" not in asked and "" not in asked  # a branch that does not exist was read in its place
 
 
 def test_the_access_key_of_a_project_is_for_who_manages_it(app: Flask, member: Client) -> None:

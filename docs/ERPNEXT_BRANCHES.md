@@ -129,6 +129,8 @@ address. Every commit was a build of about ten minutes there, because `FRAPPE_BU
 ### Not tested
 
 * A private repository through the GitHub App or a deploy key with GitHub itself. The code for both is the one Odoo projects use.
+* The migration of a staging copy to its branch's code, on a real instance, since it runs while the copy is still kept off (as the
+  migration of an import does). The real run above was before that change.
 * A push that updates an instance, end to end: its switch is closed. The tests open it for themselves.
 * Kubernetes and additional servers: ERPNext does not run there.
 

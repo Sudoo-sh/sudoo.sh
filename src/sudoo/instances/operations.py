@@ -436,8 +436,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         elif plan.get("keep_data"):
             job.note(
                 f"The data of {name} was kept as it is, as asked: its scheduled actions and integrations work as they did."
-                + (" Its e-mail goes out." if plan.get("stage") == stages.PRODUCTION else "")
-                + "",
+                + (" Its e-mail goes out." if plan.get("stage") == stages.PRODUCTION else ""),
                 "warning",
             )
     else:

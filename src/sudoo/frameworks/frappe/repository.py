@@ -11,6 +11,7 @@ from collections.abc import Collection, Sequence
 from typing import Any
 
 from sudoo.core.jobs import JobError
+from sudoo.repos.change_kind import NotRead
 
 from ..base import RepositoryApp
 from ..update import Read
@@ -64,7 +65,10 @@ def app_of(paths: Sequence[str], read: Read, reserved: Collection[str] = ()) -> 
         raise refused(
             "app_no_package", NO_APP, "It has no pyproject.toml or setup.py at its root, so it cannot be installed."
         )
-    hooks = read(f"{name}/hooks.py") or ""
+    try:
+        hooks = read(f"{name}/hooks.py") or ""
+    except NotRead:  # a link, or too large: what it says is not known
+        hooks = ""
     said = _constant(hooks, "app_name")
     if said is not None and said != name:
         raise refused(
@@ -74,7 +78,10 @@ def app_of(paths: Sequence[str], read: Read, reserved: Collection[str] = ()) -> 
             app=name,
             file="hooks.py",
         )
-    project = _toml(read("pyproject.toml")) if "pyproject.toml" in files else {}
+    try:
+        project = _toml(read("pyproject.toml")) if "pyproject.toml" in files else {}
+    except NotRead:
+        raise _no_toml() from None
     packaged = _table(project, "project").get("name")
     if isinstance(packaged, str) and re.sub(r"[-.]+", "_", packaged).lower() != name:
         raise refused(
@@ -141,9 +148,11 @@ def _toml(text: str | None) -> dict[str, Any]:
     try:
         return tomllib.loads(text or "")
     except (tomllib.TOMLDecodeError, RecursionError):
-        raise refused(
-            "app_toml", "The pyproject.toml of this app cannot be read", "Correct it, push it, and try again."
-        ) from None
+        raise _no_toml() from None
+
+
+def _no_toml() -> JobError:
+    return refused("app_toml", "The pyproject.toml of this app cannot be read", "Correct it, push it, and try again.")
 
 
 def _table(found: Any, *names: str) -> dict[str, Any]:

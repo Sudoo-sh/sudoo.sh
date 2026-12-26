@@ -83,6 +83,8 @@ def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, eng
     """Create an instance from `plan`, as operations._create does for one with a folder of code. The caller removes what
     was made when this fails."""
     name, title = str(plan["name"]), framework.name_with(app["name"] for app in plan["apps"])
+    if plan.get("public_code"):  # code of a fork, which is read without the panel's access: the build reads with it
+        raise JobError(f"a {title} instance cannot be made from the pull request of a fork")
     if plan.get("from_backup") or plan.get("from_production"):
         raise JobError(f"a new {title} instance cannot start from a backup yet")
     copied: Copied | None = None
@@ -155,8 +157,6 @@ def _install(
         run_once(job, name, service, step, settings.job_command_max_hours * 3600)
     if copied:
         _fill_safely(job, name, framework, copied, password)
-        if copied.branch:
-            _bring_in(job, name, framework, copied.branch)
 
     job.step("Creating the public link")
     url = public_link.open_link(name)
@@ -205,13 +205,18 @@ def _copy_with(
 
 
 def _bring_in(job: Job, name: str, framework: Framework, code: NewCode) -> None:
-    """Give a safe copy, which has production's code and data, the code of its branch, as production would get it."""
+    """Give a safe copy, which has production's code and data, the code of its branch, as production would get it. It
+    still has its mark: when this fails nothing starts it, no visit either."""
     job.step("Taking the copy to the code of its branch")
     use(job, name, {framework.built_image: code.image, **code.values})
     if code.needs.migration.migrate:
-        service, step = framework.migration()
-        _only(job, name, service)
-        _run(job, name, service, step, settings.job_command_max_hours * 3600)
+        try:
+            run_once(job, name, *framework.migration(), timeout=settings.job_command_max_hours * 3600)
+        except JobError as error:
+            raise JobError(
+                f"production's data could not be taken to the code of the branch: {error}",
+                hint="The log says why. Push a fix, then try again. Production was not changed.",
+            ) from error
 
 
 def _copy(job: Job, source: str, framework: Framework) -> Copied:
@@ -237,6 +242,8 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
     )  # fmt: skip
     with unpacked(copied.file) as folder:
         fill(job, name, framework, copy, folder, password=password, unchanged=" Production was not changed.")
+    if copied.branch:
+        _bring_in(job, name, framework, copied.branch)
     # the services of the copy never saw another network: they are made anew once it is safe
     engines.of(name).take_down(job, name)
     integrity.set_inputs(job, name, {framework.copying_key: ""})
@@ -364,12 +371,6 @@ def refresh(job: Job, name: str) -> None:
             ) from error
         if not marked:
             as_it_was(job, name)
-        elif copied.branch:  # its data is safe and new, but not of the code it has now
-            stay_off(job, name)
-            raise JobError(
-                f"production's data could not be taken to the code of the branch: {error}",
-                hint="The copy stays off. Push a fix and refresh it again. Production was not changed.",
-            ) from error
         raise
     job.note(f"Code: {(copied.branch or copied.code).summary}.")
     clean_up(job, framework)

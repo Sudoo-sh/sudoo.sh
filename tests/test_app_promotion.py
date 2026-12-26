@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from tests.app_repository import APP, Repository
+from tests.app_repository import APP, Repository, git
 from tests.test_app_branch_copies import branched as branched
 from tests.test_app_branches import apps_at, on
 from tests.test_app_branches import project as project
@@ -22,6 +22,7 @@ from tests.test_safe_copy import CopiedSample
 from tests.test_safe_copy import copies as copies
 
 from sudoo import projects
+from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.frameworks.frappe import code
 from sudoo.instances import backups, built_code, store
@@ -51,6 +52,21 @@ def test_comparing_says_whether_the_data_is_migrated(admin: Client, project: str
     repository.commit("Weigh", branch="words", **{f"{APP}__patches_dot_txt": f"{APP}.patches.weigh"})
     found = compared(admin, project, "main", "words")["app"]
     assert found["migration"] == "yes" and found["reasons"][0]["path"] == f"{APP}/patches.txt"
+
+
+def test_code_that_is_not_read_counts_as_needing_a_migration(
+    admin: Client, project: str, repository: Repository
+) -> None:
+    file = f"{APP}__weights_dot_py"
+    repository.commit("Weigh", branch="words", **{file: "KG = 1\n" * 40_000})  # longer than a manifest may be
+    assert compared(admin, project, "main", "words")["app"]["migration"] == "no"
+    repository.commit("Weigh more", branch="words", **{file: "#" * (settings.code_check_max_file_kb * 1024 + 1)})
+    assert compared(admin, project, "main", "words")["app"]["migration"] == "unsure"
+    git(repository.folder, "checkout", "-q", "words")
+    (repository.folder / APP / "weights.py").unlink()
+    (repository.folder / APP / "weights.py").symlink_to("/etc/hostname")
+    repository.commit("A link", branch="words")
+    assert compared(admin, project, "main", "words")["app"]["migration"] == "unsure"
 
 
 def test_a_merge_review(admin: Client, project: str, repository: Repository) -> None:

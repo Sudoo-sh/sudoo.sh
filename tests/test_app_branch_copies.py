@@ -18,7 +18,7 @@ from tests.test_safe_copy import copies as copies
 from sudoo import projects
 from sudoo.core.jobs import Job, JobError
 from sudoo.frameworks.update import Answer, Needs, NewCode
-from sudoo.instances import backups, built_code, operations, store
+from sudoo.instances import backups, built_code, gateway, integrity, operations, store
 from sudoo.projects import repository_app
 
 BRANCH = NewCode("built:9", Needs(Answer.YES), "nine", "web on staging", {"SAMPLE_CODE": "9"})
@@ -117,6 +117,16 @@ def test_a_refresh_whose_migration_fails_leaves_the_copy_off(
     with pytest.raises(JobError, match="could not be taken to the code of the branch"):
         built_code.refresh(world.job(OTHER), OTHER)
     assert not world.running(OTHER) and world.running(NAME)
+    woken: list[str] = []
+    monkeypatch.setattr(gateway, "_wake", woken.append)
+    assert integrity.unfinished(OTHER) and gateway.wake_decision(OTHER)[0] == "off" and not woken
+
+
+def test_the_code_of_a_fork_is_not_built(world: World, branched: CopiedSample) -> None:
+    """A preview of a fork is read without the panel's access; the build of these instances reads with it."""
+    with pytest.raises(JobError, match="pull request of a fork"):
+        make(world, public_code=True)
+    assert not store.exists(OTHER) and branched.events == []
 
 
 def test_a_copy_of_no_branch_is_as_before(world: World, branched: CopiedSample) -> None:

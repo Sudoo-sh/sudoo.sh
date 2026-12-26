@@ -417,6 +417,31 @@ def test_previews_are_not_made(project: str) -> None:
     assert previews.opened(found, {})["preview"] is None and previews.poll(found) == {"opened": [], "closed": []}
 
 
+def test_the_code_of_a_fork_gets_no_preview(project: str, started: list[Job]) -> None:
+    from sudoo.projects import previews
+
+    projects.change(project, lambda p: {**p, "options": {"pr_previews": True, "pr_previews_forks": True}})
+    head = {"ref": "labels", "sha": "a" * 40, "repo": {"full_name": "somebody/orchard-packing"}}
+    event = {"action": "opened", "repository": {"full_name": NAME}, "pull_request": {"number": 3, "head": head}}
+    assert previews.pull_request(event)["preview"] is None and not started
+    assert projects.by_repository("somebody/orchard-packing") is None
+
+
+def test_the_stage_of_an_instance_needs_the_right_to_manage_the_project(
+    admin: Client, project: str, started: list[Job], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on(OTHER, project, "development", "labels")
+    refusal = access.refusal
+
+    def no_managing(user: Any, permission: str, *args: Any, **more: Any) -> Any:
+        return (403, "no") if permission == "projects.manage" else refusal(user, permission, *args, **more)
+
+    monkeypatch.setattr(access, "refusal", no_managing)
+    refused = admin[0].patch(f"/api/v1/instances/{OTHER}", json={"stage": "production"}, headers=admin[1])
+    assert refused.status_code == 403 and refused.json["code"] == "stage_not_allowed"
+    assert store.read_env(OTHER)["STAGE"] == "development"
+
+
 def test_the_new_branch_dialog_starts_an_instance(
     admin: Client, project: str, started: list[Job], repository: Repository
 ) -> None:

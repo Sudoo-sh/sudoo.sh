@@ -10,6 +10,7 @@ import pytest
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.frappe.manifest import supported
 from sudoo.frameworks.frappe.repository import app_of, branch_problem
+from sudoo.repos.change_kind import NotRead
 
 TOML = '[project]\nname = "packing"\n[tool.bench.frappe-dependencies]\nfrappe = ">=16.0.0,<17.0.0"\n'
 APP = {
@@ -75,6 +76,20 @@ def test_the_official_apps_are_no_projects_own_app() -> None:
         found(files)
     with pytest.raises(JobError, match="is packing itself"):
         found(APP, reserved={"packing": "https://github.com/acme/packing"})
+
+
+@pytest.mark.parametrize(("path", "says"), [("pyproject.toml", "cannot be read"), ("packing/hooks.py", "")])
+def test_a_file_that_is_a_link_or_too_large(path: str, says: str) -> None:
+    def read(file: str) -> str | None:
+        if file == path:
+            raise NotRead
+        return APP.get(file)
+
+    if says:
+        with pytest.raises(JobError, match=says):
+            app_of(list(APP), read)
+    else:
+        assert app_of(list(APP), read).name == "packing"
 
 
 def test_an_empty_repository() -> None:

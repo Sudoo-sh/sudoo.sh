@@ -1014,6 +1014,8 @@ def main(image: str, part: str = "", *facts: str) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 2:  # this branch only: another check in the place of this one
+        sys.exit(subprocess.run([sys.executable, "-m", "tests.erpnext_branch", sys.argv[1]]).returncode)
     code = main(*sys.argv[1:])
     sys.stdout.flush()
     os._exit(code)  # the panel's threads run on

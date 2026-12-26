@@ -4,10 +4,11 @@ import that fails, after which everything must be as it was; and going back.
 
 Not a test file: started by hand, with an empty ODOO_ROOT and Docker:
 
-    ODOO_ROOT=<empty folder> FRAPPE_ENABLED=true uv run python -m tests.erpnext_import <image with ERPNext> [<folder>]
+    ODOO_ROOT=<empty folder> FRAPPE_ENABLED=true uv run python -m tests.erpnext_import <image with ERPNext> [<older>]
 
-The image is one with Frappe v16.68.0 and ERPNext v16.64.0. <folder>: a backup of an older site, made with `bench backup
---with-files`, which is imported and migrated at the end; its user "Administrator" is the only one asked for.
+The image is one with Frappe v16.68.0 and ERPNext v16.64.0. <older>: an image with an older ERPNext, of which a site is
+made with bench alone, as on any server, or a folder with a backup of an older site, made with `bench backup
+--with-files`. It is imported and migrated at the end; of a folder only the user "Administrator" is asked for.
 
 Everything goes through the panel's own operations. Only the build of the image is replaced, by the
 one given, and what is made to fail. The secrets in it are invented on every run. The helpers are those of
@@ -33,11 +34,15 @@ from tests.erpnext_refresh import DEV, LIVE, SITE, do, docker, expect, inside, s
 from sudoo.config import settings
 from sudoo.frameworks import frappe
 from sudoo.frameworks.copies import COPY_OF
+from sudoo.frameworks.frappe import layout
 from sudoo.frameworks.importing import IMPORTED
 from sudoo.frameworks.update import Step
 from sudoo.instances import backups, imports, integrity, operations, site_import, store
 
 real.APPS.pop("payments")
+OLD = "old"
+real.PROJECTS[OLD] = "sudoo-check-old"  # so that it is removed with the others
+REDIS = ("cache", "queue", "socketio")
 CONFIG = f"sites/{SITE}/site_config.json"
 CARD, MAIL = f"card-{secrets.token_hex(12)}", f"mail-{secrets.token_hex(12)}"
 PASSWORD = f"Pw-{secrets.token_urlsafe(16)}"
@@ -178,7 +183,8 @@ def check(older: str) -> None:
         into_development(files, folder)
         into_production(files, key)
         if older:
-            from_an_older_version(Path(older))
+            given = Path(older).is_dir()
+            from_an_older_version(Path(older) if given else older_backup(older, folder / "older"), made_here=not given)
 
     written = "".join("".join(log) for log in real.logs)
     secrets_ = (CARD, MAIL, PASSWORD, key, store.admin_password(DEV), store.admin_password(LIVE))
@@ -309,7 +315,46 @@ def into_production(files: dict[str, Path], key: str) -> None:
     expect("the state before is kept", kept == ["before-restore"], kept)
 
 
-def from_an_older_version(folder: Path) -> None:
+def older_backup(image: str, folder: Path) -> Path:
+    """The backup of a site of `image`, on a server the panel has nothing to do with."""
+    project = real.PROJECTS[OLD]
+    label, password = ("--label", f"com.docker.compose.project={project}"), secrets.token_hex(16)
+    env = store.read_env(DEV)
+
+    def run(service: str, *words: str) -> None:
+        place = ("--network", project, "--network-alias", service, "--name", f"{project}-{service}-1")
+        ran = docker("run", "-d", *label, *place, *words)
+        if ran.returncode:
+            raise RuntimeError(ran.stderr[-500:])
+
+    def bench(*words: str) -> None:
+        ran = docker("exec", web(OLD), *words)
+        if ran.returncode:
+            raise RuntimeError(f"{words[:4]}: {(ran.stdout + ran.stderr)[-1500:].replace(password, '***')}")
+
+    began = time.time()
+    docker("network", "create", *label, project)
+    run("db", "-e", f"MARIADB_ROOT_PASSWORD={password}", env[layout.DB_IMAGE], "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci", "--skip-character-set-client-handshake")  # fmt: skip
+    run("cache", env[layout.CACHE_IMAGE])
+    run("web", image, "sleep", "infinity")
+    asked = 'for i in $(seq 60); do mariadb-admin -h127.0.0.1 -uroot -p"$MARIADB_ROOT_PASSWORD" ping && exit; sleep 2; done; exit 1'
+    ready = docker("exec", f"{project}-db-1", "sh", "-c", asked)
+    expect("the old server's database answers", ready.returncode == 0, ready.stderr[-300:])
+    bench("sh", "-c", "ls -1 apps > sites/apps.txt")
+    for key, value in {"db_host": "db", **{f"redis_{one}": "redis://cache:6379" for one in REDIS}}.items():
+        bench("bench", "set-config", "-g", key, value)
+    bench("bench", "new-site", SITE, "--mariadb-user-host-login-scope=%", "--db-root-password", password,
+          "--admin-password", secrets.token_urlsafe(16), "--install-app", "erpnext")  # fmt: skip
+    made = inside(OLD, MAKE)
+    expect("the older site has data", made.endswith("ok"), made[-600:])
+    folder.mkdir()
+    take_backup(OLD, folder)
+    say(f"== an older site and its backup: {time.time() - began:.0f} s", [path.name for path in folder.iterdir()])
+    return folder
+
+
+def from_an_older_version(folder: Path, made_here: bool) -> None:
     bring("import of an older site", DEV, parts(folder))
     real.find_database(DEV)
     versions = sql(DEV, "SELECT app_name, app_version FROM `tabInstalled Application` ORDER BY idx;")
@@ -317,7 +362,13 @@ def from_an_older_version(folder: Path) -> None:
     expect(
         "it is off as well", not any(any(counts) for step, counts in real.left_on(DEV).items() if step != "sign_ins")
     )
+    real.reaches(DEV, False, "after the import of an older site")
     expect("the administrator signs in", signs_in(DEV, "Administrator", store.admin_password(DEV)))
+    if made_here:
+        expect("it has the older site's data and files", "from the old server" in real.notes(DEV)
+               and reads(DEV, "/files/open.txt") == "for everybody", real.notes(DEV))  # fmt: skip
+        expect("the older site's users keep their passwords", signs_in(DEV, WHO, PASSWORD))
+        expect("no secret of the older site", CARD not in real.dump(DEV))
 
 
 if __name__ == "__main__":

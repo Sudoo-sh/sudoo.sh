@@ -20,7 +20,7 @@ from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
 from sudoo.frameworks.base import Heads
 from sudoo.frameworks.update import Answer, Needs, NewCode, Read, Reason
-from sudoo.repos import change_kind, github, guarded_git
+from sudoo.repos import change_kind, github, guarded_git, mirror
 
 from . import images
 from .apps import RELEASE, App, Recipe, app_list, image_key, releases
@@ -117,7 +117,7 @@ def _listed(url: str, seconds: float, settings: Settings, *words: str) -> str | 
     allowed = guarded_git.options(url, settings.frappe_app_allowed_hosts)
     try:
         listed = subprocess.run(
-            ["git", *allowed, "ls-remote", *words],
+            mirror.as_read(url, ["git", *allowed, "ls-remote", *words]),
             capture_output=True, text=True, errors="replace", timeout=seconds,
         )  # fmt: skip
     except subprocess.TimeoutExpired as error:

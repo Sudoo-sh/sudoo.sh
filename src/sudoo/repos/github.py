@@ -459,7 +459,7 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
             )
         project = projects.by_repository(repo_name(address) or "")
         home = str(project["id"]) if project else None
-        fork = True if project is not None and projects.read_as_public(project) else None  # its submodules as well
+        fork = True if projects.repository_read_as_public(repo_name(address) or "") else None  # its submodules as well
         for path, written in submodule_guard.parse_declared(listed):
             sub_address = submodule_guard.absolute(written, address)
             refused = _submodule_problem(written, address, path, home)

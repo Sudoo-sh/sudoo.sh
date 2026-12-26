@@ -4,6 +4,7 @@ commands are recorded."""
 
 from __future__ import annotations
 
+import ipaddress
 import shutil
 import subprocess
 import time
@@ -14,10 +15,12 @@ from typing import Any
 import pytest
 
 from sudoo import projects
-from sudoo.config import live
+from sudoo.config import live, settings
+from sudoo.core.jobs import Job
+from sudoo.frameworks.frappe import code, images
 from sudoo.instances import store
 from sudoo.projects import branches, compare, previews
-from sudoo.repos import access_check, github, github_app, mirror, preflight, readings, submodule_guard
+from sudoo.repos import access_check, github, github_app, guarded_git, mirror, preflight, readings, submodule_guard
 from sudoo.triggers import polling
 from sudoo.upgrades import precheck
 
@@ -206,3 +209,30 @@ def test_projects_that_earlier_previews_made_are_recognised_when_it_is_sure() ->
     assert not projects.read_as_public(projects.get(sure) or {})
     with pytest.raises(ValueError, match="Owner/Repo"):
         live.change({"project_fork_repositories": "not a repository"})
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_a_named_repository_without_a_project_and_its_submodules(ran: Ran, named: bool) -> None:
+    live.change({"project_fork_repositories": "gone/fpr" if named else "", "build_preflight_pinned": True})
+    address = "https://github.com/Gone/Fpr"
+    assert access_check.check(address, "main", refresh=True)["ok"]
+    assert _with_access(ran) == [not named] * 3
+    assert github.access_report(address)[0]["ok"]
+    assert _with_access(ran) == [not named] * 3  # the repository, its list of submodules and the submodule
+
+
+def test_the_download_of_an_app(ran: Ran, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("140.82.121.3")])
+    job = Job("t", "t", "t", "t")
+    built: list[list[str]] = []
+    monkeypatch.setattr(job, "run_unchecked", lambda command, **_: built.append(command) or 0)
+    for address, access in ((FORK, False), (OWN, True)):
+        code._listed(address, 40, settings, "--tags", "--", address)
+        images.fetch_commit(job, address, HEAD, tmp_path, settings)
+        command = built.pop()
+        ssh = [arg for arg in command if arg.startswith("protocol.ssh.allow=")][-1]
+        assert (ssh == "protocol.ssh.allow=always") is access
+        assert ("GIT_CONFIG_VALUE_0=" in command) is not access
+        listed = ran.pop()[0]
+        assert [arg for arg in listed if arg.startswith("protocol.ssh.allow=")][-1] == ssh
+        assert ("GIT_CONFIG_VALUE_0=" in listed) is not access

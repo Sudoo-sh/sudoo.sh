@@ -190,8 +190,7 @@ def _of_a_fork(address: str) -> bool:
     from sudoo import projects
     from sudoo.repos import github
 
-    project = projects.by_repository(github.repo_name(address) or "")
-    return project is not None and projects.read_as_public(project)
+    return projects.repository_read_as_public(github.repo_name(address) or "")
 
 
 def _unreadable_submodules(address: str, subs: list[tuple[str, str]], fork: bool = False) -> list[dict[str, Any]]:

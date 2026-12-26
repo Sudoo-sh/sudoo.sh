@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from tests.app_repository import APP, NAME, Repository
+from tests.app_repository import APP, NAME, Repository, reads
 from tests.test_project_apps import ERPNEXT, FRAPPE, OTHER, PROD, STAGE, URL, Client, create, instance
 from tests.test_project_apps import repository as repository
 
@@ -30,6 +30,7 @@ from sudoo.projects import (
     repository_app,
     staging,
 )
+from sudoo.repos import mirror
 from sudoo.storage import storage
 from sudoo.triggers.github_webhook import GitHubWebhook
 
@@ -459,3 +460,23 @@ def test_no_restore_test_by_itself(admin: Client, project: str, started: list[Jo
     on(PROD, project, "production", "main")
     live.change({"restore_test_every_days": 7})
     assert PROD not in restore_test.due_instances()
+
+
+def test_the_commits_of_a_fork_are_read_as_public(
+    project: str, started: list[Job], repository: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on(OTHER, project, "development", "labels")
+    head = repository.heads()["labels"]
+    store.update_env(OTHER, **{code.APPS: store.read_env(OTHER)[code.APPS].replace("b" * 40, head)})
+    asked = reads(monkeypatch)
+    for named in (True, False):
+        live.change({"project_fork_repositories": NAME if named else ""})
+        found = app_instances.commit(projects.get(project) or {}, head)
+        assert found and found["subject"] == "Print labels"
+        repository.commit("Print them twice", branch="labels")
+        waiting = app_instances.waiting(OTHER)
+        assert waiting is not None and waiting[0] == mirror.folder(URL)
+        assert (waiting[0].parent.name == "public") is named
+        assert app_instances.history_folder(OTHER) == waiting[0]
+        assert asked and set(asked) == {not named}
+        asked.clear()

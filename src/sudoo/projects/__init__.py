@@ -225,6 +225,11 @@ def read_as_public(project: Mapping[str, Any]) -> bool:
     return bool(project.get("repository_id")) and (named or bool(project.get("made_for_fork")))
 
 
+def repository_read_as_public(repository: str) -> bool:
+    """read_as_public() for a repository ("owner/repo", any case), also before it has a project."""
+    return read_as_public(by_repository(repository) or {"repository_id": repository.lower()})
+
+
 def is_workspace(project: Mapping[str, Any]) -> bool:
     """A Workspace's project of the store (kind "workspace"): no GitHub operation belongs to it."""
     return project.get("kind") == WORKSPACE

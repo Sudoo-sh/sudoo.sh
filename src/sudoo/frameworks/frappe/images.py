@@ -32,7 +32,7 @@ from sudoo.core.jobs import CommandFailed, JobError, TimedOut
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
 from sudoo.frameworks.base import NoRoom
-from sudoo.repos import change_kind, guarded_git
+from sudoo.repos import change_kind, guarded_git, mirror
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from . import difference
@@ -162,7 +162,7 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
             return False
         git = ["git", "-C", str(folder), *allowed]
         command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
-        return job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0
+        return job.run_unchecked(mirror.as_read(url, command), timeout=settings.frappe_build_timeout_minutes * 60) == 0
 
     for left in range(settings.frappe_download_retries, -1, -1):
         start = len(job.log)

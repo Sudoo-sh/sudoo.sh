@@ -189,9 +189,8 @@ def of_branch(address: str, branch: str, refresh: bool = False) -> dict[str, Any
     address = https_address(address)
     from sudoo import projects
 
-    owner = projects.by_repository(github.repo_name(address) or "")
     # its submodules are its author's choice: public ones only, also when the fork itself has a deploy key
-    public = True if owner is not None and projects.read_as_public(owner) else None
+    public = True if projects.repository_read_as_public(github.repo_name(address) or "") else None
     path = mirror.refresh(address, force=refresh)
     sha = branch_commit(path, branch)
     key = (address.lower(), sha, bool(public))

@@ -4,12 +4,15 @@ folder of this computer: `at_github` lets the panel's git find it under its addr
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from sudoo.repos import github, github_app, mirror, readings
+from sudoo.repos.gitrepo import NETWORK
 
 NAME = "Orchard-Foods/orchard-packing"
 APP = "orchard_packing"
@@ -87,3 +90,23 @@ def at_github(monkeypatch: pytest.MonkeyPatch, repository: Repository, name: str
     monkeypatch.setattr(github, "learn_spelling", lambda *args: None)
     readings.forget()
     mirror.forget_filters()
+
+
+def reads(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """For each git command that asks a repository, from now on: whether it could use the panel's access. After at_github,
+    whose repository is found either way."""
+    found: list[bool] = []
+    real = subprocess.run
+    at_home = {key: value for key, value in os.environ.items() if key.startswith("GIT_CONFIG_")}
+
+    def run(args: list[str], **more: Any) -> Any:
+        if args[0] == "git" and NETWORK & set(args):
+            env = more.get("env") or {}
+            ssh = [arg for arg in args if arg.startswith("protocol.ssh.allow=")][-1:]
+            public = ssh == ["protocol.ssh.allow=never"] and env.get("GIT_CONFIG_VALUE_0") == ""
+            found.append(not public)
+            more["env"] = {**os.environ, **env, **at_home}
+        return real(args, **more)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return found

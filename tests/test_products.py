@@ -955,3 +955,63 @@ def test_the_selling_pages_go_only_when_nothing_was_ever_sold(admin: Client, mon
             assert shown() is there
     finally:
         live.change({"odoo_enabled": None, "frappe_enabled": None})
+
+
+# ---------------------------------------------------------------- the panel's own folder in the code
+
+
+class _Quiet:
+    def step(self, text: str) -> None: ...
+    def run(self, command: Any, **kwargs: Any) -> None:
+        raise AssertionError(f"nothing may run: {command}")
+
+
+def test_a_link_in_place_of_the_products_folder_is_never_followed(admin: Client, tmp_path: Path) -> None:
+    """A repository can commit a link with the name of the folder: the panel neither reads nor writes through it."""
+    from sudoo.instances import seamless
+
+    _instance("pr-main", "development", "main", _project())
+    entry = {"id": "crm-plus", "way": "linked", "path": "", "name": "CRM Plus", "branch": "main", "address": "x"}
+    STATE.update("pr-main", products=[entry])
+    beside, new = tmp_path / "beside", tmp_path / "new"
+    _module(beside / "crm-plus", "private")
+    new.mkdir()
+    root = apply.linked_root("pr-main")
+    shutil.rmtree(root, ignore_errors=True)
+    root.symlink_to(beside)
+    try:
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
+            seamless._carry_products("pr-main", new)
+        assert not (new / ".sudoo-products").exists()
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
+            apply._download(_Quiet(), "pr-main", entry)  # type: ignore[arg-type]
+        apply._drop_linked("pr-main", entry)
+        assert (beside / "crm-plus" / "private").is_dir()  # not removed through the link either
+        root.unlink()
+        _module(root / "crm-plus", "crm_plus")
+        (new / ".sudoo-products").symlink_to(beside)  # the link comes with the new code
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
+            seamless._carry_products("pr-main", new)
+        assert not (beside / "crm-plus" / "crm_plus").exists()
+        (new / ".sudoo-products").unlink()
+        (new / ".sudoo-products").write_text("a file")
+        with pytest.raises(jobs.JobError, match="has a file or link named"):
+            seamless._carry_products("pr-main", new)
+    finally:
+        root.unlink() if root.is_symlink() else None
+
+
+def test_the_new_code_gets_the_linked_products_and_nothing_else(admin: Client, tmp_path: Path) -> None:
+    from sudoo.instances import seamless
+
+    _instance("pr-main", "development", "main", _project())
+    STATE.update("pr-main", products=[{"id": "crm-plus", "way": "linked", "path": "", "name": "CRM Plus"},
+                                      {"id": "led", "way": "linked", "path": "", "name": "Led"}])  # fmt: skip
+    root = apply.linked_root("pr-main")
+    _module(root / "crm-plus", "crm_plus")
+    _module(root / "stranger", "x")
+    _module(tmp_path / "beside", "private")
+    (root / "led").symlink_to(tmp_path / "beside")
+    seamless._carry_products("pr-main", tmp_path)
+    assert (tmp_path / ".sudoo-products" / "crm-plus" / "crm_plus" / "__manifest__.py").is_file()
+    assert sorted(p.name for p in (tmp_path / ".sudoo-products").iterdir()) == ["crm-plus"]

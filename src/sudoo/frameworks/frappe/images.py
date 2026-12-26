@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings, memory_bytes
+from sudoo.core.build_reasons import URLS, info, reason
 from sudoo.core.jobs import JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
@@ -29,7 +30,8 @@ from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
-from .manifest import ID, app_info, problems
+from .build_errors import about, called, code_of, explain
+from .manifest import ID, app_info, findings
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
@@ -81,6 +83,7 @@ def check_refs(apps: Iterable[App], settings: Settings) -> None:
             raise JobError(
                 f"{app.name}: {app.ref} is not a release",
                 hint=f"Choose a release of {app.name}, for example v16.68.0, and not a branch.",
+                info=info(about(app, "not_a_release", release=app.ref)),
             )
 
 
@@ -123,11 +126,13 @@ def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settin
                 f"the code of {folder.name} could not be stored",
                 hint="There is no room for it on the server's disk. Delete instances or backups that are no longer "
                 "needed, then try again.",
+                info=info(reason("disk")),
             )
         if not left:
             raise JobError(
                 f"the code of {folder.name} could not be downloaded",
                 hint="The log says why. Check the server's internet connection and its access to the repository.",
+                info=info(reason("download") if ours else reason("app_download", app=folder.name)),
             )
         time.sleep(RETRY_SECONDS)
 
@@ -160,24 +165,33 @@ def required_apps(hooks: str) -> tuple[str, ...]:
 
 def check_sources(apps: Iterable[App], sources: Path) -> None:
     """Refuse a set of apps that cannot work together, before a long build. Raises JobError with every reason."""
-    names = [app.name for app in app_list(apps)]
-    found, wrong = {}, []
+    chosen = {app.name: app for app in app_list(apps)}
+    names, found = list(chosen), {}
+    wrong: list[tuple[str, dict[str, str]]] = []
     for name in names:
         folder = sources / name
         hooks = read_file(folder, f"{name}/hooks.py")
         if hooks is None:
-            wrong.append(f"{name} is not a Frappe app: it has no {name}/hooks.py.")
+            text = f"{name} is not a Frappe app: it has no {name}/hooks.py."
+            wrong.append((text, reason("not_an_app", app=name, file=f"{name}/hooks.py")))
             continue
         # bench would download a missing one by itself, in a version nobody chose
         wrong += [
-            f"{name} needs the app {other}, which is not in the list."
+            (f"{name} needs the app {other}, which is not in the list.", reason("app_needed", app=name, other=other))
             for other in required_apps(hooks) if other not in names
         ]  # fmt: skip
         found[name] = app_info(name, read_file(folder, f"{name}/__init__.py"), read_file(folder, "pyproject.toml"))
     if "frappe" in found:
-        wrong += problems(found)
+        wrong += findings(found)
     if wrong:
-        raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(wrong)))
+        raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(text for text, _ in wrong)),
+                       info=info(*(_with_urls(one, chosen) for _, one in wrong)))  # fmt: skip
+
+
+def _with_urls(one: dict[str, str], chosen: Mapping[str, App]) -> dict[str, str]:
+    """A refusal with the branch or release of its app, and the repositories of the apps it names."""
+    named = [chosen[name] for name in (one.get("app", ""), one.get("other", "")) if name in chosen]
+    return one | {"app": called(named[0]) if named else "frappe", URLS: " ".join(app.url for app in named)}
 
 
 # ------------------------------------------------------------------ building
@@ -259,7 +273,8 @@ def ensure(
         sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
         sources.mkdir()
         for app in apps:
-            fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
+            with code_of(app):
+                fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
         check_sources(apps, sources)
         if inspect is not None:
             inspect(sources)
@@ -279,6 +294,7 @@ def ensure(
             timeout_setting="FRAPPE_BUILD_TIMEOUT_MINUTES",
             stall=settings.frappe_build_stall_minutes * 60,
             network=reach,
+            explain=lambda log: explain(log, apps),
         )
     _check_image(reference, [app.name for app in apps])
     return reference
@@ -309,12 +325,43 @@ def removable(images: Iterable[BuiltImage], used: Collection[str], settings: Set
     return [one.reference for one in unused[settings.frappe_images_keep_unused :] if one.created < oldest]
 
 
-def clean_up(envs: Iterable[Mapping[str, str]], settings: Settings) -> list[str]:
+def clean_up(
+    envs: Iterable[Mapping[str, str]], settings: Settings, busy: Callable[[], bool] = lambda: False
+) -> list[str]:
     """Remove the images that are not needed any more; those that were. `envs`: the .env of every instance of the
-    server, stopped ones included."""
+    server, stopped ones included, and the code of every backup that is kept with its own. `busy`: whether another job
+    may be about to use an image that no .env names yet; then nothing is removed."""
     used = {env[IMAGE_KEY] for env in envs if env.get(IMAGE_KEY)}
-    wanted = removable(docker_build.built(ID), used, settings, time.time())
-    return [reference for reference in wanted if docker_build.remove(reference)]
+    there = docker_build.built(ID)
+    removed: list[str] = []
+    for reference in removable(there, used, settings, time.time()):
+        if busy():
+            return removed
+        if docker_build.remove(reference):
+            removed.append(reference)
+    left = [one for one in there if one.reference not in removed]
+    return removed + _make_room(left, used, settings, busy)
+
+
+def _make_room(
+    images: Iterable[BuiltImage], used: Collection[str], settings: Settings, busy: Callable[[], bool]
+) -> list[str]:
+    """Remove the oldest unused images until all take no more than FRAPPE_IMAGES_MAX_GB; which those were."""
+    if not settings.frappe_images_max_gb:
+        return []
+    made_of = {one.reference: docker_build.layers(one.reference) for one in images}
+    known = {reference: layers for reference, layers in made_of.items() if layers}
+    if len(known) < len(made_of):
+        log.warning("The size of an image could not be read, so none is removed to make room.")
+        return []
+    removed = []
+    for one in sorted(images, key=lambda one: one.created):
+        if docker_build.disk_space(known.values()) <= settings.frappe_images_max_gb * 1000**3 or busy():
+            break
+        if one.reference not in used and docker_build.remove(one.reference):
+            removed.append(one.reference)
+            del known[one.reference]
+    return removed
 
 
 IMAGE_KEY = "FRAPPE_IMAGE"

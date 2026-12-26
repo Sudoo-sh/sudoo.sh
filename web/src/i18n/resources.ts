@@ -9,6 +9,8 @@ type Knob = { label: string; hint: string; unit?: string };
 const en = {
   title: "Resources",
   text: "Workers, timeouts and memory of the project's instances, by stage. Each branch can set its own on its Branch settings tab. Applying restarts the instances that run; production is backed up first and the previous values come back if Odoo does not answer.",
+  aloneText:
+    "Workers, timeouts and memory of the project's instances, by stage. Applying restarts the instances that run; production is backed up first and the previous values come back if Odoo does not answer.",
   sizing:
     "About one worker for six people using Odoo at once. On the whole server, Odoo suggests no more workers than processor cores × 2 + 1.",
   readOnly: "You may see these values; changing them needs the Project resources permission.",
@@ -120,6 +122,8 @@ const en = {
 const ar: typeof en = {
   title: "الموارد",
   text: "العمّال والمهل والذاكرة لبيئات المشروع، حسب المرحلة. ولكل فرع أن يضبط قيمه في تبويب إعدادات الفرع. يعيد التطبيق تشغيل البيئات العاملة؛ ويُنسخ الإنتاج احتياطيًا أولًا وتعود القيم السابقة إن لم يستجب Odoo.",
+  aloneText:
+    "العمّال والمهل والذاكرة لبيئات المشروع، حسب المرحلة. يعيد التطبيق تشغيل البيئات العاملة؛ ويُنسخ الإنتاج احتياطيًا أولًا وتعود القيم السابقة إن لم يستجب Odoo.",
   sizing:
     "عامل واحد تقريبًا لكل ستة أشخاص يستخدمون Odoo في الوقت نفسه. وعلى مستوى الخادم كله، يقترح Odoo ألا يتجاوز عدد العمّال أنوية المعالج × 2 + 1.",
   readOnly: "يمكنك رؤية هذه القيم؛ ويتطلب تغييرها صلاحية موارد المشاريع.",

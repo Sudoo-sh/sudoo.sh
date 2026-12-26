@@ -17,10 +17,10 @@ from tests.sample_framework import SampleFramework, sample
 from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
-from sudoo import engines, frameworks
+from sudoo import engines, frameworks, projects
 from sudoo.config import live, settings
-from sudoo.core import vault
-from sudoo.core.jobs import Job, JobError
+from sudoo.core import build_reasons, jobs, vault
+from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
 from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
@@ -48,6 +48,7 @@ class BuiltSample(SampleFramework):
     ready = True
     fails: str = ""
     removed: list[str]
+    busy = False
     asked: Mapping[str, str]
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
@@ -93,7 +94,8 @@ class BuiltSample(SampleFramework):
     def answers(self, env: Mapping[str, str]) -> bool:
         return self.ready or env[KEY] == "built:1"
 
-    def clean_up_images(self, envs: Any) -> list[str]:
+    def clean_up_images(self, envs: Any, busy: Any) -> list[str]:
+        self.busy = busy()
         used = {env.get(KEY) for env in envs}
         self.removed = [image for image in ("built:0", "built:1", "built:2") if image not in used]
         return self.removed
@@ -202,6 +204,51 @@ def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSam
     with pytest.raises(JobError, match="failed at starting Sample; the instance was put back"):
         operations.update_code(world.job(), NAME)
     assert env()[0] == "built:1" and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def _cannot_build(*_: object) -> NewCode:
+    raise CommandFailed("command failed: docker buildx bake ...")
+
+
+def test_code_that_cannot_be_built_changes_nothing_and_says_so(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before, running = store.read_env(NAME), set(world.engine.running.get(NAME, ()))
+    for way, more in (("new_code", {}), ("code_at", {"releases": {"web": "v2"}})):
+        monkeypatch.setattr(BuiltSample, way, _cannot_build)
+        with pytest.raises(JobError) as raised:
+            built_code.update(world.job(), NAME, paused=False, **more)
+        assert "The instance was not changed: it still has the version from before." in str(raised.value.hint)
+        assert (raised.value.info or {})["kept"] == "version"
+    assert store.read_env(NAME) == before and kinds() == []
+    assert set(world.engine.running.get(NAME, ())) == running
+
+
+def test_an_app_of_another_project_is_named_nowhere_in_the_failure(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "https://github.com/acme/hidden-app"
+    owner = {"id": "other"}
+    monkeypatch.setattr(projects, "by_repository", lambda name: owner if name.lower() == "acme/hidden-app" else None)
+
+    def fails(self: BuiltSample, job: Job, name: str, env: Mapping[str, str]) -> NewCode:
+        job.write("fatal: hidden-app cannot be read\n")
+        reason = build_reasons.reason("no_access", app="hidden-app (main)") | {build_reasons.URLS: url}
+        raise JobError("the code of hidden-app could not be read", info=build_reasons.info(reason))
+
+    monkeypatch.setattr(BuiltSample, "new_code", fails)
+
+    def failed() -> tuple[str, dict[str, Any]]:
+        job = world.job()
+        jobs._run_locked(job, lambda one: built_code.update(one, NAME, paused=False), ())
+        assert job.status == "failed" and "hidden-app" in "".join(job.log)  # the server's log has it
+        return str(job.hint), dict(job.failure or {})
+
+    hint, failure = failed()
+    assert "hidden-app" not in hint + json.dumps(failure) and "another project" in hint
+    store.update_env(NAME, PROJECT="other")  # the instance's own project
+    hint, failure = failed()
+    assert "hidden-app (main)" in hint and failure["lines"] and url not in hint + json.dumps(failure)
 
 
 def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, built: BuiltSample) -> None:
@@ -566,6 +613,34 @@ def test_the_images_are_cleaned_up_after_a_deletion(world: World, built: BuiltSa
     assert built.removed == ["built:0", "built:1", "built:2"]
 
 
+def test_no_image_is_removed_while_another_job_may_need_it(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An image is built before any .env names it, and the one from before is needed when an update is put back."""
+    own, others = world.job(), Job(OTHER, "Create", "create", "admin1")
+    monkeypatch.setattr(jobs, "live", lambda: [own, others])
+    built_code.clean_up(own, built)
+    assert not built.busy  # an Odoo instance is created
+    others.details["framework"] = "sample"
+    built_code.clean_up(own, built)
+    assert built.busy
+    monkeypatch.setattr(jobs, "live", lambda: [own, world.job()])  # another job of an instance that exists
+    built_code.clean_up(own, built)
+    assert built.busy
+    # its own job, one of the panel itself, and one of an instance that is gone need no image
+    monkeypatch.setattr(
+        jobs,
+        "live",
+        lambda: [own, Job("panel:images", "Look", "plugin", "admin1"), Job("gone", "Stop", "stop", "admin1")],
+    )
+    built_code.clean_up(own, built)
+    assert not built.busy
+    store.update_env(NAME, FRAMEWORK="odoo")  # the instance of the other job runs another framework
+    monkeypatch.setattr(jobs, "live", lambda: [own, world.job()])
+    built_code.clean_up(own, built)
+    assert not built.busy
+
+
 def plan(**more: Any) -> dict[str, Any]:
     return {
         "name": OTHER, "framework": "sample", "engine": "fake", "version": "1.0", "stage": "development",
@@ -600,6 +675,16 @@ def test_a_failed_creation_leaves_nothing(world: World, built: BuiltSample) -> N
         operations.create(world.job(OTHER), plan())
     assert not store.folder(OTHER).exists() and OTHER not in world.exposure.exposed
     assert not (world.engine.root / OTHER).exists() and not STATE.get(OTHER)
+
+
+def test_code_that_cannot_be_built_creates_nothing_and_says_so(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(BuiltSample, "first_code", _cannot_build)
+    with pytest.raises(JobError) as raised:
+        operations.create(world.job(OTHER), plan())
+    assert "No instance was created." in str(raised.value.hint)
+    assert not store.folder(OTHER).exists()
 
 
 def test_a_creation_from_a_backup_says_it_cannot_yet(world: World, built: BuiltSample) -> None:

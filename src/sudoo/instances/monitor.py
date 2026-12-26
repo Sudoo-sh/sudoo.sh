@@ -29,7 +29,7 @@ from sudoo.config import settings
 from sudoo.core import events, jobs, slots
 from sudoo.core.shell import capture, succeeds
 from sudoo.core.state import STATE
-from sudoo.instances import capacity, containers, disk_use, integrity, metrics, odoo, store
+from sudoo.instances import capacity, containers, disk_use, integrity, metrics, odoo, right_size, store
 from sudoo.repos.gitrepo import git, origin_url
 
 STATUS: dict[str, dict[str, Any]] = {}  # instance name -> latest measurements
@@ -275,6 +275,8 @@ def collect() -> None:
         candidate_total += candidate_memory
         if engines.kind_of(env) != engines.DOCKER:
             odoo_memory, candidate_memory = 0, 0  # measured by its engine as a whole; no seamless copy there
+        elif running:
+            right_size.record(name, usage, now)
         STATUS[name] = {
             "running": running,
             "odoo_memory": odoo_memory,  # Odoo's own container: what a second copy of it is expected to use

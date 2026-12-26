@@ -229,10 +229,10 @@ class FrappeFramework(Framework):
         except (urllib.error.URLError, OSError):
             return False
 
-    def clean_up_images(self, envs: Iterable[Mapping[str, str]]) -> list[str]:
+    def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:
         from . import images
 
-        return images.clean_up(envs, self.settings)
+        return images.clean_up(envs, self.settings, busy)
 
     def name_with(self, apps: Iterable[str]) -> str:
         return NAME if "erpnext" in apps else RUNS_ON

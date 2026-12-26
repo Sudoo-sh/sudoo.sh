@@ -354,6 +354,23 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "rightSize",
+        keys: [
+          "right_size_advice",
+          "right_size_period_days",
+          "right_size_min_days",
+          "right_size_min_days_production",
+          "right_size_measured_percent",
+          "right_size_margin_percent",
+          "right_size_margin_percent_production",
+          "right_size_nearly_full_percent",
+          "right_size_saving_percent",
+          "right_size_min_db_memory_mb",
+          "right_size_min_odoo_cores",
+          "right_size_min_db_cores",
+        ],
+      },
+      {
         id: "storageQuotas",
         keys: [
           "storage_quota_gb_production",

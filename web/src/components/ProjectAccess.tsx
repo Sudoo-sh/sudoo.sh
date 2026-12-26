@@ -326,31 +326,34 @@ export function AccessTab({ project, permitted }: { project: ProjectDetail; perm
       {data.model === "project_roles" && (
         <RequestsCard project={project} maxHours={data.request_max_hours} enabled={data.requests_enabled} />
       )}
-      <section className="card">
-        <div className="card-head">
-          <h2>{t.access.locksTitle}</h2>
-        </div>
-        <div className="card-body stack-sm">
-          {locks.length === 0 ? (
-            <p className="small faint">{t.access.noLocks}</p>
-          ) : (
-            locks.map(([branch, lock]) => (
-              <div key={branch} className="row-wrap small">
-                <Lock />
-                <bdi dir="ltr" className="mono">
-                  {branch}
-                </bdi>
-                <span className="muted">
-                  {t.lock.lockedBy(lock.locked_by ?? "")}
-                  {lock.reason ? ` · ${lock.reason}` : ""}
-                </span>
-                <span className="faint">{t.lock.allows(allowedNames(lock))}</span>
-              </div>
-            ))
-          )}
-          <p className="xsmall faint">{t.access.locksText}</p>
-        </div>
-      </section>
+      {/* branches are locked, so only a project with a repository has the card; a lock that is there is always shown */}
+      {(project.repository || locks.length > 0) && (
+        <section className="card">
+          <div className="card-head">
+            <h2>{t.access.locksTitle}</h2>
+          </div>
+          <div className="card-body stack-sm">
+            {locks.length === 0 ? (
+              <p className="small faint">{t.access.noLocks}</p>
+            ) : (
+              locks.map(([branch, lock]) => (
+                <div key={branch} className="row-wrap small">
+                  <Lock />
+                  <bdi dir="ltr" className="mono">
+                    {branch}
+                  </bdi>
+                  <span className="muted">
+                    {t.lock.lockedBy(lock.locked_by ?? "")}
+                    {lock.reason ? ` · ${lock.reason}` : ""}
+                  </span>
+                  <span className="faint">{t.lock.allows(allowedNames(lock))}</span>
+                </div>
+              ))
+            )}
+            {project.repository && <p className="xsmall faint">{t.access.locksText}</p>}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { useCall, useInstance } from "@/api/queries";
 import { Link } from "react-router";
 import type { Failure, FailureRule, RepoAccess, SubmoduleFailure } from "@/api/types";
 import { useT } from "@/i18n";
+import buildWords, { buildText } from "@/i18n/build-reasons";
 import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
 import { BuildFix } from "./BuildFix";
@@ -230,6 +231,17 @@ function SubmoduleCause({ found }: { found: SubmoduleFailure }) {
   );
 }
 
+/** The reason of a failure in one text, in the reader's language where it came as data. For lists. */
+export function useShortReason(): (failure: Failure | null | undefined, fallback?: string | null) => string {
+  const t = useT(words);
+  const b = useT(buildWords);
+  return (failure, fallback) => {
+    if (failure?.submodule) return submoduleText(t, failure.submodule).reason;
+    const text = failure?.build && buildText(b, failure.build);
+    return text ? `${text.reason} ${text.kept}`.trim() : failure?.reason || fallback || "";
+  };
+}
+
 /** For a repository the panel cannot read: which repositories it can read now, and how to give it access. */
 function RepositoryFix({ instance, repository }: { instance: string; repository: string | null }) {
   const t = useT(words).fix;
@@ -340,6 +352,8 @@ export function WhyItFailed({
   const rule = failure?.rule;
   const reasonIsTheRule = !!rule && reason === `${rule.title}. ${rule.explanation}`;
   const submodule = failure?.submodule ?? null;
+  const b = useT(buildWords);
+  const unbuilt = failure?.build ? buildText(b, failure.build) : null;
   return (
     <section className="why-failed stack-sm" aria-label={t.title}>
       <Callout tone="danger">
@@ -349,7 +363,19 @@ export function WhyItFailed({
             {t.step}: <b>{stepTitle(failure.step)}</b>
           </div>
         )}
-        {submodule ? <div>{submoduleText(t, submodule).reason}</div> : !reasonIsTheRule && <div>{reason}</div>}
+        {submodule ? (
+          <div>{submoduleText(t, submodule).reason}</div>
+        ) : unbuilt ? (
+          <>
+            <div>{unbuilt.reason}</div>
+            {unbuilt.kept && <div>{unbuilt.kept}</div>}
+            <div>
+              <b>{t.ruleLabels.whatToDo}:</b> {unbuilt.todo}
+            </div>
+          </>
+        ) : (
+          !reasonIsTheRule && <div>{reason}</div>
+        )}
         {failure?.fix?.url && (
           <div>
             {failure.fix.url.startsWith("/") ? (
@@ -367,7 +393,7 @@ export function WhyItFailed({
       </Callout>
       {submodule && <SubmoduleCause found={submodule} />}
       {failure?.rule && !submodule && <Cause rule={failure.rule} />}
-      {build && failure && !submodule && failure.kind !== "repository" && (
+      {build && failure && !submodule && !failure.build && failure.kind !== "repository" && (
         <BuildFix project={build.project} build={build.id} />
       )}
       {failure && <Details lines={failure.details} mark={failure.rule?.excerpt_line} />}

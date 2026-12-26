@@ -6,6 +6,7 @@ import ipaddress
 import json
 import subprocess
 from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines import build_network, docker_build
 from sudoo.engines.docker_build import BuiltImage
-from sudoo.frameworks.frappe import images
+from sudoo.frameworks.frappe import build_errors, images
 from sudoo.frameworks.frappe.apps import App, Recipe, image_ref
 from sudoo.instances import integrity
 from sudoo.repos import guarded_git
@@ -239,6 +240,93 @@ def test_apps_that_do_not_fit_are_refused_before_the_build(server: Server, monke
     assert server.did("bake") == 0
 
 
+# what the installer of the build says, word for word: the first from a real build (its lines are repeated with the time in
+# front), the others from the same program asked for a small app
+_PAYMENTS = """#39 1.139 error: No solution found when resolving dependencies
+1.139 error: No solution found when resolving dependencies
+1.139   cause: Because sudoo-no-such-package was not found in the package registry and payments==16.0.1 depends on sudoo-no-such-package==9.9, we can conclude that payments==16.0.1 cannot be used.
+1.139          And because only payments==16.0.1 is available and you require payments, we can conclude that your requirements are unsatisfiable.
+1.142 Error occured during app install: uv pip install --quiet -e /home/frappe/frappe-bench/apps/payments  --python /home/frappe/frappe-bench/env/bin/python
+"""  # noqa: E501
+_END = "\n         And because only my-shop==1.0 is available and you require my-shop, we can conclude that your requirements are unsatisfiable.\n"  # noqa: E501
+
+
+@pytest.mark.parametrize(
+    ("log", "found"),
+    [
+        (_PAYMENTS, {"code": "package_missing", "app": "payments (develop)", "package": "sudoo-no-such-package 9.9"}),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because there is no version of "
+            "requests==9.9 and my-shop==1.0 depends on requests==9.9, we can conclude that my-shop==1.0 cannot be used."
+            + _END,
+            {"code": "package_version", "app": "my_shop (main)", "package": "requests 9.9"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because only requests<=2.34.2 is available "
+            "and my-shop==1.0 depends on requests>=9.9, we can conclude that my-shop==1.0 cannot be used." + _END,
+            {"code": "package_version", "app": "my_shop (main)", "package": "requests >=9.9"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because the current Python version (3.14.4) "
+            "does not satisfy Python>=3.20 and my-shop==1.0 depends on Python>=3.20, we can conclude that "
+            "my-shop==1.0 cannot be used." + _END,
+            {"code": "python_version", "app": "my_shop (main)", "needed": ">=3.20", "found": "3.14.4"},
+        ),
+        (
+            "error: No solution found when resolving dependencies\n  cause: Because requests==2.31.0 depends on "
+            "urllib3>=1.21.1,<3 and my-shop==1.0 depends on requests==2.31.0, we can conclude that my-shop==1.0 "
+            "depends on urllib3>=1.21.1,<3.\n         And because my-shop==1.0 depends on urllib3==1.20, we can "
+            "conclude that my-shop==1.0 cannot be used." + _END,
+            {"code": "package_conflict", "app": "my_shop (main)", "package": "urllib3 1.20"},
+        ),
+        (
+            "error: Failed to parse metadata from built wheel\n1.2 Error occured during app install: uv pip install "
+            "--quiet -e /home/frappe/frappe-bench/apps/my_shop  --python /x\n",
+            {"code": "app_failed", "app": "my_shop (main)"},
+        ),
+    ],
+)
+def test_what_was_missing_is_read_from_the_build(log: str, found: dict[str, str]) -> None:
+    apps = [FRAPPE, replace(SHOP, name="my_shop"), replace(SHOP, name="payments", ref="develop")]
+    error = build_errors.explain(log, apps)
+    assert error is not None and error.info is not None
+    (one,) = error.info["reasons"]
+    assert one.pop("urls") == SHOP.url and one == found
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "SyntaxError: invalid syntax\n",
+        "No solution found when resolving dependencies\n",
+        # an app nobody chose, and names no package has: nothing of them is repeated
+        "Because <b>x</b> was not found in the package registry and other==1 depends on <b>x</b>\n" + _END,
+    ],
+)
+def test_what_is_not_recognised_is_not_guessed(log: str) -> None:
+    assert build_errors.explain(log, [FRAPPE, SHOP]) is None
+
+
+def test_the_reasons_before_a_build_are_there_as_data(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    def reasons() -> list[dict[str, str]]:
+        with pytest.raises(JobError) as raised:
+            ensure(FRAPPE, SHOP)
+        given = (raised.value.info or {})["reasons"]
+        assert all(one["urls"] for one in given)  # whose apps they are, for instances/built_code.py
+        return [{key: value for key, value in one.items() if key != "urls"} for one in given]
+
+    monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": 'required_apps = ["frappe/erpnext"]'})
+    assert reasons() == [{"code": "app_needed", "app": "shop (main)", "other": "erpnext"}]
+    monkeypatch.setitem(CODE, "shop", {"README.md": ""})
+    assert reasons() == [{"code": "not_an_app", "app": "shop (main)", "file": "shop/hooks.py"}]
+    needs = '[tool.bench.frappe-dependencies]\nfrappe = ">=99"\n'
+    monkeypatch.setitem(CODE, "shop", {"shop/hooks.py": "", "pyproject.toml": needs})
+    (one,) = reasons()
+    assert (one["code"], one["app"], one["other"], one["needed"]) == ("app_version", "shop (main)", "frappe", ">=99")
+    server.fetches_that_fail = 99
+    assert reasons() == [{"code": "app_download", "app": "frappe (v16.68.0)"}]
+
+
 def test_an_image_with_other_apps_is_not_kept(server: Server) -> None:
     server.apps = "frappe\nshop\nerpnext\n"
     with pytest.raises(JobError, match="does not have the apps"):
@@ -312,10 +400,81 @@ def test_images_of_stopped_instances_count_as_used(monkeypatch: pytest.MonkeyPat
     removed: list[str] = []
     monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES if framework == "frappe" else [])
     monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
+    monkeypatch.setattr(docker_build, "layers", lambda reference: ((reference, 1),))
     monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
     assert (
         images.clean_up([{"FRAPPE_IMAGE": "i:70"}, {"ODOO_VERSION": "19.0"}], Settings()) == ["i:50", "i:90"] == removed
     )
+
+
+GB = 1000**3
+
+
+@pytest.fixture
+def shelf(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Five images, i:1 the newest, each 10 GB of its own on 5 GB that all share: 55 GB. Which were removed."""
+    removed: list[str] = []
+    monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES)
+    monkeypatch.setattr(docker_build, "layers", lambda reference: (("base", 5 * GB), (reference, 10 * GB)))
+    monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
+    monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
+    return removed
+
+
+def made_room(used: str, most: int, **more: Any) -> list[str]:
+    settings = Settings(frappe_images_max_gb=most, frappe_images_keep_unused=5)
+    return images.clean_up([{"FRAPPE_IMAGE": one} for one in used.split()], settings, **more)
+
+
+def test_the_oldest_unused_images_go_until_the_rest_fits(shelf: list[str]) -> None:
+    assert made_room("", 55) == []
+    assert made_room("", 40) == ["i:90", "i:70"] == shelf  # 35 GB are left
+
+
+def test_an_image_somebody_needs_stays_whatever_the_limit(shelf: list[str]) -> None:
+    # the .env of an instance and the code of a kept backup are given in the same way (instances/built_code.py)
+    assert made_room("i:90 i:50", 20) == ["i:70", "i:30", "i:1"] == shelf
+
+
+def test_without_a_limit_nothing_is_removed_for_the_space(shelf: list[str]) -> None:
+    assert Settings().frappe_images_max_gb == 0  # as before there was a limit
+    assert made_room("", 0) == shelf == []
+
+
+def test_nothing_is_removed_from_the_moment_another_job_is_at_work(shelf: list[str]) -> None:
+    assert made_room("", 1, busy=lambda: bool(shelf)) == ["i:90"] == shelf
+
+
+def test_nothing_is_removed_to_make_room_when_a_size_is_not_known(
+    shelf: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(docker_build, "layers", lambda reference: None if reference == "i:1" else ((reference, 1),))
+    assert made_room("", 1) == shelf == []
+
+
+def test_an_image_in_use_by_a_container_still_counts(shelf: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(docker_build, "remove", lambda reference: reference != "i:90" and not shelf.append(reference))
+    assert made_room("", 40) == ["i:70", "i:50"]
+
+
+def test_the_layers_of_an_image_are_read_lowest_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [{"CreatedAt": "2026-12-23", "CreatedBy": by, "Size": size} for by, size in (("COPY", "7"), ("FROM", "5"))]
+
+    def answers(text: str, code: int = 0) -> None:
+        monkeypatch.setattr(docker_build, "docker", lambda *a, **k: subprocess.CompletedProcess(a, code, text, ""))
+
+    answers("\n".join(map(json.dumps, rows)))
+    assert docker_build.layers("i:1") == (("2026-12-23 FROM", 5), ("2026-12-23 COPY", 7))
+    for text, code in (("", 1), ("", 0), ("not json", 0), (json.dumps({**rows[0], "Size": "7MB"}), 0)):
+        answers(text, code)
+        assert docker_build.layers("i:1") is None
+
+
+def test_only_what_images_start_with_is_shared() -> None:
+    base = ("base", 5)
+    assert docker_build.disk_space([(base, ("a", 1)), (base, ("b", 2))]) == 8
+    assert docker_build.disk_space([(base, ("a", 1), ("c", 3)), (base, ("b", 2), ("c", 3))]) == 14
+    assert docker_build.disk_space([]) == 0
 
 
 def test_an_image_docker_refuses_to_remove_is_not_forced(monkeypatch: pytest.MonkeyPatch) -> None:

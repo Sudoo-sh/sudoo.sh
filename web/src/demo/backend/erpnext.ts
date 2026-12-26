@@ -177,7 +177,7 @@ const ALLOWED = [
   /^GET \/logs(\/files|\/entries|\/download)?$/,
   /^GET \/shell$/,
   /^POST \/shell\/tickets$/,
-  /^GET \/(releases|credentials)$/,
+  /^GET \/(releases|credentials|resources)$/,
   /^POST \/admin-password\/(reveal|rotate)$/,
   /^(POST \/imports|(GET|PUT|DELETE) \/imports\/[^/]+|POST \/imports\/[^/]+\/restore)$/,
   /^POST \/actions\/(start|restart|pause|switch-off|update|change-release|backup|restore|refresh-copy|rollback|repair|delete)$/,

@@ -299,6 +299,8 @@ export interface Failure {
   /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
    *  language with a way to the fix */
   submodule?: SubmoduleFailure;
+  /** code that could not be built (core/build_reasons.py): what was missing and what is in use now */
+  build?: BuildFailure;
   /** the page that solves it (a check before a build or a creation): a panel path or an outside page */
   fix?: { url: string; label: string };
   /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
@@ -326,6 +328,14 @@ export interface AccessProblem {
   repository?: string;
   branch?: string;
   path?: string;
+}
+
+/** Why code could not be built: the words are in i18n/build-reasons.ts, by code */
+export interface BuildFailure {
+  /** "version": the instance has the version from before; "nothing": no instance was created */
+  kept: "version" | "nothing" | null;
+  /** each with the values its sentences name (app, package, branch, ...) */
+  reasons: ({ code: string } & Record<string, string>)[];
 }
 
 /** Why a submodule was not downloaded */
@@ -615,8 +625,45 @@ export interface InstanceResources {
   storage?: StorageUse;
   /** a suggestion for the workers and limits: never applied by the panel, only copied into the fields by an admin */
   suggestion?: ResourceSuggestion;
+  /** what the limits could be, from the measured peaks; null while it is off or for people who may not change
+   *  resources (missing from older panels) */
+  right_size?: RightSize | null;
   /** RESOURCE_SIZES: named sizes, a shortcut to the Odoo cores and memory fields (missing from older panels) */
   sizes?: { name: string; cpu: number; memory: string }[];
+}
+
+/** Right-size advice (instances/right_size.py): never applied by the panel. */
+export interface RightSize {
+  advice: {
+    knob: "odoo_memory_limit" | "odoo_cpu_limit" | "db_memory_limit" | "db_cpu_limit";
+    direction: "lower" | "raise";
+    /** bytes, or cores */
+    limit: number;
+    peak: number;
+    /** as the form takes it: "2g", 1.5 */
+    value: string | number;
+  }[];
+  /** why there is no advice */
+  reason:
+    | "collecting"
+    | "sleeps"
+    | "no_change"
+    | "no_more"
+    | "no_limit"
+    | "pending"
+    | "not_running"
+    | "unfinished_copy"
+    | "not_adjustable"
+    | "not_measured"
+    | null;
+  /** measured with the limits of now, and needed before anything is advised */
+  days: number;
+  needed_days: number;
+  /** while collecting: the Unix time from which there can be advice */
+  advice_from: number | null;
+  margin_percent: number;
+  /** why the server cannot hold the advised values */
+  refusal: string | null;
 }
 
 export interface ResourceSuggestion {

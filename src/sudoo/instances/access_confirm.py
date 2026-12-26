@@ -70,7 +70,7 @@ class EmailChannel:
             instance=instance,
             code=code,
             minutes=minutes,
-            code_box=code_block(code, minutes),
+            code_box=code_block(code, minutes, arabic=arabic),
             request=details_block([("When", when), ("From", origin.ip), ("Device", origin.browser)], "Requested"),
         )
         return {"sent_to": masked(str(account["email"]))}

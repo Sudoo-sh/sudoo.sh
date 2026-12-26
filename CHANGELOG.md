@@ -30,6 +30,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
   newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
   Wider screens are unchanged.
+- **E-mails with a code show it alone on its line, large and once,** in English and Arabic and in the plain-text part, so it is
+  easy to select and mail programs can offer to copy it. This now holds for the client portal's confirmations too. The
+  subject says "verification code" and no longer holds the code. A text saved on the E-mail templates page stays as it is.
+- The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
 
 ### Fixed
 

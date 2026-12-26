@@ -484,9 +484,9 @@ An administrator (`settings.manage`) decides four things about an installed plug
 | What | How it works (`src/sudoo/plugin_settings.py`) |
 | :--- | :--- |
 | Settings | What the manifest declares: type, limits, default, and the label and help in English and Arabic. The panel checks each value and keeps it; the plugin reads it live, without a restart |
-| Secrets | A setting of type `secret` is encrypted in the panel's vault. It is write-only: no page, answer or log shows it again. A secret that an outbound address uses is never given to the plugin; the panel adds it to the request |
+| Secrets | A setting of type `secret` is encrypted in the panel's vault. It is write-only: no page, answer or log shows it again. A secret that an outbound address uses is never given to the plugin; the panel adds it to the request. When an update no longer links it to an address, the plugin still does not get the saved value: `missing` names it, if it is required, until an administrator enters it again |
 | Projects | The plugin is off for every project until it is turned on, for chosen projects or for all of them |
-| Addresses | An outbound address the manifest declares works only after an administrator approved it. The approval is for that exact host, port, paths and credential header: an update that changes one asks again |
+| Addresses | An outbound address the manifest declares works only after an administrator approved it. The approval is for that exact host, port, paths and credential header: an update that changes one asks again, and the page shows what was approved and what it is now |
 
 The API is `GET` and `PATCH /api/v1/plugins/<id>/settings`, `PUT /api/v1/plugins/<id>/projects` and
 `PUT /api/v1/plugins/<id>/hosts/<name>`. Saving a secret and approving an address ask for "Confirm it's you". The audit
@@ -516,7 +516,8 @@ Then it writes an audit entry with the plugin's id. Answers have the shape of th
 
 `/mcp` lets a person's own assistant program use the panel, through an installed plugin of the group `sudoo.mcp`
 (`src/sudoo/web/mcp.py`). It does not exist (404) until such a plugin is installed and on, **and** `MCP_ENABLED` is on.
-When several are installed, the first by name answers.
+When several are installed, the first by name answers, or the one `MCP_PLUGIN` names. While that one does not run, no
+other takes its place.
 
 * **Who gets in.** An API token whose creator chose **Allow it for MCP**, sent as `Authorization: Bearer`. The choice is
   off by default and made once, when the token is created. Such a token works without a signature at `/mcp` only. Any
@@ -537,7 +538,8 @@ and it is on for the project.
   an instance, one who may read that instance's logs too. API tokens and viewers may not.
 * **What the plugin gets.** The reason, the last log lines with secrets hidden, the commit without its author, and,
   with the permission `code.read`, read-only access to the files of that commit. Files that usually hold secrets (`.env`,
-  keys, `odoo.conf`...) do not exist for it, and text that looks like a key is hidden in the others.
+  keys, `odoo.conf`...) do not exist for it, and text that looks like a key is hidden in the others. A password without
+  quotes is hidden in configuration (YAML, ini, `.env` style), shell and text files, not in code, where it is an expression.
 * **What it returns.** A summary, the cause, a suggested fix, and references. The panel cuts long texts, drops references
   that do not exist, shows everything as plain text and never applies a suggested change.
 * **Limits.** Time, tokens, provider requests and file look-ups for each question; questions for each person per hour

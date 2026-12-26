@@ -62,10 +62,14 @@ plugin_guard.on_reset(plugins.MCP_GROUP, _load.cache_clear)
 
 
 def server() -> tuple[str, Any] | None:
-    """(plugin id, the plugin) that serves /mcp, or None: MCP is off, or no plugin for it runs."""
+    """(plugin id, the plugin) that serves /mcp, or None: MCP is off, or no plugin for it runs. MCP_PLUGIN names the
+    one that answers, and no other takes its place; empty: the first by name."""
     if not settings.mcp_enabled:
         return None
+    chosen = settings.mcp_plugin
     for plugin_id, entry in plugin_manager.providers(plugins.MCP_GROUP):
+        if chosen and plugin_id != chosen:
+            continue
         if not plugin_guard.disabled(plugins.MCP_GROUP, entry) and (made := _load(entry)) is not None:
             return plugin_id, made
     return None

@@ -10649,6 +10649,20 @@
     "description": "Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was allowed for MCP. Off: /mcp does not exist."
   },
   {
+    "key": "mcp_plugin",
+    "env": "MCP_PLUGIN",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The MCP plugin that answers at /mcp when several are installed, by its id such as com.sudoo.mcp. Empty: the first by name. While the chosen one does not run, /mcp does not exist."
+  },
+  {
     "key": "mcp_requests_per_minute",
     "env": "MCP_REQUESTS_PER_MINUTE",
     "value": 60,

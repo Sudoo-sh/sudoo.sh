@@ -214,8 +214,12 @@ def by_repository(repository: str) -> Document | None:
 
 def read_as_public(project: Mapping[str, Any]) -> bool:
     """Whether the panel reads the project's repository without its own access: a fork's project, made for a preview
-    ("made_for_fork", projects/previews.py), while PROJECT_PR_PREVIEWS_FORKS_ACCESS is off."""
-    return bool(project.get("made_for_fork")) and not settings.project_pr_previews_forks_access
+    ("made_for_fork", projects/previews.py) or named in PROJECT_FORK_REPOSITORIES, while
+    PROJECT_PR_PREVIEWS_FORKS_ACCESS is off."""
+    if settings.project_pr_previews_forks_access:
+        return False
+    named = str(project.get("repository_id") or "") in settings.project_fork_repositories.split(",")
+    return bool(project.get("repository_id")) and (named or bool(project.get("made_for_fork")))
 
 
 def is_workspace(project: Mapping[str, Any]) -> bool:

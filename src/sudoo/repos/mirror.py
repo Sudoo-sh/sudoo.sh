@@ -41,7 +41,7 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core.shared import KeyedLocks
-from sudoo.repos.gitrepo import NO_SSH, git, public_env
+from sudoo.repos.gitrepo import NETWORK, NO_SSH, git, public_env
 
 FETCH_SECONDS = 30
 LOG_LIMIT = 50
@@ -130,7 +130,7 @@ def run_git(
     addresses and refs they pass (safe_address, safe_ref) and put "--" before them."""
     if not args or args[0] != "git":
         raise GitError("Only git runs here.")
-    if public or _in_public_copy(args):  # without the panel's access, as the copy was read
+    if public or _reads_as_public(args):  # without the panel's access
         args, env = _without_ssh(args), {**public_env(), **(env or {})}
     extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
     with SLOTS.held():
@@ -146,6 +146,15 @@ def _without_ssh(args: list[str]) -> list[str]:
     while end < len(args) and args[end] in ("-c", "-C"):
         end += 2
     return [*args[:end], *NO_SSH, *args[end:]]
+
+
+def _reads_as_public(args: list[str]) -> bool:
+    """Whether the git command has none of the panel's access: its options leave SSH out (NO_SSH), it runs in a copy
+    read that way, or it reads a repository read that way (public_only)."""
+    if NO_SSH[-1] in args or _in_public_copy(args):
+        return True
+    address = args.index("--") + 1 if "--" in args and NETWORK & set(args) else len(args)
+    return address < len(args) and public_only(args[address])
 
 
 def _public_folder() -> Path:

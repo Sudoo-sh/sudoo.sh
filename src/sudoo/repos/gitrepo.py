@@ -14,7 +14,7 @@ from sudoo.core.shell import capture
 _SKIP_DIRS = {"__pycache__", "node_modules", "setup"}
 
 
-_NETWORK = {"clone", "fetch", "ls-remote", "pull"}
+NETWORK = {"clone", "fetch", "ls-remote", "pull"}
 _PUBLIC = {  # the only rules git gets then, in place of those of github.configure_git
     "credential.helper": "",  # no helper, so no token of the GitHub App
     "url.https://github.com/.insteadOf": "git@github.com:",
@@ -25,7 +25,7 @@ NO_SSH = ("-c", "protocol.ssh.allow=never")  # no deploy key either
 def git(path: str | Path, *args: str) -> list[str]:
     """`git -C <path> <args>`; without the panel's access when `path` is code that is read without it (public_only)."""
     command = ["git", "-C", str(path), *args]
-    return without_access(command) if args and args[0] in _NETWORK and public_only(path) else command
+    return without_access(command) if args and args[0] in NETWORK and public_only(path) else command
 
 
 def public_env() -> dict[str, str]:

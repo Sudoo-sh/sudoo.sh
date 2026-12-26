@@ -97,7 +97,8 @@ def _from_github(project: Mapping[str, Any], base_sha: str, head_sha: str) -> di
     if projects.no_repository(project):  # its repository is the Product's, not its own: nothing of it is read
         raise CompareError("A Workspace has no code repository of its own.", 502)
     owner = str(project["repository"]).split("/")[0]
-    token = github_app.token_for(owner) if github_app.connected() else None
+    own = github_app.connected() and not projects.read_as_public(project)  # the app is the panel's own access
+    token = github_app.token_for(owner) if own else None
     if token is None:
         raise CompareError("The panel could not read the repository to compare its branches.", 502)
     try:

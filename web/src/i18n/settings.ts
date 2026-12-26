@@ -803,6 +803,7 @@ const en = {
     project_pr_preview_limit: "Pull request previews per project",
     project_pr_previews_forks: "Previews for pull requests from forks",
     project_pr_previews_forks_access: "Previews of forks use the panel's access",
+    project_fork_repositories: "More repositories of forks",
     project_guard_checks: "Repository guard: CI checks on by default",
     project_guard_strictness: "Repository guard: strictness of the checks",
     project_guard_production_approvals: "Repository guard: approvals for production",
@@ -2177,6 +2178,8 @@ const en = {
       "A fork's code is written by people outside the repository and runs on this server: keep this off unless you trust them (each project can change it).",
     project_pr_previews_forks_access:
       "Previews of forks read their code and submodules with the panel's own access to GitHub. When off, they read what is public only, so a private fork gets no preview.",
+    project_fork_repositories:
+      "Repositories (Owner/Repo, separated by commas) whose projects are read as the project of a fork's preview is: only what is public, while the setting above is off. The panel recognises the projects it makes for previews by itself; name here an older one that it could not.",
     project_guard_checks:
       "What a project that has not chosen yet starts with; nothing reaches GitHub until a project Admin saves (each project can change it).",
     project_guard_strictness:
@@ -3451,6 +3454,7 @@ const ar: typeof en = {
     project_pr_preview_limit: "معاينات طلبات الدمج لكل مشروع",
     project_pr_previews_forks: "معاينات طلبات الدمج القادمة من النسخ المتفرعة",
     project_pr_previews_forks_access: "معاينات النسخ المتفرعة تستخدم صلاحية اللوحة",
+    project_fork_repositories: "مستودعات أخرى لنسخ متفرعة",
     project_guard_checks: "حارس المستودع: فحوصات CI مفعّلة افتراضيًا",
     project_guard_strictness: "حارس المستودع: صرامة الفحوصات",
     project_guard_production_approvals: "حارس المستودع: الموافقات للإنتاج",
@@ -4752,6 +4756,8 @@ const ar: typeof en = {
       "يكتب شيفرة النسخة المتفرعة أشخاص من خارج المستودع، وتعمل على هذا الخادم: أبقِ هذا معطلًا إلا إذا كنت تثق بهم (ويمكن لكل مشروع تغييره).",
     project_pr_previews_forks_access:
       "تقرأ معاينات النسخ المتفرعة شيفرتها ووحداتها الفرعية بصلاحية اللوحة على GitHub. عند تعطيله تقرأ ما هو عام فقط، ولذلك لا تُنشأ معاينة لنسخة متفرعة خاصة.",
+    project_fork_repositories:
+      "مستودعات (Owner/Repo، تفصل بينها فواصل) تُقرأ مشاريعها كما يُقرأ مشروع معاينة نسخة متفرعة: ما هو عام فقط، ما دام الإعداد السابق معطلًا. تتعرّف اللوحة بنفسها على المشاريع التي تنشئها للمعاينات؛ اذكر هنا مشروعًا أقدم لم تتعرّف عليه.",
     project_guard_checks:
       "ما يبدأ به مشروع لم يختر بعد؛ لا يصل شيء إلى GitHub حتى يحفظ مسؤول المشروع (ويمكن لكل مشروع تغييره).",
     project_guard_strictness:

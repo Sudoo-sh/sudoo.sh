@@ -259,9 +259,12 @@ def _project_spellings() -> dict[str, str]:
 
 
 def access_via(rid: str | None) -> str:
-    """How the server reads a repository: "deploy-key", "github-app" (an installation covers its owner) or "public"."""
+    """How the server reads a repository: "deploy-key", "github-app" (an installation covers its owner) or "public"
+    (also a fork read without the panel's access, mirror.public_only)."""
     if has_key(rid):
         return "deploy-key"
+    if rid and _public_only(f"https://github.com/{rid}"):
+        return "public"
     if rid and github_app.installation_for(rid.split("/")[0]) is not None:
         return "github-app"
     return "public"
@@ -269,14 +272,47 @@ def access_via(rid: str | None) -> str:
 
 def diagnose(address: str) -> dict[str, str] | None:
     """What keeps the GitHub App from reading a repository the server could not read, and what to do about it
-    (github_app.explain), or None: no app connected, the repository has a deploy key, or GitHub cannot say."""
+    (github_app.explain), or None: no app connected, the repository has a deploy key, or GitHub cannot say. For a
+    fork read without the panel's access it is that."""
     name = repo_name(address)
     if not name or has_key(name.lower()):
         return None
+    if _public_only(address):
+        return not_public(name)
     try:
         return github_app.explain(name)
     except github_app.GitHubError:
         return None
+
+
+def not_public(name: str) -> dict[str, str]:
+    """diagnose() for a repository that belongs to a fork's project and is not public."""
+    return {
+        "reason": "fork_not_public",
+        "message": f"{name} is read as anyone can read it, because it belongs to the project of a fork, and it is not "
+        "public. An administrator can let forks use the panel's access (Settings, Projects).",
+        "url": "/settings?tab=instances&focus=project_pr_previews_forks_access",
+        "label": "Open settings",
+    }
+
+
+def _public_only(address: str) -> bool:
+    from sudoo.repos import mirror  # late: it reads repositories with this module
+
+    return mirror.public_only(address)
+
+
+def _run_git(
+    address: str, *args: str, options: Sequence[str] = (), public: bool | None = None, timeout: float = 40
+) -> subprocess.CompletedProcess[str]:
+    """A git command that reads the repository at `address`. `public`: without the panel's access (None: as its project
+    says, mirror.public_only)."""
+    from sudoo.repos.gitrepo import NO_SSH, public_env
+
+    public = _public_only(address) if public is None else public
+    without: Any = {"env": {**os.environ, **public_env()}} if public else {}
+    return subprocess.run(["git", *options, *(NO_SSH if public else ()), *args], capture_output=True, text=True,
+                          timeout=timeout, **without)  # fmt: skip
 
 
 def _problem(address: str, log: str) -> str:
@@ -323,7 +359,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
         if found:
             return [n for n in found[0] if git_branch(n)], found[1] if git_branch(found[1]) else None, None
     learn_spelling(address)
-    result = subprocess.run(["git", "ls-remote", "--symref", "--", address], capture_output=True, text=True, timeout=40)
+    result = _run_git(address, "ls-remote", "--symref", "--", address)
     if result.returncode != 0:
         return [], None, _problem(address, result.stderr)
     names: list[str] = []
@@ -348,15 +384,11 @@ def _read_heads(address: str, *options: str) -> tuple[dict[str, str], str | None
     github_app.sync_if_stale()
     learn_spelling(address)
     try:
-        result = subprocess.run(
-            ["git", *options, "ls-remote", "--symref", "--", address, "HEAD", "refs/heads/*"],
-            capture_output=True,
-            text=True,
-            timeout=40,
-        )
+        result = _run_git(address, "ls-remote", "--symref", "--", address, "HEAD", "refs/heads/*", options=options)
     except subprocess.TimeoutExpired:
         return {}, None, "GitHub did not answer in time."
-    note_reading(repo_id(address), result.returncode == 0, result.stderr)
+    if not _public_only(address):  # else it says nothing about the access the panel has
+        note_reading(repo_id(address), result.returncode == 0, result.stderr)
     if result.returncode != 0:
         return {}, None, _problem(address, result.stderr)
     found: dict[str, str] = {}
@@ -371,10 +403,12 @@ def _read_heads(address: str, *options: str) -> tuple[dict[str, str], str | None
     return found, default if default and git_branch(default) else None, None
 
 
-def _readable(address: str) -> tuple[bool, str]:
+def _readable(address: str, public: bool | None = None) -> tuple[bool, str]:
     learn_spelling(address)
-    result = subprocess.run(["git", "ls-remote", "--heads", "--", address], capture_output=True, text=True, timeout=40)
-    return result.returncode == 0, ("" if result.returncode == 0 else _problem(address, result.stderr))
+    result = _run_git(address, "ls-remote", "--heads", "--", address, public=public)
+    if result.returncode == 0:
+        return True, ""
+    return False, not_public(repo_name(address) or address)["message"] if public else _problem(address, result.stderr)
 
 
 def _absolute(parent: str, address: str) -> str:
@@ -413,36 +447,23 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
     from sudoo.repos import submodule_guard
 
     github_app.sync_if_stale()  # installations made on GitHub itself count at once
+    fork: bool | None = None
     readable, problem = _readable(address)
     report: list[dict[str, Any]] = [{"url": address, "role": "main", "ok": readable, "problem": problem}]
     if readable:
         with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(
-                [
-                    "git",
-                    "clone",
-                    "-q",
-                    "--depth",
-                    "1",
-                    "--no-checkout",
-                    "--filter=blob:none",
-                    *(["-b", branch] if branch else []),
-                    "--",
-                    address,
-                    tmp,
-                ],
-                capture_output=True,
-                timeout=120,
-            )
+            _run_git(address, "clone", "-q", "--depth", "1", "--no-checkout", "--filter=blob:none",
+                     *(["-b", branch] if branch else []), "--", address, tmp, timeout=120)  # fmt: skip
             listed = capture(
                 git(tmp, "config", "-z", "--blob", "HEAD:.gitmodules", "--get-regexp", submodule_guard.FIELDS)
             )
         project = projects.by_repository(repo_name(address) or "")
         home = str(project["id"]) if project else None
+        fork = True if project is not None and projects.read_as_public(project) else None  # its submodules as well
         for path, written in submodule_guard.parse_declared(listed):
             sub_address = submodule_guard.absolute(written, address)
             refused = _submodule_problem(written, address, path, home)
-            ok, sub_problem = (False, refused) if refused else _readable(sub_address)
+            ok, sub_problem = (False, refused) if refused else _readable(sub_address, fork)
             found_there: dict[str, Any] = {"url": sub_address, "role": "submodule", "ok": ok, "problem": sub_problem}
             report.append(found_there | ({"refused": True} if refused else {}))
     for entry in report:
@@ -450,6 +471,11 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
             entry.update(repo=repo_id(entry["url"]), has_key=False, via="public", github_url=None, fix=None)
             continue
         rid = repo_id(entry["url"])
+        if fork and entry["role"] == "submodule":
+            fix = None if entry["ok"] else not_public(rid or "")
+            entry.update(repo=rid, has_key=False, via="public", github_url=None,
+                         fix=fix and {k: fix[k] for k in ("reason", "url", "label")})  # fmt: skip
+            continue
         found = None if entry["ok"] else diagnose(entry["url"])
         entry.update(
             repo=rid,

@@ -2125,6 +2125,12 @@ class Settings(BaseSettings):
         description="Previews of forks read their code and submodules with the panel's own access to GitHub. Off by "
         "default: they read what is public only, so a preview of a private fork is not created.",
     )
+    project_fork_repositories: str = Field(
+        "",
+        description="More repositories (Owner/Repo, comma-separated) whose projects are read as the project of a fork's "
+        "preview is: what is public only, unless previews of forks use the panel's access. For projects of forks that "
+        "the panel could not recognise by itself.",
+    )
     project_guard_checks: bool = Field(
         False,
         description="The repository guard's CI checks start turned on for a project that has not chosen (turning "
@@ -5123,6 +5129,17 @@ class Settings(BaseSettings):
             found.append(str(network))
         if len(found) > 20:
             raise ValueError("at most 20 address ranges")
+        return ",".join(dict.fromkeys(found))
+
+    @field_validator("project_fork_repositories")
+    @classmethod
+    def _repository_names(cls, value: str) -> str:
+        import re
+
+        found = [part.strip().lower().removesuffix(".git") for part in value.split(",") if part.strip()]
+        for part in found:
+            if not re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+", part):
+                raise ValueError(f"{part[:80]} is not a repository: write it as Owner/Repo")
         return ",".join(dict.fromkeys(found))
 
     @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")

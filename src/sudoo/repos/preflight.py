@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from sudoo.config import settings
-from sudoo.repos.gitrepo import PUBLIC_ENV
+from sudoo.repos.gitrepo import NO_SSH, PUBLIC_ENV
 
 
 def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
@@ -132,8 +132,9 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
             found.append(problem("submodule", str(refused), refused.hint or str(refused)))
     if found or not subs:
         return found
+    fork = _of_a_fork(address)
     if readable:
-        found = _unreadable_submodules(address, subs)
+        found = _unreadable_submodules(address, subs, fork)
         if found:
             return found
     if not settings.build_preflight_pinned:
@@ -142,7 +143,7 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
     pinned = parse_pinned(out) if ok else {}
     for sub_path, url in subs:
         commit = pinned.get(sub_path)
-        if commit and not _fetchable(url, commit):
+        if commit and not _fetchable(url, commit, fork):
             found.append(problem("pinned", f"The submodule {sub_path} points to a version ({commit[:12]}) that its "
                                  f"repository {_name(url)} does not have.", f"Push that version to {_name(url)}, or "
                                  "point the submodule at a version it has, then try again.",
@@ -150,24 +151,40 @@ def _submodules(address: str, head: str, home: str | None, readable: bool = Fals
     return found
 
 
-def _unreadable_submodules(address: str, subs: list[tuple[str, str]]) -> list[dict[str, Any]]:
-    """A problem for each submodule whose repository the panel cannot read with the access it has."""
+def _of_a_fork(address: str) -> bool:
+    """Whether the submodules of the repository are read without the panel's access (projects.read_as_public), also when
+    the repository itself has a deploy key."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    project = projects.by_repository(github.repo_name(address) or "")
+    return project is not None and projects.read_as_public(project)
+
+
+def _unreadable_submodules(address: str, subs: list[tuple[str, str]], fork: bool = False) -> list[dict[str, Any]]:
+    """A problem for each submodule whose repository the panel cannot read with the access it has (`fork`: as anyone)."""
     from sudoo.repos import github
 
     found = []
     for sub_path, url in subs:
         whole = github._absolute(address, url)
-        ok, _, err = _git(["ls-remote", "--heads", "--", whole])
+        ok, _, err = _git([*(NO_SSH if fork else ()), "ls-remote", "--heads", "--", whole])
         if ok:
             continue
         name = _name(whole)
+        if fork:
+            why = github.not_public(name)
+            found.append(problem("submodule_access", f"The panel cannot read the repository of the submodule {sub_path} "
+                                 f"({name}).", why["message"], technical=err,
+                                 fix={"url": why["url"], "label": why["label"]}) | {"repository": name, "path": sub_path})  # fmt: skip
+            continue
         found.append(problem("submodule_access", f"The panel cannot read the repository of the submodule {sub_path} "
                              f"({name}).", f"Give the panel access to {name} on the Code access page, then check "
                              "again.", technical=err, fix=_fix_for(whole)) | {"repository": name, "path": sub_path})  # fmt: skip
     return found
 
 
-def _fetchable(url: str, commit: str) -> bool:
+def _fetchable(url: str, commit: str, fork: bool = False) -> bool:
     from sudoo.repos import mirror
 
     try:
@@ -178,7 +195,7 @@ def _fetchable(url: str, commit: str) -> bool:
         ok, _, _ = _git(["init", "-q", "--bare", tmp])
         if not ok:
             return True  # nothing can be said: not a problem of the repository
-        ok, _, _ = _git(["fetch", "-q", "--depth=1", "--", url, commit], cwd=Path(tmp))
+        ok, _, _ = _git([*(NO_SSH if fork else ()), "fetch", "-q", "--depth=1", "--", url, commit], cwd=Path(tmp))
         return ok
 
 
@@ -194,6 +211,8 @@ def project_check(name: str) -> list[dict[str, Any]]:
     if not project or not project.get("repository") or not env.get("GIT_BRANCH"):
         return []
     if env.get(PUBLIC_ENV) == "true":  # a preview of a fork: the update itself reads it, without the panel's access
+        return []
+    if projects.read_as_public(project):  # one from before: its update reads as it always did, this check would not
         return []
     address = f"https://github.com/{project['repository']}"
     return check(address, env["GIT_BRANCH"], str(project["id"]))

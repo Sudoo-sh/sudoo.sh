@@ -213,6 +213,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "project_pr_preview_limit",
           "project_pr_previews_forks",
           "project_pr_previews_forks_access",
+          "project_fork_repositories",
           "project_guard_checks",
           "project_guard_strictness",
           "project_guard_production_approvals",

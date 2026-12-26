@@ -601,9 +601,10 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
   needs: listing, creating (not from a backup), starting, pausing, restarting, backing up, extending and deleting
   instances ([Panel API](PANEL_API.md#the-instances-scope)).
 * A token **belongs to the account that created it** (its owner): its permissions are its scope's role ∩ the owner's
-  current role, and the owner's teams, project access and locks apply to it (below). A token whose owner was deleted
-  keeps its scope's role but has no grants and no teams: restricted projects and locked branches are closed to it.
-  A token created by a token belongs to the same account, and a token whose owner was deleted cannot create one.
+  current role, and the owner's teams, project access and locks apply to it (below). A token does not work while its
+  owner is disabled, nor after its owner was deleted: create a new one from an account that stays. A token created by a
+  token belongs to the same account. A token made on the server with `sudoo.sh create-token` belongs to no account and
+  works until it is revoked.
 * Roles without `instances.credentials` never receive passwords, master passwords or ports, even in API answers.
 * Accounts of earlier versions were renamed once, when the panel started: `admin` became Super admin, the sync
   operator became Developer.

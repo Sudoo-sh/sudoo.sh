@@ -91,7 +91,6 @@ def resolve(plugin_id: str, caller: Any) -> Issued:
 def _still_valid(user: Mapping[str, Any]) -> bool:
     """A question can run for minutes: the account may be disabled or deleted, or the token revoked, meanwhile."""
     if user.get("token_id"):
-        owner = accounts.get(str(user.get("owner") or ""))
-        return api_tokens.exists(str(user["token_id"])) and not accounts.is_disabled(owner)
+        return api_tokens.usable(str(user["token_id"]))
     account = accounts.get(str(user["name"]))
     return account is not None and not accounts.is_disabled(account)

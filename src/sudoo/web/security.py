@@ -535,7 +535,7 @@ def _authenticate_browser_call() -> None:
     if g.user["role"] == roles.CLIENT and not _may_call(CLIENT_ENDPOINTS, request.method, request.path):
         audit.record(g.user["name"], client_ip(), "refused: outside the client portal", ok=False,
                      detail=f"{request.method} {request.path}"[:300])  # fmt: skip
-        abort(403, "Client accounts use the client portal only.")
+        abort(403, CLIENTS_USE_THE_PORTAL)
     if g.user["role"] == "super_admin" and not request.path.startswith(LICENCE_PREFIXES) and licence.pending():
         # instances keep running and serving; only managing them waits for the acceptance (licence/__init__.py)
         abort(403, "Accept the Sudoo.sh Licence Agreement first.")
@@ -722,6 +722,21 @@ def refuse_outside_scope(scope: str, name: str, ip: str | None, method: str, pat
         )
 
 
+CLIENTS_USE_THE_PORTAL = "Client accounts use the client portal only."
+
+
+def stream_refusal(
+    user: Mapping[str, Any], session_data: Mapping[str, Any] | None, path: str, client_events: bool = False
+) -> str | None:
+    """Why a session may not open the live address `path`, or None: the same rules as for every other call of the API
+    (_authenticate_browser_call). `client_events`: the address serves client accounts itself, with their own part."""
+    if session_data is not None and session_data.get("restricted") and not path.startswith(RESTRICTED_PREFIXES):
+        return "Finish setting up your sign-in first."
+    if access.is_client(user) and not client_events and not _may_call(CLIENT_ENDPOINTS, "GET", path):
+        return CLIENTS_USE_THE_PORTAL
+    return None
+
+
 def user_of_token(token: Mapping[str, Any], name: str) -> dict[str, str]:
     """The user a verified token acts as."""
     return {
@@ -755,9 +770,9 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
         audit.record("api", ip, "API call refused", ok=False, detail=str(error))
         raise PermissionError(str(error), 401) from error
     name = f"api:{token['name']}" + (f" for {person}" if person else "")
-    if accounts.is_disabled(accounts.get(str(token.get("created_by") or ""))):  # its owner was disabled
-        audit.record(name, ip, "API call refused (the token's owner is disabled)", ok=False)
-        raise PermissionError("The account that owns this API token is disabled.", 403)
+    if refused := api_tokens.owner_refusal(token):
+        audit.record(name, ip, "API call refused (the token's owner is disabled or deleted)", ok=False)
+        raise PermissionError(refused, 403)
     refuse_outside_scope(str(token["scope"]), name, ip, method, path_with_query)
     return user_of_token(token, name)
 

@@ -70,6 +70,10 @@ const PAGES: Record<string, Omit<PluginSettingsPage, "missing" | "ready">> = {
         port: 443,
         paths: ["/v1/messages"],
         secret: "api_key",
+        header: "x-api-key",
+        prefix: "",
+        changed: false,
+        was: null,
         purpose: "Sends the failure, log excerpts and code excerpts to the model",
         purpose_ar: "يرسل سبب الفشل ومقتطفات من السجل والكود إلى النموذج",
         approved: true,
@@ -96,7 +100,7 @@ const PAGES: Record<string, Omit<PluginSettingsPage, "missing" | "ready">> = {
 export function settingsPage(id: string, name: string): PluginSettingsPage {
   const page = (PAGES[id] ??= { id, name, settings: [], projects: { all: true, projects: [] }, hosts: [] });
   const missing = page.settings
-    .filter((s) => s.required && (s.type === "secret" ? !s.is_set : s.value === null || s.value === ""))
+    .filter((s) => s.required && (s.type === "secret" ? !s.is_set || s.ask_again : s.value === null || s.value === ""))
     .map((s) => s.key);
   return { ...page, missing, ready: !missing.length && page.hosts.every((h) => h.approved) };
 }
@@ -117,7 +121,7 @@ export function saveSettings(id: string, changes: Record<string, unknown>) {
     return { item, value: value as PluginSetting["value"] };
   });
   for (const { item, value } of found) {
-    if (item.type === "secret") item.is_set = value !== null;
+    if (item.type === "secret") Object.assign(item, { is_set: value !== null, ask_again: false });
     else item.value = value ?? item.default;
   }
 }
@@ -129,7 +133,7 @@ export function setProjects(id: string, chosen: PluginSettingsPage["projects"]) 
 export function approveHost(id: string, name: string, approved: boolean) {
   const host = PAGES[id]?.hosts.find((h) => h.name === name);
   if (!host) throw new Problem(400, "This plugin does not declare this address.");
-  host.approved = approved;
+  Object.assign(host, { approved, changed: false, was: null });
 }
 
 // ---------------------------------------------------------------- questions

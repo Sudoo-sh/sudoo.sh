@@ -544,6 +544,7 @@ const en = {
     plugin_http_request_kb: "Largest outbound request (KB)",
     plugin_http_answer_kb: "Largest answer (KB)",
     mcp_enabled: "Allow MCP",
+    mcp_plugin: "Plugin that answers",
     mcp_requests_per_minute: "Requests per minute, per token",
     mcp_stream_seconds: "Longest streamed answer (seconds)",
     mcp_max_streams: "Streamed answers open at once",
@@ -1734,6 +1735,8 @@ const en = {
     plugin_http_answer_kb: "From 1 to 16384.",
     mcp_enabled:
       "Answers at /mcp once an MCP plugin is installed and on. Off: the address does not exist. Changes to production that need a confirmation are always refused there.",
+    mcp_plugin:
+      "For when several MCP plugins are installed. While the chosen one does not run, no other takes its place and /mcp does not exist.",
     mcp_requests_per_minute: "More than this is refused until the minute passes (1 to 10000).",
     mcp_stream_seconds: "The panel closes a streamed answer after this time (1 to 600).",
     mcp_max_streams: "In each of the panel's processes (1 to 64).",
@@ -2529,6 +2532,8 @@ const en = {
     secretSet: "Set. Type to replace it",
     secretNotSet: "Not set",
     pickColour: "Pick a colour",
+    firstByName: "First by name",
+    notInstalled: (id: string) => `${id} (not installed)`,
   },
   /** the switch of what new instances can be made with, while it is the only one that is on */
   lastOffer: {
@@ -3195,6 +3200,7 @@ const ar: typeof en = {
     plugin_http_request_kb: "أكبر طلب خارجي (كيلوبايت)",
     plugin_http_answer_kb: "أكبر إجابة (كيلوبايت)",
     mcp_enabled: "السماح بـ MCP",
+    mcp_plugin: "الإضافة التي تجيب",
     mcp_requests_per_minute: "الطلبات في الدقيقة لكل رمز",
     mcp_stream_seconds: "أطول إجابة متدفقة (بالثواني)",
     mcp_max_streams: "الإجابات المتدفقة المفتوحة معًا",
@@ -4334,6 +4340,8 @@ const ar: typeof en = {
     plugin_http_answer_kb: "من 1 إلى 16384.",
     mcp_enabled:
       "تجيب اللوحة على ‎/mcp متى كانت إضافة MCP مثبّتة وتعمل. عند الإيقاف: لا وجود لهذا العنوان. وتُرفض هناك دائمًا تغييرات الإنتاج التي تحتاج إلى تأكيد.",
+    mcp_plugin:
+      "عندما تكون عدة إضافات MCP مثبّتة. وما دامت الإضافة المختارة لا تعمل، لا تحل أخرى محلها ولا وجود لـ ‎/mcp.",
     mcp_requests_per_minute: "يُرفض ما يزيد على ذلك حتى تنتهي الدقيقة (من 1 إلى 10000).",
     mcp_stream_seconds: "تغلق اللوحة الإجابة المتدفقة بعد هذه المدة (من 1 إلى 600).",
     mcp_max_streams: "في كل عملية من عمليات اللوحة (من 1 إلى 64).",
@@ -5092,6 +5100,8 @@ const ar: typeof en = {
     secretSet: "معيّن. اكتب لاستبداله",
     secretNotSet: "غير معيّن",
     pickColour: "اختر لونًا",
+    firstByName: "الأولى حسب الاسم",
+    notInstalled: (id) => `${id} (غير مثبّتة)`,
   },
   lastOffer: {
     odoo_enabled: "مقفل: لا شيء آخر معروض للبيئات الجديدة. شغّل ERPNext أولًا.",

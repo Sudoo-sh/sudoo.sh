@@ -902,7 +902,7 @@ installing answer **409**.
 | `POST /plugins/<id>/disable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts without it. **409** when another installed plugin needs it |
 | `POST /plugins/<id>/enable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts with it. **409** when its files were changed |
 | `DELETE /plugins/<id>` | `settings.manage` | `{"confirm": "<id>"}` | **202**, the job: backs up the panel's data, removes the plugin, restarts |
-| `GET /plugins/<id>/settings` | `settings.manage` | | 200, the settings the plugin declares with their values (a secret says only `is_set`), `projects`, `hosts`, `missing` and `ready` |
+| `GET /plugins/<id>/settings` | `settings.manage` | | 200, the settings the plugin declares with their values (a secret says only `is_set`, and `ask_again` when its saved value was for an address and must be entered again), `projects`, `hosts` (with `changed`, and `was`: what was approved before), `missing` and `ready` |
 | `PATCH /plugins/<id>/settings` | `settings.manage` | `{"settings": {"model": "x", "api_key": null}}` | 200, the same. `null` is the default, or removes a secret. A secret asks for "Confirm it's you" |
 | `PUT /plugins/<id>/projects` | `settings.manage` | `{"all": false, "projects": ["<id>"]}` | 200, the same: where the plugin is on |
 | `PUT /plugins/<id>/hosts/<name>` | `settings.manage` | `{"approved": true, "fingerprint": "<from GET>"}` | 200, the same. Approving asks for "Confirm it's you" |

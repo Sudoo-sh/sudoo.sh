@@ -491,6 +491,64 @@ def test_secrets_inside_other_files_are_hidden(shop: dict[str, str]) -> None:
         found.read("sale/data.bin")
 
 
+PLAIN = "correct-horse-7"
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("deploy/values.yaml", f"db:\n  user: odoo\n  password: {PLAIN}\n  port: 5432\n"),
+        ("deploy/values.yml", f"db: {{user: odoo, password: {PLAIN}}}\nport: 5432\n"),
+        ("docker-compose.yml", f"environment:\n  - DB_PASSWORD={PLAIN}\n  - PORT=5432\n"),
+        ("k8s/app.yaml", f"env:\n  - name: DB_PASSWORD\n    value: {PLAIN}\n  - name: PORT\n    value: 5432\n"),
+        ("k8s/app.yaml", f"api_key: |\n  {PLAIN}\n  {PLAIN}\nport: 5432\n"),
+        ("conf/server.ini", f"[options]\nadmin_passwd = {PLAIN}  ; comment\nport = 5432\n"),
+        ("conf/server.cfg", f"smtp_password:{PLAIN}\nport = 5432\n"),
+        ("conf/server.conf.example", f'db_password = "a\'{PLAIN}"\nport = 5432\n'),
+        ("conf/app.properties", f"spring.datasource.password={PLAIN}\nport=5432\n"),
+        ("conf/prod.env.sample", f"API_TOKEN={PLAIN} and more\nPORT=5432\n"),
+        ("conf/env.example", f"export API_TOKEN=${{TOKEN:-{PLAIN}}}\nPORT=5432\n"),
+        ("run.sh", f"PGPASSWORD={PLAIN} psql -p 5432\n"),
+        ("Dockerfile", f"ENV PORT=5432 SECRET_KEY={PLAIN}\n"),
+        ("README.md", f"    DB_PASSWORD = {PLAIN}\n    PORT = 5432\n"),
+    ],
+)
+def test_unquoted_passwords_in_configuration_files_are_hidden(path: str, text: str) -> None:
+    shown = files.mask(text, path)
+    assert PLAIN not in shown and "<hidden>" in shown and "5432" in shown
+    assert shown.count("\n") == text.count("\n")
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("sale/api.py", "password = get_password()\ntoken = self.env.token\npassword: str = kept\n"),
+        ("sale/api.py", "password = fields.Char(string=label, groups=admins)\nsend(password=password, token=token)\n"),
+        ("sale/api.js", "const token = await login(user);\nconst it = { password: form.password };\n"),
+        ("sale/view.xml", "<field name='password' password='1'/>\n"),
+        (".github/workflows/ci.yml", "token: ${{ secrets.DEPLOY }}\npassword: ${DB_PASSWORD}\nsecret: $SECRET\n"),
+        ("k8s/app.yaml", "valueFrom:\n  secretKeyRef:\n    name: db\npassword:\ntoken: null\nbypass: enabled\n"),
+        ("k8s/app.yaml", "image: registry.example.com/token-service:1.2.3\nmodel: tokenizer: standard\n"),
+        ("run.sh", 'password=$(cat "$file")\ntoken=$1\nif [ "$token" = $other ]; then\n'),
+        (
+            "README.md",
+            "Password: choose a long one that you can remember.\n    password = get_password()\n    connect(user, password=password)\n",
+        ),
+    ],
+)
+def test_ordinary_code_and_references_stay_readable(path: str, text: str) -> None:
+    assert files.mask(text, path) == text
+
+
+def test_a_configuration_file_is_read_with_its_passwords_hidden(
+    shop: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(TREE, "deploy/values.yaml", f"user: odoo\npassword: {PLAIN}\n")
+    found = files.Files(Path("/nowhere"), SHA)
+    assert found.read("deploy/values.yaml").lines == ("user: odoo", "password: <hidden>")
+    assert not found.search(PLAIN)
+
+
 class _Expression:
     """Stands for a compiled expression: takes `seconds` a line, or passes the limit of a line."""
 
@@ -544,10 +602,10 @@ def test_a_file_whose_secrets_cannot_be_hidden_in_time_is_not_shown(
     monkeypatch.setitem(TREE, "sale/slow.py", "kept = 1\n")
     hide = files.mask
 
-    def mask(text: str) -> str:
+    def mask(text: str, path: str = "") -> str:
         if text == TREE["sale/slow.py"]:
             raise TimeoutError
-        return hide(text)
+        return hide(text, path)
 
     monkeypatch.setattr("sudoo.ask_ai.files.mask", mask)
     found = files.Files(Path("/nowhere"), SHA)

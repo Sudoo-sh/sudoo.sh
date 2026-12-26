@@ -28,7 +28,7 @@ answer "/$asset" 200 "public, max-age=31536000, immutable"
 answer /assets/gone.js 404 no-store
 
 # a request reaches the backend when all of it is here, with the address this service listens on
-nc -l -p 9002 >/tmp/passed </dev/null &
+sleep 9 | nc -l -p 9002 >/tmp/passed & # (it says nothing, and stays)
 {
   printf 'POST /api/v1/x HTTP/1.1\r\nHost: panel\r\nX-Sudoo-Listen: 0.0.0.0\r\nContent-Length: 10\r\n\r\n12345'
   sleep 3

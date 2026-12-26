@@ -430,3 +430,52 @@ def test_a_product_does_not_tell_its_repository(
                 assert (answer.status_code, answer.get_json()["detail"]) == (404, SAID)
     finally:
         products.remove(str(product["id"]))
+
+
+# ---------------------------------------------------------------- the repository of a project
+
+
+@pytest.mark.parametrize("choice", ["creators", "project_managers"])
+def test_a_projects_repository_is_read_only_by_who_sees_the_project(
+    app: Flask, member: Client, reads: list[str], monkeypatch: pytest.MonkeyPatch, choice: str
+) -> None:
+    monkeypatch.setattr(settings, "repositories_without_project", choice)
+    for client in (as_role(app, "maintainer"), as_role(app, "viewer")):
+        answers = readings(client, HIDDEN)[:2]
+        assert [(r.status_code, r.get_json()["detail"]) for r in answers] == [(404, SAID)] * 2
+    assert HIDDEN not in reads
+    assert [r.status_code for r in readings(as_role(app, "maintainer"), OWN)[:2]] == [200] * 2
+
+
+def test_the_branches_listed_are_those_the_caller_sees(
+    app: Flask, member: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = projects.by_repository(OWN)
+    assert project is not None
+    monkeypatch.setattr(github, "branches", lambda address: (["main", "quiet"], "quiet", None))
+    monkeypatch.setattr(github, "access_report", lambda address, branch="": [])
+    closed = {"quiet": {"restricted": True, "grants": []}}
+    projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": [], "branches": closed}})
+    access.forget_restrictions()
+    maintainer = as_role(app, "maintainer")
+    shown = readings(maintainer, OWN)[0].get_json()["data"]
+    assert shown == {"branches": ["main"], "default": None}
+    asked = {"url": f"https://github.com/{OWN}", "branch": "quiet"}
+    assert maintainer[0].get("/api/v1/repositories/access", query_string=asked).status_code == 404
+
+
+def test_the_access_key_of_a_project_is_for_who_manages_it(app: Flask, member: Client) -> None:
+    client, headers = as_role(app, "maintainer")
+    hidden = "rp/of-secret-project"
+    listed = {key["repo"] for key in client.get("/api/v1/deploy-keys").get_json()["data"]}
+    assert OWN in listed and hidden not in listed
+    assert client.delete(f"/api/v1/deploy-keys/{hidden}", headers=headers).status_code == 404
+    answer = client.post("/api/v1/deploy-keys", json={"repo": f"https://github.com/{hidden}"}, headers=headers)
+    assert answer.status_code == 404 and github.has_key(hidden)
+    project = projects.by_repository(OWN)
+    assert project is not None
+    grants = [{"type": "user", "id": "rp-maintainer", "level": "view"}]
+    projects.change(project["id"], lambda p: {**p, "access": {"mode": "panel_roles", "grants": grants}})
+    access.forget_restrictions()
+    assert client.delete(f"/api/v1/deploy-keys/{OWN}", headers=headers).status_code == 403 and github.has_key(OWN)
+    assert client.delete("/api/v1/deploy-keys/rp/by-key", headers=headers).status_code == 204  # of no project

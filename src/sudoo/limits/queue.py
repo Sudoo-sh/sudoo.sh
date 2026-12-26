@@ -148,6 +148,31 @@ def to_front(item_id: str, user: str) -> bool:
     return True
 
 
+def _data_refused(who: Mapping[str, Any], plan: Mapping[str, Any], project: Mapping[str, Any] | None) -> str | None:
+    """Why the new instance may not start with the data it was asked for (a backup, or a copy of production's), or
+    None: the same rights as when it was asked for, as they are now. A backup that is gone is the creation's to tell."""
+    from sudoo import projects
+    from sudoo.instances import backups
+    from sudoo.projects import access
+
+    file_name, production = str(plan.get("from_backup") or ""), str(plan.get("from_production") or "")
+    if not file_name and not production:
+        return None
+    branch, stage = str(plan.get("branch") or "") or None, str(plan.get("stage"))
+    refused = access.refusal(who, "instances.restore", project, branch, stage)
+    if refused is None and file_name:
+        backup = next((b for b in backups.all_backups() if b["file"] == file_name), None)
+        if "backups.manage" not in access.reach_permissions(who):
+            return "the person may no longer use backups"
+        refused = access.backup_refusal(who, backup) if backup is not None else None
+    if refused is None and production:
+        lock = access.lock_of(project, projects.branch_of(production))
+        if lock is not None and not access.lock_allows(who, lock):
+            return "production's branch is locked against the person"
+        refused = access.instance_refusal(who, "instances.restore", production)
+    return (refused[1] or "the person's rights no longer allow it") if refused else None
+
+
 def _refused(item: Mapping[str, Any]) -> str | None:
     """Why the request may not start now, checked again at execution (the person's rights can change while it waits):
     the account is gone or disabled, or no longer (or never, for a token's scope) allowed what the request does."""
@@ -164,16 +189,21 @@ def _refused(item: Mapping[str, Any]) -> str | None:
         owner = accounts.get(paying)
         if owner is None or accounts.is_disabled(owner):
             return "the person whose limit it counts against no longer has an enabled account"
+    who = {"name": str(item["user"]), "role": str(account["role"])}
+    plan = item.get("plan") or {}
     need = "instances.create" if item["kind"] == "create" else "instances.update"
+    needs = {need} | ({"instances.restore"} if plan.get("from_backup") or plan.get("from_production") else set())
+    needs |= {"backups.manage"} if plan.get("from_backup") else set()
     held = item.get("held")
-    if held is not None and need not in held:
+    if held is not None and not needs <= set(held):
         return "the request was not allowed to do this"
     if item["kind"] == "create":
-        plan = item.get("plan") or {}
         project = projects.get(str(plan.get("project") or "")) if plan.get("project") else None
-        found = access.refusal(account, need, project, str(plan.get("branch") or "") or None, str(plan.get("stage")))
+        found = access.refusal(who, need, project, str(plan.get("branch") or "") or None, str(plan.get("stage")))
+        if found is None:
+            return _data_refused(who, plan, project)
     else:
-        found = access.instance_refusal(account, need, str(item["instance"]))
+        found = access.instance_refusal(who, need, str(item["instance"]))
     return found[1] or "the person's rights no longer allow it" if found else None
 
 

@@ -648,7 +648,26 @@ def repository_refusal(user: Mapping[str, Any], repository: str) -> tuple[int, s
         may = sees_project(user, project) and project_shut(user, project) is None
     if may:
         return None
-    return 404, "This repository does not exist, or you may not use it."
+    return NO_SUCH_REPOSITORY
+
+
+NO_SUCH_REPOSITORY = (404, "This repository does not exist, or you may not use it.")
+
+
+def repository_reading_refusal(user: Mapping[str, Any], repository: str) -> tuple[int, str] | None:
+    """Why `user` may not read `repository` ("owner/repo") or its access through the panel, or None: a project's
+    repository only for whoever sees the project (whatever REPOSITORIES_WITHOUT_PROJECT is), one of no project as in
+    repository_refusal. Naming a repository as a submodule is not reading it: other rules decide that
+    (repos/submodule_guard.py)."""
+    from sudoo import projects
+    from sudoo.premium import servers
+
+    if servers.is_agent():  # the main panel decided
+        return None
+    project = projects.by_repository(repository)
+    if project is not None and not (sees_project(user, project) and project_shut(user, project) is None):
+        return NO_SUCH_REPOSITORY
+    return repository_refusal(user, repository)
 
 
 def denial(user: Mapping[str, Any], permission: str, project: Mapping[str, Any], stage: str | None) -> str:
@@ -877,10 +896,32 @@ def _project_id_of(name: str) -> str | None:
     return str(job.details.get("project") or "") or None if job else None
 
 
+def _scope_once(user: Mapping[str, Any], name: str) -> tuple[Mapping[str, Any] | None, str | None]:
+    """(project, branch) an instance that is gone was in, as its jobs kept it (core/jobs.py last_scope): what is left of
+    it is for the people who see that project and branch, or, when the project is gone too, for those from whom nothing
+    is hidden. (None, None) for one that exists, or was outside every project, or left no job that says it."""
+    from sudoo import projects
+    from sudoo.core import jobs
+    from sudoo.instances import store
+    from sudoo.premium import servers
+
+    if not name or store.exists(name) or servers.is_agent() or servers.remote(name) is not None or jobs.creating(name):
+        return None, None
+    project_id, branch = jobs.last_scope(name) or ("", "")
+    if not project_id:
+        return None, None
+    found = projects.get(project_id)
+    if found is None and not sees_everything(user):
+        found = {"id": project_id, "name": project_id, "access": {"mode": "restricted"}}
+    return found, (branch or None) if found is not None else None
+
+
 def _support_scope(user: Mapping[str, Any], name: str) -> tuple[Mapping[str, Any] | None, str | None, bool]:
     """(project, branch, chosen): an instance support's grant names itself is open to it whatever restricts its
     project or branch (locks still apply)."""
     project, branch = scope_of_instance(name)
+    if project is None:
+        project, branch = _scope_once(user, name)
     if user.get("support"):
         from sudoo.premium import stubs
 
@@ -929,6 +970,41 @@ def instance_refusal(user: Mapping[str, Any], permission: str, name: str) -> tup
     if found and (found[0] == 404 or hidden):
         return 404, "This instance does not exist."
     return found
+
+
+def owns_backup(backup: Mapping[str, Any]) -> bool:
+    """Whether the backup was taken from the instance of its name that exists now."""
+    from sudoo.instances import backups, store
+
+    return store.exists(backup["instance"]) and backups.belongs_to(backup["instance"], dict(backup))
+
+
+def backup_refusal(
+    user: Mapping[str, Any], backup: Mapping[str, Any], permission: str = "backups.manage"
+) -> tuple[int, str] | None:
+    """Why `user` may not use the backup with `permission`, or None: in its instance when it is that instance's own.
+    For any other (its instance was deleted, maybe replaced by another of the same name) the project and branch recorded
+    in the backup ("scope" when given, as for a copy in backup storage) decide; a backup that recorded none (an earlier
+    version's) is only for those from whom nothing is hidden. A backup of production stays one when its branch is
+    deleted or changes its stage (stage_of_backup)."""
+    from sudoo import projects
+    from sudoo.instances import backups
+
+    if owns_backup(backup):
+        return instance_refusal(user, permission, backup["instance"])
+    missing = (404, "This backup does not exist.")
+    recorded = backup["scope"] if "scope" in backup else backups.scope(backup["file"])
+    if recorded is None:
+        return None if sees_everything(user) else missing
+    project_id, branch = recorded
+    if not project_id:  # taken from an instance outside every project: the role decides
+        return None
+    project = projects.get(project_id)
+    if project is None:  # its project was deleted since
+        return None if sees_everything(user) else missing
+    then = backup["stage"] if "stage" in backup else backups.stage(backup["file"])
+    found = refusal(user, permission, project, branch or None, stage_of_backup(project, branch, then))
+    return missing if found and found[0] == 404 else found
 
 
 def sees_instance(user: Mapping[str, Any], name: str) -> bool:

@@ -272,7 +272,15 @@ def load_locally() -> dict[str, Any]:
     section for routes.json. Pass uses here are recorded at once."""
     section = routes_section()
     access_gate.SINK = record_pass_use
+    before = access_gate.CONFIG
     access_gate.load(section)
+    changed = access_gate.tightened(before, access_gate.CONFIG)
+    if changed:
+        from sudoo.instances import gateway
+
+        if gateway.loop().is_running():  # this process serves visitors: who is still let in connects again at once
+            for name in changed:
+                gateway.submit(gateway.retire(name, set()))
     return section
 
 

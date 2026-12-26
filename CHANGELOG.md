@@ -8,19 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
-  highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
-  opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
-  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
-  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
-  setting (`RIGHT_SIZE_*`).
 - **Bringing back a deleted instance with its data as it was.** When a new instance starts from the backup of a deleted
   one, with the same name and in the same project, the New instance form offers **Keep the data as it is**: e-mail and
-  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is neutralised, as before, and the form says so. `RECREATE_KEEP_DATA`
-  turns the choice off.
-- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
-  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
-  a deletion. An image that an instance runs or that a kept backup needs is never removed.
+  scheduled actions stay on (staging and development keep their own rule for e-mail). Without it the data is
+  neutralised, as before, and the form says so. `RECREATE_KEEP_DATA` turns the choice off.
 
 ### Changed
 
@@ -28,6 +19,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   for a rebuild from production, on staging, and one for its backups.
 - **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
   `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
+
+## [3.18.1] - 2026-12-26
+
+**Before you update a panel that has other servers joined to it:** update the Servers package to 1.1.0 first (Plugins page). With Servers
+1.0.0, a joined server that still runs 3.18.0 cannot take the settings of a 3.18.1 panel. Update the joined servers too: some of
+the new protections for copies, stages and the code of forks work on a joined server only when it runs 3.18.1 itself.
+
+### Added
+
+- **Do the limits fit?** An instance's **Resources** card says when its memory or processor limit is far above the
+  highest use measured, or nearly reached, with that use, the period and a value that would fit. **Review the change**
+  opens the usual question with the value filled in; nothing changes by itself. The first advice comes after a week of
+  measurements with the same limits, two for production; until then the card says from which date. ERPNext instances and
+  instances on Kubernetes have no advice yet. `RIGHT_SIZE_ADVICE` turns it off, and every limit of it is a
+  setting (`RIGHT_SIZE_*`).
+- **ERPNext: an optional limit for the disk space of the images** that updates leave behind (`FRAPPE_IMAGES_MAX_GB`, in
+  GB; 0, the default, is no limit, as before). Above it the oldest images that nothing needs are removed after an update or
+  a deletion. An image that an instance runs or that a kept backup needs is never removed.
+- **A limit for wrong sign-in codes of one account**, whatever address they come from: 10 in 30 minutes
+  (`SIGN_IN_CODE_MAX_FAILURES`, `SIGN_IN_CODE_WINDOW_MINUTES`). A finished sign-in starts the count again, and passkeys and
+  open sessions are not affected.
+- **A limit for the files that the check of new code reads** (`CODE_CHECK_MAX_FILE_KB`, 2048 KB). A change of a larger file
+  counts as one that needs the upgrade.
+
+### Changed
+
 - **Changing an instance's stage needs the right to manage its project**, as changing the stage of its branch does
   (`projects.manage`; 403 with the code `stage_not_allowed` otherwise). The Settings tab says so. A new instance needs
   the right to create instances in the stage it gets.
@@ -40,6 +57,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **ERPNext instances start sooner**, so an update interrupts them for a shorter time. The panel asks every second whether a
   service that starts is ready (`FRAPPE_READY_CHECK_SECONDS`, with Docker 25 or newer; before, every 5 seconds), and the
   preparing step writes its settings at once. The services of an instance are made anew once, at its next start.
+- **Giving somebody a role that manages accounts or the panel's settings asks to confirm it's you**, for example when a
+  maintainer becomes an administrator. Without a second factor, your password confirms it.
+- **Copies in backup storage are checked against the panel's own record** of their checksum and encryption, and an
+  encrypted copy is tied to its name. Copies made before stay readable; one that the panel has no record of is restored
+  and checked with a notice that says so. An earlier version of the panel cannot read encrypted copies made from now on.
 - **On a phone, notices show at the top, below the header, and no longer cover the main button of a page or a dialog.** The
   newest is shown in full and the others are counted behind it; a swipe to either side or the close button removes it.
   Wider screens are unchanged.
@@ -69,6 +91,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Backups of a deleted instance keep the rights of its stage** after its branch is deleted too: a backup of production is
   for those who may use production's backups. The stage is written into each new backup. An older backup whose branch no
   longer exists counts as one of production.
+- **An API token ends with the account that made it.** A token of a deleted account is refused, as one of a disabled
+  account already was. A token made on the server's command line belongs to no account and goes on working.
+- **Open pages follow a change of rights at once.** Live updates and followed logs keep to the rules of every other
+  request, look again every minute, and connect again when somebody's role changes. Client accounts read their logs in the
+  client portal.
+- **What belongs to a project is shown to the people who see that project**: its repository's branches, submodules and
+  deploy keys, its instances' resources, its place in the list of a product's users, and the jobs of instances that were
+  deleted since. A deploy key of a project is deleted by the people who manage the project.
+- **Alerts and subscriptions of a project closed by its client** are shown to the people the client lets in, as the rest of
+  the project is.
+- **A notification channel sends the news of the branches that its creator sees.** A channel whose creator has no account any
+  more sends the news of what everybody sees: make it again for a restricted branch.
+- **The right to lock a whole project** is the one held in that project.
+- **A request that waits in the capacity queue** also starts when its instance belongs to a project, for people whose role
+  in the panel allows it. It keeps to the rights of the moment it starts, also for the backup or the production data it was
+  asked for.
+- **Access to production: "Back office only" knows the website's languages** (`/fr/web/login` is `/web/login`), and a change
+  of the rules counts at once for browsers that are already connected.
+- **A new branch starts at a commit of the repository's own branches.**
+- **The hourly limits of access requests count the whole hour.**
+- **Checks of an instance's health** ask the instance itself and end after a set time, also when it answers slowly.
+- **The check whether new code needs an upgrade, and the reading of a Product**, use the repository's own files only: a
+  link to somewhere else is not followed.
 - **ERPNext: no image is removed while another job may be about to use it**, such as an instance that is being created or an
   update that may have to be put back. The images are looked at again after the next update.
 - **A project without a repository speaks of no branches on its Access, Settings and Backups tabs either**: no empty Locked
@@ -3356,7 +3401,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1
 [3.17.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.16.0...v3.17.0

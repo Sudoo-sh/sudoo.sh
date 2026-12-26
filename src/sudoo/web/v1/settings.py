@@ -181,6 +181,8 @@ SENSITIVE = (
     "confirm_window_minutes",
     "confirm_idle_minutes",
     "sign_in_pending_seconds",
+    "sign_in_code_max_failures",
+    "sign_in_code_window_minutes",
     "sign_in_confirms",
     "super_admin_requires_authenticator",
     "totp_clock_window_steps",

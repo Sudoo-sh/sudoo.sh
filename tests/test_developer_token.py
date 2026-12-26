@@ -238,3 +238,23 @@ def test_project_access_of_the_owner_applies(developer: Caller, monkeypatch: pyt
         assert developer.call("GET", f"/api/v1/projects/{project['id']}").status_code == 404
     finally:
         accounts.delete("devowner2")
+
+
+def test_a_token_ends_with_the_account_it_belongs_to(developer: Caller) -> None:
+    accounts.create("devowner3", "developer", "amber-canyon-whistle-63")
+    record = next(t for t in api_tokens.all_tokens() if t["name"] == developer.name)
+    token_id = str(record["id"])
+
+    def owned_by(name: str | None) -> None:
+        storage().change(api_tokens.TOKENS, token_id, lambda kept: kept and {**kept, "created_by": name})
+
+    owned_by("devowner3")
+    assert developer.call("GET", "/api/v1/projects").status_code == 200 and api_tokens.usable(token_id)
+    accounts.update("devowner3", disabled=True)
+    assert developer.call("GET", "/api/v1/projects").status_code == 403 and not api_tokens.usable(token_id)
+    accounts.delete("devowner3")
+    answer = developer.call("GET", "/api/v1/projects")
+    assert answer.status_code == 403 and "deleted" in answer.get_json()["detail"]
+    assert not api_tokens.usable(token_id)
+    owned_by(api_tokens.COMMAND_LINE)  # made on the server itself: it belongs to no account
+    assert developer.call("GET", "/api/v1/projects").status_code == 200 and api_tokens.usable(token_id)

@@ -749,12 +749,20 @@ class SignInThrottle:
         self._mine = threading.local()  # (address, username, token) of the reservations of this thread's request
         self._swept = 0.0
 
+    def _window(self) -> int:
+        """For how many seconds a failure counts."""
+        return self.WINDOW_SECONDS
+
+    def _limits(self) -> tuple[int, int]:
+        """(failures of one account at one address, failures of one address) before tries wait."""
+        return self.MAX_PER_ACCOUNT_AND_ADDRESS, self.MAX_PER_ADDRESS
+
     # one record per address: {"all": part, "accounts": {username: part}}; part = {"failed": [t], "reserved": {tok: t}}
 
     def _part(self, part: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
         part = part or {}
         return {
-            "failed": [t for t in part.get("failed") or [] if now - float(t) <= self.WINDOW_SECONDS],
+            "failed": [t for t in part.get("failed") or [] if now - float(t) <= self._window()],
             "reserved": {
                 k: t for k, t in (part.get("reserved") or {}).items() if now - float(t) < self.RESERVED_SECONDS
             },
@@ -774,10 +782,10 @@ class SignInThrottle:
 
     def _wait(self, doc: dict[str, Any], username: str, now: float, with_reserved: bool) -> int:
         account = doc["accounts"].get(username) or {"failed": [], "reserved": {}}
-        for part, limit in ((account, self.MAX_PER_ACCOUNT_AND_ADDRESS), (doc["all"], self.MAX_PER_ADDRESS)):
+        for part, limit in zip((account, doc["all"]), self._limits(), strict=True):
             failed = part["failed"]
             if len(failed) >= limit:
-                return int(self.WINDOW_SECONDS - (now - float(failed[0]))) + 1
+                return int(self._window() - (now - float(failed[-limit]))) + 1
             if with_reserved and len(failed) + len(part["reserved"]) >= limit:
                 return 60  # tries still being checked fill the allowance: their answers decide
         return 0
@@ -883,4 +891,36 @@ class SignInThrottle:
         return storage().all(self.collection)
 
 
+class CodeThrottle(SignInThrottle):
+    """The wrong codes of the second step (and recovery codes) of one account, from all addresses together:
+    SIGN_IN_CODE_MAX_FAILURES within SIGN_IN_CODE_WINDOW_MINUTES. One record per account. Used only once the first step
+    was right (web/signin.py), so nobody without it can make an account wait; passkeys and open sessions do not ask."""
+
+    def __init__(self, collection: str = "sign_in_codes") -> None:
+        super().__init__(collection)
+
+    def _window(self) -> int:
+        return settings.sign_in_code_window_minutes * 60
+
+    def _limits(self) -> tuple[int, int]:
+        return settings.sign_in_code_max_failures, settings.sign_in_code_max_failures
+
+    def wait_for(self, username: str) -> int:
+        """0, with one try reserved for the caller, or how many seconds codes for this account wait."""
+        return self.try_now(self._key(username), "code")
+
+    def wrong(self, username: str) -> None:
+        self.failed(self._key(username), "code")
+
+    def finished(self, username: str) -> None:
+        """A sign-in finished: its wrong codes are forgotten."""
+        if storage().get(self.collection, self._key(username)) is not None:
+            storage().delete(self.collection, self._key(username))
+
+    @staticmethod
+    def _key(username: str) -> str:
+        return f"account {username}"  # never read as an address (rate_key)
+
+
 THROTTLE = SignInThrottle()
+CODES = CodeThrottle()

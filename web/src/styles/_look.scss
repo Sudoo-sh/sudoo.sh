@@ -797,6 +797,13 @@
   padding: var(--s4) var(--s6);
   border-top: 1px solid var(--hairline);
 }
+// in a window lower than the dialog the body scrolls, and the buttons stay in sight
+[data-slot="dialog-content"] > .modal-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+}
 // on a phone: from the bottom edge, at most 88% of the screen tall; its body scrolls
 [data-slot="drawer-content"].modal-sheet {
   max-height: min(88dvh, calc(100dvh - var(--notice-end, 0px))); // a notice on a phone stays above it

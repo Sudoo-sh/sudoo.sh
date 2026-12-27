@@ -980,7 +980,12 @@ export interface Instance {
     moved_at: string | null;
     progress: { module: string; number: number; of: number; since: string | null } | null;
     cause: { kind: string; module?: string; file?: string; line?: number; function?: string; seconds?: number } | null;
+    /** what the action "unblock" can do about it, the least first (missing from older panels) */
+    ways?: string[];
   } | null;
+  /** the modules that are being installed from its page, and whether a backup is taken first; null otherwise (missing
+   * from older panels) */
+  installing?: { modules: string[]; stopping: boolean; backup: boolean } | null;
   unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
   /** whether data made elsewhere can be imported (missing from older panels) */
   importable?: boolean;

@@ -42,6 +42,7 @@ const en = {
     moreActions: "More actions",
     updateSubmodules: "Update submodules",
     upgradeModules: "Upgrade modules…",
+    installModules: "Install modules…",
     connectRepository: "Connect a repository…",
     switchBranch: "Switch branch…",
     updateImages: "Update Odoo",
@@ -97,6 +98,23 @@ const en = {
     workingAdvice: "It answers nobody meanwhile. Do not restart it or start the installation again: let it finish.",
     stuckAdvice:
       "It will most likely not go on by itself. After a restart it begins an unfinished installation again, and can stop at the same place.",
+    longAdvice: "It may still finish. If you do not want to wait, stop it here.",
+    waysAdvice: "It will most likely not go on by itself. You can:",
+    ways: {
+      end_program: "End that program",
+      end_change: "End that change",
+      stop_install: "Stop the installation",
+      start_clean: "Stop it and start it again",
+    },
+    ask: {
+      end_program:
+        "Ends the program the instance waits for. If an installation needs it, the installation can end with an error. The modules that were not finished are then put back.",
+      end_change:
+        "Something else has an open change in the database and does nothing. It is ended, and what it had not saved is lost.",
+      stop_install:
+        "Stops the instance, puts back the modules that were not finished, and starts it. Finished modules and saved data stay. An ordinary restart would begin the same installation again.",
+      start_clean: "Stops the instance and starts it again. What people had not saved is lost.",
+    },
   },
   unfinishedCopy: {
     title: "This instance is not finished, so it stays off.",
@@ -114,10 +132,12 @@ const en = {
     update: "Get latest code",
     updateSubmodules: "Update submodules",
     updateImages: "Update Odoo",
+    unblock: "Get it answering again",
     pause: "Pause",
     switchOff: "Switch off",
     repair: "Restore the panel's configuration",
     upgrade: "Upgrade modules",
+    installModules: "Install modules",
     switchBranch: "Switch branch",
     connect: "Connect a repository",
     addSubmodule: "Add submodule",
@@ -466,6 +486,21 @@ const en = {
     forManager: "for the database manager",
     ports: "Ports",
   },
+  install: {
+    title: "Install modules",
+    text: "Nobody can use the instance until it is done. Visitors see a page that says so and opens it when it is ready.",
+    production: "This is a production instance. A backup is taken first, and put back if the installation fails.",
+    run: "Install",
+    hint: "Those that are installed already stay as they are. Odoo installs what each module needs by itself.",
+    running: (modules: string) => `Installing ${modules}.`,
+    runningText: "Visitors see a page that says so. If you stop it, the instance goes back to how it was.",
+    runningNoBackup:
+      "Visitors see a page that says so. No backup was taken: if you stop it, what it has saved until then can stay in the data.",
+    stop: "Stop the installation",
+    stopText:
+      "Stops it within seconds. The backup taken before it is put back; if there is none, what it had saved until then can stay in the data.",
+    stopping: "It is being stopped.",
+  },
   upgrade: {
     title: "Upgrade modules",
     text: "Runs Odoo's upgrade for these modules, then restarts the instance.",
@@ -611,6 +646,7 @@ const ar: typeof en = {
     moreActions: "إجراءات أخرى",
     updateSubmodules: "حدّث الوحدات الفرعية",
     upgradeModules: "رقِّ الوحدات…",
+    installModules: "ثبِّت وحدات…",
     connectRepository: "اربط مستودعًا…",
     switchBranch: "بدّل الفرع…",
     updateImages: "حدّث Odoo",
@@ -665,6 +701,22 @@ const ar: typeof en = {
     workingAdvice: "لا تجيب أحدًا أثناء ذلك. لا تُعد تشغيلها ولا تبدأ التثبيت من جديد: دعها تنتهي.",
     stuckAdvice:
       "الأرجح أنها لن تتابع من تلقاء نفسها. وبعد إعادة التشغيل تبدأ التثبيت غير المكتمل من جديد، وقد تتوقف في الموضع نفسه.",
+    longAdvice: "قد تنتهي بعد. وإن لم ترد الانتظار فأوقفها من هنا.",
+    waysAdvice: "الأرجح أنها لن تتابع من تلقاء نفسها. يمكنك:",
+    ways: {
+      end_program: "إنهاء ذلك البرنامج",
+      end_change: "إنهاء ذلك التغيير",
+      stop_install: "إيقاف التثبيت",
+      start_clean: "إيقافها وتشغيلها من جديد",
+    },
+    ask: {
+      end_program:
+        "يُنهي البرنامج الذي تنتظره البيئة. وإن كان تثبيتٌ يحتاج إليه فقد ينتهي التثبيت بخطأ، وتُعاد عندئذٍ الوحدات التي لم تكتمل إلى ما كانت عليه.",
+      end_change: "لدى جهة أخرى تغيير مفتوح في قاعدة البيانات لا تفعل فيه شيئًا. يُنهى، ويضيع ما لم تحفظه.",
+      stop_install:
+        "يوقف البيئة، ويعيد الوحدات التي لم تكتمل إلى ما كانت عليه، ثم يشغّلها. وتبقى الوحدات المكتملة والبيانات المحفوظة. أما إعادة التشغيل العادية فتبدأ التثبيت نفسه من جديد.",
+      start_clean: "يوقف البيئة ويشغّلها من جديد. ويضيع ما لم يحفظه المستخدمون.",
+    },
   },
   unfinishedCopy: {
     title: "هذه البيئة غير مكتملة، ولذلك تبقى متوقفة.",
@@ -682,10 +734,12 @@ const ar: typeof en = {
     update: "جلب أحدث شيفرة",
     updateSubmodules: "تحديث الوحدات الفرعية",
     updateImages: "تحديث Odoo",
+    unblock: "إعادة البيئة إلى الإجابة",
     pause: "الإيقاف المؤقت",
     switchOff: "الإطفاء",
     repair: "استعادة إعدادات اللوحة",
     upgrade: "ترقية الوحدات",
+    installModules: "تثبيت وحدات",
     switchBranch: "تبديل الفرع",
     connect: "ربط مستودع",
     addSubmodule: "إضافة وحدة فرعية",
@@ -1021,6 +1075,21 @@ const ar: typeof en = {
     master: "كلمة المرور الرئيسية",
     forManager: "لمدير قواعد البيانات",
     ports: "المنافذ",
+  },
+  install: {
+    title: "تثبيت وحدات",
+    text: "لا يستطيع أحد استخدام البيئة حتى ينتهي التثبيت. يرى الزوار صفحة تقول ذلك وتفتحها عندما تصبح جاهزة.",
+    production: "هذه بيئة إنتاج. تُؤخذ نسخة احتياطية أولًا، وتُعاد إن فشل التثبيت.",
+    run: "ثبِّت",
+    hint: "ما هو مثبّت يبقى كما هو. ويثبّت Odoo بنفسه ما تحتاجه كل وحدة.",
+    running: (modules) => `جارٍ تثبيت ${ltr(modules)}.`,
+    runningText: "يرى الزوار صفحة تقول ذلك. وإن أوقفته عادت البيئة إلى ما كانت عليه.",
+    runningNoBackup:
+      "يرى الزوار صفحة تقول ذلك. لم تُؤخذ نسخة احتياطية: إن أوقفته فقد يبقى في البيانات ما حفظه حتى تلك اللحظة.",
+    stop: "أوقف التثبيت",
+    stopText:
+      "يتوقف خلال ثوانٍ. تُعاد النسخة الاحتياطية المأخوذة قبله، وإن لم توجد فقد يبقى في البيانات ما حفظه حتى تلك اللحظة.",
+    stopping: "يجري إيقافه.",
   },
   upgrade: {
     title: "رقِّ الوحدات",

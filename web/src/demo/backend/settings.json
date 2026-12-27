@@ -7615,6 +7615,48 @@
     "description": "Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on."
   },
   {
+    "key": "stall_end_program_minutes",
+    "env": "STALL_END_PROGRAM_MINUTES",
+    "value": 0,
+    "env_value": 0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Minutes an instance must be stuck until a program it started and waits for (such as one that prints a document) is ended by itself. An installation that needs it may end with it. 0: never, somebody decides on the instance's page."
+  },
+  {
+    "key": "install_modules_max_minutes",
+    "env": "INSTALL_MODULES_MAX_MINUTES",
+    "value": 60,
+    "env_value": 60,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 1,
+    "description": "Minutes installing modules from an instance's page may take. After that it is stopped and the instance put back."
+  },
+  {
+    "key": "install_modules_quiet_minutes",
+    "env": "INSTALL_MODULES_QUIET_MINUTES",
+    "value": 0,
+    "env_value": 0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Minutes an installation from an instance's page may write nothing new until it is stopped by itself and the instance put back. 0: never, somebody decides on the instance's page."
+  },
+  {
     "key": "alert_disk",
     "env": "ALERT_DISK",
     "value": true,

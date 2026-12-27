@@ -1028,6 +1028,13 @@ route("GET", "/instances/:name/deploy", ({ params }) => {
     ...upgradeStatus(instance),
   });
 });
+route("POST", "/instances/:name/stop-installing", ({ params }) => {
+  const instance = instanceOf(params.name!);
+  needOn(instance.name, "instances.operate", `/api/v1/instances/${instance.name}/stop-installing`);
+  if (!instance.installing) throw new Problem(409, "No installation of modules runs in this instance.");
+  instance.installing = { ...instance.installing, stopping: true };
+  return none();
+});
 // POST /instances/<name>/deploy/apply: Apply now (no "at"), Apply at ({at}) or cancel the time ({at: null})
 route("POST", "/instances/:name/deploy/apply", ({ params, body }) => {
   const instance = instanceOf(params.name!);
@@ -2159,6 +2166,8 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   "restore-from-storage": ["Restore from backup storage", "restore", "instances.restore"],
   delete: ["Delete instance", "delete", "instances.delete"],
   "change-release": ["Change the release", "update", "instances.update"],
+  unblock: ["Get it answering again", "restart", "instances.operate"],
+  "install-modules": ["Install modules", "install", "instances.operate"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
 const PRODUCTION_CONFIRMED = [
@@ -2169,6 +2178,8 @@ const PRODUCTION_CONFIRMED = [
   "rollback",
   "switch-branch",
   "change-release",
+  "unblock",
+  "install-modules",
 ];
 
 /** Apply now: the hold, the snapshot, the upgrade and the start; the instance then runs the new code. */
@@ -2489,6 +2500,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       },
     });
   switch (action) {
+    case "unblock":
     case "restart":
       return startJob({
         ...base,
@@ -2529,6 +2541,27 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
           if (was !== "online") sleep(instance, was as "paused");
         },
       });
+    case "install-modules": {
+      const modules = Array.isArray(body.modules) ? body.modules.map(String) : [];
+      if (!modules.length) throw new Problem(400, "Choose at least one module.");
+      instance.installing = { modules, stopping: false, backup: true };
+      return startJob({
+        ...base,
+        steps: [
+          "Checking which modules are installed",
+          "Stopping Odoo",
+          "Backing up the database and files before the installation",
+          `Installing modules (${modules.length})`,
+          "Starting Odoo",
+        ],
+        seconds: [1, 1.5, 3, 7, 2],
+        status: "busy",
+        onDone: () => {
+          instance.installing = null;
+          wake(instance);
+        },
+      });
+    }
     case "upgrade": {
       const modules = String(body.modules ?? "all") || "all";
       return startJob({

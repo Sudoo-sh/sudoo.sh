@@ -114,6 +114,7 @@ from sudoo.instances import (
     seamless,
     site_import,
     stages,
+    stall,
     store,
 )
 from sudoo.limits import queue, quotas
@@ -161,11 +162,13 @@ ACTIONS = {
     "pause": ("Pause", "pause", "instances.operate"),
     "switch-off": ("Switch off", "stop", "instances.operate"),
     "upgrade": ("Upgrade modules", "upgrade", "instances.operate"),
+    "install-modules": ("Install modules", "install", "instances.operate"),
     "remove-submodule": ("Remove submodule", "submodule", "instances.operate"),
     "switch-branch": ("Switch branch", "update", "instances.operate"),
     "connect-repository": ("Connect a repository", "update", "instances.operate"),
     "backup": ("Back up", "backup", "instances.operate"),
     "update-images": ("Update Odoo", "update", "instances.operate"),  # instances/odoo_updates.py
+    "unblock": ("Get it answering again", "restart", "instances.operate"),  # one that hangs: instances/stall.py
     "repair": ("Restore the panel's configuration", "repair", "instances.operate"),
     "restore": ("Restore a backup", "restore", "instances.restore"),
     "rollback": ("Roll back the restore", "restore", "instances.restore"),
@@ -177,7 +180,17 @@ ACTIONS = {
 
 
 STARTING_ACTIONS = frozenset(
-    {"start", "restart", "restore", "restore-from-storage", "refresh-copy", "rollback", "upgrade", "change-engine"}
+    {
+        "start",
+        "restart",
+        "restore",
+        "restore-from-storage",
+        "refresh-copy",
+        "rollback",
+        "upgrade",
+        "change-engine",
+        "unblock",
+    }
 )
 """Actions that always end with Odoo running (operations.wake, restart, _finish_restore, upgrade_modules): on an
 instance that is not running they count as one more running instance, like a start."""
@@ -1599,6 +1612,8 @@ PRODUCTION_CONFIRMED = {
     "change-engine": "move to another engine (it is switched off during the move)",
     "switch-branch": "put another branch's code on",
     "change-release": "put another release on",
+    "unblock": "stop what hangs in",
+    "install-modules": "install modules (nobody can use it meanwhile) into",
 }
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
@@ -1698,6 +1713,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         )
     if action in simple:
         return simple[action]
+    if action == "unblock":
+        way = check.one_of(check.text(data, "way", max_length=20), stall.WAYS, "Choose one of the ways it offers.")
+        if way not in stall.ways(name):
+            abort(409, f"{name} does something else now, or answers again. Look at its page.")
+        return frameworks.of(name).unblock, (name, way)
     if action == "change-release":
         return operations.change_release, (name, _releases(name, data))
     if action == "rollback-code":
@@ -1759,6 +1779,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         return operations.rollback, (name,)
     if action == "upgrade":
         return operations.upgrade_modules, (name, check.module_list(check.text(data, "modules", max_length=4000)))
+    if action == "install-modules":
+        wanted = check.initial_modules(data) or abort(400, "Choose at least one module.")
+        if refused := frameworks.of(name).install_refusal(name, wanted):
+            abort(400, refused)
+        return frameworks.of(name).install_modules, (name, wanted)
     if action == "switch-branch":
         branch = check.branch(check.text(data, "branch"))
         env = store.read_env(name)
@@ -2059,6 +2084,19 @@ def read_deploy_queue() -> Response:
     the caller sees."""
     seen = set(access.visible_instances(g.user, [str(item["instance"]) for item in deploy_queue.items()]))
     return ok([deploy_queue.resource(item) for item in deploy_queue.items() if item["instance"] in seen])
+
+
+@blueprint.post("/instances/<name>/stop-installing")
+def stop_installing(name: str) -> Response:
+    """Stop the installation of modules that runs (instances.operate): its job ends within seconds and puts the instance
+    back. 204, 409 when none runs."""
+    existing(name)
+    refuse_unless("instances.operate", f"stop the installation of modules in {name}")
+    check.body()
+    if not frameworks.of(name).stop_installing(name):
+        abort(409, "No installation of modules runs in this instance: it ended, or did not begin yet.")
+    log("installation of modules stopped", instance=name)
+    return no_content()
 
 
 @blueprint.post("/instances/<name>/deploy/restart-now")

@@ -14,8 +14,11 @@ Why it hangs is a second question, asked once it does: the framework looks (Fram
 answer too, and is shown like the others. An instance with a job of the panel is not looked at: the job shows what it does.
 
 Only instances that run, do not answer and have no job are asked anything, each question with a time limit, in a loop of
-its own, so that a question that hangs as well delays nobody. Nothing in an instance is stopped or changed; with
-STALL_ASK_WHERE its application is asked where it stands, which adds a report to its log.
+its own, so that a question that hangs as well delays nobody. With STALL_ASK_WHERE its application is asked where it
+stands, which adds a report to its log.
+
+Nothing in an instance is stopped by itself. The ways out (WAYS) are offered on its page and run as a job when somebody
+chooses one. Only a program it waits for can also be ended without being asked, once STALL_END_PROGRAM_MINUTES is set.
 """
 
 from __future__ import annotations
@@ -47,6 +50,12 @@ KINDS = (
     "code",  # a place in the code, without a known reason
     "unknown",
 )
+WAYS = (
+    "end_program",  # end the program it waits for
+    "end_change",  # end the open change its database waits for
+    "start_clean",  # stop it, take back the work it did not finish, start it
+)
+UNBLOCK, UNBLOCK_AUTO = "Get it answering again", "Get it answering again (automatic)"  # the jobs
 CAUSE_AGAIN_SECONDS = 300  # a cause is looked for again after this long while it hangs, then after twice as long
 CAUSE_AGAIN_MOST_SECONDS = 4 * 3600
 LOG_SECONDS = 10  # how often the log is read for the module it is at
@@ -67,6 +76,7 @@ class Case:
     again: float = 0.0  # seconds until the cause is looked for again
     read: float = 0.0  # when its log was read
     checked: float = 0.0
+    ended: bool = False  # the program it waited for was ended by itself
 
 
 _CASES: dict[str, Case] = {}
@@ -117,6 +127,7 @@ def _look(name: str, case: Case, load: float | None, now: float) -> None:
             case.moved = now
         else:
             _set(case, STUCK, framework, name, now)
+            _end_program(case, framework, name, now)
             return
     said = max(case.since, float(case.progress["at"]) if case.progress else 0)
     if now - said >= settings.stall_long_minutes * 60:
@@ -135,6 +146,28 @@ def _set(case: Case, state: str, framework: frameworks.Framework, name: str, now
         case.cause = framework.stall_cause(name) or {"kind": "unknown"}
         case.looked = now
     case.state = state
+
+
+def _end_program(case: Case, framework: frameworks.Framework, name: str, now: float) -> None:
+    from sudoo.core import jobs
+
+    after = settings.stall_end_program_minutes * 60
+    if not after or now - case.moved < after or case.ended or "end_program" not in framework.stall_ways(case.cause):
+        return
+    if jobs.unfinished(name):
+        return
+    case.ended = True  # once: when it did not help, a person decides
+    jobs.start(name, UNBLOCK_AUTO, "restart", framework.unblock, name, "end_program")
+
+
+def ways(name: str) -> tuple[str, ...]:
+    """The ways out that are offered for instance `name` now, the least first."""
+    with _LOCK:
+        case = _CASES.get(name)
+        if case is None or case.state not in (STUCK, LONG):
+            return ()
+        cause = case.cause
+    return frameworks.of(name).stall_ways(cause)
 
 
 def of(name: str) -> dict[str, Any] | None:

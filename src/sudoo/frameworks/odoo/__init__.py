@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ..base import CAPABILITIES, Framework, Image, Manifest, ServiceRules, ServiceSet
 
 if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
     from sudoo.engines.kubernetes.layout import ClusterLayout
 
 
@@ -24,6 +25,7 @@ class OdooFramework(Framework):
         code=(
             "sudoo.instances.odoo",
             "sudoo.instances.odoo_apps",
+            "sudoo.instances.odoo_install",
             "sudoo.instances.odoo_stall",
             "sudoo.core.odoo_args",
             "sudoo.addons",
@@ -97,6 +99,41 @@ class OdooFramework(Framework):
         from sudoo.instances import odoo_stall
 
         return odoo_stall.cause(name)
+
+    def stall_ways(self, cause: dict[str, Any] | None) -> tuple[str, ...]:
+        from sudoo.instances import odoo_stall
+
+        return odoo_stall.ways(cause)
+
+    def unblock(self, job: Job, name: str, way: str) -> None:
+        from sudoo.instances import odoo_stall
+
+        odoo_stall.unblock(job, name, way)
+
+    def install_modules(self, job: Job, name: str, modules: list[str]) -> None:
+        from sudoo.instances import odoo_install
+
+        odoo_install.install(job, name, modules)
+
+    def install_refusal(self, name: str, modules: list[str]) -> str:
+        from sudoo.instances import odoo_apps, store
+
+        return "" if store.read_env(name).get("EDITION") == "enterprise" else odoo_apps.enterprise_message(modules)
+
+    def installing(self, name: str) -> dict[str, Any] | None:
+        from sudoo.instances import odoo_install
+
+        return odoo_install.running(name)
+
+    def stop_installing(self, name: str) -> bool:
+        from sudoo.instances import odoo_install
+
+        return odoo_install.ask_to_stop(name)
+
+    def recover_installations(self) -> list[str]:
+        from sudoo.instances import odoo_install
+
+        return odoo_install.recover()
 
     def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
         from sudoo.instances import odoo, resources

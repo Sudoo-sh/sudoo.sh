@@ -647,7 +647,7 @@ def render(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'
             f'<span class="sep">·</span><span id="eta"{"" if eta else " hidden"}>{html.escape(eta)}</span>'
             f'{"<span class=sep>·</span>" if eta else ""}'
-            f'{html.escape(words["opens"] if kind in ("waking", "waiting", "updating", "installing", "unanswered") else words["refreshes"])}</p>'
+            f'{html.escape(words["opens"] if kind in ("waking", "waiting", "updating") else words["refreshes"])}</p>'
         )
         values = {
             "kind": kind, "elapsed": str(elapsed), "status": STATUS_PATH, "sec": words["waiting"],

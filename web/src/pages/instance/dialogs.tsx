@@ -10,6 +10,7 @@ import { type Instance, type Job } from "@/api/types";
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Field, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
+import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { SelectBox } from "@/components/app/select";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -58,6 +59,50 @@ export function UpgradeDialog({ onClose, onRun }: { onClose: () => void; onRun: 
           onChange={(e) => setModules(e.target.value)}
         />
       </Field>
+    </Modal>
+  );
+}
+
+/** Which of Odoo's apps and other modules to install into the instance's database, and what that means meanwhile. */
+export function InstallDialog({
+  instance,
+  onClose,
+  onRun,
+}: {
+  instance: Instance;
+  onClose: () => void;
+  onRun: (modules: string[]) => void;
+}) {
+  const t = useT(words).install;
+  const c = useT(common).common;
+  const choice = useModuleChoice({
+    version: instance.odoo?.version ?? "",
+    edition: instance.odoo?.edition ?? "community",
+  });
+  const wanted = choice.request.modules;
+  return (
+    <Modal
+      title={t.title}
+      description={t.text}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{c.cancel}</Button>
+          <Button
+            variant="primary"
+            disabled={!wanted.length || choice.tooMany}
+            onClick={() => {
+              onRun(wanted);
+              onClose();
+            }}
+          >
+            {t.run}
+          </Button>
+        </>
+      }
+    >
+      {instance.stage === "production" && <Callout tone="warning">{t.production}</Callout>}
+      <ModulePicker choice={choice} hint={t.hint} />
     </Modal>
   );
 }

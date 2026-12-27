@@ -515,6 +515,26 @@ class Framework(ABC):
         when the instance does something else by now."""
         raise NotImplementedError(f"the framework {self.manifest.id} has no way out of a hang")
 
+    def install_modules(self, job: Job, name: str, modules: list[str]) -> None:
+        """Install modules into the data of an instance that exists, with its visitors kept away meanwhile."""
+        raise NotImplementedError(f"the framework {self.manifest.id} installs no modules")
+
+    def install_refusal(self, name: str, modules: list[str]) -> str:
+        """Why these modules cannot be installed there, for people; "" when they can."""
+        return ""
+
+    def installing(self, name: str) -> dict[str, Any] | None:
+        """What `install_modules` installs now: {"modules": [...], "stopping": whether it was asked to stop}."""
+        return None
+
+    def stop_installing(self, name: str) -> bool:
+        """Ask the installation that runs to stop and to put the instance back; False when none runs."""
+        return False
+
+    def recover_installations(self) -> list[str]:
+        """When the panel starts: a job that puts back each instance whose installation was cut off; their names."""
+        return []
+
     def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance,
         and the code of the backups that are kept with it. `busy`: asked before each; while true, nothing is removed."""

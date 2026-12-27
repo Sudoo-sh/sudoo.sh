@@ -242,6 +242,7 @@ def test_everything_else_is_refused(connected: Caller, method: str, path: str, b
         "repair",
         "update-images",
         "unblock",
+        "install-modules",
         "restore",
         "rollback",
         "connect-repository",

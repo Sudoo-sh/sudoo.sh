@@ -306,7 +306,8 @@ class Job:
         silence_seconds: float = 10,
     ) -> int:
         """Like run_unchecked, also calling on_line(line) for every line and on_silence() whenever the command has
-        written nothing for `silence_seconds` (a download that is still going), so the log keeps moving."""
+        written nothing for `silence_seconds` (a download that is still going), so the log keeps moving. Either may
+        raise, which ends the command."""
         return self._execute(cmd, timeout, None, on_line, on_silence, silence_seconds)
 
     def _execute(
@@ -362,13 +363,13 @@ class Job:
                 line = lines.get(timeout=None if wait is None else max(0.05, wait))
             except queue.Empty:
                 if on_silence is not None and (deadline is None or time.monotonic() < deadline):
-                    on_silence()
+                    _or_stop(proc, container, on_silence)
                 continue
             if line is None:
                 break
             self.write(line)
             if on_line is not None:
-                on_line(line)
+                _or_stop(proc, container, on_line, line)
             else:
                 self._odoo_progress(line)
         try:  # the output is closed; the command itself may still be running
@@ -428,6 +429,25 @@ def _stop(proc: subprocess.Popen[str], container: str | None) -> None:
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             subprocess.run(["docker", "rm", "-f", container], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, timeout=60, check=False)  # fmt: skip
+
+
+def _or_stop(proc: subprocess.Popen[str], container: str | None, callback: Callable[..., None], *args: Any) -> None:
+    """Call it; when it raises, the command ends too, so that what follows never runs beside it."""
+    try:
+        callback(*args)
+    except BaseException:
+        _stop(proc, container)
+        raise
+
+
+def end_left_commands(job_id: str) -> None:
+    """End what the job `job_id` had started in containers of their own, which go on when the panel is stopped."""
+    from sudoo.core.shell import capture
+
+    left = capture(["docker", "ps", "-q", "--filter", f"name=^sudoo-run-{job_id}-"]).split()
+    if left:
+        subprocess.run(["docker", "rm", "-f", *left], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=120, check=False)  # fmt: skip
 
 
 def is_panel_job(instance: str) -> bool:

@@ -108,7 +108,14 @@ async function show(name: string) {
 }
 
 const t = words.en.head;
-const ODOO_ONLY = [t.updateSubmodules, t.upgradeModules, t.connectRepository, t.switchBranch, t.updateImages];
+const ODOO_ONLY = [
+  t.updateSubmodules,
+  t.installModules,
+  t.upgradeModules,
+  t.connectRepository,
+  t.switchBranch,
+  t.updateImages,
+];
 
 const EVERYTHING = ["view", "logs", "update", "operate", "create", "restore", "delete", "move", "connect"].map(
   (what) => `instances.${what}`,
@@ -186,7 +193,7 @@ describe("a right click on an instance's name", () => {
     const { dots, right } = await both();
     expect(right).toEqual(dots);
     const offered = right.map((item) => item.text);
-    expect(offered).toEqual(expect.arrayContaining([t.upgradeModules, t.updateImages]));
+    expect(offered).toEqual(expect.arrayContaining([t.installModules, t.upgradeModules, t.updateImages]));
     expect(offered).not.toContain(t.changeRelease);
     expect(offered).not.toContain(t.safeCopy);
   });

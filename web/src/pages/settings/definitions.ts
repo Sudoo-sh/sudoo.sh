@@ -860,6 +860,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "stall_page_seconds",
           "stall_ask_where",
           "stall_end_program_minutes",
+          "install_modules_max_minutes",
+          "install_modules_quiet_minutes",
           "alert_public_link",
           "alert_public_link_minutes",
           "alert_memory",

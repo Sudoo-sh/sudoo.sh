@@ -564,6 +564,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             iso(float(state["expired_at"]) + settings.expiry_grace_days * 86400) if state.get("expired_at") else None
         ),
         "not_answering": not_answering(name),  # what it does while it runs and answers nobody (instances/stall.py)
+        "installing": frameworks.of(name).installing(name) if current else None,
         "current_job": current_job(current) if current else None,
         "links": {"self": f"{PREFIX}/instances/{name}"},
     }

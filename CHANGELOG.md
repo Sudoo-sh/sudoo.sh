@@ -17,6 +17,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   for, end the open change in its database, or stop the installation and put back the modules that were not finished. An
   ordinary restart begins the same installation again. The panel looks again first and asks before it does anything.
   `STALL_END_PROGRAM_MINUTES` (0, off) ends such a program by itself. In the API: `ways` and the action `unblock`.
+- **Install modules from the instance's page**, with the same choice of apps as for a new instance. Odoo's own Install button
+  does it inside the Odoo that serves, which then answers nobody and can wait for itself. Here Odoo stops, a backup is taken,
+  the modules are installed, and Odoo starts again; the job shows which module it is at, visitors see the page that says so,
+  and it can be stopped. When it fails, the instance is put back as it was. `INSTALL_MODULES_MAX_MINUTES` (60) says how long
+  it may take, `INSTALL_MODULES_QUIET_MINUTES` (0, off) stops one that writes nothing new. In the API: the action
+  `install-modules`, `stop-installing` and `installing`.
 - **Visitors of an instance that installs apps see a page that says so**, with how far it is, instead of waiting until their
   browser gives up. It opens the instance by itself when it is ready. One that is stuck says that it does not answer.
   `STALL_PAGE_SECONDS` (20) says after how long; 0 turns it off.

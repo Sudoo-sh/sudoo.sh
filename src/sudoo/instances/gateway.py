@@ -1290,6 +1290,8 @@ def wake_decision(name: str) -> tuple[str, float]:
             return "full", time.time()
     if job is not None and job.kind == "db-upgrade":
         return "upgrading", job.started
+    if job is not None and job.kind == "install":
+        return "installing", job.started
     if job is not None and job.kind not in ("wake", "restart", "create"):
         return "busy", job.started
     return "waking", job.started if job else _WAKE_REQUESTED.get(name, time.time())

@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 _TIMEOUT = 15  # seconds each question may take
 _ANSWER_SECONDS = 6  # how long the report of the threads is waited for
-_LOADING = re.compile(r"\bodoo\.modules\.loading: Loading module (\w+) \((\d+)/(\d+)\)")
+LOADING = re.compile(r"\bodoo\.modules\.loading: Loading module (\w+) \((\d+)/(\d+)\)")
 
 # Processes of the service, with python, which Odoo's image has: id, parent, name, age in seconds, whether it
 # handles the signal QUIT, and memory of the service. Given "dump", the signal goes to those that handle it.
@@ -118,7 +118,7 @@ def progress(name: str) -> dict[str, Any] | None:
             return None
         if last is None and odoo.MODULE_WORK.search(text):
             last = at
-        found = _LOADING.search(text)
+        found = LOADING.search(text)
         if found:
             module, number, of = found.groups()
             return {"module": module, "number": int(number), "of": int(of), "since": at, "at": last or at}
@@ -399,6 +399,17 @@ done AS (UPDATE ir_module_module m SET state = CASE p.state WHEN 'to install' TH
 SELECT 'back:' || coalesce(string_agg(name, ', ' ORDER BY name), '') FROM done"""
 
 
+def put_back(name: str, database: str) -> list[str]:
+    """What Odoo itself does with the modules an installation did not finish; which those were. Odoo must be stopped."""
+    _sql(name, database, _CLOSE)  # what the stopped Odoo left open would hold the list of modules
+    answer = _sql(name, database, _PUT_BACK)
+    if not answer.startswith("back:"):
+        raise JobError(
+            "The modules that were not finished could not be put back, so Odoo may stop at the same place again."
+        )
+    return [one for one in answer.removeprefix("back:").split(", ") if one]
+
+
 def _start_clean(job: Job, name: str) -> None:
     """What Odoo itself does after an installation that failed, which one that hangs never gets to."""
     from sudoo import engines
@@ -410,13 +421,7 @@ def _start_clean(job: Job, name: str) -> None:
         job.step("Putting back the modules that were not finished")
         back = []
         for database in odoo.databases(name):
-            _sql(name, database, _CLOSE)  # what the stopped Odoo left open would hold the list of modules
-            answer = _sql(name, database, _PUT_BACK)
-            if not answer.startswith("back:"):
-                raise JobError(
-                    "The modules that were not finished could not be put back, so Odoo may stop at the same place again."
-                )
-            back += [one for one in answer.removeprefix("back:").split(", ") if one]
+            back += put_back(name, database)
     finally:
         job.step("Starting Odoo")
         operations._start_odoo(job, name)

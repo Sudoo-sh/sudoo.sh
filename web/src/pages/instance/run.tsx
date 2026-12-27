@@ -70,3 +70,13 @@ export function useRun(name: string, openJob: (id: string) => void) {
   );
   return { ...call, finished };
 }
+
+/** Stops the installation of modules that runs in the instance; its job then puts the instance back. */
+export function useStopInstalling(name: string) {
+  const toast = useToast();
+  const call = useCall(
+    () => api.post<unknown>(`/instances/${pathPart(name)}/stop-installing`, {}),
+    [keys.instance(name)],
+  );
+  return () => call.mutate(undefined, { onError: (error) => toast("error", errorText(error)) });
+}

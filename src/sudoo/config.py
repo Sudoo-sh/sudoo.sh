@@ -3673,6 +3673,14 @@ class Settings(BaseSettings):
         "as one that prints a document) is ended by itself. An installation that needs it may end with it. "
         "0: never, somebody decides on the instance's page."
     )  # fmt: skip
+    install_modules_max_minutes: float = Field(
+        60, ge=1, le=1440, description="Minutes installing modules from an instance's page may take. After that it is "
+        "stopped and the instance put back."
+    )  # fmt: skip
+    install_modules_quiet_minutes: float = Field(
+        0, ge=0, le=1440, description="Minutes an installation from an instance's page may write nothing new until it is "
+        "stopped by itself and the instance put back. 0: never, somebody decides on the instance's page."
+    )  # fmt: skip
     alert_disk: bool = Field(True, description="Alert when the free disk falls below alert_disk_free_percent.")
     alert_storage: bool = Field(
         True,
@@ -6105,8 +6113,8 @@ class Settings(BaseSettings):
 # ---------------------------------------------------------------------- changes made in the panel
 
 SUPER_ADMIN_MAIL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("super_admin_mail_"))
-STALL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("stall_"))
-"""How an instance that does not answer is looked at (instances/stall.py)."""
+STALL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("stall_", "install_modules_")))
+"""How an instance that does not answer is looked at (instances/stall.py), and how long installing modules may take."""
 
 ALERT_SETTINGS = tuple(name for name in Settings.model_fields if name == "alerts" or name.startswith("alert_"))
 """Every alert setting (alerts/); all of them can be changed in the panel."""

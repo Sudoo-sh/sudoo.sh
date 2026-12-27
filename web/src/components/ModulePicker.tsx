@@ -124,8 +124,9 @@ function Row({
   );
 }
 
-/** The picker itself, for a choice made by useModuleChoice. `note`: a line under the chips (a backup's modules). */
-export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: string }) {
+/** The picker itself, for a choice made by useModuleChoice. `note`: a line under the chips (a backup's modules); `hint`:
+ *  what happens to them, when it is not a new instance. */
+export function ModulePicker({ choice, note, hint }: { choice: ModuleChoice; note?: string; hint?: string }) {
   const t = useT(words);
   const [query, setQuery] = useState("");
   const searchField = useClearDissolve<HTMLInputElement>(query);
@@ -266,7 +267,7 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
           </Button>
         </div>
       </Field>
-      <p className="xsmall faint">{t.hint}</p>
+      <p className="xsmall faint">{hint ?? t.hint}</p>
     </div>
   );
 }

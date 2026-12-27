@@ -7,6 +7,7 @@ import {
   Box,
   Code2,
   FolderGit2,
+  Package,
   FolderKanban,
   Gauge,
   DownloadCloud,
@@ -39,6 +40,7 @@ import { type Instance, type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
 import { useConfirm } from "@/components/app/confirm";
 import { Monogram } from "@/components/InstanceCard";
+import { Installing } from "@/components/Installing";
 import { NotAnswering } from "@/components/NotAnswering";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
@@ -103,11 +105,12 @@ import {
   DeleteDialog,
   heldCopy,
   SubmoduleDialog,
+  InstallDialog,
   UpgradeDialog,
 } from "./instance/dialogs";
 export { DeleteDialog, SubmoduleDialog };
 import { ReleasesDialog } from "./instance/ReleasesDialog";
-import { useRun } from "./instance/run";
+import { useRun, useStopInstalling } from "./instance/run";
 import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
 import { RefreshCopyDialog } from "./instance/RefreshCopyDialog";
 import { UnfinishedCopy } from "./instance/UnfinishedCopy";
@@ -282,6 +285,7 @@ export function InstanceView({
   const [jobId, setJobId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("job"));
   const severalServers = usePremium().data?.packages.some((p) => p.id === "servers" && p.status === "active") ?? false;
   const run = useRun(name, setJobId);
+  const stopInstalling = useStopInstalling(name);
   const capacity = useCapacity();
   const all = useT(words);
   // the title an instance card's name moves into when the page opens (components/app/motion.tsx useHero)
@@ -297,6 +301,7 @@ export function InstanceView({
   const [dialog, setDialog] = useState<
     | null
     | "upgrade"
+    | "install"
     | "branch"
     | "delete"
     | "submodule"
@@ -431,9 +436,14 @@ export function InstanceView({
               {can("instances.operate") && (
                 <>
                   {odoo && (
-                    <MenuItem disabled={busy} onSelect={item(() => setDialog("upgrade"))}>
-                      <Zap /> {t.upgradeModules}
-                    </MenuItem>
+                    <>
+                      <MenuItem disabled={busy || unfinished} onSelect={item(() => setDialog("install"))}>
+                        <Package /> {t.installModules}
+                      </MenuItem>
+                      <MenuItem disabled={busy} onSelect={item(() => setDialog("upgrade"))}>
+                        <Zap /> {t.upgradeModules}
+                      </MenuItem>
+                    </>
                   )}
                   {!odoo ? null : plain ? (
                     <MenuItem disabled={busy} onSelect={item(() => setDialog("connect"))}>
@@ -657,6 +667,19 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
+      {instance.installing && (
+        <Installing
+          found={instance.installing}
+          onStop={
+            can("instances.operate")
+              ? async () => {
+                  const { stop, stopText } = all.install;
+                  if (await confirm({ title: stop, text: stopText, action: stop, danger: true })) stopInstalling();
+                }
+              : undefined
+          }
+        />
+      )}
       {question}
       {instance.not_answering && !busy && (
         <NotAnswering
@@ -872,6 +895,13 @@ export function InstanceView({
       {dialog === "upgrade" && (
         <UpgradeDialog onClose={() => setDialog(null)} onRun={(modules) => act("upgrade", j.upgrade, { modules })} />
       )}
+      {dialog === "install" && (
+        <InstallDialog
+          instance={instance}
+          onClose={() => setDialog(null)}
+          onRun={(modules) => act("install-modules", j.installModules, { modules })}
+        />
+      )}
       {dialog === "releases" && (
         <ReleasesDialog
           instance={instance}
@@ -955,4 +985,5 @@ const PRODUCTION_CONFIRMED = [
   "switch-branch",
   "change-release",
   "unblock",
+  "install-modules",
 ];

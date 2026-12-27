@@ -143,6 +143,7 @@ def start() -> None:
     resilience.attempt("premium background work", _start_premium_jobs)
     resilience.attempt("gateway", gateway.start, start_wake_job)
     resilience.attempt("seamless updates", _recover_seamless)  # finish or undo a relay a stop cut off
+    resilience.attempt("installations", _recover_installations)
     resilience.start_thread("scheduled-upgrades", _apply_scheduled_upgrades)  # Apply at of rehearsed upgrades
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
@@ -197,6 +198,7 @@ def start_agent() -> None:
         resilience.start_thread(loop.__name__, loop)
     resilience.attempt("gateway", gateway.start, start_wake_job)
     resilience.attempt("seamless updates", _recover_seamless)  # finish or undo a relay a stop cut off
+    resilience.attempt("installations", _recover_installations)
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
@@ -213,6 +215,12 @@ def _recover_seamless() -> None:
     from sudoo.instances import seamless  # late: it imports the operations
 
     seamless.recover()
+
+
+def _recover_installations() -> None:
+    """Put back each instance whose installation of modules the panel's end cut off."""
+    for framework in frameworks.installed():
+        frameworks.named(framework).recover_installations()
 
 
 def _start_premium_jobs() -> None:

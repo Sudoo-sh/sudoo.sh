@@ -162,6 +162,7 @@ ACTIONS = {
     "pause": ("Pause", "pause", "instances.operate"),
     "switch-off": ("Switch off", "stop", "instances.operate"),
     "upgrade": ("Upgrade modules", "upgrade", "instances.operate"),
+    "install-modules": ("Install modules", "install", "instances.operate"),
     "remove-submodule": ("Remove submodule", "submodule", "instances.operate"),
     "switch-branch": ("Switch branch", "update", "instances.operate"),
     "connect-repository": ("Connect a repository", "update", "instances.operate"),
@@ -1612,6 +1613,7 @@ PRODUCTION_CONFIRMED = {
     "switch-branch": "put another branch's code on",
     "change-release": "put another release on",
     "unblock": "stop what hangs in",
+    "install-modules": "install modules (nobody can use it meanwhile) into",
 }
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
@@ -1777,6 +1779,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         return operations.rollback, (name,)
     if action == "upgrade":
         return operations.upgrade_modules, (name, check.module_list(check.text(data, "modules", max_length=4000)))
+    if action == "install-modules":
+        wanted = check.initial_modules(data) or abort(400, "Choose at least one module.")
+        if refused := frameworks.of(name).install_refusal(name, wanted):
+            abort(400, refused)
+        return frameworks.of(name).install_modules, (name, wanted)
     if action == "switch-branch":
         branch = check.branch(check.text(data, "branch"))
         env = store.read_env(name)
@@ -2077,6 +2084,19 @@ def read_deploy_queue() -> Response:
     the caller sees."""
     seen = set(access.visible_instances(g.user, [str(item["instance"]) for item in deploy_queue.items()]))
     return ok([deploy_queue.resource(item) for item in deploy_queue.items() if item["instance"] in seen])
+
+
+@blueprint.post("/instances/<name>/stop-installing")
+def stop_installing(name: str) -> Response:
+    """Stop the installation of modules that runs (instances.operate): its job ends within seconds and puts the instance
+    back. 204, 409 when none runs."""
+    existing(name)
+    refuse_unless("instances.operate", f"stop the installation of modules in {name}")
+    check.body()
+    if not frameworks.of(name).stop_installing(name):
+        abort(409, "No installation of modules runs in this instance: it ended, or did not begin yet.")
+    log("installation of modules stopped", instance=name)
+    return no_content()
 
 
 @blueprint.post("/instances/<name>/deploy/restart-now")

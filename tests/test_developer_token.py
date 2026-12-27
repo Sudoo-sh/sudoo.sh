@@ -115,7 +115,7 @@ def test_allowed_actions(developer: Caller, started: list[dict[str, Any]], actio
 
 @pytest.mark.parametrize(
     "action",
-    ["backup", "upgrade", "switch-branch", "restore", "rollback", "repair", "update-images", "unblock", "switch-off",
+    ["backup", "upgrade", "switch-branch", "restore", "rollback", "repair", "update-images", "unblock", "install-modules", "switch-off",
      "add-submodule", "remove-submodule", "connect-repository"],
 )  # fmt: skip
 def test_other_actions_are_refused(developer: Caller, started: list[dict[str, Any]], action: str) -> None:

@@ -26,6 +26,10 @@ const AR_EXACT: Record<string, string> = {
   "Switch off": "الإطفاء",
   "Stopped at the end of its lifetime": "الإيقاف عند انتهاء المدة",
   "Upgrade modules": "ترقية الوحدات",
+  "Install modules": "تثبيت وحدات",
+  "Finish an interrupted installation": "تسوية تثبيت انقطع",
+  "Checking which modules are installed": "التحقق من الوحدات المثبّتة",
+  "Backing up the database and files before the installation": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التثبيت",
   "Remove submodule": "إزالة وحدة فرعية",
   "Switch branch": "تبديل الفرع",
   "Connect a repository": "ربط مستودع",
@@ -277,7 +281,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Putting the instance back on (.+)$/, (engine) => `إعادة البيئة إلى ${ltr(engine!)}`],
   [/^Downloading the latest code of (.+)$/, (branch) => `تنزيل أحدث شيفرة للفرع ${ltr(branch!)}`],
   [/^Importing (.+)$/, (file) => `استيراد ${ltr(file!)}`],
-  [/^Installing modules \((\d+)\)$/, (n) => `تثبيت الوحدات (${n})`],
+  [/^Installing modules \((.+)\)$/, (n) => `تثبيت الوحدات (${n})`],
   [/^Installing the repository's modules \((\d+)\)$/, (n) => `تثبيت وحدات المستودع (${n})`],
   [/^Installing the chosen modules \((\d+)\)$/, (n) => `تثبيت الوحدات المختارة (${n})`],
   [/^Installing (.+)$/, (modules) => `تثبيت ${ltr(modules!)}`],
@@ -324,6 +328,14 @@ const AR_PATTERNS: Pattern[] = [
     (image, done, total) => `فك ضغط ${ltr(image!)}: ${done} من ${total} أجزاء`,
   ],
   [/^Setting up the module (\S+)$/, (module) => `تجهيز الوحدة ${ltr(module!)}`],
+  [
+    /^Setting up the module (\S+): ([^ ,]+) of ([^ ,]+)$/,
+    (module, n, total) => `تجهيز الوحدة ${ltr(module!)}: ${n} من ${total}`,
+  ],
+  [
+    /^Setting up the module (\S+): (\S+) of (\S+), nothing new for (\S+) minutes$/,
+    (module, n, total, quiet) => `تجهيز الوحدة ${ltr(module!)}: ${n} من ${total}، لا جديد منذ ${quiet} دقيقة`,
+  ],
   [
     /^The branch is not on GitHub yet: trying again in (.+) seconds \((.+) of (.+)\)$/,
     (seconds, n, total) =>

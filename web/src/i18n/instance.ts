@@ -45,7 +45,6 @@ const en = {
     connectRepository: "Connect a repository…",
     switchBranch: "Switch branch…",
     updateImages: "Update Odoo",
-    unblock: "Get it answering again",
     pause: "Pause",
     switchOff: "Switch off",
     delete: "Delete…",

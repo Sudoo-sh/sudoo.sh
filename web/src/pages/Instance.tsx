@@ -38,6 +38,7 @@ import { useCapacity, useFrameworks, useInstance } from "@/api/queries";
 import { type Instance, type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
 import { Monogram } from "@/components/InstanceCard";
+import { NotAnswering } from "@/components/NotAnswering";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
 import { PremiumSlot } from "@/premium/components";
@@ -654,6 +655,7 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
+      {instance.not_answering && !busy && <NotAnswering found={instance.not_answering} />}
       {instance.unfinished_copy && !busy && (
         <UnfinishedCopy
           instance={instance}

@@ -3642,6 +3642,32 @@ class Settings(BaseSettings):
         description="Do not count an instance as down while the application installs or updates modules: it answers "
         "nobody then. The minutes count from the last sign of that work in its log.",
     )
+    stall_watch: bool = Field(
+        True,
+        description="Look at an instance that runs but does not answer: whether it works, for example on modules, or "
+        "hangs, and why.",
+    )
+    stall_minutes: float = Field(
+        3, ge=1, le=1440, description="Minutes in which nothing moves in an instance that does not answer until it "
+        "counts as stuck."
+    )  # fmt: skip
+    stall_cpu_percent: float = Field(
+        5, ge=0.1, le=100, description="Percent of one processor core, on average, above which an instance that does "
+        "not answer counts as working."
+    )  # fmt: skip
+    stall_long_minutes: float = Field(
+        30, ge=1, le=10080, description="Minutes after which an instance that works, answers nobody and writes "
+        "nothing new into its log is reported too."
+    )  # fmt: skip
+    stall_page_seconds: float = Field(
+        20, ge=0, le=3600, description="Seconds an instance must not answer, while it installs modules or hangs, until "
+        "its visitors get a page that says so instead of waiting. 0: never."
+    )  # fmt: skip
+    stall_ask_where: bool = Field(
+        True,
+        description="Ask an application that hangs where in its code it stands. It writes the answer into its own log "
+        "and goes on.",
+    )
     alert_disk: bool = Field(True, description="Alert when the free disk falls below alert_disk_free_percent.")
     alert_storage: bool = Field(
         True,
@@ -6074,6 +6100,9 @@ class Settings(BaseSettings):
 # ---------------------------------------------------------------------- changes made in the panel
 
 SUPER_ADMIN_MAIL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("super_admin_mail_"))
+STALL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("stall_"))
+"""How an instance that does not answer is looked at (instances/stall.py)."""
+
 ALERT_SETTINGS = tuple(name for name in Settings.model_fields if name == "alerts" or name.startswith("alert_"))
 """Every alert setting (alerts/); all of them can be changed in the panel."""
 
@@ -6608,6 +6637,7 @@ EDITABLE = (
     "odoo_enabled",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
+    *STALL_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,
     "notifications_keep_days",
     "notifications_keep_items",

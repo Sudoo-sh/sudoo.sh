@@ -180,6 +180,9 @@ def parse_routes(data: Any) -> Routes:
         hold = entry.get("hold")  # an upgrade being applied (absent: none, and in files of earlier panels)
         if hold is not None and not isinstance(hold, dict):
             raise ValueError(f"not a hold: {hold!r}")
+        quiet = entry.get("quiet")  # it runs and answers nobody (absent: it answers, and in files of earlier panels)
+        if quiet is not None and not isinstance(quiet, dict):
+            raise ValueError(f"not a quiet instance: {quiet!r}")
         instances[name] = (
             port,
             gateway.Route(
@@ -189,6 +192,7 @@ def parse_routes(data: Any) -> Routes:
                 _odoo_host(entry.get("odoo_host", "127.0.0.1")),
                 generation,
                 None if hold is None else gateway.clean_hold(hold),
+                None if quiet is None else gateway.clean_quiet(quiet),
             ),
         )
     access = data.get("access")  # absent in files of earlier panels: no rules

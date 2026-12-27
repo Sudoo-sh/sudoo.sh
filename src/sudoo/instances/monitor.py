@@ -29,7 +29,7 @@ from sudoo.config import settings
 from sudoo.core import events, jobs, slots
 from sudoo.core.shell import capture, succeeds
 from sudoo.core.state import STATE
-from sudoo.instances import capacity, containers, disk_use, integrity, metrics, odoo, right_size, store
+from sudoo.instances import capacity, containers, disk_use, integrity, metrics, odoo, right_size, stall, store
 from sudoo.repos.gitrepo import git, origin_url
 
 STATUS: dict[str, dict[str, Any]] = {}  # instance name -> latest measurements
@@ -287,6 +287,8 @@ def collect() -> None:
             "healthy": running and _answers(name, env),
             "uptime": uptime,
             "cpu": round(cpu, 2),
+            # % of one core; None: it was not measured, which is not the same as nothing (stall.py)
+            "load": round(cpu * cores, 2) if (other or main in usage) else None,
             "memory": memory,
             "commit": commit,
             "repo": repo,
@@ -435,6 +437,7 @@ def publish_changes() -> None:
             exposure.address(name),
             state.get("branch_missing"),
             int(state.get("last_visit") or 0) // 60,
+            stall.seen(name),
         )
         if _LAST_SEEN.get(name) != seen:
             _LAST_SEEN[name] = seen

@@ -1060,6 +1060,12 @@ const en = {
     alert_instance_down: "An instance is down",
     alert_instance_down_minutes: "Down for, minutes",
     alert_wait_for_modules: "Wait while Odoo installs modules",
+    stall_watch: "Tell busy from stuck",
+    stall_minutes: "Stuck after, minutes",
+    stall_cpu_percent: "Working above, % of a core",
+    stall_long_minutes: "Working for very long after, minutes",
+    stall_page_seconds: "Page for visitors after, seconds",
+    stall_ask_where: "Find the place in the code",
     alert_public_link: "No public link",
     alert_public_link_minutes: "Without a link for, minutes",
     alert_memory: "Memory high (from the capacity warning)",
@@ -2462,6 +2468,17 @@ const en = {
     alert_instance_down_minutes: "Minutes an instance must stay down before the alert.",
     alert_wait_for_modules:
       "Do not count an instance as down while the application installs or updates modules: it answers nobody then. The minutes count from the last sign of that work in its log.",
+    stall_watch:
+      "Look at an instance that runs but does not answer: whether it works, for example on modules, or hangs, and why.",
+    stall_minutes: "Minutes in which nothing moves in an instance that does not answer until it counts as stuck.",
+    stall_cpu_percent:
+      "Percent of one processor core, on average, above which an instance that does not answer counts as working.",
+    stall_long_minutes:
+      "Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too.",
+    stall_page_seconds:
+      "Seconds an instance must not answer, while it installs modules or hangs, until its visitors get a page that says so instead of waiting. 0: never.",
+    stall_ask_where:
+      "Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on.",
     alert_disk: "Alert when the free disk falls below alert_disk_free_percent.",
     alert_disk_free_percent: "Free disk, in % of the disk holding ODOO_ROOT, below which the alert is sent.",
     alert_memory: "Alert when server memory stays above capacity_warning_percent for alert_memory_minutes.",
@@ -3736,6 +3753,12 @@ const ar: typeof en = {
     alert_instance_down: "بيئة متوقفة عن العمل",
     alert_instance_down_minutes: "متوقفة لمدة، بالدقائق",
     alert_wait_for_modules: "انتظر ما دام أودو يثبّت الوحدات",
+    stall_watch: "التمييز بين المشغول والعالق",
+    stall_minutes: "تُعدّ عالقة بعد، بالدقائق",
+    stall_cpu_percent: "تُعدّ عاملة فوق، % من النواة",
+    stall_long_minutes: "عمل طويل جدًا بعد، بالدقائق",
+    stall_page_seconds: "صفحة للزوار بعد، بالثواني",
+    stall_ask_where: "البحث عن الموضع في الشيفرة",
     alert_public_link: "لا يوجد رابط عام",
     alert_public_link_minutes: "دون رابط لمدة، بالدقائق",
     alert_memory: "ذاكرة مرتفعة (حسب تنبيه السعة)",
@@ -5052,6 +5075,13 @@ const ar: typeof en = {
     alert_instance_down_minutes: "الدقائق التي يجب أن تبقى فيها البيئة متوقفة قبل التنبيه.",
     alert_wait_for_modules:
       "لا تُعدّ البيئة متوقفة ما دام أودو فيها يثبّت وحدات أو يحدّثها، فهو لا يجيب أحدًا أثناء ذلك. وتُحسب الدقائق من آخر أثر لهذا العمل في سجلها.",
+    stall_watch: "انظر إلى البيئة التي تعمل ولا تجيب: هل تعمل فعلًا، على الوحدات مثلًا، أم أنها عالقة، ولماذا.",
+    stall_minutes: "الدقائق التي لا يتحرك فيها شيء في بيئة لا تجيب قبل أن تُعدّ عالقة.",
+    stall_cpu_percent: "النسبة المئوية من نواة معالج واحدة، في المتوسط، التي تُعدّ فوقها البيئة التي لا تجيب عاملةً.",
+    stall_long_minutes: "الدقائق التي يُبلَّغ بعدها أيضًا عن بيئة تعمل ولا تجيب أحدًا ولا تكتب جديدًا في سجلها.",
+    stall_page_seconds:
+      "الثواني التي لا تجيب فيها البيئة، وهي تثبّت وحدات أو عالقة، قبل أن يرى زوارها صفحة تقول ذلك بدل الانتظار. 0: أبدًا.",
+    stall_ask_where: "اسأل التطبيق العالق أين يقف في شيفرته. يكتب الجواب في سجله الخاص ويتابع.",
     alert_disk: "نبّه حين تنخفض المساحة الحرة على القرص تحت alert_disk_free_percent.",
     alert_disk_free_percent: "المساحة الحرة، نسبةً مئوية من القرص الذي يضم ODOO_ROOT، التي يُرسل التنبيه تحتها.",
     alert_memory: "نبّه حين تبقى ذاكرة الخادم فوق capacity_warning_percent لمدة alert_memory_minutes.",

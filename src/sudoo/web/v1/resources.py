@@ -464,6 +464,26 @@ def _importable(name: str, env: Mapping[str, str]) -> bool:
     return frameworks.id_of(env) == frameworks.DEFAULT or site_import.possible(name)
 
 
+def not_answering(name: str) -> dict[str, Any] | None:
+    from sudoo.instances import stall
+
+    found = stall.of(name)
+    if found is None:
+        return None
+    progress = found["progress"]
+    return {
+        "state": found["state"],
+        "since": iso(found["since"]),
+        "moved_at": iso(found["moved_at"]),
+        "progress": (
+            {**{k: progress[k] for k in ("module", "number", "of")}, "since": iso(progress["since"])}
+            if progress
+            else None
+        ),
+        "cause": found["cause"],
+    }
+
+
 def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
     """An instance as the API shows it: grouped, ISO times, no passwords or ports. While it is being created, its
     status is "creating"; before its files exist, what its creation's plan says (creating_resource)."""
@@ -542,6 +562,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "deletes_at": (
             iso(float(state["expired_at"]) + settings.expiry_grace_days * 86400) if state.get("expired_at") else None
         ),
+        "not_answering": not_answering(name),  # what it does while it runs and answers nobody (instances/stall.py)
         "current_job": current_job(current) if current else None,
         "links": {"self": f"{PREFIX}/instances/{name}"},
     }

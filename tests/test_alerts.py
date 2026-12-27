@@ -24,7 +24,7 @@ from sudoo.alerts import watch, webhooks
 from sudoo.config import Settings, live
 from sudoo.core import audit, jobs
 from sudoo.core.state import STATE
-from sudoo.instances import logs, monitor, odoo, store
+from sudoo.instances import monitor, odoo_stall, stall, store
 from sudoo.storage import storage
 
 Client = tuple[Any, dict[str, str]]
@@ -150,7 +150,7 @@ def _instances(
     from sudoo import exposure
 
     monkeypatch.setattr(exposure, "address", lambda name: address)
-    monkeypatch.setattr(odoo, "last_module_work", lambda name: None)
+    monkeypatch.setattr(odoo_stall, "progress", lambda name: None)
     monitor.HOST.update(disk_total=100 * 2**30, disk_used=50 * 2**30, memory_total=8 * 2**30, memory_used=2**30)
 
 
@@ -197,11 +197,11 @@ def test_an_instance_that_installs_modules_is_not_down(monkeypatch: pytest.Monke
     start, asked = 1_000_000.0, []
     work = {"last": start + 290}
 
-    def last(name: str) -> float:
+    def last(name: str) -> dict[str, float]:
         asked.append(name)
-        return work["last"]
+        return {"at": work["last"]}
 
-    monkeypatch.setattr(odoo, "last_module_work", last)
+    monkeypatch.setattr(odoo_stall, "progress", last)
     watch.check(start)
     watch.check(start + 60)
     assert asked == []  # the log is read only when the alert would be sent
@@ -224,49 +224,47 @@ def test_waiting_for_modules_can_be_switched_off_and_never_hides_an_alert(monkey
         raise OSError("no log")
 
     _instances(monkeypatch, {NAME: "starting", "other": "stopped"})
-    monkeypatch.setattr(odoo, "last_module_work", unreadable)
+    monkeypatch.setattr(odoo_stall, "progress", unreadable)
     watch.check(0)
     watch.check(300)
     assert sorted(a["instance"] for a in _listed()) == ["other", NAME]  # and the round went on
     watch._ACTIVE.clear()
     watch._SINCE.clear()
     live.change({"alert_wait_for_modules": False})
-    monkeypatch.setattr(odoo, "last_module_work", lambda name: 5000.0)
+    monkeypatch.setattr(odoo_stall, "progress", lambda name: {"at": 5000.0})
     watch.check(4700)
     watch.check(5010)
     assert len(_listed()) == 4
 
 
-@pytest.mark.parametrize(
-    ("line", "works"),
-    [
-        ("INFO logistic odoo.modules.loading: Loading module accountant (147/199)", True),
-        ("INFO logistic odoo.modules.loading: loading accountant/views/partner_views.xml", True),
-        ("INFO logistic odoo.modules.loading: Module accountant: loading demo", True),
-        ("INFO logistic odoo.modules.loading: Module accountant loaded in 3.85s, 854 queries (+854 other)", True),
-        # an ordinary start, also of one that starts again and again
-        ("INFO logistic odoo.modules.loading: loading 22 modules...", False),
-        ("INFO logistic odoo.modules.loading: 22 modules loaded in 0.64s, 0 queries (+2 extra)", False),
-        ("INFO logistic odoo.modules.loading: Modules loaded.", False),
-        # goes on after an install that died
-        ("WARNING logistic odoo.addons.base.models.ir_cron: Skipping database logistic because of modules to "
-         "install/upgrade/remove.", False),
-    ],
-)  # fmt: skip
-def test_the_log_tells_an_install_from_a_start(monkeypatch: pytest.MonkeyPatch, line: str, works: bool) -> None:
-    text = f"2026-12-27T08:58:55.569071706Z 2026-12-27 08:58:55,569 7 {line}\n2026-12-27T08:58:59.1Z something else\n"
-    # Odoo's log arrives on the standard error of the command
-    monkeypatch.setattr(
-        logs,
-        "odoo_log_command",
-        lambda name, tail: ["python3", "-c", "import sys; sys.stderr.write(sys.argv[1])", text],
-    )
-    found = odoo.last_module_work(NAME)
-    assert (found is not None) == works
-    if found is not None:
-        assert found == pytest.approx(1798361935.569, abs=0.01)
-    monkeypatch.setattr(logs, "odoo_log_command", lambda name, tail: ["false"])
-    assert odoo.last_module_work(NAME) is None
+def test_an_instance_that_hangs_is_said_to_be_stuck(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What is known of it (instances/stall.py) is in the alert, and an install that hangs is not waited for."""
+    _instances(monkeypatch, {NAME: "starting"})
+    progress = {"module": "accountant", "number": 147, "of": 199, "since": 0.0, "at": 100.0}
+    found = {
+        "state": "working", "since": 0.0, "moved_at": 290.0, "progress": progress, "cause": None,
+    }  # fmt: skip
+    monkeypatch.setattr(stall, "of", lambda name: found)
+    watch.check(0)
+    watch.check(300)
+    assert _listed() == []  # it works, though its log is quiet since 100
+    cause = {"kind": "print", "module": "accountant", "file": "models/move.py", "line": 12}
+    found |= {"state": "stuck", "cause": cause}
+    watch.check(600)
+    [alert] = _listed()
+    assert alert["title"] == f"{NAME} is stuck" and alert["type"] == "instance_down"
+    assert "147 of 199" in alert["text"] and "does not get printed" in alert["text"]
+    assert "accountant/models/move.py, line 12" in alert["text"]
+
+
+def test_one_that_works_for_very_long_is_reported_as_that(monkeypatch: pytest.MonkeyPatch) -> None:
+    _instances(monkeypatch, {NAME: "starting"})
+    found = {"state": "long", "since": 0.0, "moved_at": 290.0, "progress": None, "cause": {"kind": "code"}}
+    monkeypatch.setattr(stall, "of", lambda name: found)
+    watch.check(0)
+    watch.check(300)
+    [alert] = _listed()
+    assert alert["title"] == f"{NAME} has not answered for a long time"
 
 
 def test_busy_waits_and_paused_closes_silently(monkeypatch: pytest.MonkeyPatch) -> None:

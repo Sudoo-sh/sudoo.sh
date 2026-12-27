@@ -1133,6 +1133,7 @@ An instance:
     "expires_at": "2026-12-11T10:16:47Z",
     "expired_at": null,
     "deletes_at": null,
+    "not_answering": null,
     "current_job": null,
     "links": {"self": "/api/v1/instances/sales-main"}
   }
@@ -1186,6 +1187,20 @@ itself, or `null`.
 
 `status` is one of `creating`, `online`, `starting`, `busy` (a job is running), `paused`, `switched_off`, `stopped`,
 `unknown`. `stage` is `production`, `staging` or `development` ([Stages](#stages)).
+
+`not_answering` says what an instance does while it runs and answers nobody (`status` `starting`), and is `null`
+otherwise. `state` is `looking` (not known yet), `working`, `long` (it works, but has answered nobody and written nothing new
+into its log for `STALL_LONG_MINUTES`) or `stuck` (nothing moved in it for `STALL_MINUTES`). `progress` is the module it
+installs or updates, or `null`. `cause` is there for `long` and `stuck`: its `kind` is `print`, `helper`, `outside`,
+`database_lock`, `database`, `memory`, `sleep`, `code` or `unknown`, and `module`, `file`, `line` and `function` are the
+place in the code when that is known.
+
+```json
+"not_answering": {"state": "stuck", "since": "2026-12-27T08:44:10Z", "moved_at": "2026-12-27T09:02:47Z",
+  "progress": {"module": "sales_extra", "number": 190, "of": 199, "since": "2026-12-27T09:02:45Z"},
+  "cause": {"kind": "print", "program": "wkhtmltopdf", "seconds": 412,
+            "module": "sales_extra", "file": "models/order.py", "line": 88, "function": "send_offer"}}
+```
 
 `creating`: the instance's creation is queued or running. The instance answers (and is listed) from the moment
 `POST /instances` is accepted, before any of its files exist: then it shows what the creation was asked for (version,

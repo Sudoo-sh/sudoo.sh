@@ -232,22 +232,61 @@ def _runs(name: str) -> str:
 
 def _works_on_modules(key: str, name: str, now: float) -> bool:
     """Whether instance `name` does not answer because what it runs installs or updates modules, started inside it (a
-    job of the panel shows as busy). The condition `key` then counts from the last sign of that work, so an install
-    that hangs or ended without it coming back is alerted ALERT_INSTANCE_DOWN_MINUTES later. When it cannot be
-    told, the answer is no."""
+    job of the panel shows as busy). The condition `key` then counts from when it last did anything, so an install
+    that hangs or ended without it coming back is alerted. When it cannot be told, the answer is no."""
     from sudoo import frameworks
+    from sudoo.instances import stall
 
     if not settings.alert_wait_for_modules or key in _ACTIVE:
         return False
     try:
-        last = frameworks.of(name).last_module_work(name)
-    except Exception as exc:  # noqa: BLE001 - the alert must not depend on the log, nor end the round for the others
-        print(f"alerts watch: the log of {name} could not be read:", repr(exc), flush=True)
+        if found := stall.of(name):
+            works = found["progress"] and found["state"] in (stall.LOOKING, stall.WORKING)
+            last = float(found["moved_at"]) if works else None
+        else:
+            progress = frameworks.of(name).progress(name)
+            last = float(progress["at"]) if progress else None
+    except Exception as exc:  # noqa: BLE001 - the alert must not depend on this, nor end the round for the others
+        print(f"alerts watch: what {name} does could not be read:", repr(exc), flush=True)
         return False
     if last is None or last <= _SINCE[key]:
         return False
     _SINCE[key] = last
     return not _lasting(key, now, settings.alert_instance_down_minutes)
+
+
+_CAUSES = {
+    "print": "It waits for a document that does not get printed.",
+    "helper": "It waits for another program that does not end.",
+    "outside": "It waits for a service outside that does not answer.",
+    "database_lock": "Its database waits for another change that does not end.",
+    "database": "It waits for its database.",
+    "memory": "It has no memory left.",
+    "sleep": "Its code waits on purpose.",
+}
+
+
+def _stuck(name: str) -> tuple[str, str] | None:
+    """(title, text) for an instance that is known to hang, or to work for very long without answering."""
+    from sudoo.instances import stall
+
+    found = stall.of(name)
+    if found is None or found["state"] not in (stall.STUCK, stall.LONG):
+        return None
+    progress, cause = found["progress"], found["cause"] or {}
+    at = f" It was at module {progress['module']}, {progress['number']} of {progress['of']}." if progress else ""
+    if found["state"] == stall.LONG:
+        return (
+            f"{name} has not answered for a long time",
+            f"Instance {name} works, but answers nobody and its log says nothing new.{at} Open it to see what it does.",
+        )
+    place = f" In the code: {cause['module']}/{cause['file']}, line {cause['line']}." if cause.get("line") else ""
+    return (
+        f"{name} is stuck",
+        f"Instance {name} runs, but nothing moves in it and it answers nobody.{at} "
+        f"{_CAUSES.get(cause.get('kind', ''), 'The reason could not be found.')}{place} It will most likely not go on "
+        "by itself. Open it to see more.",
+    )
 
 
 def _check_instances(now: float) -> None:
@@ -271,10 +310,12 @@ def _check_instances(now: float) -> None:
                 status == "starting" and _works_on_modules(down, name, now)
             ):
                 what = "is stopped" if status == "stopped" else f"runs but {_runs(name)} does not answer"
-                _raise(down, Alert("instance_down", f"{name} is down",
-                                   f"Instance {name} {what}, for {settings.alert_instance_down_minutes:g} minutes "
-                                   "now. Open it to see its log, or restart it.", instance=name,
-                                   path=_instance_path(name)), now)  # fmt: skip
+                title, text = (status == "starting" and _stuck(name)) or (
+                    f"{name} is down",
+                    f"Instance {name} {what}, for {settings.alert_instance_down_minutes:g} minutes "
+                    "now. Open it to see its log, or restart it.",
+                )
+                _raise(down, Alert("instance_down", title, text, instance=name, path=_instance_path(name)), now)
         elif status == "busy":  # a job decides: count again afterwards, keep what was alerted open
             if down not in _ACTIVE:
                 _SINCE.pop(down, None)

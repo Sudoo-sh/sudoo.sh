@@ -491,9 +491,19 @@ class Framework(ABC):
         """Whether the instance answers visitors now."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
 
-    def last_module_work(self, name: str) -> float | None:
-        """When the instance's log last said that the application installs or updates modules, which somebody started
-        inside it (seconds since 1970): it answers nobody meanwhile. None: it does not, or that cannot be told."""
+    # An instance that runs and answers nobody (instances/stall.py). None and False: it cannot be told.
+
+    def progress(self, name: str) -> dict[str, Any] | None:
+        """The module the application installs or updates now, which somebody may have started inside it: {"module",
+        "number", "of", "since", "at" (the last sign of it in the log)}, times in seconds since 1970."""
+        return None
+
+    def database_works(self, name: str) -> bool:
+        """Whether a query of the instance runs in its database now and does not wait for a lock."""
+        return False
+
+    def stall_cause(self, name: str) -> dict[str, Any] | None:
+        """Why the instance hangs: {"kind": one of stall.KINDS, ...}. It changes nothing in the instance."""
         return None
 
     def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:

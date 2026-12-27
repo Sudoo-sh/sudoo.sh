@@ -74,6 +74,30 @@ const en = {
     unfinishedText:
       "Its last refresh from production failed. Until it is safe, it could write e-mails and call other services for production. Refresh it again, or delete it.",
   },
+  notAnswering: {
+    installing: "Installing modules.",
+    working: "It works, but does not answer yet.",
+    long: "It works, but has not answered for a long time.",
+    stuck: "It is stuck: nothing moves in it.",
+    module: (name: string, number: number, of: number) => `Module ${ltr(name)}, ${number} of ${of}.`,
+    since: (ago: string) => `It stopped answering ${ago}.`,
+    quietSince: (ago: string) => `It last did something ${ago}.`,
+    place: "In the code:",
+    causes: {
+      print: "It waits for a document that does not get printed.",
+      helper: "It waits for another program that does not end.",
+      outside: "It waits for a service outside that does not answer.",
+      database_lock: "Its database waits for another change that does not end.",
+      database: "It waits for its database.",
+      memory: "It has no memory left. Give it more in Settings.",
+      sleep: "Its code waits on purpose.",
+      code: "The reason is not known, but the place is.",
+      unknown: "The reason could not be found. Its log may say more.",
+    } as Record<string, string>,
+    workingAdvice: "It answers nobody meanwhile. Do not restart it or start the installation again: let it finish.",
+    stuckAdvice:
+      "It will most likely not go on by itself. After a restart it begins an unfinished installation again, and can stop at the same place.",
+  },
   unfinishedCopy: {
     title: "This instance is not finished, so it stays off.",
     text: "Data of another instance was being copied into it, and that stopped before the data was ready. If it started now, it could send e-mails and run scheduled actions with that data.",
@@ -617,6 +641,30 @@ const ar: typeof en = {
     unfinishedTitle: "هذه النسخة غير مكتملة، ولذلك تبقى متوقفة.",
     unfinishedText:
       "فشل آخر تحديث لها من الإنتاج. وإلى أن تصبح آمنة قد ترسل رسائل بريد وتتصل بخدمات أخرى باسم الإنتاج. حدّثها مرة أخرى أو احذفها.",
+  },
+  notAnswering: {
+    installing: "يجري تثبيت الوحدات.",
+    working: "تعمل، لكنها لا تجيب بعد.",
+    long: "تعمل، لكنها لم تُجب منذ وقت طويل.",
+    stuck: "إنها عالقة: لا شيء يتحرك فيها.",
+    module: (name: string, number: number, of: number) => `الوحدة ${ltr(name)}، ${number} من ${of}.`,
+    since: (ago: string) => `توقفت عن الإجابة ${ago}.`,
+    quietSince: (ago: string) => `آخر ما فعلته كان ${ago}.`,
+    place: "في الشيفرة:",
+    causes: {
+      print: "تنتظر مستندًا لا تكتمل طباعته.",
+      helper: "تنتظر برنامجًا آخر لا ينتهي.",
+      outside: "تنتظر خدمة خارجية لا تجيب.",
+      database_lock: "تنتظر قاعدة بياناتها تغييرًا آخر لا ينتهي.",
+      database: "تنتظر قاعدة بياناتها.",
+      memory: "لم تبقَ لها ذاكرة. امنحها المزيد من الإعدادات.",
+      sleep: "شيفرتها تنتظر عن قصد.",
+      code: "السبب غير معروف، لكن موضعه معروف.",
+      unknown: "تعذّر معرفة السبب. قد يوضح سجلها المزيد.",
+    } as Record<string, string>,
+    workingAdvice: "لا تجيب أحدًا أثناء ذلك. لا تُعد تشغيلها ولا تبدأ التثبيت من جديد: دعها تنتهي.",
+    stuckAdvice:
+      "الأرجح أنها لن تتابع من تلقاء نفسها. وبعد إعادة التشغيل تبدأ التثبيت غير المكتمل من جديد، وقد تتوقف في الموضع نفسه.",
   },
   unfinishedCopy: {
     title: "هذه البيئة غير مكتملة، ولذلك تبقى متوقفة.",

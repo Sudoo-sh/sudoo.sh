@@ -36,6 +36,7 @@ from sudoo.instances import (
     operations,
     sleeping,
     stages,
+    stall,
     store,
 )
 from sudoo.mailcatcher import panel as mail_catcher
@@ -65,6 +66,7 @@ def start() -> None:
     resilience.start_thread("dummy-hash", accounts.dummy_hash)
     for loop in (
         monitor.run_forever,
+        stall.run_forever,
         _pause_idle_instances,
         _delete_expired_instances,
         _daily_backups,
@@ -181,6 +183,7 @@ def start_agent() -> None:
     resilience.attempt("git", github.configure_git)
     for loop in (
         monitor.run_forever,
+        stall.run_forever,
         STATE.save_visits_forever,
         _pause_idle_instances,
         _delete_expired_instances,

@@ -3,6 +3,8 @@ odoo_stall.py). The reports in data/odoo_threads were written by an Odoo 20 whos
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -11,7 +13,8 @@ import pytest
 
 from sudoo import engines, frameworks
 from sudoo.config import live
-from sudoo.instances import logs, monitor, odoo_stall, stall
+from sudoo.core.jobs import JobError
+from sudoo.instances import logs, monitor, odoo, odoo_stall, stall, store
 from sudoo.web.v1 import resources
 
 NAME = "shop"
@@ -27,6 +30,7 @@ class App:
         self.query = False
         self.why: dict[str, Any] | None = None
         self.asked = 0
+        self.done: list[str] = []
 
     def progress(self, name: str) -> dict[str, Any] | None:
         if self.at is None:
@@ -40,11 +44,17 @@ class App:
         self.asked += 1
         return self.why
 
+    def stall_ways(self, cause: dict[str, Any] | None) -> tuple[str, ...]:
+        return odoo_stall.ways(cause)
+
+    def unblock(self, job: Any, name: str, way: str) -> None:
+        self.done.append(way)
+
 
 @pytest.fixture(autouse=True)
 def settings_as_they_were() -> Iterator[None]:
     yield
-    live.change({"stall_watch": None, "stall_ask_where": None})
+    live.change({"stall_watch": None, "stall_ask_where": None, "stall_end_program_minutes": None})
 
 
 @pytest.fixture
@@ -308,3 +318,120 @@ def test_the_api_says_what_it_does(app: App) -> None:
     assert found is not None and found["state"] == "stuck" and found["cause"] == {"kind": "sleep"}
     assert found["since"] == "1970-01-12T13:46:40Z"
     assert found["progress"] == {"module": "accountant", "number": 147, "of": 199, "since": found["since"]}
+
+
+# ---------------------------------------------------------------- ways out
+
+
+@pytest.mark.parametrize(
+    ("cause", "ways"),
+    [
+        ({"kind": "print", "program": "wkhtmltopdf"}, ("end_program", "start_clean")),
+        ({"kind": "database_lock", "waits": True}, ("end_change", "start_clean")),
+        ({"kind": "database_lock"}, ("start_clean",)),  # others wait for what the installation itself holds
+        ({"kind": "unknown"}, ("start_clean",)),
+        (None, ("start_clean",)),
+    ],
+)
+def test_what_can_be_done_fits_the_reason(cause: dict[str, Any] | None, ways: tuple[str, ...]) -> None:
+    assert odoo_stall.ways(cause) == ways
+
+
+def test_nothing_is_offered_before_it_is_stuck(app: App) -> None:
+    app.why = {"kind": "print", "program": "wkhtmltopdf"}
+    _state(0)
+    _state(90)
+    assert stall.ways(NAME) == () and stall.ways("other") == ()
+    _state(180)
+    assert stall.ways(NAME) == ("end_program", "start_clean")
+
+
+def test_a_program_is_ended_by_itself_only_when_that_is_set(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.core import jobs
+
+    started: list[Any] = []
+    monkeypatch.setattr(jobs, "start", lambda name, title, kind, fn, *args, **more: started.append((title, args)))
+    app.why = {"kind": "print", "program": "wkhtmltopdf"}
+    _state(0)
+    _state(3600)
+    assert not started
+    live.change({"stall_end_program_minutes": 10})
+    _state(3660)
+    _state(3720)  # a try that did not help is not repeated: a person decides
+    assert started == [("Get it answering again (automatic)", (NAME, "end_program"))]
+
+
+def test_nothing_else_is_done_by_itself(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.core import jobs
+
+    monkeypatch.setattr(jobs, "start", lambda *args, **more: pytest.fail("started by itself"))
+    live.change({"stall_end_program_minutes": 1})
+    for why in ({"kind": "sleep"}, {"kind": "database_lock", "waits": True}, None):
+        stall._CASES.clear()
+        app.why = why
+        _state(0)
+        _state(3600)
+
+
+def _run_end(pid: int, started: str) -> int:
+    return subprocess.run([sys.executable, "-I", "-c", odoo_stall._END, str(pid), started]).returncode
+
+
+def _started(pid: int) -> str:
+    return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[19]
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="reads /proc")
+def test_a_program_ends_with_all_it_started_and_no_other() -> None:
+    other = subprocess.Popen(["sleep", "60"])
+    program = subprocess.Popen(["sh", "-c", "sleep 60 & echo $!; wait"], stdout=subprocess.PIPE, text=True)
+    try:
+        assert program.stdout is not None
+        inner = int(program.stdout.readline())
+        assert _run_end(program.pid, "1") == 3 and program.poll() is None  # another process has that number now
+        assert _run_end(program.pid, _started(program.pid)) == 0
+        assert program.wait(5) != 0
+        assert program.stdout.read() == ""  # nobody holds its output any more, which Odoo waits for
+        state = Path(f"/proc/{inner}/stat")
+        assert not state.exists() or state.read_text().rpartition(")")[2].split()[0] == "Z"
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()
+        program.kill()
+
+
+class Job:
+    def __init__(self) -> None:
+        self.steps: list[str] = []
+        self.notes: list[str] = []
+
+    def step(self, title: str) -> None:
+        self.steps.append(title)
+
+    def note(self, text: str, level: str = "info") -> None:
+        self.notes.append(text)
+
+    def write(self, text: str) -> None: ...
+
+    def run_unchecked(self, command: list[str], timeout: float | None = None) -> int:
+        pytest.fail("ran something")
+
+
+def test_one_that_answers_again_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store, "read_env", lambda name: {"ODOO_PORT": "1"})
+    monkeypatch.setattr(odoo, "wait_until_ready", lambda *args, **more: True)
+    job = Job()
+    odoo_stall.unblock(job, NAME, "start_clean")  # type: ignore[arg-type]
+    assert job.steps == [] and "Nothing was changed" in job.notes[0]
+
+
+@pytest.mark.parametrize("way", ["end_program", "end_change"])
+def test_what_is_not_there_any_more_is_not_ended(way: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store, "read_env", lambda name: {"ODOO_PORT": "1"})
+    monkeypatch.setattr(odoo, "wait_until_ready", lambda *args, **more: False)
+    monkeypatch.setattr(odoo_stall, "_look", lambda name, *ask: {"processes": [], "memory": ["", ""]})
+    monkeypatch.setattr(odoo_stall, "cause", lambda name: {"kind": "database_lock"})
+    monkeypatch.setattr(odoo_stall, "_sql", lambda *args: pytest.fail("changed something"))
+    with pytest.raises(JobError, match="Nothing was changed"):
+        odoo_stall.unblock(Job(), NAME, way)  # type: ignore[arg-type]

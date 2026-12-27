@@ -481,6 +481,7 @@ def not_answering(name: str) -> dict[str, Any] | None:
             else None
         ),
         "cause": found["cause"],
+        "ways": list(stall.ways(name)),
     }
 
 

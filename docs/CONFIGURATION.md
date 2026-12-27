@@ -1021,6 +1021,7 @@ with **Send a test alert** for the e-mail and each webhook.
 | `STALL_LONG_MINUTES` | float | `30` | **live** | Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too. |
 | `STALL_PAGE_SECONDS` | float | `20` | **live** | Seconds an instance must not answer, while it installs modules or hangs, until its visitors get a page that says so instead of waiting. 0: never. |
 | `STALL_ASK_WHERE` | bool | `true` | **live** | Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on. |
+| `STALL_END_PROGRAM_MINUTES` | float | `0` | **live** | Minutes an instance must be stuck until a program it started and waits for (such as one that prints a document) is ended by itself. An installation that needs it may end with it. 0: never, somebody decides on the instance's page. |
 | `ALERT_DISK` | bool | `true` | **live** | The disk holding `ODOO_ROOT` has less than `ALERT_DISK_FREE_PERCENT` free. |
 | `ALERT_DISK_FREE_PERCENT` | float | `10` | **live** | Free disk, in %, below which the alert is sent (1 to 90). |
 | `ALERT_STORAGE` | bool | `true` | **live** | An instance's database and files reach `STORAGE_WARNING_PERCENT` of its storage quota, and again when they are over it (every day for production). |

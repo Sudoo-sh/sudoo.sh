@@ -1193,13 +1193,15 @@ otherwise. `state` is `looking` (not known yet), `working`, `long` (it works, bu
 into its log for `STALL_LONG_MINUTES`) or `stuck` (nothing moved in it for `STALL_MINUTES`). `progress` is the module it
 installs or updates, or `null`. `cause` is there for `long` and `stuck`: its `kind` is `print`, `helper`, `outside`,
 `database_lock`, `database`, `memory`, `sleep`, `code` or `unknown`, and `module`, `file`, `line` and `function` are the
-place in the code when that is known.
+place in the code when that is known. `ways` is what the action `unblock` can do about it, the least first: `end_program`,
+`end_change`, `start_clean`; empty while it is not stuck.
 
 ```json
 "not_answering": {"state": "stuck", "since": "2026-12-27T08:44:10Z", "moved_at": "2026-12-27T09:02:47Z",
   "progress": {"module": "sales_extra", "number": 190, "of": 199, "since": "2026-12-27T09:02:45Z"},
   "cause": {"kind": "print", "program": "wkhtmltopdf", "seconds": 412,
-            "module": "sales_extra", "file": "models/order.py", "line": 88, "function": "send_offer"}}
+            "module": "sales_extra", "file": "models/order.py", "line": 88, "function": "send_offer"},
+  "ways": ["end_program", "start_clean"]}
 ```
 
 `creating`: the instance's creation is queued or running. The instance answers (and is listed) from the moment
@@ -1340,6 +1342,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `connect-repository` | Give an instance of plain Odoo a GitHub repository: clone it, install its modules if asked, restart (data kept); 409 when it has one, or when a production instance would take its repository's project beyond its production branches, and when the panel cannot read the repository or it has no such branch, with what to do; a repository or branch that the caller does not see is answered the same way | `instances.operate` | `{"repo": "https://github.com/acme/odoo-addons", "branch": "main", "install_modules": true}` (`branch` defaults to `main`) |
 | `backup` | Back up now | `instances.operate` | `{}`, or `{"comment": "before the price import"}` (up to 200 characters, kept in the backup's `manifest.json`) |
 | `update-images` | Download the instance's Odoo and PostgreSQL images again (same names and tags), pin the new digests, recreate the containers | `instances.operate` | `{}` |
+| `unblock` | Get an instance that hangs to answer again, one of the `ways` of its `not_answering`: `end_program` ends the program it waits for, `end_change` the open change its database waits for, `start_clean` stops Odoo, puts back the modules that were not finished and starts it. 409 when it does something else now | `instances.operate` | `{"way": "end_program"}` (production: also `"confirm_production": true`) |
 | `repair` | Restore the panel's configuration after a change made outside the panel (also started on its own with `DRIFT_ACTION=restore`) | `instances.operate` | `{}` |
 | `restore` | Restore a backup: replaces the database and the filestore | `instances.restore` (and `backups.manage` for another instance's backup) | `{}` for the latest, or `{"file": "<backup file name>"}` |
 | `rollback` | Go back to the state before the last restore, while it is kept (`ROLLBACK_HOURS`) | `instances.restore` | `{}` |

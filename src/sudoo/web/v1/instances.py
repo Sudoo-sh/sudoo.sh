@@ -114,6 +114,7 @@ from sudoo.instances import (
     seamless,
     site_import,
     stages,
+    stall,
     store,
 )
 from sudoo.limits import queue, quotas
@@ -166,6 +167,7 @@ ACTIONS = {
     "connect-repository": ("Connect a repository", "update", "instances.operate"),
     "backup": ("Back up", "backup", "instances.operate"),
     "update-images": ("Update Odoo", "update", "instances.operate"),  # instances/odoo_updates.py
+    "unblock": ("Get it answering again", "restart", "instances.operate"),  # one that hangs: instances/stall.py
     "repair": ("Restore the panel's configuration", "repair", "instances.operate"),
     "restore": ("Restore a backup", "restore", "instances.restore"),
     "rollback": ("Roll back the restore", "restore", "instances.restore"),
@@ -177,7 +179,17 @@ ACTIONS = {
 
 
 STARTING_ACTIONS = frozenset(
-    {"start", "restart", "restore", "restore-from-storage", "refresh-copy", "rollback", "upgrade", "change-engine"}
+    {
+        "start",
+        "restart",
+        "restore",
+        "restore-from-storage",
+        "refresh-copy",
+        "rollback",
+        "upgrade",
+        "change-engine",
+        "unblock",
+    }
 )
 """Actions that always end with Odoo running (operations.wake, restart, _finish_restore, upgrade_modules): on an
 instance that is not running they count as one more running instance, like a start."""
@@ -1599,6 +1611,7 @@ PRODUCTION_CONFIRMED = {
     "change-engine": "move to another engine (it is switched off during the move)",
     "switch-branch": "put another branch's code on",
     "change-release": "put another release on",
+    "unblock": "stop what hangs in",
 }
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
@@ -1698,6 +1711,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         )
     if action in simple:
         return simple[action]
+    if action == "unblock":
+        way = check.one_of(check.text(data, "way", max_length=20), stall.WAYS, "Choose one of the ways it offers.")
+        if way not in stall.ways(name):
+            abort(409, f"{name} does something else now, or answers again. Look at its page.")
+        return frameworks.of(name).unblock, (name, way)
     if action == "change-release":
         return operations.change_release, (name, _releases(name, data))
     if action == "rollback-code":

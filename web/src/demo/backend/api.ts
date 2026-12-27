@@ -2159,6 +2159,7 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   "restore-from-storage": ["Restore from backup storage", "restore", "instances.restore"],
   delete: ["Delete instance", "delete", "instances.delete"],
   "change-release": ["Change the release", "update", "instances.update"],
+  unblock: ["Get it answering again", "restart", "instances.operate"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
 const PRODUCTION_CONFIRMED = [
@@ -2169,6 +2170,7 @@ const PRODUCTION_CONFIRMED = [
   "rollback",
   "switch-branch",
   "change-release",
+  "unblock",
 ];
 
 /** Apply now: the hold, the snapshot, the upgrade and the start; the instance then runs the new code. */
@@ -2489,6 +2491,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       },
     });
   switch (action) {
+    case "unblock":
     case "restart":
       return startJob({
         ...base,

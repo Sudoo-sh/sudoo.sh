@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   document that does not get printed, a service outside that does not answer, or a lock in its database, with the place in the
   code when it can be found. The alert says the same. `STALL_WATCH`, `STALL_MINUTES`, `STALL_CPU_PERCENT`,
   `STALL_LONG_MINUTES` and `STALL_ASK_WHERE` steer it. The API has it as `not_answering`.
+- **Get an instance that is stuck to answer again** from its page. It offers what fits the reason: end the program it waits
+  for, end the open change in its database, or stop the installation and put back the modules that were not finished. An
+  ordinary restart begins the same installation again. The panel looks again first and asks before it does anything.
+  `STALL_END_PROGRAM_MINUTES` (0, off) ends such a program by itself. In the API: `ways` and the action `unblock`.
 - **Visitors of an instance that installs apps see a page that says so**, with how far it is, instead of waiting until their
   browser gives up. It opens the instance by itself when it is ready. One that is stuck says that it does not answer.
   `STALL_PAGE_SECONDS` (20) says after how long; 0 turns it off.

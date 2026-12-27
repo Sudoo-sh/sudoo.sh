@@ -45,7 +45,9 @@ def test_everything_else_is_not_supported(app: Flask, admin: Client, world: Worl
     assert asked > 40
 
 
-@pytest.mark.parametrize("action", ["upgrade", "switch-branch", "connect-repository", "update-images", "change-engine"])
+@pytest.mark.parametrize(
+    "action", ["upgrade", "switch-branch", "connect-repository", "update-images", "change-engine", "unblock"]
+)
 def test_actions_only_odoo_has(admin: Client, world: World, action: str) -> None:
     answer = admin[0].post(f"/api/v1/instances/{NAME}/actions/{action}", json={}, headers=admin[1])
     assert answer.status_code == 404 and "do not support" in answer.json["detail"]

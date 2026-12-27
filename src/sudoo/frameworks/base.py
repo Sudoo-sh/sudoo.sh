@@ -506,6 +506,15 @@ class Framework(ABC):
         """Why the instance hangs: {"kind": one of stall.KINDS, ...}. It changes nothing in the instance."""
         return None
 
+    def stall_ways(self, cause: dict[str, Any] | None) -> tuple[str, ...]:
+        """What `unblock` can do about that cause (stall.WAYS), the least first; none: it can only be restarted."""
+        return ()
+
+    def unblock(self, job: Job, name: str, way: str) -> None:
+        """Get an instance that hangs to answer again, one of the ways `stall_ways` gave. It looks again first, and fails
+        when the instance does something else by now."""
+        raise NotImplementedError(f"the framework {self.manifest.id} has no way out of a hang")
+
     def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance,
         and the code of the backups that are kept with it. `busy`: asked before each; while true, nothing is removed."""

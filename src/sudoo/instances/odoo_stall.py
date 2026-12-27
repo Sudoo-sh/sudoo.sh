@@ -7,6 +7,15 @@ Everything is read inside the instance's own services, the same way on every eng
     cause         memory, locks in the database, programs it started and waits for, and the place in the code: Odoo
                   writes where each of its threads stands into its log when it gets the signal QUIT, and goes on. The
                   signal is sent only to a process that handles it: any other would end.
+
+And what gets it out of there, when somebody asks for it (`unblock`). Each looks again first and touches only what it
+found:
+
+    end_program   ends the one program it waits for, with what that started. An installation that takes this for a
+                  failure ends, and Odoo puts all of its modules back.
+    end_change    ends the open change in the database that Odoo waits for and that does nothing itself.
+    start_clean   stops Odoo, puts back the modules that were being installed, updated or removed, and starts it. A plain
+                  restart would begin the same work again and stop at the same place.
 """
 
 from __future__ import annotations
@@ -16,9 +25,13 @@ import re
 import subprocess
 import time
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sudoo.config import settings
+from sudoo.core.jobs import JobError
+
+if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
 
 _TIMEOUT = 15  # seconds each question may take
 _ANSWER_SECONDS = 6  # how long the report of the threads is waited for
@@ -46,7 +59,7 @@ for pid in filter(str.isdigit, os.listdir("/proc")):
     # "/usr/bin/python3 /usr/bin/odoo ..." is named after either; its workers may name themselves "odoo: ..."
     odoo = name.startswith(("python", "odoo")) and "odoo" in read(f"/proc/{pid}/cmdline")
     found.append({"pid": int(pid), "parent": int(rest[1]), "name": name, "state": rest[0],
-                  "age": int(up - int(rest[19]) / tick), "odoo": odoo})
+                  "started": rest[19], "age": int(up - int(rest[19]) / tick), "odoo": odoo})
     if sys.argv[1:] == ["dump"] and odoo and quits:
         os.kill(int(pid), signal.SIGQUIT)
 # what programs hold; files kept in memory do not count, they make room by themselves
@@ -141,16 +154,20 @@ def lock_cause(sessions: list[dict[str, Any]]) -> dict[str, Any] | None:
     return {"kind": "database_lock", "waiting": len(waiting), "seconds": max(one["seconds"] for one in waiting)}
 
 
-def helper_cause(processes: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _program(processes: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The oldest program Odoo started and did not end, when it runs for STALL_MINUTES at least."""
     own = {one["pid"] for one in processes if one["odoo"]}
     old = [
         one for one in processes
         if one["parent"] in own and not one["odoo"] and one["state"] != "Z" and one["age"] >= settings.stall_minutes * 60
     ]  # fmt: skip
-    if not old:
+    return max(old, key=lambda one: one["age"], default=None)
+
+
+def helper_cause(processes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    oldest = _program(processes)
+    if oldest is None:
         return None
-    oldest = max(old, key=lambda one: one["age"])
     kind = "print" if oldest["name"].startswith(("wkhtmlto", "paper-muncher")) else "helper"
     return {"kind": kind, "program": oldest["name"], "seconds": oldest["age"]}
 
@@ -235,17 +252,21 @@ def place_cause(found: list[list[dict[str, Any]]]) -> dict[str, Any] | None:
     }
 
 
-def cause(name: str) -> dict[str, Any] | None:
-    """Why the instance's Odoo hangs, as well as can be told: {"kind", ...}, or None."""
+def _look(name: str, *ask: str) -> dict[str, Any]:
     from sudoo import engines
 
-    engine = engines.of(name)
+    try:
+        return json.loads(_asked(engines.of(name).exec_cmd(name, "odoo", "python3", "-I", "-c", _LOOK, *ask)))
+    except ValueError:
+        return {"processes": [], "memory": ["", ""]}
+
+
+def cause(name: str) -> dict[str, Any] | None:
+    """Why the instance's Odoo hangs, as well as can be told: {"kind", ...}, or None. "waits": the place itself waits
+    for the lock, rather than others for what an installation locked."""
     started = time.time()
     ask = ["dump"] if settings.stall_ask_where else []
-    try:
-        seen = json.loads(_asked(engine.exec_cmd(name, "odoo", "python3", "-I", "-c", _LOOK, *ask)))
-    except ValueError:
-        seen = {"processes": [], "memory": ["", ""]}
+    seen = _look(name, *ask)
     place = None
     if ask:
         since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started - 1))
@@ -262,5 +283,143 @@ def cause(name: str) -> dict[str, Any] | None:
     # known, or when it is that place that waits for the database
     if place is None or place["kind"] in ("database", "code"):
         found = lock_cause(_sessions(name) or [])
+        if found and place and place["kind"] == "database":
+            found["waits"] = True
         return {**(place or {}), **found} if found else place or helper
     return place
+
+
+# ---------------------------------------------------------------- ways out
+
+
+def ways(found: dict[str, Any] | None) -> tuple[str, ...]:
+    """What `unblock` can do about this cause, the least first."""
+    found = found or {}
+    least = ("end_program",) if found.get("program") else ("end_change",) if found.get("waits") else ()
+    return (*least, "start_clean")
+
+
+# Ends one process and all it started (a program behind a shell keeps its output open, which Odoo waits for). The
+# process is named by its id and its start: a number that was given to another one since is left alone.
+_END = r"""
+import os, signal, sys, time
+def stat(pid):
+    try:
+        rest = open(f"/proc/{pid}/stat").read().rpartition(")")[2].split()
+    except OSError:
+        return None
+    return None if rest[0] == "Z" else (int(rest[1]), rest[19])
+first = int(sys.argv[1])
+if (stat(first) or (0, ""))[1] != sys.argv[2]:
+    sys.exit(3)
+seen = {int(p): s for p in os.listdir("/proc") if p.isdigit() and (s := stat(p))}
+ours = {first}
+while more := {p for p, (parent, _) in seen.items() if parent in ours} - ours:
+    ours |= more
+def left():
+    return [p for p in ours if p in seen and (stat(p) or (0, ""))[1] == seen[p][1]]
+for number, seconds in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+    for pid in left():
+        try:
+            os.kill(pid, number)
+        except ProcessLookupError:
+            pass
+    until = time.time() + seconds
+    while left() and time.time() < until:
+        time.sleep(0.1)
+sys.exit(4 if left() else 0)
+"""
+
+# The changes others wait for, that wait for nothing themselves and are not at work
+_END_CHANGE = """
+SELECT count(*) FILTER (WHERE pg_terminate_backend(a.pid)) FROM pg_stat_activity a
+WHERE a.backend_type = 'client backend' AND a.state LIKE 'idle in transaction%' AND cardinality(pg_blocking_pids(a.pid)) = 0
+  AND a.pid IN (SELECT unnest(pg_blocking_pids(b.pid)) FROM pg_stat_activity b)"""
+
+CHANGED = "It does something else now than when you were asked. Nothing was changed: look at its page again."
+
+
+def unblock(job: Job, name: str, way: str) -> None:
+    from sudoo.instances import odoo, store
+
+    env = store.read_env(name)
+    if odoo.wait_until_ready(env["ODOO_PORT"], 1, **odoo.host_option(env)):
+        job.note("It answers again by itself. Nothing was changed.")
+        return
+    {"end_program": _end_program, "end_change": _end_change, "start_clean": _start_clean}[way](job, name)
+    if way == "start_clean":
+        return  # it waited already
+    job.step("Waiting for the answer")
+    if odoo.wait_until_ready(env["ODOO_PORT"], 60, **odoo.host_option(env)):
+        job.note("It answers again. If it was installing apps, look in Apps which of them are installed now.")
+    else:
+        job.note("It does not answer yet: it may go on with its work, or stop at the next place. Its page says which.",
+                 "warning")  # fmt: skip
+
+
+def _end_program(job: Job, name: str) -> None:
+    from sudoo import engines
+
+    job.step("Ending the program it waits for")
+    found = _program(_look(name)["processes"])
+    if found is None:
+        raise JobError(CHANGED)
+    command = engines.of(name).exec_cmd(name, "odoo", "python3", "-I", "-c", _END, str(found["pid"]), found["started"])
+    code = job.run_unchecked(command, timeout=30)
+    if code == 3:
+        raise JobError(CHANGED)
+    if code:
+        raise JobError("The program could not be ended.")
+    job.write(f"Ended {found['name']}, which ran for {found['age']} seconds.\n")
+
+
+def _end_change(job: Job, name: str) -> None:
+    job.step("Ending the change its database waits for")
+    if not (cause(name) or {}).get("waits"):
+        raise JobError(CHANGED)
+    ended = _sql(name, "postgres", _END_CHANGE)
+    if not ended.isdigit() or ended == "0":
+        raise JobError(CHANGED)
+    job.write(f"Ended {ended} open change(s); what they had not saved is undone.\n")
+
+
+def _sql(name: str, database: str, statement: str) -> str:
+    from sudoo import engines
+
+    options = ("-U", "odoo", "-d", database, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1")
+    return _asked(engines.of(name).exec_cmd(name, "db", "psql", *options, "-c", statement)).strip()
+
+
+_CLOSE = """SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"""
+_PUT_BACK = """SET lock_timeout = '10s';
+WITH pending AS (SELECT id, name, state FROM ir_module_module WHERE state IN ('to install', 'to upgrade', 'to remove')),
+done AS (UPDATE ir_module_module m SET state = CASE p.state WHEN 'to install' THEN 'uninstalled' ELSE 'installed' END
+         FROM pending p WHERE m.id = p.id RETURNING m.name)
+SELECT 'back:' || coalesce(string_agg(name, ', ' ORDER BY name), '') FROM done"""
+
+
+def _start_clean(job: Job, name: str) -> None:
+    """What Odoo itself does after an installation that failed, which one that hangs never gets to."""
+    from sudoo import engines
+    from sudoo.instances import odoo, operations
+
+    job.step("Stopping Odoo")
+    engines.of(name).stop(job, name, "odoo")
+    try:
+        job.step("Putting back the modules that were not finished")
+        back = []
+        for database in odoo.databases(name):
+            _sql(name, database, _CLOSE)  # what the stopped Odoo left open would hold the list of modules
+            answer = _sql(name, database, _PUT_BACK)
+            if not answer.startswith("back:"):
+                raise JobError(
+                    "The modules that were not finished could not be put back, so Odoo may stop at the same place again."
+                )
+            back += [one for one in answer.removeprefix("back:").split(", ") if one]
+    finally:
+        job.step("Starting Odoo")
+        operations._start_odoo(job, name)
+    if back:
+        shown = ", ".join(back[:20]) + (f" and {len(back) - 20} more" if len(back) > 20 else "")
+        job.note(f"Not finished, and put back as they were before: {shown}. What was finished stays installed.")

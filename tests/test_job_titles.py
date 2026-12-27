@@ -48,6 +48,8 @@ BY_HAND_JOBS = {
         'STOP_IMPORT = "Stop the instance of an unfinished import"',
     ),
     "Update Odoo (automatic)": ("instances/odoo_updates.py", 'AUTO_TITLE = "Update Odoo (automatic)"'),
+    "Get it answering again": ("instances/stall.py", 'UNBLOCK, UNBLOCK_AUTO = "Get it answering again"'),
+    "Get it answering again (automatic)": ("instances/stall.py", '"Get it answering again (automatic)"'),
     "Maintenance: Restart": ("maintenance.py", '"restart": ("Restart"'),
     "Maintenance: Maintenance work": ("maintenance.py", '"Maintenance work"'),
     "Back up before {} stops": ("plugin_manager.py", 'f"Back up before {name} stops"'),

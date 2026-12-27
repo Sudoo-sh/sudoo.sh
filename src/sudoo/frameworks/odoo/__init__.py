@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ..base import CAPABILITIES, Framework, Image, Manifest, ServiceRules, ServiceSet
 
 if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
     from sudoo.engines.kubernetes.layout import ClusterLayout
 
 
@@ -97,6 +98,16 @@ class OdooFramework(Framework):
         from sudoo.instances import odoo_stall
 
         return odoo_stall.cause(name)
+
+    def stall_ways(self, cause: dict[str, Any] | None) -> tuple[str, ...]:
+        from sudoo.instances import odoo_stall
+
+        return odoo_stall.ways(cause)
+
+    def unblock(self, job: Job, name: str, way: str) -> None:
+        from sudoo.instances import odoo_stall
+
+        odoo_stall.unblock(job, name, way)
 
     def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
         from sudoo.instances import odoo, resources

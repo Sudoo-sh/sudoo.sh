@@ -241,6 +241,7 @@ def test_everything_else_is_refused(connected: Caller, method: str, path: str, b
         "switch-branch",
         "repair",
         "update-images",
+        "unblock",
         "restore",
         "rollback",
         "connect-repository",

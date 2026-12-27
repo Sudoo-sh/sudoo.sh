@@ -3668,6 +3668,11 @@ class Settings(BaseSettings):
         description="Ask an application that hangs where in its code it stands. It writes the answer into its own log "
         "and goes on.",
     )
+    stall_end_program_minutes: float = Field(
+        0, ge=0, le=1440, description="Minutes an instance must be stuck until a program it started and waits for (such "
+        "as one that prints a document) is ended by itself. An installation that needs it may end with it. "
+        "0: never, somebody decides on the instance's page."
+    )  # fmt: skip
     alert_disk: bool = Field(True, description="Alert when the free disk falls below alert_disk_free_percent.")
     alert_storage: bool = Field(
         True,

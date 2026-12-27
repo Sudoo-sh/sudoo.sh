@@ -37,6 +37,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useCapacity, useFrameworks, useInstance } from "@/api/queries";
 import { type Instance, type Permission } from "@/api/types";
 import { AskAi } from "@/components/AskAi";
+import { useConfirm } from "@/components/app/confirm";
 import { Monogram } from "@/components/InstanceCard";
 import { NotAnswering } from "@/components/NotAnswering";
 import { StageTag } from "@/components/StageTag";
@@ -310,6 +311,7 @@ export function InstanceView({
   >(null);
   // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
   const askRestart = useMe().confirm_production_restart !== false;
+  const [confirm, question] = useConfirm();
   const e = useT(engineWords);
   const navigate = useNavigate();
   // a copy is a new instance: only while the panel offers new ones of what this one runs
@@ -655,7 +657,19 @@ export function InstanceView({
       {instance.current_job && (
         <JobBanner job={instance.current_job} onOpen={() => setJobId(instance.current_job!.id)} />
       )}
-      {instance.not_answering && !busy && <NotAnswering found={instance.not_answering} />}
+      {question}
+      {instance.not_answering && !busy && (
+        <NotAnswering
+          found={instance.not_answering}
+          onWay={
+            can("instances.operate")
+              ? async (way, ask) => {
+                  if (await confirm({ ...ask, title: ask.action, danger: true })) act("unblock", j.unblock, { way });
+                }
+              : undefined
+          }
+        />
+      )}
       {instance.unfinished_copy && !busy && (
         <UnfinishedCopy
           instance={instance}
@@ -940,4 +954,5 @@ const PRODUCTION_CONFIRMED = [
   "rollback",
   "switch-branch",
   "change-release",
+  "unblock",
 ];

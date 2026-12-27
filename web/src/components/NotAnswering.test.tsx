@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Instance } from "@/api/types";
 import { NotAnswering } from "./NotAnswering";
 
@@ -34,6 +34,25 @@ describe("an instance that runs and answers nobody", () => {
   it("has words for a reason it does not know", () => {
     render(<NotAnswering found={{ ...base, state: "stuck", progress: null, cause: { kind: "new" } }} />);
     expect(screen.getByText(/could not be found/)).toBeTruthy();
+  });
+
+  it("offers what gets it out, to who may, and says what each does", () => {
+    const found = { ...base, state: "stuck" as const, ways: ["end_program", "start_clean", "new"] };
+    const onWay = vi.fn();
+    render(<NotAnswering found={found} onWay={onWay} />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "End that program",
+      "Stop the installation",
+    ]);
+    fireEvent.click(screen.getByText("Stop the installation"));
+    expect(onWay.mock.calls[0]![0]).toBe("start_clean");
+    expect(onWay.mock.calls[0]![1].text).toMatch(/not finished/);
+    cleanup();
+    render(<NotAnswering found={{ ...found, progress: null }} onWay={onWay} />);
+    expect(screen.getByText("Stop it and start it again")).toBeTruthy();
+    cleanup();
+    render(<NotAnswering found={found} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows nothing while it only starts", () => {

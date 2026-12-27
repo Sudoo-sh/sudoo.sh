@@ -457,12 +457,11 @@ def _repository_guard() -> None:
     if unseen and args.get("action") == "add-submodule":
         unseen = not _submodule_allowed(str(args["name"]), named)
     branch = asked if isinstance(asked, str) else ""
+    if not branch.strip() and args.get("action") == "connect-repository":
+        branch = "main"  # what the action takes without one
     unseen_branch = not unseen and restricted_from(projects.by_repository(github.repo_name(named) or ""), branch)
     if unseen or unseen_branch:
-        problem = access_check.unreachable(
-            named, branch or ("main" if args.get("action") == "connect-repository" else ""),
-            unseen=unseen, unseen_branch=unseen_branch,
-        )  # fmt: skip
+        problem = access_check.unreachable(named, branch, unseen=unseen, unseen_branch=unseen_branch)
         abort(409, problem) if problem else abort(*access.NO_SUCH_REPOSITORY)
 
 

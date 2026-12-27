@@ -324,7 +324,7 @@ def stopped_and_deleted(files: dict[str, Path]) -> None:
     up = real.busy(lambda job, name: engines.of(name).up(job, name, timeout=900))
     up(real.job_on(DEV, "start it all the same"), DEV)
     ran = real.services_of(DEV)
-    expect("its application runs", "web" in ran and "scheduler" in ran, ran)
+    expect("its application runs", {"web", "worker"} <= ran, ran)  # no timed jobs in development
     threading.Thread(target=monitor.run_forever, daemon=True).start()
     began = time.time()
     while time.time() - began < 120 and not any(job.finished for job in stops()):

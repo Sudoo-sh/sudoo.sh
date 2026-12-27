@@ -74,6 +74,8 @@ def test_one_that_does_nothing_is_stuck_after_its_minutes(app: App) -> None:
     assert stall.of(NAME)["cause"]["kind"] == "print"  # type: ignore[index]
     assert _state(200) == "stuck" and app.asked == 1  # the reason is not looked for in every round
     assert _state(500) == "stuck" and app.asked == 2
+    assert _state(900) == "stuck" and app.asked == 2  # and less and less often
+    assert _state(1100) == "stuck" and app.asked == 3
 
 
 def test_a_reason_that_is_not_found_is_said_to_be_unknown(app: App) -> None:
@@ -106,13 +108,26 @@ def test_a_moment_of_tidying_up_does_not_hide_that_it_hangs(app: App) -> None:
     assert last == "stuck"
 
 
+def test_what_was_not_measured_is_not_said_to_hang(app: App) -> None:
+    monitor.STATUS[NAME]["load"] = None
+    assert [_state(at) for at in range(0, 900, 60)][1:] == ["working"] * 14
+
+
+def test_the_log_is_read_seldom_for_one_that_only_does_not_start(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    read: list[float] = []
+    monkeypatch.setattr(app, "progress", lambda name: read.append(1))
+    for at in range(0, 1200, 5):
+        _state(at)
+    assert len(read) <= 18 + 18
+
+
 def test_a_loop_is_reported_after_a_long_time(app: App) -> None:
     monitor.STATUS[NAME]["load"] = 100.0
     app.at = START
     states = {at: _state(at) for at in range(0, 1900, 60)}
     assert states[1740] == "working" and states[1800] == "long"
     app.at = START + 1810  # its log says something again
-    assert _state(1860) == "working" and stall.of(NAME)["cause"] is None  # type: ignore[index]
+    assert _state(1920) == "working" and stall.of(NAME)["cause"] is None  # type: ignore[index]
 
 
 def test_one_that_answers_again_or_has_a_job_is_forgotten(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,7 +203,7 @@ def test_a_query_that_waits_for_a_lock_is_no_work() -> None:
 
 
 def test_memory_is_the_reason_only_when_there_is_none_left() -> None:
-    assert odoo_stall.memory_cause(["990", "1000"]) == {"kind": "memory", "limit": 1000}
+    assert odoo_stall.memory_cause(["960", "1000"]) == {"kind": "memory", "limit": 1000}
     assert odoo_stall.memory_cause(["900", "1000"]) is None
     assert odoo_stall.memory_cause(["900", "max"]) is None
     assert odoo_stall.memory_cause(["", ""]) is None

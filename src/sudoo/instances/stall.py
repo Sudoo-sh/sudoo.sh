@@ -14,7 +14,8 @@ Why it hangs is a second question, asked once it does: the framework looks (Fram
 answer too, and is shown like the others. An instance with a job of the panel is not looked at: the job shows what it does.
 
 Only instances that run, do not answer and have no job are asked anything, each question with a time limit, in a loop of
-its own, so that a question that hangs as well delays nobody. This module changes nothing in an instance.
+its own, so that a question that hangs as well delays nobody. Nothing in an instance is stopped or changed; with
+STALL_ASK_WHERE its application is asked where it stands, which adds a report to its log.
 """
 
 from __future__ import annotations
@@ -46,7 +47,10 @@ KINDS = (
     "code",  # a place in the code, without a known reason
     "unknown",
 )
-CAUSE_AGAIN_SECONDS = 300  # a cause is looked for again this long after the last time, while it hangs
+CAUSE_AGAIN_SECONDS = 300  # a cause is looked for again after this long while it hangs, then after twice as long
+CAUSE_AGAIN_MOST_SECONDS = 4 * 3600
+LOG_SECONDS = 10  # how often the log is read for the module it is at
+QUIET_LOG_SECONDS = 60  # and when it named none for a while: it only does not start
 
 
 @dataclass
@@ -60,6 +64,8 @@ class Case:
     progress: dict[str, Any] | None = None  # the modules it works on (Framework.progress)
     cause: dict[str, Any] | None = None
     looked: float = 0.0
+    again: float = 0.0  # seconds until the cause is looked for again
+    read: float = 0.0  # when its log was read
     checked: float = 0.0
 
 
@@ -85,23 +91,25 @@ def check(now: float | None = None) -> None:
         with _LOCK:
             case = _CASES.setdefault(name, Case(since=now, moved=now))
         try:
-            _look(name, case, float(seen.get("load") or 0), now)
+            _look(name, case, seen.get("load"), now)
         except Exception:  # noqa: BLE001 - one instance that cannot be looked at does not end the round for the others
             log.exception("%s does not answer, and could not be looked at", name)
 
 
-def _look(name: str, case: Case, load: float, now: float) -> None:
+def _look(name: str, case: Case, load: float | None, now: float) -> None:
     case.checked = now
     framework = frameworks.of(name)
-    case.samples.append((now, load))
+    if load is not None:
+        case.samples.append((now, load))
     window = settings.stall_minutes * 60
     while case.samples and case.samples[0][0] < now - window:
         case.samples.popleft()
     # the average, not the latest number: a database tidies up now and then beside an application that hangs
-    average = sum(value for _, value in case.samples) / len(case.samples)
-    case.progress = framework.progress(name)
-    if average >= settings.stall_cpu_percent:
-        case.moved = now
+    average = sum(value for _, value in case.samples) / len(case.samples) if case.samples else None
+    if now - case.read >= (LOG_SECONDS if case.progress or now - case.since < window else QUIET_LOG_SECONDS):
+        case.progress, case.read = framework.progress(name), now
+    if load is None or average is None or average >= settings.stall_cpu_percent:
+        case.moved = now  # what was not measured is not said to hang
     if case.progress:
         case.moved = min(now, max(case.moved, float(case.progress["at"])))
     if now - case.moved >= window:
@@ -122,7 +130,8 @@ def _look(name: str, case: Case, load: float, now: float) -> None:
 
 
 def _set(case: Case, state: str, framework: frameworks.Framework, name: str, now: float) -> None:
-    if case.state != state or now - case.looked >= CAUSE_AGAIN_SECONDS:
+    if case.state != state or now - case.looked >= case.again:
+        case.again = min(case.again * 2, CAUSE_AGAIN_MOST_SECONDS) if case.state == state else CAUSE_AGAIN_SECONDS
         case.cause = framework.stall_cause(name) or {"kind": "unknown"}
         case.looked = now
     case.state = state

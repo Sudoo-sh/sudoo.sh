@@ -287,7 +287,8 @@ def collect() -> None:
             "healthy": running and _answers(name, env),
             "uptime": uptime,
             "cpu": round(cpu, 2),
-            "load": round(cpu * cores, 2),  # % of one core (stall.py)
+            # % of one core; None: it was not measured, which is not the same as nothing (stall.py)
+            "load": round(cpu * cores, 2) if (other or main in usage) else None,
             "memory": memory,
             "commit": commit,
             "repo": repo,

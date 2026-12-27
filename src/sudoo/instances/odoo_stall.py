@@ -49,7 +49,9 @@ for pid in filter(str.isdigit, os.listdir("/proc")):
                   "age": int(up - int(rest[19]) / tick), "odoo": odoo})
     if sys.argv[1:] == ["dump"] and odoo and quits:
         os.kill(int(pid), signal.SIGQUIT)
-memory = [read("/sys/fs/cgroup/memory.current"), read("/sys/fs/cgroup/memory.max")]
+# what programs hold; files kept in memory do not count, they make room by themselves
+held = [l.split()[1] for l in read("/sys/fs/cgroup/memory.stat").splitlines() if l.startswith("anon ")]
+memory = [held[0] if held else "", read("/sys/fs/cgroup/memory.max")]
 print(json.dumps({"processes": found, "memory": memory}))
 """
 
@@ -155,7 +157,7 @@ def helper_cause(processes: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 def memory_cause(memory: list[str]) -> dict[str, Any] | None:
     used, limit = memory
-    if used.isdigit() and limit.isdigit() and int(used) >= 0.98 * int(limit):
+    if used.isdigit() and limit.isdigit() and int(used) >= 0.95 * int(limit):
         return {"kind": "memory", "limit": int(limit)}
     return None
 

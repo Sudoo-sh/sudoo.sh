@@ -97,6 +97,7 @@
   "Ending the program it waits for": "إنهاء البرنامج الذي تنتظره",
   "Fetching my-value_1.2 from my-value_1.2": "جلب ⁦my-value_1.2⁩ من ⁦my-value_1.2⁩",
   "Fetching the latest off-site copy": "جلب أحدث نسخة من خارج الخادم",
+  "Finish an interrupted installation": "تسوية تثبيت انقطع",
   "Finish an interrupted update": "إكمال تحديث متقطع",
   "Finishing an update the panel was stopped in the middle of": "إكمال تحديث توقفت اللوحة في منتصفه",
   "Finishing: the instance's own Odoo takes over": "الإنهاء: يتولى Odoo الخاص بالبيئة الخدمة",

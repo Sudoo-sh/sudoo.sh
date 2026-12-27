@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-27
+
+**Instances on joined servers:** what a stuck instance offers, **Install modules** and stopping an installation work for instances on
+the panel's own server. For an instance on a joined server they are refused until a newer Servers package is out.
+
 ### Added
 
 - **Tells an instance that is busy from one that is stuck.** An instance that runs but answers nobody shows on its page
@@ -3532,7 +3537,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.20.0...HEAD
+[3.20.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...v3.19.0
 [3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0

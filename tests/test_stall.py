@@ -56,7 +56,8 @@ def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[App]:
     stall._CASES.clear()
     monkeypatch.setattr(frameworks, "of", lambda name: found)
     monkeypatch.setattr(monitor, "status", lambda name: "starting")
-    monkeypatch.setitem(monitor.STATUS, NAME, {"load": 0.02})
+    # this instance alone: those that other tests leave behind would be looked at too
+    monkeypatch.setattr(monitor, "STATUS", {NAME: {"load": 0.02}})
     yield found
     stall._CASES.clear()
 

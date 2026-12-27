@@ -401,6 +401,30 @@ def test_an_instance_of_another_server_is_not_given_a_hidden_one(
     assert ask(OWN, "quiet") == (409, of_a_missing_one(OWN, "nope")[1].replace("nope", "quiet"))
 
 
+def test_connecting_without_naming_a_branch_does_not_tell_of_a_hidden_main(
+    app: Flask, maintainer: Client, monkeypatch: pytest.MonkeyPatch, git_answers: list[str]
+) -> None:
+    from sudoo.premium import servers
+
+    monkeypatch.setattr(servers, "remote", lambda name: {"server": "srv-a", "env": {}} if name == "far-away" else None)
+    monkeypatch.setitem(app.before_request_funcs, None, [*app.before_request_funcs[None], lambda: ("", 202)])
+    own = projects.by_repository(OWN)
+    assert own is not None
+
+    def ask(**named: str) -> tuple[int, str]:
+        path, body = "/api/v1/instances/far-away/actions/connect-repository", {"repo": f"https://github.com/{OWN}"}
+        answer = maintainer[0].post(path, json={**body, **named}, headers=maintainer[1])
+        return answer.status_code, (answer.get_json(silent=True) or {}).get("detail", "")
+
+    assert ask()[0] == 202  # main, which they see
+    projects.change(own["id"], lambda p: {
+        **p, "access": {**p["access"], "branches": {"main": {"restricted": True, "grants": []}}}})  # fmt: skip
+    access.forget_restrictions()
+    access_check.forget()
+    missing = access_check.unreachable(f"https://github.com/{OWN}", "nope") or ""
+    assert ask() == ask(branch="main") == (409, missing.replace("nope", "main"))
+
+
 def test_the_question_ends_in_time_also_while_other_git_processes_run(
     monkeypatch: pytest.MonkeyPatch, readable_repositories: None
 ) -> None:

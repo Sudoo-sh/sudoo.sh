@@ -40,7 +40,7 @@ from sudoo.core.jobs import JOBS, Job
 from sudoo.frameworks import frappe
 from sudoo.frameworks.copies import COPY_OF
 from sudoo.frameworks.data import unseal
-from sudoo.frameworks.frappe import layout
+from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE
 from sudoo.frameworks.importing import IMPORTED
 from sudoo.frameworks.update import Step
 from sudoo.instances import backups, built_code, gateway, imports, integrity, monitor, operations, site_import, store
@@ -403,9 +403,9 @@ def older_backup(image: str, folder: Path) -> Path:
 
     began = time.time()
     docker("network", "create", *label, project)
-    run("db", "-e", f"MARIADB_ROOT_PASSWORD={password}", env[layout.DB_IMAGE], "--character-set-server=utf8mb4",
+    run("db", "-e", f"MARIADB_ROOT_PASSWORD={password}", env[DB_IMAGE], "--character-set-server=utf8mb4",
         "--collation-server=utf8mb4_unicode_ci", "--skip-character-set-client-handshake")  # fmt: skip
-    run("cache", env[layout.CACHE_IMAGE])
+    run("cache", env[CACHE_IMAGE])
     run("web", image, "sleep", "infinity")
     asked = 'for i in $(seq 60); do mariadb-admin -h127.0.0.1 -uroot -p"$MARIADB_ROOT_PASSWORD" ping && exit; sleep 2; done; exit 1'
     ready = docker("exec", f"{project}-db-1", "sh", "-c", asked)

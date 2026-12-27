@@ -33,6 +33,8 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("instances/built_code.py", "restart", None): (1, NOT_STARTING),  # only says that it could not get one
     ("instances/built_code.py", "pause", None): (1, NOT_STARTING),  # stops an unfinished copy of production
     ("instances/restore_test.py", "restore-test", "True"): (1, HOLD),
+    # ends the program that an Odoo which hangs waits for: that Odoo runs and goes on running, it is never started
+    ("instances/stall.py", "restart", None): (1, NOT_STARTING),
     ("web/v1/mail_checks.py", "inbound-mail", None): (1, NOT_STARTING),
     ("limits/queue.py", "wake", None): (1, HOLD),
     ("maintenance.py", "<dynamic>", "True"): (1, HOLD),

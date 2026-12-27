@@ -59,7 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   access requests, the licence and a new password. Choosing another way for the second step slides in as the other steps do.
   **Interface effects** and the device's reduced motion switch it off, as before.
 - **The tabs of a project and of an instance or branch stay where they are.** The row no longer scrolls sideways: the tabs
-  that do not fit are under **More**, and the open one is always in the row.
+  that do not fit are under **More**, and the open one is always in the row. So are the commands of a branch (Clone, Fork,
+  Merge and the others) on a narrow screen.
 - **The page that approves a plugin's address shows more:** the paths, which saved value is sent in which header, and, when
   it asks again after an update, what changed.
 - **When an update changes how a plugin uses a saved secret, the panel asks for it again.**

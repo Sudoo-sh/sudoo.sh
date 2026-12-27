@@ -1,17 +1,12 @@
 // A row of tab links that may be longer than its width (a project's tabs, an instance's tabs). The row does not scroll:
 // the tabs fill it from its start, and a More button after it lists those that do not fit. The open tab is always in
-// the row; one chosen from More takes the last place in it (lib/overflow-links.ts).
-//
-// More takes room from the row, so the order matters: first whether More is needed at all (the tabs are longer than
-// the row and More together), then, with More's room taken, which tabs do not fit. All of it happens before the row is
-// first drawn (layout effects, and flushSync when the size changes), so no tab is ever shown cut at the row's edge, and
-// More does not move once drawn. A tab that More lists stays in the page, out of sight, so that it can be measured.
+// the row; one chosen from More takes the last place in it (lib/overflow-links.ts,
+// lib/use-fitting-tabs.ts).
 
 import { Ellipsis } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import { hiddenLinks } from "@/lib/overflow-links";
+import { useFittingTabs } from "@/lib/use-fitting-tabs";
 import { TabInk } from "./motion";
 import { Menu, MenuItem } from "./overlay";
 
@@ -34,41 +29,12 @@ export function OverflowLinks({
   /** the guided tour's anchor on the row (lib/tour.ts) */
   tour?: string;
 }) {
-  const control = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLElement>(null);
-  // null until measured: the row is then kept out of sight (with its height), never drawn cut
-  const [withMore, setWithMore] = useState<boolean | null>(null);
-  const [hidden, setHidden] = useState<number[]>([]);
+  const { control, row, withMore, hidden } = useFittingTabs<HTMLDivElement, HTMLElement>(
+    links.map((link) => link.to),
+    links.findIndex((link) => link.current),
+  );
   // once the row has been drawn, a More that appears later (the window made narrower) fades in
   const drawn = useRef(false);
-  const open = links.findIndex((link) => link.current);
-  const fit = useCallback(() => {
-    const nav = row.current;
-    const box = control.current;
-    if (!nav || !box) return;
-    const widths = Array.from(
-      nav.querySelectorAll<HTMLElement>("[data-tab-link]"),
-      (item) => item.getBoundingClientRect().width,
-    );
-    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
-    // More's own room is not counted against the tabs while it is asked whether they need it
-    const need = hiddenLinks(widths, gap, box.clientWidth, open).length > 0;
-    setWithMore(need);
-    const next = need ? hiddenLinks(widths, gap, nav.clientWidth, open) : [];
-    setHidden((current) => (current.join() === next.join() ? current : next));
-  }, [open]);
-  // More comes or goes first; this runs again with its room taken, still before the row is drawn
-  useLayoutEffect(fit, [fit, links.length, withMore]);
-  useLayoutEffect(() => {
-    const nav = row.current;
-    const box = control.current;
-    if (!nav || !box || typeof ResizeObserver === "undefined") return;
-    // the control resized, or a tab did (its font arrived): decided again before the next frame is drawn
-    const observer = new ResizeObserver(() => flushSync(fit));
-    observer.observe(box);
-    nav.querySelectorAll("[data-tab-link]").forEach((item) => observer.observe(item));
-    return () => observer.disconnect();
-  }, [links.length, fit]);
   useEffect(() => {
     if (withMore !== null) drawn.current = true;
   }, [withMore]);

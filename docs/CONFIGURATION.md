@@ -1014,6 +1014,7 @@ with **Send a test alert** for the e-mail and each webhook.
 | `ALERT_BACKUP_FAILED` | bool | `true` | **live** | A backup job (manual or daily) failed. Sent instead of `ALERT_JOB_FAILED`. |
 | `ALERT_INSTANCE_DOWN` | bool | `true` | **live** | An instance that should run (not paused, not switched off, no job on it) is stopped, or runs without Odoo answering, for `ALERT_INSTANCE_DOWN_MINUTES`. |
 | `ALERT_INSTANCE_DOWN_MINUTES` | float | `5` | **live** | Minutes it must stay down before the alert (1 to 1440). |
+| `ALERT_WAIT_FOR_MODULES` | bool | `true` | **live** | An instance is not down while Odoo in it installs or updates modules, which somebody started inside Odoo: it answers nobody then. `ALERT_INSTANCE_DOWN_MINUTES` counts from the last sign of that work in its log. Off: only whether Odoo answers counts. |
 | `ALERT_DISK` | bool | `true` | **live** | The disk holding `ODOO_ROOT` has less than `ALERT_DISK_FREE_PERCENT` free. |
 | `ALERT_DISK_FREE_PERCENT` | float | `10` | **live** | Free disk, in %, below which the alert is sent (1 to 90). |
 | `ALERT_STORAGE` | bool | `true` | **live** | An instance's database and files reach `STORAGE_WARNING_PERCENT` of its storage quota, and again when they are over it (every day for production). |

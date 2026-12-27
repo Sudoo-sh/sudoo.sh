@@ -852,6 +852,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "alert_instance_down",
           "alert_instance_down_minutes",
+          "alert_wait_for_modules",
           "alert_public_link",
           "alert_public_link_minutes",
           "alert_memory",

@@ -7517,6 +7517,20 @@
     "description": "Minutes an instance must stay down before the alert."
   },
   {
+    "key": "alert_wait_for_modules",
+    "env": "ALERT_WAIT_FOR_MODULES",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Do not count an instance as down while Odoo in it installs or updates modules: it answers nobody then. The minutes count from the last sign of that work in its log."
+  },
+  {
     "key": "alert_disk",
     "env": "ALERT_DISK",
     "value": true,

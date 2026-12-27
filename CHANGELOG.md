@@ -85,6 +85,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **No "is down" alert while Odoo installs or updates modules.** Odoo answers nobody during an install started inside Odoo, so a
+  large one was reported as an instance that is down. The minutes now count from the last sign of that work in the instance's log: an
+  install that hangs is still alerted. `ALERT_WAIT_FOR_MODULES`, on by default, brings the earlier behaviour back when off.
 - **Servers with different processors.** A panel whose other servers run on both amd64 and arm64 keeps the builds of the
   premium packages for each of them. It downloaded them again at every report of a server. Builds of older versions are
   still removed.

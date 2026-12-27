@@ -2186,7 +2186,7 @@ setting with a default ([Configuration, Alerts](CONFIGURATION.md#alerts)).
 | A job failed | Any job on an instance fails. The alert carries the plain hint the panel shows next to the job, the step that failed and a link that opens the job. | `ALERT_JOB_FAILED` |
 | An update failed | An update failed and the instance was put back to its previous code and database (`SAFE_UPDATES`), or putting it back failed too (the before-update backup is then kept for a restore by hand). | `ALERT_UPDATE_FAILED` |
 | A backup failed | A manual or daily backup failed. | `ALERT_BACKUP_FAILED` |
-| An instance is down | An instance that should run (not paused, not switched off, no job on it) is stopped, or Odoo in it does not answer, for `ALERT_INSTANCE_DOWN_MINUTES` (5). | `ALERT_INSTANCE_DOWN` |
+| An instance is down | An instance that should run (not paused, not switched off, no job on it) is stopped, or Odoo in it does not answer, for `ALERT_INSTANCE_DOWN_MINUTES` (5). While Odoo installs or updates modules it answers nobody; that does not count as down (`ALERT_WAIT_FOR_MODULES`). | `ALERT_INSTANCE_DOWN` |
 | Disk almost full | The disk holding the instances and backups has less than `ALERT_DISK_FREE_PERCENT` (10 %) free. | `ALERT_DISK` |
 | Storage near or over its quota | An instance's database and files reach `STORAGE_WARNING_PERCENT` (80 %) of its stage's storage quota, and again when they are over it (production: every day until it is back under) ([Resources and priority](#resources-and-priority)). Nothing is stopped. | `ALERT_STORAGE` |
 | Memory high | Server memory stays at or above the capacity warning (`CAPACITY_WARNING_PERCENT`, 85 %) for `ALERT_MEMORY_MINUTES` (10). | `ALERT_MEMORY` |

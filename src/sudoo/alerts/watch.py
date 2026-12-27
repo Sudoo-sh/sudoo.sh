@@ -230,6 +230,27 @@ def _runs(name: str) -> str:
         return "the application"
 
 
+def _works_on_modules(key: str, name: str, now: float) -> bool:
+    """Whether instance `name` does not answer because Odoo in it installs or updates modules, started inside Odoo (a
+    job of the panel shows as busy). The condition `key` then counts from the last sign of that work, so an install
+    that hangs or ended without Odoo coming back is alerted ALERT_INSTANCE_DOWN_MINUTES later. When it cannot be
+    told, the answer is no."""
+    from sudoo import frameworks
+    from sudoo.instances import logs
+
+    if not settings.alert_wait_for_modules or key in _ACTIVE:
+        return False
+    try:
+        last = logs.last_module_work(name) if frameworks.of(name).supports("modules") else None
+    except Exception as exc:  # noqa: BLE001 - the alert must not depend on the log, nor end the round for the others
+        print(f"alerts watch: the log of {name} could not be read:", repr(exc), flush=True)
+        return False
+    if last is None or last <= _SINCE[key]:
+        return False
+    _SINCE[key] = last
+    return not _lasting(key, now, settings.alert_instance_down_minutes)
+
+
 def _check_instances(now: float) -> None:
     from sudoo.instances import monitor, store
 
@@ -247,7 +268,9 @@ def _check_instances(now: float) -> None:
             _check_link(name, _instance_path(name), now)
         elif status in ("starting", "stopped"):  # it should run: not paused, not switched off, no job on it
             _forget(link, now)
-            if _lasting(down, now, settings.alert_instance_down_minutes):
+            if _lasting(down, now, settings.alert_instance_down_minutes) and not (
+                status == "starting" and _works_on_modules(down, name, now)
+            ):
                 what = "is stopped" if status == "stopped" else f"runs but {_runs(name)} does not answer"
                 _raise(down, Alert("instance_down", f"{name} is down",
                                    f"Instance {name} {what}, for {settings.alert_instance_down_minutes:g} minutes "

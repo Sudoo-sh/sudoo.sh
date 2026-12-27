@@ -30,7 +30,9 @@ def _instance(port: int) -> None:
 
 
 @pytest.fixture(autouse=True)
-def instance() -> Iterator[None]:
+def instance(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # the panel's own loop may run already, started by another test: it would forget what these tests put there
+    monkeypatch.setattr(stall, "check", lambda now=None: None)
     stall._CASES.clear()
     _instance(28111)
     yield

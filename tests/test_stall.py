@@ -15,6 +15,7 @@ from sudoo.instances import logs, monitor, odoo_stall, stall
 from sudoo.web.v1 import resources
 
 NAME = "shop"
+CHECK = stall.check
 START = 1_000_000.0
 REPORTS = Path(__file__).parent / "data" / "odoo_threads"
 
@@ -50,6 +51,8 @@ def settings_as_they_were() -> Iterator[None]:
 @pytest.fixture
 def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[App]:
     found = App()
+    # the panel's own loop may run already, started by another test: its rounds would count here too
+    monkeypatch.setattr(stall, "check", lambda now=None: None)
     stall._CASES.clear()
     monkeypatch.setattr(frameworks, "of", lambda name: found)
     monkeypatch.setattr(monitor, "status", lambda name: "starting")
@@ -59,7 +62,7 @@ def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[App]:
 
 
 def _state(at: float) -> str:
-    stall.check(START + at)
+    CHECK(START + at)
     found = stall.of(NAME)
     assert found is not None
     return found["state"]
@@ -133,14 +136,14 @@ def test_a_loop_is_reported_after_a_long_time(app: App) -> None:
 def test_one_that_answers_again_or_has_a_job_is_forgotten(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     _state(0)
     monkeypatch.setattr(monitor, "status", lambda name: "busy")
-    stall.check(START + 10)
+    CHECK(START + 10)
     assert stall.of(NAME) is None and stall.seen(NAME) == ()
 
 
 def test_it_can_be_switched_off(app: App) -> None:
     _state(0)
     live.change({"stall_watch": False})
-    stall.check(START + 10)
+    CHECK(START + 10)
     assert stall.of(NAME) is None
 
 
@@ -153,7 +156,7 @@ def test_one_that_cannot_be_looked_at_does_not_end_the_round(app: App, monkeypat
 
     monkeypatch.setattr(app, "progress", progress)
     for at in (0, 180):
-        stall.check(START + at)
+        CHECK(START + at)
     assert stall.of("another")["state"] == "stuck"  # type: ignore[index]
 
 

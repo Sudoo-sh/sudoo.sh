@@ -312,7 +312,7 @@ export function LoginPage() {
         <span />
       </div>
       <main className="auth-panel">
-        <div className="auth-card" key={step} data-dir={direction}>
+        <div className="auth-card" key={showFactorChoices ? "choices" : step} data-dir={direction}>
           <div className="row">
             <SignInBrand company={company} />
             <span className="spacer" />
@@ -322,7 +322,9 @@ export function LoginPage() {
           {step === "done" && (
             <header className="auth-done" role="status">
               <SuccessCheck className="auth-done-check" />
-              <h1>{t.signedIn}</h1>
+              <h1>
+                <TextReveal text={t.signedIn} />
+              </h1>
             </header>
           )}
           {step === "start" && (
@@ -337,7 +339,7 @@ export function LoginPage() {
                 </header>
               ) : (
                 <header>
-                  {/* a rare screen: its title comes in word by word */}
+                  {/* every title of these pages comes in word by word */}
                   <h1>
                     <TextReveal text={t.title} />
                   </h1>
@@ -446,7 +448,9 @@ export function LoginPage() {
           {step === "inbox" && (
             <>
               <header>
-                <h1>{t.inboxTitle}</h1>
+                <h1>
+                  <TextReveal text={t.inboxTitle} />
+                </h1>
                 <p>{t.inboxText(inbox!)}</p>
               </header>
               <OtpInput
@@ -481,7 +485,9 @@ export function LoginPage() {
           {step === "factor" && challenge && showFactorChoices && (
             <>
               <header>
-                <h1>{t.chooseFactor}</h1>
+                <h1>
+                  <TextReveal text={t.chooseFactor} />
+                </h1>
                 <p>{t.chooseFactorText}</p>
               </header>
               <ul className="confirm-cards" role="list">
@@ -496,6 +502,7 @@ export function LoginPage() {
                         setCode("");
                         setError("");
                         setCodeResult(null);
+                        setDirection("forward");
                         setChoosingFactor(false);
                         // the code is sent once the e-mail is chosen, not before (the server waits when there is a choice)
                         if (factor.name === "email" && !challenge.sent_to && resendIn === 0) void sendEmail();
@@ -534,6 +541,7 @@ export function LoginPage() {
                           setCode("");
                           setError("");
                           setCodeResult(null);
+                          setDirection("forward");
                           setChoosingFactor(false);
                         }}
                       >
@@ -563,7 +571,9 @@ export function LoginPage() {
           {step === "factor" && challenge && !showFactorChoices && (
             <>
               <header>
-                <h1>{method === "passkey" ? pk.title : t.codeTitle}</h1>
+                <h1>
+                  <TextReveal text={method === "passkey" ? pk.title : t.codeTitle} />
+                </h1>
                 <p>
                   {method === "passkey"
                     ? pk.text
@@ -650,6 +660,7 @@ export function LoginPage() {
                       setCode("");
                       setError("");
                       setCodeResult(null);
+                      setDirection("back");
                       setChoosingFactor(true);
                       setOtherWays(false);
                     }}
@@ -749,7 +760,9 @@ export function GitHubReturnPage() {
           {error ? (
             <>
               <header>
-                <h1>{t.failed}</h1>
+                <h1>
+                  <TextReveal text={t.failed} />
+                </h1>
                 <p>{error}</p>
               </header>
               <div className="row-wrap">

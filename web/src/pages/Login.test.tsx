@@ -85,6 +85,18 @@ describe("the sign-in page", () => {
     expect(html).toContain('aria-controls="password"');
   });
 
+  it("brings the title of every step in word by word, and reads it out whole", () => {
+    for (const [methods, title] of [
+      [undefined, "Sign in"],
+      [["totp", "email"], "Choose how to continue"],
+      [["totp"], "Enter your code"],
+    ] as [string[] | undefined, string][]) {
+      const heading = /<h1>(.*?)<\/h1>/.exec(render(methods))![1]!;
+      expect(heading).toContain(`<span class="sr-only">${title}</span>`);
+      expect(heading.match(/class="text-reveal-word"/g)).toHaveLength(title.split(" ").length);
+    }
+  });
+
   it("shows the company's own brand when the panel has one, else Sudoo.sh, with the language and theme in the corner", () => {
     expect(render()).toContain("Plum Partners");
     portal.data.company = null;

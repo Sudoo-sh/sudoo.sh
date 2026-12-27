@@ -11,6 +11,7 @@ import { useSignOut } from "@/components/Shell";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { Brand } from "@/components/app/Brand";
 import { Button, Callout, Spinner } from "@/components/app/basics";
+import { TextReveal } from "@/components/app/effects";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/licence";
@@ -59,7 +60,9 @@ export function LicencePage() {
           <LanguageSwitch signedIn />
         </div>
         <header>
-          <h1>{required ? t.requiredTitle : t.title}</h1>
+          <h1>
+            <TextReveal text={required ? t.requiredTitle : t.title} />
+          </h1>
           <p>{required ? t.requiredText : t.againText}</p>
         </header>
         {text.data ? (

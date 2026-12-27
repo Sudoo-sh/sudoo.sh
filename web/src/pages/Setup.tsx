@@ -1134,7 +1134,9 @@ export function ChangePasswordPage() {
       <form className="auth-card" onSubmit={submit}>
         <Brand />
         <header>
-          <h1>{t.title}</h1>
+          <h1>
+            <TextReveal text={t.title} />
+          </h1>
           <p>{t.text}</p>
         </header>
         <Field label={t.current}>

@@ -12,6 +12,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
 import { Brand } from "@/components/app/Brand";
 import { Button, Callout, Field, Spinner } from "@/components/app/basics";
+import { TextReveal } from "@/components/app/effects";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
@@ -80,7 +81,7 @@ export function InvitePage() {
 
   const frame = (body: React.ReactNode, wide = false) => (
     <div className="auth-panel" style={{ minHeight: "100vh" }}>
-      <div className={`auth-card ${wide ? "wide" : ""}`}>
+      <div className={`auth-card ${wide ? "wide" : ""}`} key={broken ? "broken" : joined ? "joined" : "form"}>
         <div className="row">
           <Brand to="/login" />
           <span className="spacer" />
@@ -95,7 +96,9 @@ export function InvitePage() {
     return frame(
       <>
         <header>
-          <h1>{t.brokenTitle}</h1>
+          <h1>
+            <TextReveal text={t.brokenTitle} />
+          </h1>
           <p>{broken === "missing" ? t.noLink : broken === "broken" ? t.brokenText : broken}</p>
         </header>
         <Button asChild variant="primary" size="lg" block>
@@ -110,7 +113,7 @@ export function InvitePage() {
       <>
         <header>
           <h1 className="row">
-            <ShieldCheck size={22} /> {t.factorTitle}
+            <ShieldCheck size={22} /> <TextReveal text={t.factorTitle} />
           </h1>
           <p>{t.factorText}</p>
         </header>
@@ -136,7 +139,9 @@ export function InvitePage() {
   return frame(
     <form className="stack" style={{ gap: "var(--s6)" }} onSubmit={submit}>
       <header className="stack-sm">
-        <h1>{t.title}</h1>
+        <h1>
+          <TextReveal text={t.title} />
+        </h1>
         <p className="muted">{t.text(invitation.invited_by, roles[invitation.role] ?? invitation.role_label)}</p>
       </header>
       <Field label={t.email} hint={t.expires(dateTime(invitation.expires_at))}>

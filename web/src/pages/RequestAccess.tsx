@@ -9,6 +9,7 @@ import { api, errorText } from "@/api/client";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { Brand } from "@/components/app/Brand";
 import { Button, Callout, Field } from "@/components/app/basics";
+import { TextReveal } from "@/components/app/effects";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
@@ -57,7 +58,7 @@ export function RequestAccessPage() {
   );
   return (
     <div className="auth-panel" style={{ minHeight: "100vh" }}>
-      <div className="auth-card">
+      <div className="auth-card" key={state}>
         <div className="row">
           <Brand to="/login" />
           <span className="spacer" />
@@ -66,7 +67,9 @@ export function RequestAccessPage() {
         {state === "sent" ? (
           <>
             <header className="stack-sm">
-              <h1>{t.sentTitle}</h1>
+              <h1>
+                <TextReveal text={t.sentTitle} />
+              </h1>
               <p className="muted">{t.sentText}</p>
             </header>
             {toSignIn}
@@ -74,7 +77,9 @@ export function RequestAccessPage() {
         ) : state === "confirmed" ? (
           <>
             <header className="stack-sm">
-              <h1>{t.confirmedTitle}</h1>
+              <h1>
+                <TextReveal text={t.confirmedTitle} />
+              </h1>
               <p className="muted">{t.confirmedText}</p>
             </header>
             {toSignIn}
@@ -82,7 +87,9 @@ export function RequestAccessPage() {
         ) : token ? (
           <form className="stack" style={{ gap: "var(--s6)" }} onSubmit={run}>
             <header className="stack-sm">
-              <h1>{t.confirmTitle}</h1>
+              <h1>
+                <TextReveal text={t.confirmTitle} />
+              </h1>
               <p className="muted">{t.confirmText}</p>
             </header>
             {error && <Callout tone="danger">{error}</Callout>}
@@ -93,7 +100,9 @@ export function RequestAccessPage() {
         ) : (
           <form className="stack" style={{ gap: "var(--s6)" }} onSubmit={run}>
             <header className="stack-sm">
-              <h1>{t.title}</h1>
+              <h1>
+                <TextReveal text={t.title} />
+              </h1>
               <p className="muted">{t.text}</p>
             </header>
             <Field label={t.email}>

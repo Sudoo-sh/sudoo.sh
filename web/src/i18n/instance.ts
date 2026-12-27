@@ -494,10 +494,12 @@ const en = {
     hint: "Those that are installed already stay as they are. Odoo installs what each module needs by itself.",
     running: (modules: string) => `Installing ${modules}.`,
     runningText: "Visitors see a page that says so. If you stop it, the instance goes back to how it was.",
+    runningNoBackup:
+      "Visitors see a page that says so. No backup was taken: if you stop it, what it has saved until then can stay in the data.",
     stop: "Stop the installation",
     stopText:
       "Stops it within seconds. The backup taken before it is put back; if there is none, what it had saved until then can stay in the data.",
-    stopping: "It is being stopped, and the instance put back.",
+    stopping: "It is being stopped.",
   },
   upgrade: {
     title: "Upgrade modules",
@@ -1082,10 +1084,12 @@ const ar: typeof en = {
     hint: "ما هو مثبّت يبقى كما هو. ويثبّت Odoo بنفسه ما تحتاجه كل وحدة.",
     running: (modules) => `جارٍ تثبيت ${ltr(modules)}.`,
     runningText: "يرى الزوار صفحة تقول ذلك. وإن أوقفته عادت البيئة إلى ما كانت عليه.",
+    runningNoBackup:
+      "يرى الزوار صفحة تقول ذلك. لم تُؤخذ نسخة احتياطية: إن أوقفته فقد يبقى في البيانات ما حفظه حتى تلك اللحظة.",
     stop: "أوقف التثبيت",
     stopText:
       "يتوقف خلال ثوانٍ. تُعاد النسخة الاحتياطية المأخوذة قبله، وإن لم توجد فقد يبقى في البيانات ما حفظه حتى تلك اللحظة.",
-    stopping: "يجري إيقافه وإعادة البيئة إلى ما كانت عليه.",
+    stopping: "يجري إيقافه.",
   },
   upgrade: {
     title: "رقِّ الوحدات",

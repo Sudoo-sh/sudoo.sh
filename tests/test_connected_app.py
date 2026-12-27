@@ -258,6 +258,17 @@ def test_other_actions_are_refused(connected: Caller, started: list[dict[str, An
     assert audit.latest(1, user=f"api:{connected.name}")[0]["event"] == f"refused: {action} on {SHOP}"
 
 
+def test_only_module_names_are_installed(admin: Client, started: list[dict[str, Any]]) -> None:
+    client, headers = admin
+    path = f"/api/v1/instances/{SHOP}/actions/install-modules"
+    for wrong in ("--load=x", "-u", "sale,stock", "sale stock", "sale\nstock", "../sale", "Sale", "s" * 65):
+        answer = client.post(path, json={"modules": ["sale", wrong]}, headers=headers)
+        assert answer.status_code == 400 and "technical module name" in answer.get_json()["detail"], wrong
+    assert client.post(path, json={"modules": []}, headers=headers).status_code == 400 and not started
+    assert client.post(path, json={"modules": ["sale", "sale", " stock "]}, headers=headers).status_code == 202
+    assert started[0]["args"] == (SHOP, ["sale", "stock"])
+
+
 def test_create_from_a_backup_is_refused(connected: Caller, started: list[dict[str, Any]]) -> None:
     answer = connected.call("POST", "/api/v1/instances", {**NEW, "from_backup": "x__x__20261110-153001__manual.zip"})
     assert answer.status_code == 403 and "restore" in answer.get_json()["detail"]

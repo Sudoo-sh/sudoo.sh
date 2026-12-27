@@ -2544,7 +2544,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "install-modules": {
       const modules = Array.isArray(body.modules) ? body.modules.map(String) : [];
       if (!modules.length) throw new Problem(400, "Choose at least one module.");
-      instance.installing = { modules, stopping: false };
+      instance.installing = { modules, stopping: false, backup: true };
       return startJob({
         ...base,
         steps: [

@@ -524,7 +524,8 @@ class Framework(ABC):
         return ""
 
     def installing(self, name: str) -> dict[str, Any] | None:
-        """What `install_modules` installs now: {"modules": [...], "stopping": whether it was asked to stop}."""
+        """What `install_modules` installs now: {"modules": [...], "stopping": whether it was asked to stop,
+        "backup": whether a backup is taken first, so that stopping puts everything back}."""
         return None
 
     def stop_installing(self, name: str) -> bool:

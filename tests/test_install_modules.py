@@ -155,7 +155,7 @@ def test_says_which_module_and_stops_when_asked(shop: Shop, monkeypatch: pytest.
     real = odoo_install._Watch.line
 
     def line(self: Any, text: str) -> None:
-        assert odoo_install.running(NAME) == {"modules": ["sale"], "stopping": bool(said)}
+        assert odoo_install.running(NAME) == {"modules": ["sale"], "stopping": bool(said), "backup": True}
         assert odoo_install.ask_to_stop(NAME)
         real(self, text)
 
@@ -199,7 +199,14 @@ def test_one_that_the_end_of_the_panel_cut_off(shop: Shop, monkeypatch: pytest.M
     ended: list[str] = []
     monkeypatch.setattr(jobs, "end_left_commands", ended.append)
     STATE.update(
-        NAME, installing={"job": "j1", "modules": ["sale"], "began": began, "backup": [BACKUP] if began else []}
+        NAME,
+        installing={
+            "job": "j1",
+            "modules": ["sale"],
+            "safe": True,
+            "began": began,
+            "backup": [BACKUP] if began else [],
+        },
     )
     started: list[tuple[Any, ...]] = []
     assert odoo_install.recover(lambda *args, **more: started.append(args)) == [NAME]
@@ -208,3 +215,12 @@ def test_one_that_the_end_of_the_panel_cut_off(shop: Shop, monkeypatch: pytest.M
     assert ended == ["j1"] and shop.did == (["stop", f"restore {BACKUP}", "start"] if began else ["stop", "start"])
     assert STATE.get(NAME).get("installing") is None and bool(job.notes) is began
     assert odoo_install.recover(lambda *args, **more: started.append(args)) == []
+
+
+def test_one_cut_off_without_a_backup_says_what_can_remain(shop: Shop, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs, "end_left_commands", lambda job: None)
+    STATE.update(NAME, installing={"job": "j1", "modules": ["sale"], "safe": False, "began": True, "backup": []})
+    assert odoo_install.running(NAME) == {"modules": ["sale"], "stopping": False, "backup": False}
+    job = Job(NAME, "Finish an interrupted installation", "update", "system")
+    odoo_install.resume(job, NAME)
+    assert shop.did == ["stop", "put back", "start"] and "can still be in the data" in str(job.notes)

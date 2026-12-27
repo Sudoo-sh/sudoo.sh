@@ -55,7 +55,7 @@ class _Watch:
                 f"Setting up the module {self.module}: {self.number} of {self.of}, nothing new for {int(quiet)} minutes"
             )
         if 0 < settings.install_modules_quiet_minutes <= quiet:
-            raise JobError(f"It had done nothing new for {int(quiet)} minutes, so it was stopped.")
+            raise JobError(f"It had done nothing new for {max(1, round(quiet))} minutes, so it was stopped.")
         self._end()
 
     def _end(self) -> None:
@@ -89,7 +89,7 @@ def _install(job: Job, name: str, modules: list[str], paused: bool) -> None:
         job.note("All of these modules are installed already. Nothing was changed.")
         return
     operations.refresh_addons_path(job, name)
-    run: dict[str, Any] = {"job": job.id, "modules": modules, "began": False, "backup": []}
+    run: dict[str, Any] = {"job": job.id, "modules": modules, "safe": safe, "began": False, "backup": []}
     STATE.update(name, **{INSTALLING: run, STOP: None})
     try:
         saved = _prepare(job, name, safe, run, paused)
@@ -221,7 +221,10 @@ def put_back(job: Job, name: str, saved: list[str]) -> None:
 def running(name: str) -> dict[str, Any] | None:
     """What is being installed now, for the instance's page; None when nothing is."""
     found = STATE.get(name).get(INSTALLING)
-    return {"modules": found["modules"], "stopping": STATE.get(name).get(STOP) == found["job"]} if found else None
+    if not found:
+        return None
+    stopping = STATE.get(name).get(STOP) == found["job"]
+    return {"modules": found["modules"], "stopping": stopping, "backup": found["safe"]}
 
 
 def ask_to_stop(name: str) -> bool:
@@ -265,11 +268,14 @@ def resume(job: Job, name: str) -> None:
         if not odoo.wait_for_database(name):
             raise JobError("The instance's database does not answer.")
         put_back(job, name, found["backup"])
-        job.note(
-            f"The installation of {', '.join(found['modules'])} was cut off by a restart of the panel, and the instance "
-            "was put back as it was before. Install them again.",
-            "warning",
-        )
+        cut_off = f"The installation of {', '.join(found['modules'])} was cut off by a restart of the panel"
+        if found["backup"]:
+            job.note(f"{cut_off}, and the instance was put back as it was before. Install them again.", "warning")
+        else:
+            job.note(
+                f"{cut_off}. There was no backup to put back: what it had saved until then can still be in the data.",
+                "warning",
+            )
     STATE.update(name, **{INSTALLING: None, STOP: None})
     if not asleep:  # a sleeping one goes back to sleep by itself (sleeping.interrupted)
         job.step("Starting Odoo")

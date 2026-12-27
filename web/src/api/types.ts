@@ -983,8 +983,9 @@ export interface Instance {
     /** what the action "unblock" can do about it, the least first (missing from older panels) */
     ways?: string[];
   } | null;
-  /** the modules that are being installed from its page; null otherwise (missing from older panels) */
-  installing?: { modules: string[]; stopping: boolean } | null;
+  /** the modules that are being installed from its page, and whether a backup is taken first; null otherwise (missing
+   * from older panels) */
+  installing?: { modules: string[]; stopping: boolean; backup: boolean } | null;
   unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
   /** whether data made elsewhere can be imported (missing from older panels) */
   importable?: boolean;

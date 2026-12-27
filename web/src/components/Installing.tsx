@@ -11,7 +11,7 @@ export function Installing({ found, onStop }: { found: NonNullable<Instance["ins
   const shown = found.modules.slice(0, SHOWN).join(", ") + (found.modules.length > SHOWN ? ", ..." : "");
   return (
     <Callout tone="info">
-      <b>{t.running(shown)}</b> {found.stopping ? t.stopping : t.runningText}
+      <b>{t.running(shown)}</b> {found.stopping ? t.stopping : found.backup ? t.runningText : t.runningNoBackup}
       {onStop && !found.stopping && (
         <div style={{ marginTop: 10 }}>
           <Button onClick={onStop}>{t.stop}</Button>

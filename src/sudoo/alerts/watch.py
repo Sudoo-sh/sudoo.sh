@@ -231,17 +231,16 @@ def _runs(name: str) -> str:
 
 
 def _works_on_modules(key: str, name: str, now: float) -> bool:
-    """Whether instance `name` does not answer because Odoo in it installs or updates modules, started inside Odoo (a
+    """Whether instance `name` does not answer because what it runs installs or updates modules, started inside it (a
     job of the panel shows as busy). The condition `key` then counts from the last sign of that work, so an install
-    that hangs or ended without Odoo coming back is alerted ALERT_INSTANCE_DOWN_MINUTES later. When it cannot be
+    that hangs or ended without it coming back is alerted ALERT_INSTANCE_DOWN_MINUTES later. When it cannot be
     told, the answer is no."""
     from sudoo import frameworks
-    from sudoo.instances import logs
 
     if not settings.alert_wait_for_modules or key in _ACTIVE:
         return False
     try:
-        last = logs.last_module_work(name) if frameworks.of(name).supports("modules") else None
+        last = frameworks.of(name).last_module_work(name)
     except Exception as exc:  # noqa: BLE001 - the alert must not depend on the log, nor end the round for the others
         print(f"alerts watch: the log of {name} could not be read:", repr(exc), flush=True)
         return False

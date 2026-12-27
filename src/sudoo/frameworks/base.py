@@ -491,6 +491,11 @@ class Framework(ABC):
         """Whether the instance answers visitors now."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
 
+    def last_module_work(self, name: str) -> float | None:
+        """When the instance's log last said that the application installs or updates modules, which somebody started
+        inside it (seconds since 1970): it answers nobody meanwhile. None: it does not, or that cannot be told."""
+        return None
+
     def clean_up_images(self, envs: Iterable[Mapping[str, str]], busy: Callable[[], bool]) -> list[str]:
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance,
         and the code of the backups that are kept with it. `busy`: asked before each; while true, nothing is removed."""

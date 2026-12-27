@@ -2461,7 +2461,7 @@ const en = {
     alert_instance_down: "Alert when an instance that should run does not answer for alert_instance_down_minutes.",
     alert_instance_down_minutes: "Minutes an instance must stay down before the alert.",
     alert_wait_for_modules:
-      "Do not count an instance as down while Odoo in it installs or updates modules: it answers nobody then. The minutes count from the last sign of that work in its log.",
+      "Do not count an instance as down while the application installs or updates modules: it answers nobody then. The minutes count from the last sign of that work in its log.",
     alert_disk: "Alert when the free disk falls below alert_disk_free_percent.",
     alert_disk_free_percent: "Free disk, in % of the disk holding ODOO_ROOT, below which the alert is sent.",
     alert_memory: "Alert when server memory stays above capacity_warning_percent for alert_memory_minutes.",

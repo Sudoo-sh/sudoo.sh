@@ -438,32 +438,6 @@ def odoo_log_command(
     return engines.of(name).logs_cmd(name, "odoo", tail, follow, since, until)
 
 
-# Lines Odoo writes only while it installs or updates a module, not when it merely starts ("loading 22 modules...").
-_MODULE_WORK = re.compile(
-    r"\bodoo\.modules\.loading: (?:Loading module \w+ \(|loading \w+/|Module \w+: loading |Module \w+ loaded in )"
-)
-
-
-def last_module_work(name: str, lines: int = 2000) -> float | None:
-    """When Odoo's log last said that it installs or updates a module (seconds since 1970), looking at its last
-    `lines` lines; None when none of them says so, or the log cannot be read."""
-    try:
-        found = subprocess.run(
-            odoo_log_command(name, lines),
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=20,
-        )  # fmt: skip
-    except (subprocess.TimeoutExpired, OSError):
-        return None
-    if found.returncode != 0:
-        return None
-    for line in reversed(found.stdout.splitlines()):
-        stamp, text = split_stamp(line)
-        if stamp and _MODULE_WORK.search(text):
-            at = parse_time(stamp)
-            return at.timestamp() if at else None
-    return None
-
-
 def _docker_lines(cmd: list[str]) -> Iterator[tuple[str, str]]:
     """(id, text) of every line `cmd` (docker logs --timestamps) prints, until MAX_SCAN_BYTES were read."""
     read = 0

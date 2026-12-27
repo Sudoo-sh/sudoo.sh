@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import secrets
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -371,6 +372,34 @@ def wait_until_ready(port: int | str, timeout: float = 240, host: str = "127.0.0
             return True
         time.sleep(3)
     return False
+
+
+# Lines Odoo writes only while it installs or updates a module, not when it merely starts ("loading 22 modules...").
+_MODULE_WORK = re.compile(
+    r"\bodoo\.modules\.loading: (?:Loading module \w+ \(|loading \w+/|Module \w+: loading |Module \w+ loaded in )"
+)
+
+
+def last_module_work(name: str, lines: int = 2000) -> float | None:
+    """When Odoo's log last said that it installs or updates a module (seconds since 1970), looking at its last
+    `lines` lines; None when none of them says so, or the log cannot be read."""
+    from sudoo.instances import logs
+
+    try:
+        found = subprocess.run(
+            logs.odoo_log_command(name, lines),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=20,
+        )  # fmt: skip
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if found.returncode != 0:
+        return None
+    for line in reversed(found.stdout.splitlines()):
+        stamp, text = logs.split_stamp(line)
+        if stamp and _MODULE_WORK.search(text):
+            at = logs.parse_time(stamp)
+            return at.timestamp() if at else None
+    return None
 
 
 def recent_log(name: str, lines: int = 300) -> str:

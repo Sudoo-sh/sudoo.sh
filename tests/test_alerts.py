@@ -24,7 +24,7 @@ from sudoo.alerts import watch, webhooks
 from sudoo.config import Settings, live
 from sudoo.core import audit, jobs
 from sudoo.core.state import STATE
-from sudoo.instances import logs, monitor, store
+from sudoo.instances import logs, monitor, odoo, store
 from sudoo.storage import storage
 
 Client = tuple[Any, dict[str, str]]
@@ -150,7 +150,7 @@ def _instances(
     from sudoo import exposure
 
     monkeypatch.setattr(exposure, "address", lambda name: address)
-    monkeypatch.setattr(logs, "last_module_work", lambda name: None)
+    monkeypatch.setattr(odoo, "last_module_work", lambda name: None)
     monitor.HOST.update(disk_total=100 * 2**30, disk_used=50 * 2**30, memory_total=8 * 2**30, memory_used=2**30)
 
 
@@ -201,7 +201,7 @@ def test_an_instance_that_installs_modules_is_not_down(monkeypatch: pytest.Monke
         asked.append(name)
         return work["last"]
 
-    monkeypatch.setattr(logs, "last_module_work", last)
+    monkeypatch.setattr(odoo, "last_module_work", last)
     watch.check(start)
     watch.check(start + 60)
     assert asked == []  # the log is read only when the alert would be sent
@@ -224,14 +224,14 @@ def test_waiting_for_modules_can_be_switched_off_and_never_hides_an_alert(monkey
         raise OSError("no log")
 
     _instances(monkeypatch, {NAME: "starting", "other": "stopped"})
-    monkeypatch.setattr(logs, "last_module_work", unreadable)
+    monkeypatch.setattr(odoo, "last_module_work", unreadable)
     watch.check(0)
     watch.check(300)
     assert sorted(a["instance"] for a in _listed()) == ["other", NAME]  # and the round went on
     watch._ACTIVE.clear()
     watch._SINCE.clear()
     live.change({"alert_wait_for_modules": False})
-    monkeypatch.setattr(logs, "last_module_work", lambda name: 5000.0)
+    monkeypatch.setattr(odoo, "last_module_work", lambda name: 5000.0)
     watch.check(4700)
     watch.check(5010)
     assert len(_listed()) == 4
@@ -261,12 +261,12 @@ def test_the_log_tells_an_install_from_a_start(monkeypatch: pytest.MonkeyPatch, 
         "odoo_log_command",
         lambda name, tail: ["python3", "-c", "import sys; sys.stderr.write(sys.argv[1])", text],
     )
-    found = logs.last_module_work(NAME)
+    found = odoo.last_module_work(NAME)
     assert (found is not None) == works
     if found is not None:
         assert found == pytest.approx(1798361935.569, abs=0.01)
     monkeypatch.setattr(logs, "odoo_log_command", lambda name, tail: ["false"])
-    assert logs.last_module_work(NAME) is None
+    assert odoo.last_module_work(NAME) is None
 
 
 def test_busy_waits_and_paused_closes_silently(monkeypatch: pytest.MonkeyPatch) -> None:

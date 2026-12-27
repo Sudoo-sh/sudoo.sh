@@ -6,10 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-27
+
+**Before you update a panel that has other servers joined to it:** the Servers package has to be 1.1.0 or newer (Plugins page), as for
+3.18.1. Update the joined servers too: the new work with ERPNext and the new checks run on a joined server only when it runs
+3.19.0 itself.
+
 ### Added
 
-- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
-  choice it is the first by name, as before.
 - **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or
   connect one to an ERPNext project that has none. The panel reads which app it is and which versions it says it works with, and says why
   a repository cannot be used. The project keeps the version and the other apps its new instances get. Instances that run
@@ -18,15 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and each can run as an instance: ERPNext and the other apps as the project chose them, and your app at the branch's
   commit. A staging instance starts from a safe copy of production with the branch's code, and can be rebuilt from
   production. Locks, access, deploy windows, backup schedules and deleted branches work as for Odoo.
-- **History and builds of an ERPNext branch:** which commit was built, by whom, how it went, the log and the reason of a
-  failure, with a link to the commit. **Get latest code** updates the instance to the branch's newest commit. A push does not
-  start anything for ERPNext yet, no new branch gets an instance by itself, and nothing starts after the panel's update.
 - **ERPNext changes go from development to staging to production** as Odoo's do. Comparing branches and the merge review
   say whether the data has to be migrated, and because of which files. The checklist before production looks at the last build, the
   backup, the versions, locks and capacity. **Use this branch for production** builds the branch's code first, makes
   a backup, and puts the code, the data and the branch back when something fails.
-- **The public demo shows ERPNext branches.** Orchard Foods has a made-up repository with four branches: production, staging and
-  two in development, one of them with a build that failed and says why.
+- **History and builds of an ERPNext branch:** which commit was built, by whom, how it went, the log and the reason of a
+  failure, with a link to the commit. **Get latest code** updates the instance to the branch's newest commit. A push does not
+  start anything for ERPNext yet, no new branch gets an instance by itself, and nothing starts after the panel's update.
 - **Import an ERPNext site from another server** into an instance, with **Import a site** on its Backups card: the database, the
   public and private files and the configuration that `bench backup --with-files` makes. Everything is checked before anything is
   replaced, the apps and their versions too, and the uploaded SQL cannot act outside the instance's own database. What the
@@ -34,6 +36,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   passwords stay readable; the dialog says so first when it is missing. Timed jobs are on there when they were on in the site. In staging and development the site is made safe as a
   copy of production. The limits are the new `FRAPPE_IMPORT_*` settings. In the API: `importable` and `import_unfinished` of an
   instance, and `uploads` and `accept_missing` for `POST .../imports/<id>/restore`.
+- **The public demo shows ERPNext branches.** Orchard Foods has a made-up repository with four branches: production, staging and
+  two in development, one of them with a build that failed and says why.
 - **ERPNext images in two parts, off by default.** With `FRAPPE_BUILD_IN_PARTS` on, the apps at a release are built
   first and the apps that follow a branch are added on top, so a new commit of a branch does not build everything again.
 - **ERPNext: the panel can tell which instances a push concerns, but updates none of them by itself yet.** What messages
@@ -44,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `GET /deploy-queue` has two more reasons, `memory` and `disk`, and `can_restart`.
   Which apps of an instance a push will update can be chosen already (`follow` in `PATCH /instances/<name>`); the web app
   shows it once automatic updates can be turned on.
+- **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
+  choice it is the first by name, as before.
 - **The settings page shows five more settings**, with a text that says what each does: the check of the repository before a
   creation (two), the limit for wrong sign-in codes (two) and the largest file that the check of new code reads.
 - **When an automatic repair is tried again is a setting** (`DRIFT_RESTORE_RETRY_MINUTES`, 30 minutes as before), also on the
@@ -77,8 +83,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Arabic e-mail that confirms access rules has its hint about the code in Arabic.
 - **The page of an Odoo instance whose copied data is not finished says why it is off** and what finishes it, with a button
   for a rebuild from production, on staging, and one for its backups.
-- **The module lists of a fork's project are read as anyone can read them**, as its previews are, unless
-  `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on. This is for projects that a preview makes from now on.
 - **The project of a fork is read as anyone can read it**, as its previews are, unless
   `PROJECT_PR_PREVIEWS_FORKS_ACCESS` is on: its module lists, branch lists and comparisons, and the check before an instance
   is created. A new instance of a private fork needs that setting, or a deploy key for the fork. Instances that exist
@@ -3507,7 +3511,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...HEAD
+[3.19.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...v3.19.0
 [3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1
 [3.18.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.1...v3.18.0
 [3.17.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.17.0...v3.17.1

@@ -558,7 +558,7 @@
   @include tab-item;
 }
 
-// a row of tab links that scrolls, with More after it listing the tabs out of sight (components/app/OverflowLinks.tsx)
+// a row of tab links that does not scroll, with More after it for those that do not fit (components/app/OverflowLinks.tsx)
 .overflow-links {
   display: flex;
   align-items: stretch;
@@ -571,26 +571,19 @@
 .overflow-links-row {
   flex: 1 1 auto;
   min-inline-size: 0;
+  overflow: clip; // nothing scrolls here: not by touch, a trackpad or the keyboard either
   > :not(.tab-ink) {
     flex: 0 0 auto;
   }
-  // a tab More lists (out of sight, or cut by an edge) is not drawn: it fades back as it is scrolled fully in
+  // a tab that More lists takes no room and cannot be reached in the row; it is only measured
   > [data-out] {
-    opacity: 0;
-    pointer-events: none;
-  }
-  // only once the row has been drawn: its first frame is final, nothing fades into it
-  [data-drawn] > & > :not(.tab-ink) {
-    transition:
-      color var(--quick) var(--ease),
-      opacity var(--dur-micro) var(--ease);
-  }
-  &:has(> [data-out][aria-current="page"]) > .tab-ink {
-    opacity: 0;
+    position: absolute;
+    inset-inline-start: 0;
+    visibility: hidden;
   }
 }
-// More is not a row of tabs (no hairline, no scrolling, no TabInk): only its button is drawn as a tab, and as the
-// selected one only while the open tab is one it lists (.active)
+// More is not a row of tabs (no hairline, no TabInk): only its button is drawn as a tab, never as the selected one (the
+// open tab is always in the row)
 .overflow-links-more {
   display: flex;
   flex: 0 0 auto;
@@ -601,7 +594,7 @@
     animation: fade var(--dur-ui) var(--ease) backwards;
   }
 }
-// before the row is measured (whether More is needed, where the open tab is) it keeps its room but draws nothing, so
+// before the row is measured (whether More is needed, which tabs fit) it keeps its room but draws nothing, so
 // no tab is ever drawn cut that More then covers
 .overflow-links:not([data-measured]) > .overflow-links-row {
   visibility: hidden;

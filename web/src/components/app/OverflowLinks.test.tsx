@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// A row of tabs with More after it (OverflowLinks): More takes room from the row when it appears, so which tabs it
-// lists, and where the open tab sits, are decided with that room already taken, before the row is first drawn. More
-// is drawn as the selected tab only while the open tab is one of the tabs it lists.
+// A row of tabs with More after it (OverflowLinks). The row does not scroll: the tabs that do not fit are in More,
+// which takes room from the row when it appears, so what fits is decided with that room already taken, before the row
+// is first drawn. The open tab is always in the row.
 //
-// jsdom lays nothing out, so a small fake layout stands in: tabs of fixed widths side by side, in a row as wide as the
-// whole control less More's room once More is there, scrolled by the row's scrollLeft.
+// jsdom lays nothing out, so a small fake layout stands in: tabs of fixed widths, in a row as wide as the whole control
+// less More's room once More is there.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,40 +13,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OverflowLinks, type OverflowLink } from "./OverflowLinks";
 
 const fake = { control: 600, more: 80, tab: 100, count: 8 };
-const scrolled = new WeakMap<Element, number>();
 
 const isRow = (el: Element) => el.classList.contains("overflow-links-row");
 const isControl = (el: Element) => el.classList.contains("overflow-links");
-const rowOf = (el: Element) => el.closest(".overflow-links-row");
 const moreShown = (el: Element) => !!el.closest(".overflow-links")?.querySelector(".overflow-links-more");
 const rowWidth = (row: Element) => fake.control - (moreShown(row) ? fake.more : 0);
-const content = () => fake.tab * fake.count;
-const tabIndex = (el: Element) => [...(rowOf(el)?.querySelectorAll("[data-tab-link]") ?? [])].indexOf(el);
 const rect = (left: number, right: number) =>
   ({ left, right, top: 0, bottom: 40, width: right - left, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    if (isRow(this)) return rect(0, rowWidth(this));
-    if (this.hasAttribute("data-tab-link")) {
-      const left = tabIndex(this) * fake.tab - (scrolled.get(rowOf(this)!) ?? 0);
-      return rect(left, left + fake.tab);
-    }
-    return rect(0, 0);
+    return rect(0, this.hasAttribute("data-tab-link") ? fake.tab : 0);
   });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     if (isRow(this)) return rowWidth(this);
-    if (isControl(this)) return fake.control;
-    return 0;
-  });
-  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
-    return isRow(this) ? Math.max(content(), rowWidth(this)) : 0;
-  });
-  vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockImplementation(function (this: HTMLElement) {
-    return scrolled.get(this) ?? 0;
-  });
-  vi.spyOn(HTMLElement.prototype, "scrollLeft", "set").mockImplementation(function (this: HTMLElement, value) {
-    scrolled.set(this, value);
+    return isControl(this) ? fake.control : 0;
   });
 });
 
@@ -71,10 +52,10 @@ const draw = (current = 0) =>
     </MemoryRouter>,
   );
 
-const rowTab = (label: string) =>
-  [...document.querySelectorAll<HTMLElement>(".overflow-links-row [data-tab-link]")].find(
-    (link) => link.textContent!.trim() === label,
-  )!;
+const inSight = () =>
+  [...document.querySelectorAll(".overflow-links-row [data-tab-link]:not([data-out])")].map((tab) =>
+    tab.textContent!.trim(),
+  );
 
 const trigger = () => document.querySelector<HTMLButtonElement>("[data-overflow-trigger]");
 
@@ -100,32 +81,27 @@ describe("More after a row of tabs", () => {
     expect(listed()).toEqual(["Tab 5", "Tab 6", "Tab 7"]);
   });
 
-  it("draws no tab cut at the row's edge: the tabs More lists are left out of sight in the row", () => {
+  it("leaves in the row, in sight, only the tabs that fit", () => {
     draw();
-    expect(rowTab("Tab 5").hasAttribute("data-out")).toBe(true);
-    expect(rowTab("Tab 7").hasAttribute("data-out")).toBe(true);
-    expect(rowTab("Tab 4").hasAttribute("data-out")).toBe(false);
+    expect(inSight()).toEqual(["Tab 0", "Tab 1", "Tab 2", "Tab 3", "Tab 4"]);
   });
 
-  it("keeps the open tab in sight beside More, so More is not drawn as the selected tab", () => {
-    // tab 5 is open: in sight in the whole width, it would end up behind More's room
-    draw(5);
-    expect(trigger()!.classList.contains("active")).toBe(false);
-    expect(listed()).not.toContain("Tab 5");
-    const tab = rowTab("Tab 5").getBoundingClientRect();
-    expect(tab.right).toBeLessThanOrEqual(fake.control - fake.more);
+  it("keeps the open tab in the row, in its last place, and lists the tab it took the place of", () => {
+    draw(7);
+    expect(inSight()).toEqual(["Tab 0", "Tab 1", "Tab 2", "Tab 3", "Tab 7"]);
+    expect(listed()).toEqual(["Tab 4", "Tab 5", "Tab 6"]);
   });
 
-  it("is drawn as the selected tab while the open tab is scrolled out of sight", () => {
-    draw(0);
-    expect(trigger()!.classList.contains("active")).toBe(false);
+  it("does not move by a wheel, a swipe or a scroll: the same tabs stay in the row", () => {
+    draw();
     const row = document.querySelector(".overflow-links-row")!;
+    const before = inSight();
     act(() => {
       row.scrollLeft = 300;
       fireEvent.scroll(row);
+      fireEvent.wheel(row, { deltaY: 300 });
     });
-    expect(trigger()!.classList.contains("active")).toBe(true);
-    expect(listed()).toContain("Tab 0");
+    expect(inSight()).toEqual(before);
   });
 
   it("is marked measured once its room is decided; before that the row is kept out of sight, not drawn cut", () => {

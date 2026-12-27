@@ -131,10 +131,9 @@ class OdooFramework(Framework):
         return odoo_install.ask_to_stop(name)
 
     def recover_installations(self) -> list[str]:
-        from sudoo.core import jobs
         from sudoo.instances import odoo_install
 
-        return odoo_install.recover(jobs.start)
+        return odoo_install.recover()
 
     def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
         from sudoo.instances import odoo, resources

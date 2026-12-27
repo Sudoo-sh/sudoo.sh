@@ -201,7 +201,7 @@ def test_cut_off_by_the_end_of_the_panel(instance: dict[str, Any]) -> None:  # n
     client.kill()
     client.wait()
     assert _left(), "the installation goes on without the panel"
-    assert odoo_install.recover(jobs.start) == [NAME]
+    assert odoo_install.recover() == [NAME]
     until = time.time() + 200
     while (jobs.unfinished(NAME) or STATE.get(NAME).get("installing")) and time.time() < until:
         time.sleep(1)

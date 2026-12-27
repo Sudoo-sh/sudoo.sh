@@ -23,7 +23,6 @@ from sudoo.core.state import STATE
 from sudoo.instances import backups, odoo, odoo_stall, sleeping, stages, store, undone_state
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
 
     from sudoo.core.jobs import Job
@@ -236,14 +235,15 @@ def ask_to_stop(name: str) -> bool:
     return True
 
 
-def recover(start: Callable[..., Any]) -> list[str]:
+def recover() -> list[str]:
     """When the panel starts: a job for each installation that its end cut off. Returns the names."""
     from sudoo.core import jobs
 
     names = [name for name in store.names() if STATE.get(name).get(INSTALLING) and not jobs.busy(name)]
     for name in names:
         try:
-            start(name, "Finish an interrupted installation", "update", resume, name, user="system")
+            # no slot hold: only an instance that ran is started again, a paused one stays off (resume)
+            jobs.start(name, "Finish an interrupted installation", "update", resume, name, user="system")
         except Exception as error:  # noqa: BLE001 - one instance never stops the others' recovery
             print(f"Installation recovery of {name}: {error!r}", flush=True)
     return names

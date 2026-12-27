@@ -209,12 +209,21 @@ def test_one_that_the_end_of_the_panel_cut_off(shop: Shop, monkeypatch: pytest.M
         },
     )
     started: list[tuple[Any, ...]] = []
-    assert odoo_install.recover(lambda *args, **more: started.append(args)) == [NAME]
+    monkeypatch.setattr(jobs, "start", lambda *args, **more: started.append(args))
+    assert odoo_install.recover() == [NAME]
     job = Job(NAME, "Finish an interrupted installation", "update", "system")
     started[0][3](job, NAME)
     assert ended == ["j1"] and shop.did == (["stop", f"restore {BACKUP}", "start"] if began else ["stop", "start"])
     assert STATE.get(NAME).get("installing") is None and bool(job.notes) is began
-    assert odoo_install.recover(lambda *args, **more: started.append(args)) == []
+    assert odoo_install.recover() == []
+
+
+def test_one_cut_off_in_a_paused_instance_leaves_it_off(shop: Shop, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs, "end_left_commands", lambda job: None)
+    run = {"job": "j1", "modules": ["sale"], "safe": True, "began": True, "backup": [BACKUP]}
+    STATE.update(NAME, installing=run, woken_for_work={"job": "j1", "paused": True, "switched_off": False})
+    odoo_install.resume(Job(NAME, "Finish an interrupted installation", "update", "system"), NAME)
+    assert shop.did == ["stop", f"restore {BACKUP}"] and STATE.get(NAME).get("woken_for_work")
 
 
 def test_one_cut_off_without_a_backup_says_what_can_remain(shop: Shop, monkeypatch: pytest.MonkeyPatch) -> None:

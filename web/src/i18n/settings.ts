@@ -1059,6 +1059,7 @@ const en = {
     alert_drift: "Changed outside the panel",
     alert_instance_down: "An instance is down",
     alert_instance_down_minutes: "Down for, minutes",
+    alert_wait_for_modules: "Wait while Odoo installs modules",
     alert_public_link: "No public link",
     alert_public_link_minutes: "Without a link for, minutes",
     alert_memory: "Memory high (from the capacity warning)",
@@ -2459,6 +2460,8 @@ const en = {
     alert_backup_failed: "Alert when a backup fails (manual, daily or before a change).",
     alert_instance_down: "Alert when an instance that should run does not answer for alert_instance_down_minutes.",
     alert_instance_down_minutes: "Minutes an instance must stay down before the alert.",
+    alert_wait_for_modules:
+      "Do not count an instance as down while the application installs or updates modules: it answers nobody then. The minutes count from the last sign of that work in its log.",
     alert_disk: "Alert when the free disk falls below alert_disk_free_percent.",
     alert_disk_free_percent: "Free disk, in % of the disk holding ODOO_ROOT, below which the alert is sent.",
     alert_memory: "Alert when server memory stays above capacity_warning_percent for alert_memory_minutes.",
@@ -3732,6 +3735,7 @@ const ar: typeof en = {
     alert_drift: "تغيير خارج اللوحة",
     alert_instance_down: "بيئة متوقفة عن العمل",
     alert_instance_down_minutes: "متوقفة لمدة، بالدقائق",
+    alert_wait_for_modules: "انتظر ما دام أودو يثبّت الوحدات",
     alert_public_link: "لا يوجد رابط عام",
     alert_public_link_minutes: "دون رابط لمدة، بالدقائق",
     alert_memory: "ذاكرة مرتفعة (حسب تنبيه السعة)",
@@ -5046,6 +5050,8 @@ const ar: typeof en = {
     alert_backup_failed: "نبّه حين تفشل نسخة احتياطية (يدوية أو يومية أو قبل تغيير).",
     alert_instance_down: "نبّه حين لا تجيب بيئة يُفترض أنها تعمل لمدة alert_instance_down_minutes.",
     alert_instance_down_minutes: "الدقائق التي يجب أن تبقى فيها البيئة متوقفة قبل التنبيه.",
+    alert_wait_for_modules:
+      "لا تُعدّ البيئة متوقفة ما دام أودو فيها يثبّت وحدات أو يحدّثها، فهو لا يجيب أحدًا أثناء ذلك. وتُحسب الدقائق من آخر أثر لهذا العمل في سجلها.",
     alert_disk: "نبّه حين تنخفض المساحة الحرة على القرص تحت alert_disk_free_percent.",
     alert_disk_free_percent: "المساحة الحرة، نسبةً مئوية من القرص الذي يضم ODOO_ROOT، التي يُرسل التنبيه تحتها.",
     alert_memory: "نبّه حين تبقى ذاكرة الخادم فوق capacity_warning_percent لمدة alert_memory_minutes.",

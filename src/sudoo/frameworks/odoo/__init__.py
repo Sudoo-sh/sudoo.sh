@@ -82,6 +82,11 @@ class OdooFramework(Framework):
             Image(self.settings.postgres_image, "the database server"),
         )
 
+    def last_module_work(self, name: str) -> float | None:
+        from sudoo.instances import odoo
+
+        return odoo.last_module_work(name)
+
     def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
         from sudoo.instances import odoo, resources
 

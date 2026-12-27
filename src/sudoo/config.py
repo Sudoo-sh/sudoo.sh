@@ -3637,6 +3637,11 @@ class Settings(BaseSettings):
     alert_instance_down_minutes: float = Field(
         5, ge=1, le=1440, description="Minutes an instance must stay down before the alert."
     )
+    alert_wait_for_modules: bool = Field(
+        True,
+        description="Do not count an instance as down while the application installs or updates modules: it answers "
+        "nobody then. The minutes count from the last sign of that work in its log.",
+    )
     alert_disk: bool = Field(True, description="Alert when the free disk falls below alert_disk_free_percent.")
     alert_storage: bool = Field(
         True,

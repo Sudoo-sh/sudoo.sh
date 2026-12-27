@@ -7587,6 +7587,20 @@
     "description": "Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too."
   },
   {
+    "key": "stall_page_seconds",
+    "env": "STALL_PAGE_SECONDS",
+    "value": 20.0,
+    "env_value": 20.0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Seconds an instance must not answer, while it installs modules or hangs, until its visitors get a page that says so instead of waiting. 0: never."
+  },
+  {
     "key": "stall_ask_where",
     "env": "STALL_ASK_WHERE",
     "value": true,

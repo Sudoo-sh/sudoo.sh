@@ -1019,6 +1019,7 @@ with **Send a test alert** for the e-mail and each webhook.
 | `STALL_MINUTES` | float | `3` | **live** | Minutes in which nothing moves in an instance that does not answer until it counts as stuck. |
 | `STALL_CPU_PERCENT` | float | `5` | **live** | Percent of one processor core, on average, above which an instance that does not answer counts as working. |
 | `STALL_LONG_MINUTES` | float | `30` | **live** | Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too. |
+| `STALL_PAGE_SECONDS` | float | `20` | **live** | Seconds an instance must not answer, while it installs modules or hangs, until its visitors get a page that says so instead of waiting. 0: never. |
 | `STALL_ASK_WHERE` | bool | `true` | **live** | Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on. |
 | `ALERT_DISK` | bool | `true` | **live** | The disk holding `ODOO_ROOT` has less than `ALERT_DISK_FREE_PERCENT` free. |
 | `ALERT_DISK_FREE_PERCENT` | float | `10` | **live** | Free disk, in %, below which the alert is sent (1 to 90). |

@@ -40,7 +40,17 @@ _MARK = (Path(__file__).resolve().parent / "mark.svg").read_text().strip()  # th
 _ICON = "data:image/svg+xml," + quote(_MARK)  # the Sudoo.sh mark
 
 STATUS_PATH = "/__sudoo/status"
-WAITING_KINDS = ("waking", "waiting", "busy", "upgrading", "maintenance", "full", "updating")
+WAITING_KINDS = (
+    "waking",
+    "waiting",
+    "busy",
+    "upgrading",
+    "maintenance",
+    "full",
+    "updating",
+    "installing",
+    "unanswered",
+)
 STATES = (*WAITING_KINDS, "off", "locked", "gone", "ready")
 
 # the English texts, as API clients get them ("<title>. <text>"): unchanged
@@ -82,6 +92,16 @@ _PAGES = {
         "This Odoo is being updated and is back in about {minutes}. Nothing you saved is lost. This page opens Odoo "
         "automatically when it is ready.",
     ),
+    "installing": (
+        "Installing apps",
+        "This system is installing or updating apps and cannot answer anybody until that is done, which can take a "
+        "while. This page opens it automatically when it is ready.",
+    ),
+    "unanswered": (
+        "Not answering",
+        "This system is running but does not answer at the moment. Its administrator can see why in the control panel. "
+        "This page opens it automatically when it answers again.",
+    ),
     "off": ("Switched off", "This Odoo has been switched off by the administrator."),
     "locked": (
         "Locked",
@@ -121,6 +141,16 @@ _PAGES_AR = {
         "جارٍ التحديث",
         "يجري تحديث Odoo هذا، وسيعود خلال {minutes} تقريبًا. لن يضيع شيء مما حفظته. تفتح هذه الصفحة Odoo تلقائيًا "
         "عندما يصبح جاهزًا.",
+    ),
+    "installing": (
+        "جارٍ تثبيت التطبيقات",
+        "يثبّت هذا النظام تطبيقات أو يحدّثها، ولا يستطيع أن يجيب أحدًا حتى ينتهي، وقد يستغرق ذلك بعض الوقت. تفتح هذه "
+        "الصفحة النظام تلقائيًا عندما يصبح جاهزًا.",
+    ),
+    "unanswered": (
+        "لا يجيب",
+        "يعمل هذا النظام لكنه لا يجيب الآن. يستطيع المسؤول عنه أن يرى السبب في لوحة التحكم. تفتح هذه الصفحة النظام "
+        "تلقائيًا عندما يجيب من جديد.",
     ),
     "off": ("متوقف", "أوقف المسؤول Odoo هذا."),
     "locked": (
@@ -589,7 +619,7 @@ def render(
     waiting = kind in WAITING_KINDS
     elapsed = max(0, int(time.time() - since)) if since else 0
     contact = ""
-    if kind in ("off", "gone", "locked") or (elapsed > 180 and kind not in ("upgrading", "updating")):
+    if kind in ("off", "gone", "locked") or (elapsed > 180 and kind not in ("upgrading", "updating", "installing")):
         lead = words["longer"] if waiting else ""
         contact = f'<p class="contact">{html.escape(lead + _contact(lang))}</p>'
     parts = [
@@ -617,7 +647,7 @@ def render(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'
             f'<span class="sep">·</span><span id="eta"{"" if eta else " hidden"}>{html.escape(eta)}</span>'
             f'{"<span class=sep>·</span>" if eta else ""}'
-            f'{html.escape(words["opens"] if kind in ("waking", "waiting", "updating") else words["refreshes"])}</p>'
+            f'{html.escape(words["opens"] if kind in ("waking", "waiting", "updating", "installing", "unanswered") else words["refreshes"])}</p>'
         )
         values = {
             "kind": kind, "elapsed": str(elapsed), "status": STATUS_PATH, "sec": words["waiting"],
@@ -679,6 +709,5 @@ def render_blocked(
 
 
 _ART["maintenance"] = _ART["busy"]
-_ART["updating"] = _ART[
-    "busy"
-]  # an upgrade applied while the gateway holds visits: the same layers and gear  # planned maintenance (maintenance.py): the same layers and gear as an update
+_ART["updating"] = _ART["busy"]  # an upgrade applied while the gateway holds visits
+_ART["installing"] = _ART["unanswered"] = _ART["busy"]

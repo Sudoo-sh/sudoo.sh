@@ -53,7 +53,7 @@ from sudoo import exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import jobs, vault
 from sudoo.core.state import STATE
-from sudoo.instances import access_gate, metrics, status_pages, store
+from sudoo.instances import access_gate, metrics, stall, status_pages, store
 from sudoo.instances.monitor import STATUS
 
 _LOOP = asyncio.new_event_loop()
@@ -131,6 +131,32 @@ class Hold:
 
 
 @dataclass(frozen=True, slots=True)
+class Quiet:
+    """The instance runs and answers nobody (instances/stall.py): visits get a page at once instead of waiting for it. It
+    is not asked meanwhile: each question would wait inside it as well. It holds until `until`, which the panel
+    moves on while it lasts, so without the panel visitors reach it again by themselves."""
+
+    page: str  # QUIET_PAGES
+    since: float
+    until: float
+    number: int = 0  # the module it installs, of how many (0: not known)
+    of: int = 0
+
+    def situation(self) -> status_pages.Situation:
+        progress = None
+        if self.number and self.of:
+            progress = {
+                "step": "Installing and updating",
+                "overall": min(99, (self.number - 1) * 100 // self.of),
+                "steps": {"current": self.number, "total": self.of},
+            }
+        return status_pages.Situation(self.page, self.since, progress)
+
+
+QUIET_PAGES = ("installing", "unanswered")
+
+
+@dataclass(frozen=True, slots=True)
 class Route:
     """Where an instance's Odoo is, and whether visitors may reach it."""
 
@@ -140,6 +166,7 @@ class Route:
     odoo_host: str = "127.0.0.1"  # the Kubernetes engine: the instance's Service address in the cluster
     generation: int = 0  # a seamless update's pointer: raised at every switch, confirmed by the gateway service
     hold: Hold | None = None  # an upgrade being applied: visits wait, then see the "Updating" page
+    quiet: Quiet | None = None  # it runs and answers nobody: visits see a page at once
 
 
 class Edge(Protocol):
@@ -297,6 +324,22 @@ def clean_hold(found: Mapping[str, Any]) -> Hold:
     return Hold(float(since), int(seconds), int(minutes))  # type: ignore[arg-type]
 
 
+def clean_quiet(found: Mapping[str, Any]) -> Quiet:
+    """A Quiet as routes.json carries it, checked. Raises ValueError."""
+    page, times, counts = found.get("page"), (found.get("since"), found.get("until")), (
+        found.get("number", 0), found.get("of", 0),
+    )  # fmt: skip
+    if page not in QUIET_PAGES:
+        raise ValueError(f"not a page: {page!r}")
+    for value in times:
+        if not isinstance(value, int | float) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"not a time: {value!r}")
+    for value in counts:
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100_000:
+            raise ValueError(f"not a number: {value!r}")
+    return Quiet(str(page), float(times[0]), float(times[1]), *counts)  # type: ignore[arg-type]
+
+
 class PanelHost:
     """The gateway inside the panel process: instances from their folders, state, jobs and metrics in memory."""
 
@@ -307,7 +350,9 @@ class PanelHost:
         state = STATE.get(name)
         odoo_port, websocket, generation = served_ports(env, state.get("deploy"))
         hold = hold_of(state.get("deploy"))
-        return Route(odoo_port, bool(state.get("switched_off")), websocket, odoo_host(env), generation, hold)
+        return Route(
+            odoo_port, bool(state.get("switched_off")), websocket, odoo_host(env), generation, hold, stall.quiet(name)
+        )
 
     def edge(self) -> Edge:
         return exposure.provider()
@@ -618,6 +663,9 @@ async def _to_instance(request: web.Request, name: str, edge: Edge) -> web.Strea
             return status_pages.render(request, name, "gone")
         if route.hold is not None:
             return status_pages.render_updating(request, name, route.hold)
+    if (quiet := _quiet(route)) is not None:
+        found = quiet.situation()
+        return status_pages.render(request, name, found.page, since=found.since, progress=found.progress)
     if request.path == CONNECT_PATH:
         return await _connect(request, name, edge)
     host = f"[{route.odoo_host}]" if ":" in route.odoo_host else route.odoo_host
@@ -632,6 +680,10 @@ async def _to_instance(request: web.Request, name: str, edge: Edge) -> web.Strea
         return await _forward_http(request, odoo_url, name, edge)
     except _OdooDown:
         return await HOST.not_ready(request, name)
+
+
+def _quiet(route: Route) -> Quiet | None:
+    return route.quiet if route.quiet is not None and time.time() < route.quiet.until else None
 
 
 HOLD_POLL_SECONDS = 0.2
@@ -672,9 +724,11 @@ async def _status(request: web.Request, name: str, route: Route, edge: Edge) -> 
     if route.hold is not None:
         return web.json_response(status_pages.status_json(status_pages.Situation("updating", route.hold.since)),
                                  headers=headers)  # fmt: skip
+    lang = status_pages.language(request.headers.get("Accept-Language", ""))
+    if (quiet := _quiet(route)) is not None:
+        return web.json_response(status_pages.status_json(quiet.situation(), lang), headers=headers)
     if await _odoo_answers(route):
         return web.json_response(status_pages.status_json(None), headers=headers)
-    lang = status_pages.language(request.headers.get("Accept-Language", ""))
     return web.json_response(status_pages.status_json(await HOST.situation(name), lang), headers=headers)
 
 

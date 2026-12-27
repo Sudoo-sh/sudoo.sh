@@ -15,7 +15,7 @@ export function NotAnswering({ found }: { found: NonNullable<Instance["not_answe
     <Callout tone={stuck ? "danger" : state === "long" ? "warning" : "info"}>
       <b>{stuck ? t.stuck : state === "long" ? t.long : progress ? t.installing : t.working}</b>{" "}
       {progress && t.module(progress.module, progress.number, progress.of)}{" "}
-      {stuck ? t.quietSince(ago(found.moved_at)) : t.since(ago(progress?.since ?? found.since))}
+      {stuck ? t.quietSince(ago(found.moved_at)) : t.since(ago(found.since))}
       {(stuck || state === "long") && cause && (
         <div style={{ marginTop: 6 }}>
           {t.causes[cause.kind] ?? t.causes.unknown}

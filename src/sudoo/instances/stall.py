@@ -24,10 +24,13 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sudoo import frameworks
 from sudoo.config import settings
+
+if TYPE_CHECKING:
+    from sudoo.instances import gateway
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +60,7 @@ class Case:
     progress: dict[str, Any] | None = None  # the modules it works on (Framework.progress)
     cause: dict[str, Any] | None = None
     looked: float = 0.0
+    checked: float = 0.0
 
 
 _CASES: dict[str, Case] = {}
@@ -87,6 +91,7 @@ def check(now: float | None = None) -> None:
 
 
 def _look(name: str, case: Case, load: float, now: float) -> None:
+    case.checked = now
     framework = frameworks.of(name)
     case.samples.append((now, load))
     window = settings.stall_minutes * 60
@@ -137,6 +142,25 @@ def of(name: str) -> dict[str, Any] | None:
             "progress": dict(case.progress) if case.progress else None,
             "cause": dict(case.cause) if case.cause else None,
         }
+
+
+def quiet(name: str, now: float | None = None) -> gateway.Quiet | None:
+    """The page visitors of instance `name` get while it installs modules or hangs, or None: they go to it. An
+    ordinary start, and work nobody can name, has none: the visit waits for the answer as it always did."""
+    from sudoo.instances import gateway  # late: the gateway asks this module
+
+    now = time.time() if now is None else now
+    with _LOCK:
+        case = _CASES.get(name)
+        if case is None or not settings.stall_page_seconds or now - case.since < settings.stall_page_seconds:
+            return None
+        progress, stuck, since, checked = case.progress, case.state == STUCK, case.since, case.checked
+    if not (progress or stuck):
+        return None
+    until = (checked // 60 + 3) * 60  # in whole minutes: routes.json changes once a minute at most because of it
+    if stuck or not progress:
+        return gateway.Quiet("unanswered", since, until)
+    return gateway.Quiet("installing", since, until, int(progress["number"]), int(progress["of"]))
 
 
 def seen(name: str) -> tuple[Any, ...]:

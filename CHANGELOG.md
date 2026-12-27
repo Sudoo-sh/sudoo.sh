@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   document that does not get printed, a service outside that does not answer, or a lock in its database, with the place in the
   code when it can be found. The alert says the same. `STALL_WATCH`, `STALL_MINUTES`, `STALL_CPU_PERCENT`,
   `STALL_LONG_MINUTES` and `STALL_ASK_WHERE` steer it. The API has it as `not_answering`.
+- **Visitors of an instance that installs apps see a page that says so**, with how far it is, instead of waiting until their
+  browser gives up. It opens the instance by itself when it is ready. One that is stuck says that it does not answer.
+  `STALL_PAGE_SECONDS` (20) says after how long; 0 turns it off.
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
   choice it is the first by name, as before.
 - **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or

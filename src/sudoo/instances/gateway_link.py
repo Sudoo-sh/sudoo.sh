@@ -27,6 +27,7 @@ the ports back.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import http.client
 import json
 import os
@@ -42,7 +43,7 @@ from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.state import STATE
 from sudoo.core.vault import chmod_private, write_private
-from sudoo.instances import access_rules, gateway, metrics, store
+from sudoo.instances import access_rules, gateway, metrics, stall, store
 from sudoo.instances.gateway_service import (
     GATEWAY_SOCKET,
     PANEL_SOCKET,
@@ -118,6 +119,9 @@ def build_routes(mode: str) -> str:
         hold = gateway.hold_of(state.get("deploy"))
         if hold is not None:  # an upgrade being applied: the gateway holds visits (instances/seamless_upgrade.py)
             instances[name]["hold"] = {"since": hold.since, "seconds": hold.seconds, "minutes": hold.minutes}
+        quiet = stall.quiet(name)
+        if quiet is not None:  # it runs and answers nobody: visitors get a page at once
+            instances[name]["quiet"] = dataclasses.asdict(quiet)
         host = gateway.odoo_host(env)
         if host != "127.0.0.1":  # absent for Docker instances, as in files of earlier panels
             instances[name]["odoo_host"] = host

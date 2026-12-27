@@ -80,7 +80,7 @@ const en = {
     long: "It works, but has not answered for a long time.",
     stuck: "It is stuck: nothing moves in it.",
     module: (name: string, number: number, of: number) => `Module ${ltr(name)}, ${number} of ${of}.`,
-    since: (ago: string) => `Started ${ago}.`,
+    since: (ago: string) => `It stopped answering ${ago}.`,
     quietSince: (ago: string) => `It last did something ${ago}.`,
     place: "In the code:",
     causes: {
@@ -648,7 +648,7 @@ const ar: typeof en = {
     long: "تعمل، لكنها لم تُجب منذ وقت طويل.",
     stuck: "إنها عالقة: لا شيء يتحرك فيها.",
     module: (name: string, number: number, of: number) => `الوحدة ${ltr(name)}، ${number} من ${of}.`,
-    since: (ago: string) => `بدأ ذلك ${ago}.`,
+    since: (ago: string) => `توقفت عن الإجابة ${ago}.`,
     quietSince: (ago: string) => `آخر ما فعلته كان ${ago}.`,
     place: "في الشيفرة:",
     causes: {

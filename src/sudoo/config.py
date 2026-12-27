@@ -3659,6 +3659,10 @@ class Settings(BaseSettings):
         30, ge=1, le=10080, description="Minutes after which an instance that works, answers nobody and writes "
         "nothing new into its log is reported too."
     )  # fmt: skip
+    stall_page_seconds: float = Field(
+        20, ge=0, le=3600, description="Seconds an instance must not answer, while it installs modules or hangs, until "
+        "its visitors get a page that says so instead of waiting. 0: never."
+    )  # fmt: skip
     stall_ask_where: bool = Field(
         True,
         description="Ask an application that hangs where in its code it stands. It writes the answer into its own log "

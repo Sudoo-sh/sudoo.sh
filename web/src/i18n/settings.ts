@@ -1064,6 +1064,7 @@ const en = {
     stall_minutes: "Stuck after, minutes",
     stall_cpu_percent: "Working above, % of a core",
     stall_long_minutes: "Working for very long after, minutes",
+    stall_page_seconds: "Page for visitors after, seconds",
     stall_ask_where: "Find the place in the code",
     alert_public_link: "No public link",
     alert_public_link_minutes: "Without a link for, minutes",
@@ -2474,6 +2475,8 @@ const en = {
       "Percent of one processor core, on average, above which an instance that does not answer counts as working.",
     stall_long_minutes:
       "Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too.",
+    stall_page_seconds:
+      "Seconds an instance must not answer, while it installs modules or hangs, until its visitors get a page that says so instead of waiting. 0: never.",
     stall_ask_where:
       "Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on.",
     alert_disk: "Alert when the free disk falls below alert_disk_free_percent.",
@@ -3754,6 +3757,7 @@ const ar: typeof en = {
     stall_minutes: "تُعدّ عالقة بعد، بالدقائق",
     stall_cpu_percent: "تُعدّ عاملة فوق، % من النواة",
     stall_long_minutes: "عمل طويل جدًا بعد، بالدقائق",
+    stall_page_seconds: "صفحة للزوار بعد، بالثواني",
     stall_ask_where: "البحث عن الموضع في الشيفرة",
     alert_public_link: "لا يوجد رابط عام",
     alert_public_link_minutes: "دون رابط لمدة، بالدقائق",
@@ -5075,6 +5079,8 @@ const ar: typeof en = {
     stall_minutes: "الدقائق التي لا يتحرك فيها شيء في بيئة لا تجيب قبل أن تُعدّ عالقة.",
     stall_cpu_percent: "النسبة المئوية من نواة معالج واحدة، في المتوسط، التي تُعدّ فوقها البيئة التي لا تجيب عاملةً.",
     stall_long_minutes: "الدقائق التي يُبلَّغ بعدها أيضًا عن بيئة تعمل ولا تجيب أحدًا ولا تكتب جديدًا في سجلها.",
+    stall_page_seconds:
+      "الثواني التي لا تجيب فيها البيئة، وهي تثبّت وحدات أو عالقة، قبل أن يرى زوارها صفحة تقول ذلك بدل الانتظار. 0: أبدًا.",
     stall_ask_where: "اسأل التطبيق العالق أين يقف في شيفرته. يكتب الجواب في سجله الخاص ويتابع.",
     alert_disk: "نبّه حين تنخفض المساحة الحرة على القرص تحت alert_disk_free_percent.",
     alert_disk_free_percent: "المساحة الحرة، نسبةً مئوية من القرص الذي يضم ODOO_ROOT، التي يُرسل التنبيه تحتها.",

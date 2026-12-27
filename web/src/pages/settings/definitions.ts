@@ -857,6 +857,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "stall_minutes",
           "stall_cpu_percent",
           "stall_long_minutes",
+          "stall_page_seconds",
           "stall_ask_where",
           "alert_public_link",
           "alert_public_link_minutes",

@@ -973,6 +973,14 @@ export interface Instance {
   } | null;
   /** an Odoo instance that stays off: another instance's data was not made ready in it (missing from older panels).
    * Whether a rebuild from production finishes it (restoring a backup does too), and the last state a deletion keeps */
+  /** it runs and answers nobody: whether it works or hangs, on which module, and why; null otherwise */
+  not_answering?: {
+    state: "looking" | "working" | "long" | "stuck";
+    since: string | null;
+    moved_at: string | null;
+    progress: { module: string; number: number; of: number; since: string | null } | null;
+    cause: { kind: string; module?: string; file?: string; line?: number; function?: string; seconds?: number } | null;
+  } | null;
   unfinished_copy?: { can_rebuild: boolean; last_state_at: string | null } | null;
   /** whether data made elsewhere can be imported (missing from older panels) */
   importable?: boolean;

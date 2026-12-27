@@ -1015,6 +1015,11 @@ with **Send a test alert** for the e-mail and each webhook.
 | `ALERT_INSTANCE_DOWN` | bool | `true` | **live** | An instance that should run (not paused, not switched off, no job on it) is stopped, or runs without Odoo answering, for `ALERT_INSTANCE_DOWN_MINUTES`. |
 | `ALERT_INSTANCE_DOWN_MINUTES` | float | `5` | **live** | Minutes it must stay down before the alert (1 to 1440). |
 | `ALERT_WAIT_FOR_MODULES` | bool | `true` | **live** | An instance is not down while Odoo in it installs or updates modules, which somebody started inside Odoo: it answers nobody then. `ALERT_INSTANCE_DOWN_MINUTES` counts from the last sign of that work in its log. Off: only whether Odoo answers counts. |
+| `STALL_WATCH` | bool | `true` | **live** | Look at an instance that runs but does not answer: whether it works, for example on modules, or hangs, and why. |
+| `STALL_MINUTES` | float | `3` | **live** | Minutes in which nothing moves in an instance that does not answer until it counts as stuck. |
+| `STALL_CPU_PERCENT` | float | `5` | **live** | Percent of one processor core, on average, above which an instance that does not answer counts as working. |
+| `STALL_LONG_MINUTES` | float | `30` | **live** | Minutes after which an instance that works, answers nobody and writes nothing new into its log is reported too. |
+| `STALL_ASK_WHERE` | bool | `true` | **live** | Ask an application that hangs where in its code it stands. It writes the answer into its own log and goes on. |
 | `ALERT_DISK` | bool | `true` | **live** | The disk holding `ODOO_ROOT` has less than `ALERT_DISK_FREE_PERCENT` free. |
 | `ALERT_DISK_FREE_PERCENT` | float | `10` | **live** | Free disk, in %, below which the alert is sent (1 to 90). |
 | `ALERT_STORAGE` | bool | `true` | **live** | An instance's database and files reach `STORAGE_WARNING_PERCENT` of its storage quota, and again when they are over it (every day for production). |

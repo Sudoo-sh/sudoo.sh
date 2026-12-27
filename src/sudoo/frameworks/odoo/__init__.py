@@ -24,6 +24,7 @@ class OdooFramework(Framework):
         code=(
             "sudoo.instances.odoo",
             "sudoo.instances.odoo_apps",
+            "sudoo.instances.odoo_stall",
             "sudoo.core.odoo_args",
             "sudoo.addons",
             "sudoo.upgrades",
@@ -82,10 +83,20 @@ class OdooFramework(Framework):
             Image(self.settings.postgres_image, "the database server"),
         )
 
-    def last_module_work(self, name: str) -> float | None:
-        from sudoo.instances import odoo
+    def progress(self, name: str) -> dict[str, Any] | None:
+        from sudoo.instances import odoo_stall
 
-        return odoo.last_module_work(name)
+        return odoo_stall.progress(name)
+
+    def database_works(self, name: str) -> bool:
+        from sudoo.instances import odoo_stall
+
+        return odoo_stall.database_works(name)
+
+    def stall_cause(self, name: str) -> dict[str, Any] | None:
+        from sudoo.instances import odoo_stall
+
+        return odoo_stall.cause(name)
 
     def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
         from sudoo.instances import odoo, resources

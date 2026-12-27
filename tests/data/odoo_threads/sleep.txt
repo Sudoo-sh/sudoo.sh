@@ -1,0 +1,104 @@
+2026-12-27 09:54:31,589 7 INFO t odoo.tools.misc:
+# Thread: <Thread(odoo.service.http.request_0, started daemon 136624286537408)> (db:t) (uid:2) (url:http://localhost:8069/web/dataset/call_kw) (qc:99 qt:0.068 pt:9.796)
+File: "/usr/lib/python3.12/threading.py", line 1030, in _bootstrap
+  self._bootstrap_inner()
+File: "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  self.run()
+File: "/usr/lib/python3.12/threading.py", line 1010, in run
+  self._target(*self._args, **self._kwargs)
+File: "/usr/lib/python3.12/concurrent/futures/thread.py", line 92, in _worker
+  work_item.run()
+File: "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+  result = self.fn(*self.args, **self.kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 448, in http_client_thread
+  http_socket.process_request()
+File: "/usr/lib/python3/dist-packages/odoo/http/server.py", line 259, in process_request
+  wsgi_response = root(wsgi_environ, self.start_response)
+File: "/usr/lib/python3/dist-packages/odoo/http/router.py", line 281, in __call__
+  response = serve_db(request)
+File: "/usr/lib/python3/dist-packages/odoo/http/router.py", line 456, in serve_db
+  return retrying(serve_func, env=request.env)
+File: "/usr/lib/python3/dist-packages/odoo/http/retrying.py", line 56, in retrying
+  result = func()
+File: "/usr/lib/python3/dist-packages/odoo/http/router.py", line 603, in serve_ir_http
+  response = request.dispatcher.dispatch(rule.endpoint, args)
+File: "/usr/lib/python3/dist-packages/odoo/http/dispatcher.py", line 371, in dispatch
+  result = self.request.registry['ir.http']._dispatch(endpoint)
+File: "/usr/lib/python3/dist-packages/odoo/addons/base/models/ir_http.py", line 483, in _dispatch
+  result = endpoint(**request.params)
+File: "/usr/lib/python3/dist-packages/odoo/http/routing_map.py", line 218, in route_wrapper
+  result = endpoint(self, *args, **params_ok)
+File: "/usr/lib/python3/dist-packages/odoo/addons/web/controllers/dataset.py", line 32, in call_kw
+  return call_kw(request.env[model], method, args, kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/service/model.py", line 60, in call_kw
+  result = method(recs, *args, **kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/addons/base/models/ir_module.py", line 76, in check_and_log
+  return method(self, *args, **kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/addons/base/models/ir_module.py", line 492, in button_immediate_install
+  return self._button_immediate_function(self.env.registry[self._name].button_install)
+File: "/usr/lib/python3/dist-packages/odoo/addons/base/models/ir_module.py", line 647, in _button_immediate_function
+  modules.registry.Registry.new(self.env.cr.dbname, update_module=True)
+File: "/usr/lib/python3/dist-packages/odoo/tools/func.py", line 67, in locked
+  return func(inst, *args, **kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/orm/registry.py", line 239, in new
+  contextvars.Context().run(
+File: "/usr/lib/python3/dist-packages/odoo/modules/loading.py", line 449, in load_modules
+  load_module_graph(
+File: "/usr/lib/python3/dist-packages/odoo/modules/loading.py", line 241, in load_module_graph
+  getattr(py_module, post_init)(env)
+File: "/mnt/extra-addons/stall_probe/__init__.py", line 15, in hang
+  def hang(env): globals()["by_" + open("/tmp/mode").read().strip()](env)
+File: "/mnt/extra-addons/stall_probe/__init__.py", line 3, in by_sleep
+  def by_sleep(env): time.sleep(3600)
+
+# Thread: <Thread(odoo.service.cron.cron1, started daemon 136624294930112)> (db:n/a) (uid:n/a) (url:n/a) (qc:n/a qt:n/a pt:n/a)
+File: "/usr/lib/python3.12/threading.py", line 1030, in _bootstrap
+  self._bootstrap_inner()
+File: "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  self.run()
+File: "/usr/lib/python3.12/threading.py", line 1010, in run
+  self._target(*self._args, **self._kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 417, in cron_thread
+  _run_cron(cr)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 374, in _run_cron
+  select.select([pg_conn], [], [], SLEEP_INTERVAL + number)
+
+# Thread: <Thread(odoo.service.cron.cron0, started daemon 136624303322816)> (db:n/a) (uid:n/a) (url:n/a) (qc:n/a qt:n/a pt:n/a)
+File: "/usr/lib/python3.12/threading.py", line 1030, in _bootstrap
+  self._bootstrap_inner()
+File: "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  self.run()
+File: "/usr/lib/python3.12/threading.py", line 1010, in run
+  self._target(*self._args, **self._kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 417, in cron_thread
+  _run_cron(cr)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 374, in _run_cron
+  select.select([pg_conn], [], [], SLEEP_INTERVAL + number)
+
+# Thread: <Thread(odoo.service.httpd, started daemon 136624325068480)> (db:n/a) (uid:n/a) (url:n/a) (qc:n/a qt:n/a pt:n/a)
+File: "/usr/lib/python3.12/threading.py", line 1030, in _bootstrap
+  self._bootstrap_inner()
+File: "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  self.run()
+File: "/usr/lib/python3.12/threading.py", line 1010, in run
+  self._target(*self._args, **self._kwargs)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 491, in http_server_thread
+  client, address = server.accept()
+File: "/usr/lib/python3.12/socket.py", line 295, in accept
+  fd, addr = self._accept()
+
+# Thread: <_MainThread(MainThread, started 136624464167040)> (db:t) (uid:n/a) (url:n/a) (qc:n/a qt:n/a pt:n/a)
+File: "/usr/bin/odoo", line 6, in <module>
+  odoo.cli.main()
+File: "/usr/lib/python3/dist-packages/odoo/cli/command.py", line 139, in main
+  command().run(args)
+File: "/usr/lib/python3/dist-packages/odoo/cli/server.py", line 125, in run
+  main(args)
+File: "/usr/lib/python3/dist-packages/odoo/cli/server.py", line 116, in main
+  rc = server.start(preload=config['db_name'], stop=stop)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 1614, in start
+  rc = server.run(preload, stop)
+File: "/usr/lib/python3/dist-packages/odoo/service/server.py", line 639, in run
+  time.sleep(SLEEP_INTERVAL)
+File: "/usr/lib/python3/dist-packages/odoo/tools/misc.py", line 897, in dumpstacks
+  for line in extract_stack(stack):

@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Tells an instance that is busy from one that is stuck.** An instance that runs but answers nobody shows on its page
+  what it does: the module it installs and how many there are, or that nothing moves in it any more and why, for example a
+  document that does not get printed, a service outside that does not answer, or a lock in its database, with the place in the
+  code when it can be found. The alert says the same. `STALL_WATCH`, `STALL_MINUTES`, `STALL_CPU_PERCENT`,
+  `STALL_LONG_MINUTES` and `STALL_ASK_WHERE` steer it. The API has it as `not_answering`.
 - **Choose which MCP plugin answers** when several are installed, in **Settings, Marketplace, MCP** (`MCP_PLUGIN`). Without a
   choice it is the first by name, as before.
 - **ERPNext projects can have a repository:** your own Frappe app, one app at its root. Make a new project of one, or

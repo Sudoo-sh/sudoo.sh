@@ -1,42 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { hiddenLinks, moreIsSelected } from "./overflow-links";
+import { hiddenLinks } from "./overflow-links";
 
-// the row is the scrolling area (its left and right edges on screen); each link is where it is drawn now
-const row = { left: 100, right: 400 };
-const at = (left: number, right: number) => ({ left, right });
-
-describe("which tabs are out of sight", () => {
-  it("is none when every tab is inside the row", () => {
-    expect(hiddenLinks(row, [at(100, 180), at(186, 300), at(306, 400)])).toEqual([]);
+describe("which tabs do not fit into the row", () => {
+  it("is none when all of them fit, the space between them counted", () => {
+    expect(hiddenLinks([100, 100, 100], 10, 320, 0)).toEqual([]);
+    expect(hiddenLinks([100, 100, 100], 10, 310, 0)).toEqual([2]);
   });
 
-  it("is every tab past the end, cut or entirely", () => {
-    expect(hiddenLinks(row, [at(100, 180), at(186, 300), at(306, 420), at(426, 500)])).toEqual([2, 3]);
+  it("is the last ones when the open tab is among the first", () => {
+    expect(hiddenLinks([100, 100, 100, 100], 0, 250, 1)).toEqual([2, 3]);
   });
 
-  it("is the tabs scrolled off the start too, once the row is scrolled", () => {
-    // scrolled: the first tab is gone past the start, the second is cut, the rest are in sight
-    expect(hiddenLinks(row, [at(-20, 60), at(66, 180), at(186, 300), at(306, 400)])).toEqual([0, 1]);
+  it("is never the open tab: it takes the place of the last ones that fitted", () => {
+    expect(hiddenLinks([100, 100, 100, 100], 0, 250, 3)).toEqual([1, 2]);
+    expect(hiddenLinks([100, 100, 100, 180], 0, 250, 3)).toEqual([0, 1, 2]);
   });
 
-  it("forgives a pixel of rounding at either edge", () => {
-    expect(hiddenLinks(row, [at(99.5, 180), at(306, 400.6)])).toEqual([]);
-  });
-});
-
-describe("whether More is drawn as the selected tab", () => {
-  const tabs = [{ current: false }, { current: true }, { current: false }];
-
-  it("is when the open tab is one of the tabs More lists", () => {
-    expect(moreIsSelected(tabs, [1, 2])).toBe(true);
+  it("leaves the open tab in a row that is too narrow for it", () => {
+    expect(hiddenLinks([100, 100, 100], 0, 60, 1)).toEqual([0, 2]);
   });
 
-  it("is not when the open tab is in sight in the row", () => {
-    expect(moreIsSelected(tabs, [2])).toBe(false);
-    expect(moreIsSelected(tabs, [])).toBe(false);
+  it("is the last ones when no tab is open", () => {
+    expect(hiddenLinks([100, 100, 100], 0, 200, -1)).toEqual([2]);
   });
 
-  it("is not for an index past the tabs (a tab just removed)", () => {
-    expect(moreIsSelected(tabs, [7])).toBe(false);
+  it("forgives a pixel of rounding", () => {
+    expect(hiddenLinks([100.3, 100.3], 0, 200, 0)).toEqual([]);
   });
 });

@@ -1,24 +1,29 @@
 // The command toolbar of a project's branch, the Odoo.sh way, in the project's header under Open on GitHub: a
 // segmented control with a tab per task (Clone, Fork, Merge, SSH, SQL, Submodule, Delete) and one command for this
 // branch under it, ready to copy, with the panel's own action beside it where there is one (the web shell, Add
-// submodule, Delete instance). The tab chosen is kept for the session.
+// submodule, Delete instance). The tab chosen is kept for the session. The tabs do not scroll: on a narrow screen the
+// ones that do not fit are under More (lib/use-fitting-tabs.ts).
 
-import { Check, Copy, GitBranchPlus, GitMerge, Plus, SquareTerminal, Trash2 } from "lucide-react";
+import { Check, Copy, Ellipsis, GitBranchPlus, GitMerge, Plus, SquareTerminal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import type { Instance, ProjectBranch, ProjectDetail, Stage } from "@/api/types";
 import type { BranchDialog } from "@/components/BranchDialogs";
 import { Button } from "@/components/app/basics";
+import { Menu, MenuItem } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/branch-commands";
 import flowWords from "@/i18n/branch-flows";
+import commonWords from "@/i18n/common";
 import instanceWords from "@/i18n/instance";
 import { SubmoduleDialog, useRun } from "@/pages/Instance";
 import { MorphIcon } from "./app/motion";
 import { projectVersion, versionOf } from "@/lib/runs";
 import { shellWord } from "@/lib/shell-word";
+import { useFittingTabs } from "@/lib/use-fitting-tabs";
 
 const TABS = ["clone", "fork", "merge", "ssh", "sql", "submodule", "delete"] as const;
 type Tab = (typeof TABS)[number];
@@ -94,6 +99,7 @@ export function BranchCommands({
 }) {
   const t = useT(words);
   const f = useT(flowWords);
+  const more = useT(commonWords).common.more;
   const j = useT(instanceWords).jobs;
   const [tab, setTab] = useState<Tab>(remembered);
   const [forkName, setForkName] = useState("");
@@ -103,7 +109,21 @@ export function BranchCommands({
   const [mergeFrom, setMergeFrom] = useState(() => mergeDefault(project.branches_list, branch));
   const [adding, setAdding] = useState(false);
   const run = useRun(instance?.name ?? "", onJob);
-  const tabs = useRef<HTMLDivElement>(null);
+
+  // SSH and SQL need an instance, and the rights for its stage (project roles: never production's for a developer)
+  const visible = TABS.filter(
+    (name) =>
+      (name !== "ssh" || (instance && can("instances.shell"))) &&
+      (name !== "sql" || (instance && can("instances.database_shell"))) &&
+      // the commands that name Odoo's containers, and submodules, which another application's build does not take
+      (!project.code || (name !== "ssh" && name !== "sql" && name !== "submodule")),
+  );
+  const shown = visible.includes(tab) ? tab : "clone";
+  const { control, row, withMore, hidden } = useFittingTabs<HTMLDivElement, HTMLDivElement>(
+    [...visible],
+    visible.indexOf(shown),
+    4, // the padding of .bc-tabs
+  );
 
   const choose = (next: Tab) => {
     setTab(next);
@@ -119,13 +139,11 @@ export function BranchCommands({
     const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -99, End: 99 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const at = TABS.indexOf(tab);
-    const next =
-      TABS[
-        Math.min(TABS.length - 1, Math.max(0, Math.abs(step) === 99 ? (step < 0 ? 0 : TABS.length - 1) : at + step))
-      ]!;
-    choose(next);
-    tabs.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+    const last = visible.length - 1;
+    const at = visible.indexOf(shown) + step;
+    const next = visible[Math.min(last, Math.max(0, at))]!;
+    flushSync(() => choose(next)); // one that was under More is in the row before it is focused
+    row.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
   };
 
   const repository = `${project.repository?.url ?? ""}.git`;
@@ -140,15 +158,6 @@ export function BranchCommands({
     </Button>
   );
 
-  // SSH and SQL need an instance, and the rights for its stage (project roles: never production's for a developer)
-  const visible = TABS.filter(
-    (name) =>
-      (name !== "ssh" || (instance && can("instances.shell"))) &&
-      (name !== "sql" || (instance && can("instances.database_shell"))) &&
-      // the commands that name Odoo's containers, and submodules, which another application's build does not take
-      (!project.code || (name !== "ssh" && name !== "sql" && name !== "submodule")),
-  );
-  const shown = visible.includes(tab) ? tab : "clone";
   // each tab: a line saying what its command does, what it asks for, the command, and the panel's own action
   let text: string | null = null;
   let inputs: ReactNode = null;
@@ -254,24 +263,50 @@ export function BranchCommands({
   // one line of tabs, one line with the command (with what it asks for and the panel's action), and one line saying
   // what it does (cut short, whole on hover): the same height whatever the tab and the branch, so nothing moves
   return (
-    <div className="bc" role="group" aria-label={t.label}>
-      <div className="bc-tabs" role="tablist" aria-label={t.label} ref={tabs} onKeyDown={onKey}>
-        {visible.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            data-tab={name}
-            id={`bc-tab-${name}`}
-            aria-selected={shown === name}
-            aria-controls="bc-panel"
-            tabIndex={shown === name ? 0 : -1}
-            className={name === "delete" ? "danger" : undefined}
-            onClick={() => choose(name)}
+    <div className="bc" role="group" aria-label={t.label} ref={control}>
+      <div className="bc-tabs" data-measured={withMore === null ? undefined : ""} data-more={withMore ? "" : undefined}>
+        <div className="bc-tabs-row" role="tablist" aria-label={t.label} ref={row} onKeyDown={onKey}>
+          {visible.map((name, index) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              data-tab={name}
+              data-tab-link
+              data-out={hidden.includes(index) ? "" : undefined}
+              id={`bc-tab-${name}`}
+              aria-selected={shown === name}
+              aria-controls="bc-panel"
+              tabIndex={shown === name ? 0 : -1}
+              className={name === "delete" ? "danger" : undefined}
+              onClick={() => choose(name)}
+            >
+              {t.tabs[name]}
+            </button>
+          ))}
+        </div>
+        {withMore && (
+          <Menu
+            trigger={() => (
+              <button type="button" className="bc-more">
+                <Ellipsis aria-hidden /> {more}
+              </button>
+            )}
           >
-            {t.tabs[name]}
-          </button>
-        ))}
+            {() =>
+              hidden.map((index) => {
+                const name = visible[index];
+                return (
+                  name && (
+                    <MenuItem key={name} danger={name === "delete"} onSelect={() => choose(name)}>
+                      {t.tabs[name]}
+                    </MenuItem>
+                  )
+                );
+              })
+            }
+          </Menu>
+        )}
       </div>
       <div
         className="bc-panel"

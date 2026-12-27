@@ -3065,10 +3065,21 @@ tr.invited {
   padding: 2px;
   border-radius: var(--radius-control);
   background: var(--raised);
-  overflow-x: auto;
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
+  // the tabs that do not fit are under More: the bar then takes the whole line, More at its end
+  &[data-more] {
+    align-self: stretch;
+  }
+  &:not([data-measured]) {
+    visibility: hidden;
+  }
+  .bc-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    svg {
+      width: 14px;
+      height: 14px;
+    }
   }
   button {
     @include press;
@@ -3101,6 +3112,19 @@ tr.invited {
       outline: 2px solid var(--focus-ring);
       outline-offset: 1px;
     }
+  }
+}
+.bc-tabs-row {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+  // a tab that More lists takes no room and cannot be reached in the row; it is only measured
+  > [data-out] {
+    position: absolute;
+    inset-inline-start: 0;
+    visibility: hidden;
   }
 }
 .bc-panel {

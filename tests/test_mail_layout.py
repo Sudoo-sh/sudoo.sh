@@ -219,6 +219,19 @@ def test_a_layout_of_your_own_still_gets_what_it_had(monkeypatch: pytest.MonkeyP
     assert page.count("Accept the invitation") == 2 and "The link works once" in page  # the button and Outlook's
 
 
+def test_the_layout_of_3_20_still_shows_everything(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Many own layouts are a copy of the one of 3.20: each fact once, and the times it never heard of."""
+    (tmp_path / "layout.html").write_text((Path(__file__).parent / "data/mail-layout-3.20.html").read_text("utf-8"))
+    monkeypatch.setattr(settings, "mail_templates_dir", str(tmp_path))
+    invitation = _composed("invitation", monkeypatch).html
+    assert invitation.count("Link works until") == 1 and "/mail/invitation.gif" in invitation
+    for key, line in (("instance_stopped", "It will be deleted, with a backup"), ("instance_stopped_ar", "ستُحذف")):
+        shown = _composed(key, monkeypatch, delete_on="on that day").html.split("</div>", 1)[
+            1
+        ]  # after the preview line
+        assert line in shown and "on that day" in shown, key
+
+
 def test_no_text_has_a_long_dash_or_names_our_tools() -> None:
     for key, message in MESSAGES.items():
         text = " ".join((message.preheader, message.subject, message.title, message.body))

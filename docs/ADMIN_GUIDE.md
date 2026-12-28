@@ -2441,7 +2441,7 @@ the e-mail is plain paper with the same text. Older Outlook for Windows does not
 The frame is `src/sudoo/mail/templates/layout.html`. To change it, put your own `layout.html` in a folder and set
 `MAIL_TEMPLATES_DIR` to that folder ([Configuration](CONFIGURATION.md)); a layout you made before keeps working. Beside
 what it had, it now gets `mood`, `pictures`, `timeline`, `facts_block`, and the text in two parts, `body_above` and
-`body_below` its first button. The colour of the button and the links is `BRAND_COLOR`. A mail program may ignore or
+`body_below` its first button. `body` is still the whole text, with the times of `timeline` in it. The colour of the button and the links is `BRAND_COLOR`. A mail program may ignore or
 change some of the styles: a preview in the panel is not a test in a mail program, so use **Send me a test**.
 
 ---

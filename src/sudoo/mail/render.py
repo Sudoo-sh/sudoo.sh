@@ -124,7 +124,6 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None, mood: st
     known = {"panel_link": link or "", **{k: v for k, v in values.items() if k in message.spec}}
     subject = textformat.fill(chosen.subject, known)[: textformat.MAX_SUBJECT]
     pieces = textformat.parts(chosen.body, known, settings.brand_color)
-    body_html, _ = textformat.joined(pieces)
     (above, text_above), (below, text_below) = map(textformat.joined, textformat.split(pieces))
     host = urlsplit(link).netloc if link else ""
     filled = {**known, "panel_host": host}
@@ -146,7 +145,8 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None, mood: st
         "kicker": textformat.fill(message.kicker, known),
         "title": textformat.fill(chosen.title, known),
         "preheader": textformat.fill(message.preheader, known)[:120],
-        "body": body_html,
+        # the whole text for a layout of your own, with the times in it: one made before them does not ask for them
+        "body": above + (details_block([(what, when) for when, what, _ in timeline]).html if timeline else "") + below,
         # the same body in two: up to its first button, and the rest. The facts and the times stand between them
         "body_above": above,
         "body_below": below,

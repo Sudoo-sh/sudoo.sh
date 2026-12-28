@@ -347,9 +347,8 @@ _PUSH_PLACEHOLDERS = (
     ),
 )
 
-_PUSH_SAMPLES_AR: dict[str, Any] = {
+_PUSH_SAMPLES_AR: dict[str, Any] = {  # the reason stays as the panel writes it: in English
     "step": "تنزيل الشيفرة",
-    "reason": "لم يُعثر على مستودع الشيفرة هذا، أو أنه خاص ولا تملك اللوحة صلاحية الوصول إليه بعد.",
     "facts": details_block(
         [
             ("المشروع", "Acme ERP"),

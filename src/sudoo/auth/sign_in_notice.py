@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
 from typing import Any
 
 from sudoo.config import settings
@@ -28,8 +27,25 @@ FIRST = {"password": "Password", "email_code": "E-mail code", "github": "GitHub"
 SECOND = {"totp": "authenticator app", "email": "e-mail code", "recovery": "recovery code", "passkey": "passkey"}
 
 
-def how(method: str = "", first: str = "password") -> str:
+FIRST_AR = {
+    "password": "كلمة المرور",
+    "email_code": "رمز بالبريد الإلكتروني",
+    "github": "GitHub",
+    "passkey": "مفتاح المرور",
+}
+SECOND_AR = {
+    "totp": "تطبيق المصادقة",
+    "email": "رمز بالبريد الإلكتروني",
+    "recovery": "رمز الاسترداد",
+    "passkey": "مفتاح المرور",
+}
+
+
+def how(method: str = "", first: str = "password", arabic: bool = False) -> str:
     """'Password and authenticator app', 'GitHub', 'E-mail code and authenticator app', ..."""
+    if arabic:
+        second = SECOND_AR.get(method)
+        return FIRST_AR.get(first, FIRST_AR["password"]) + (f" و{second}" if second else "")
     second = SECOND.get(method)
     return FIRST.get(first, "Password") + (f" and {second}" if second else "")
 
@@ -63,46 +79,60 @@ def preference(account: Account) -> dict[str, Any]:
     }
 
 
-def _when(at: float) -> str:
-    moment = datetime.fromtimestamp(at or time.time(), settings.zone)
-    return f"{moment.strftime('%A %d %B %Y, %H:%M')} {settings.timezone}"
+def _when(at: float, arabic: bool) -> str:
+    from sudoo.mail.dates import long_date
+
+    return f"{long_date(at or time.time(), settings.zone, arabic, settings.mail_arabic_digits)} {settings.timezone}"
+
+
+# the sentences of the e-mail that depend on the settings: English, Arabic
+OPT_OUT_NEW_DEVICE = (
+    "You receive this e-mail when your account signs in from a device we have not seen before. ",
+    "يصلك هذا البريد عند تسجيل الدخول إلى حسابك من جهاز لم نره من قبل. ",
+)
+OPT_OUT_EVERY = ("You receive this e-mail at each sign-in. ", "يصلك هذا البريد عند كل تسجيل دخول. ")
+OPT_OUT_HOW = ("You can turn it off on your account page.", "يمكنك إيقافه من صفحة حسابك.")
+NEW_DEVICE = (
+    "This was a sign-in from a device we have not seen before.",
+    "سُجّل الدخول من جهاز لم نره من قبل.",
+)
 
 
 def _send(
-    username: str, address: str, origin: RequestInfo, method: str, first: str = "password", new_device: bool = False
+    username: str, account: Account, origin: RequestInfo, method: str, first: str = "password", new_device: bool = False
 ) -> None:
+    from sudoo import accounts
     from sudoo.mail import send
     from sudoo.mail.catalog import details_block
     from sudoo.mail.render import panel_url
 
-    when = _when(origin.at)
-    way = how(method, first)
+    arabic = accounts.language(dict(account)) == "ar"
+    said = int(arabic)
+    when = _when(origin.at, arabic)
+    way = how(method, first, arabic)
+    device = origin.browser_ar if arabic else origin.browser
     panel = panel_url()
     opt_out = (
-        (
-            "You receive this e-mail when your account signs in from a device we have not seen before. "
-            if settings.sign_in_email_when == "new_device"
-            else "You receive this e-mail at each sign-in. "
-        )
-        + "You can turn it off on your account page."
+        (OPT_OUT_NEW_DEVICE[said] if settings.sign_in_email_when == "new_device" else OPT_OUT_EVERY[said])
+        + OPT_OUT_HOW[said]
         if settings.sign_in_email_opt_out
         else ""
     )
-    reason = (
-        "This was a sign-in from a device we have not seen before."
-        if new_device and settings.sign_in_email_when == "new_device"
-        else ""
-    )
+    reason = NEW_DEVICE[said] if new_device and settings.sign_in_email_when == "new_device" else ""
     send(
-        address,
-        "sign_in_notice",
+        str(account["email"]),
+        "sign_in_notice_ar" if arabic else "sign_in_notice",
         reason=reason,
         name=username,
         time=when,
         ip=origin.ip,
-        device=origin.browser,
+        device=device,
         method=way,
-        sign_in=details_block([("When", when), ("From", origin.ip), ("Device", origin.browser), ("How", way)]),
+        sign_in=details_block(
+            [("الوقت", when), ("العنوان", origin.ip), ("الجهاز", device), ("الطريقة", way)]
+            if arabic
+            else [("When", when), ("From", origin.ip), ("Device", device), ("How", way)]
+        ),
         account_link=f"{panel}/account" if panel else "",
         opt_out=opt_out,
     )
@@ -133,7 +163,7 @@ def send_later(
 
     def run() -> None:
         try:
-            _send(username, address, origin, method, first, new_device)
+            _send(username, account, origin, method, first, new_device)
         except Exception as error:  # noqa: BLE001 - a mail server that fails is reported, nothing else
             log.warning("sign-in e-mail to %s's address not sent: %r", username, error)
 

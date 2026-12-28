@@ -1279,7 +1279,8 @@ def deletion_code(project_id: str) -> Response:
     except ValueError as error:  # asked again too soon
         abort(429, str(error))
     try:
-        email_code.send_code(address, g.user["name"], code, signin.request_info(), "step_up_code")
+        template = email_code.for_account("step_up_code", account)
+        email_code.send_code(address, g.user["name"], code, signin.request_info(), template)
     except MailError as error:
         abort(503, str(error))
     log("project deletion code sent", detail=project_id)

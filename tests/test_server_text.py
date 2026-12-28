@@ -36,6 +36,18 @@ def _refusals() -> set[str]:
     return {call.args[2].value for call in calls if isinstance(call.args[2], ast.Constant)}
 
 
+def test_a_refusal_with_a_name_in_it_is_known_to_the_page() -> None:
+    """Texts with a name in them have a pattern there (web/src/lib/server-text.test.ts reads them), or never reach it."""
+    tree = ast.parse((ROOT / "src/sudoo/webshell/policy.py").read_text())
+    calls = [
+        node for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Refused"
+    ]
+    named = {call.args[1].value for call in calls if isinstance(call.args[2], ast.JoinedStr)}
+    # the page leaves "permission" out, and asks for the confirmation itself
+    assert named == {"permission", "production-psql", "confirm-production"}
+    assert "Your role does not open (?:psql|the database) in production instances" in WEB
+
+
 def _maintenance() -> set[str]:
     """The details given to _finish, and the names of the steps."""
     found: set[str] = set()

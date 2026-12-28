@@ -35,7 +35,34 @@ const EXACT: Record<string, string> = {
 
 const COUNTED: Record<string, string> = { done: "اكتمل", failed: "فشل", skipped: "تُخطّي" };
 
+/** "The branch main" / "The project Acme", as the server names what is locked or closed. */
+const place = (what: string) =>
+  what.startsWith("The branch ") ? `الفرع ${ltr(what.slice(11))}` : `المشروع ${ltr(what.slice(12))}`;
+
 const PATTERNS: [RegExp, (...values: string[]) => string][] = [
+  // webshell/policy.py and projects/access.py: who may open a shell here
+  [
+    /^Your role does not open (?:psql|the database) in production instances\. Please contact the administrator(?:, (.+?))?(?: \((.+)\))?\.$/,
+    (name, details) =>
+      `دورك لا يفتح قاعدة البيانات في بيئات الإنتاج. تواصل مع المسؤول${name ? ` ${ltr(name)}` : ""}${details ? ` (${ltr(details)})` : ""}.`,
+  ],
+  [/^Your access to (.+) does not include this \(.+\)\.$/, (project) => `صلاحيتك في ${ltr(project!)} لا تشمل هذا.`],
+  [
+    /^The branch (.+) is locked: support access does not open locked branches\.$/,
+    (branch) => `الفرع ${ltr(branch!)} مقفل، ودخول الدعم لا يفتح الفروع المقفلة.`,
+  ],
+  [
+    /^(The (?:branch|project) .+) is locked by its client: only the client may do this, or unlock it\.$/,
+    (what) => `${place(what!)} أقفله العميل، ولا يفتحه إلا هو.`,
+  ],
+  [
+    /^(The (?:branch|project) .+) is closed by its client: .+$/,
+    (what) => `${place(what!)} أغلقه العميل. اطلب منه الدخول من «طلب الدخول».`,
+  ],
+  [
+    /^The branch (.+) is locked by (.+): only the people and teams the lock allows may do this\.$/,
+    (branch, by) => `الفرع ${ltr(branch!)} أقفله ${ltr(by!)}، ولا يفتحه إلا من يسمح لهم القفل.`,
+  ],
   [/^Waiting for the panel to be updated to (\S+)$/, (version) => `انتظار تحديث اللوحة إلى ${ltr(version!)}`],
   [/^The panel runs version (\S+) already\.$/, (version) => `تعمل اللوحة بالإصدار ${ltr(version!)} من قبل.`],
   [/^The panel runs version (\S+)\.$/, (version) => `تعمل اللوحة بالإصدار ${ltr(version!)}.`],

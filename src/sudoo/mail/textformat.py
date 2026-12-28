@@ -6,7 +6,7 @@ types is ever run, and every value is HTML-escaped.
     blank line            a new paragraph; a single line break stays a line break
     **words**             bold
     - item                a bulleted list (one item per line)
-    > words               a highlighted note, for warnings
+    > words               an aside in a quieter colour, for warnings and "not you?"
     [label](target)       a link; alone on its line, a button. The target is a link placeholder ({{ link }}) or an
                           address starting with https://, http:// or mailto:
     {{ block }}           a block placeholder (the code box, the details of a sign-in, the list of alerts) stands
@@ -210,27 +210,28 @@ _P = '<p style="margin:0 0 16px 0;">{}</p>'
 _UL = '<ul style="margin:0 0 16px 0; padding-inline-start:20px;">{}</ul>'
 _LI = '<li style="margin:0 0 4px 0;">{}</li>'
 _NOTE = (
-    '<table role="presentation" class="mail-note" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0; '
-    'font-size:14px; background-color:#FFF8E6; border:1px solid #E6CD93; border-radius:4px;">'
-    '<tr><td style="padding:10px 14px; color:#5C4400;">{}</td></tr></table>'
+    '<table role="presentation" class="mail-note" border="0" cellpadding="0" cellspacing="0" width="100%" '
+    'style="margin:0 0 16px 0;"><tr><td class="mail-muted" style="padding:0; font-size:15px; color:#6F646B;">{}</td></tr>'
+    "</table>"
 )
-# a button made of a table cell with its own colour, so every mail program shows it as a button. Outlook on Windows
-# ignores the padding of the link, so the cell would shrink to the text: it gets a rounded VML button of its own
-# instead (same link, label and colour; its width from the label), and the cell is hidden from it.
+# a button made of a table cell with its own colour, so every mail program shows it as a button; it stands where the
+# lines of the letter begin (left, or right in Arabic). Outlook on Windows ignores the padding of the link, so the cell
+# would shrink to the text: it gets a rounded VML button of its own instead (same link, label and colour; its width
+# from the label), and the cell is hidden from it.
 _BUTTON = (
     '<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" '
-    'href="{href}" style="height:44px; v-text-anchor:middle; width:{width}px;" arcsize="23%" stroke="f" '
+    'href="{href}" style="height:44px; v-text-anchor:middle; width:{width}px;" arcsize="18%" stroke="f" '
     'fillcolor="{accent}"><w:anchorlock/><center style="color:#FFFFFF; font-family:Segoe UI, Arial, sans-serif; '
     'font-size:15px; font-weight:600;">{label}</center></v:roundrect><![endif]-->'
     "<!--[if !mso]><!-->"
-    '<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" '
-    'style="margin:8px auto 22px auto;"><tr><td align="center" bgcolor="{accent}" '
-    'style="border-radius:10px; background-color:{accent};"><a href="{href}" style="display:inline-block; '
-    "padding:13px 22px; font-size:15px; font-weight:600; line-height:1.3; color:#FFFFFF; text-decoration:none; "
-    'border-radius:10px;">{label}</a></td></tr></table>'
+    '<table role="presentation" border="0" cellpadding="0" cellspacing="0" '
+    'style="margin:8px 0 22px 0;"><tr><td class="mail-button" align="center" bgcolor="{accent}" '
+    'style="border-radius:8px; background-color:{accent};"><a href="{href}" style="display:inline-block; '
+    "padding:12px 22px; font-size:15px; font-weight:600; line-height:20px; color:#FFFFFF; text-decoration:none; "
+    'border-radius:8px;">{label}</a></td></tr></table>'
     "<!--<![endif]-->"
 )
-BUTTON_MIN_WIDTH, BUTTON_MAX_WIDTH = 160, 520  # pixels of the Outlook button: a button at least, within the e-mail
+BUTTON_MIN_WIDTH, BUTTON_MAX_WIDTH = 160, 512  # pixels of the Outlook button: a button at least, within the e-mail
 
 
 def _button_width(label: str) -> int:
@@ -238,11 +239,35 @@ def _button_width(label: str) -> int:
     return max(BUTTON_MIN_WIDTH, min(BUTTON_MAX_WIDTH, len(label) * 9 + 48))
 
 
+@dataclass(frozen=True, slots=True)
+class Part:
+    """A piece of a body: a paragraph, a list, a note, a block or a button."""
+
+    html: str
+    text: str
+    button: bool = False
+
+
+def joined(parts: list[Part]) -> tuple[Markup, str]:
+    """Pieces of a body as (HTML, plain text)."""
+    return Markup("".join(part.html for part in parts)), "\n\n".join(p.text for p in parts if p.text.strip())
+
+
 def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tuple[Markup, str]:
     """The body as (HTML for the layout's content block, plain text). `values` are the placeholders' values."""
+    return joined(parts(body, values, accent))
+
+
+def split(pieces: list[Part]) -> tuple[list[Part], list[Part]]:
+    """The body up to its first button, and the rest: the facts and the times of an e-mail stand between them."""
+    at = next((i for i, piece in enumerate(pieces) if piece.button), len(pieces))
+    return pieces[:at], pieces[at:]
+
+
+def parts(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> list[Part]:
+    """The pieces of the body, in order."""
     colour = accent if re.fullmatch(r"#[0-9A-Fa-f]{6}", accent) else "#714B67"
-    html_out: list[str] = []
-    text_out: list[str] = []
+    out: list[Part] = []
     kind = ""  # "p", "ul" or "note": the block being collected
     lines_html: list[str] = []
     lines_text: list[str] = []
@@ -250,14 +275,12 @@ def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tup
     def close() -> None:
         nonlocal kind
         if kind == "p":
-            html_out.append(_P.format("<br>".join(lines_html)))
-            text_out.append("\n".join(lines_text))
+            out.append(Part(_P.format("<br>".join(lines_html)), "\n".join(lines_text)))
         elif kind == "ul":
-            html_out.append(_UL.format("".join(_LI.format(item) for item in lines_html)))
-            text_out.append("\n".join(f"- {item}" for item in lines_text))
+            items = "".join(_LI.format(item) for item in lines_html)
+            out.append(Part(_UL.format(items), "\n".join(f"- {item}" for item in lines_text)))
         elif kind == "note":
-            html_out.append(_NOTE.format("<br>".join(lines_html)))
-            text_out.append("\n".join(lines_text))
+            out.append(Part(_NOTE.format("<br>".join(lines_html)), "\n".join(lines_text)))
         kind = ""
         lines_html.clear()
         lines_text.clear()
@@ -282,8 +305,7 @@ def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tup
         if whole and isinstance(values.get(whole.group(1)), Block):
             close()
             block = values[whole.group(1)]
-            html_out.append(str(block.html))
-            text_out.append(block.text)
+            out.append(Part(str(block.html), block.text))
             continue
         button = _LINK.fullmatch(stripped)
         if button:
@@ -293,13 +315,12 @@ def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tup
             if href:
                 label_html = re.sub(r"^<a [^>]*>|</a>$", "", shaped_html)
                 label_text = _shape(button.group(1), values)[1]
-                html_out.append(
-                    _BUTTON.format(href=href.group(1), label=label_html, accent=colour, width=_button_width(label_text))
+                drawn = _BUTTON.format(
+                    href=href.group(1), label=label_html, accent=colour, width=_button_width(label_text)
                 )
-                text_out.append(f"{label_text}: {html.unescape(href.group(1))}")
+                out.append(Part(drawn, f"{label_text}: {html.unescape(href.group(1))}", button=True))
             else:
-                html_out.append(_P.format(shaped_html))
-                text_out.append(shaped_text)
+                out.append(Part(_P.format(shaped_html), shaped_text))
             continue
         if stripped.startswith("- ") or stripped == "-":
             collect("ul", stripped[2:])
@@ -308,4 +329,4 @@ def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tup
         else:
             collect("p", stripped)
     close()
-    return Markup("".join(html_out)), "\n\n".join(part for part in text_out if part.strip())
+    return out

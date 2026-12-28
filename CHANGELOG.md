@@ -12,7 +12,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the next step of a dialog with steps slides in from its side. **Interface effects** and the device's reduced motion turn
   it off, as before.
 
+### Changed
+
+- **New e-mails.** Every e-mail has a new design and new words, in English and Arabic. It reads as a short letter: the title
+  says what happened, then come a few lines and one button. Colour comes in from the top and a landscape lies at the
+  bottom: plum for ordinary messages, orange when something needs you, green when it went well. There is a night for dark
+  mode. Titles are bold, in the modern font of the mail program or the device. Your company's name and logo, your accent colour, the texts you changed under **E-mail templates** and your own
+  `layout.html` (`MAIL_TEMPLATES_DIR`) stay as they are.
+- The e-mail about a failed push no longer shows the address of the repository, only its name.
+- The e-mails about an instance whose time runs out show when it stops and when it will be deleted.
+
 ### Fixed
+
+- The e-mail about a new sign-in left out its first sentence when it is sent at every sign-in.
 
 - **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next
   line when both do not fit. The details lay under **Open Odoo** and the name was cut to one letter.

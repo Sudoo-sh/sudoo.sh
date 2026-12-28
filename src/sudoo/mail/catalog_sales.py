@@ -61,10 +61,10 @@ _SAME = "The same e-mail in Arabic."
 
 
 def _m(key: str, name: str, description: str, recipients: str, kicker: str, preheader: str, subject: str, title: str,
-       body: str, placeholders: tuple[Placeholder, ...], branded: bool = False) -> Message:  # fmt: skip
+       body: str, placeholders: tuple[Placeholder, ...], branded: bool = False, mood: str = "calm") -> Message:  # fmt: skip
     return Message(key=key, name=name, description=description, recipients=recipients, kicker=kicker,
                    preheader=preheader, subject=subject, title=title, body=body, placeholders=placeholders,
-                   branded=branded)  # fmt: skip
+                   branded=branded, mood=mood)  # fmt: skip
 
 
 MESSAGES = (
@@ -76,10 +76,14 @@ MESSAGES = (
         "Orders",
         "{{ solution }} for {{ customer }}",
         "Order to approve: {{ solution }} for {{ customer }}",
-        "An order waits for you",
-        "Hello {{ name }},\n\nThe order of **{{ customer }}** for **{{ solution }}** waits for the **{{ layer }}** "
-        "layer. Approve it, or return it with a reason.\n\nNothing is installed before the last layer approves.\n\n"
-        "[Open the order]({{ link }})",
+        "An order waits for you.",
+        (
+            "Hi {{ name }},\n\n"
+            "**{{ customer }}** ordered **{{ solution }}**, and the order is at the **{{ layer }}** "
+            "layer. Approve it, or return it with a reason.\n\n"
+            "Nothing is installed before the last layer approves.\n\n"
+            "[Open the order]({{ link }})"
+        ),
         _ORDER,
     ),
     _m(
@@ -90,10 +94,14 @@ MESSAGES = (
         "الطلبات",
         "{{ solution }} لـ {{ customer }}",
         "طلب بانتظار الموافقة: {{ solution }} لـ {{ customer }}",
-        "طلب بانتظارك",
-        "مرحبًا {{ name }}،\n\nطلب **{{ customer }}** لـ **{{ solution }}** بانتظار مرحلة **{{ layer }}**. "
-        "وافق عليه، أو أعده مع ذكر السبب.\n\nلا يُثبَّت شيء قبل موافقة المرحلة الأخيرة.\n\n"
-        "[افتح الطلب]({{ link }})",
+        "طلب بانتظارك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "طلب **{{ customer }}** الحصول على **{{ solution }}**، والطلب الآن في مرحلة **{{ layer }}**. "
+            "وافق عليه، أو أعده مع ذكر السبب.\n\n"
+            "لا يُثبَّت شيء قبل موافقة المرحلة الأخيرة.\n\n"
+            "[افتح الطلب]({{ link }})"
+        ),
         _ORDER,
     ),
     _m(
@@ -104,10 +112,15 @@ MESSAGES = (
         "Orders",
         "{{ layer }}: {{ reason }}",
         "Order returned: {{ solution }} for {{ customer }}",
-        "An order came back",
-        "Hello {{ name }},\n\n{{ by }} returned the order of **{{ customer }}** for **{{ solution }}** at the "
-        "**{{ layer }}** layer.\n\n**Why:** {{ reason }}\n\nCorrect what is needed and send it again.\n\n"
-        "[Open the order]({{ link }})",
+        "An order came back to you.",
+        (
+            "Hi {{ name }},\n\n"
+            "{{ by }} returned the order of **{{ customer }}** for **{{ solution }}** at the **{{ layer "
+            "}}** layer.\n\n"
+            "**Why:** {{ reason }}\n\n"
+            "Correct what is needed and send it again.\n\n"
+            "[Open the order]({{ link }})"
+        ),
         _RETURNED,
     ),
     _m(
@@ -118,9 +131,14 @@ MESSAGES = (
         "الطلبات",
         "{{ layer }}: {{ reason }}",
         "أُعيد الطلب: {{ solution }} لـ {{ customer }}",
-        "عاد إليك طلب",
-        "مرحبًا {{ name }}،\n\nأعاد {{ by }} طلب **{{ customer }}** لـ **{{ solution }}** في مرحلة **{{ layer }}**."
-        "\n\n**السبب:** {{ reason }}\n\nصحّح ما يلزم وأرسله من جديد.\n\n[افتح الطلب]({{ link }})",
+        "عاد إليك طلب.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "أعاد {{ by }} طلب **{{ customer }}** لـ **{{ solution }}** في مرحلة **{{ layer }}**.\n\n"
+            "**السبب:** {{ reason }}\n\n"
+            "صحّح ما يلزم وأرسله من جديد.\n\n"
+            "[افتح الطلب]({{ link }})"
+        ),
         _RETURNED,
     ),
     _m(
@@ -131,12 +149,17 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "Your Workspace is ready: {{ solution }}",
-        "Your Workspace is ready",
-        "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at "
-        "[{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nNo password is sent by e-mail. If you "
-        "need help signing in, contact {{ contact }}.",
+        "Your Workspace is ready.",
+        (
+            "Hi {{ name }},\n\n"
+            "Everything you ordered with **{{ solution }}** is in place. It is ready to open.\n\n"
+            "[Open your Workspace]({{ workspace_link }})\n\n"
+            "{{ signin_note }}\n\n"
+            "> No password is sent by e-mail. If you need help signing in, contact {{ contact }}."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
+        mood="done",
     ),
     _m(
         "order_ready_ar",
@@ -146,12 +169,17 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "مساحة عملك جاهزة: {{ solution }}",
-        "مساحة عملك جاهزة",
-        "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من "
-        "[{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت "
-        "مساعدة في تسجيل الدخول فتواصل مع {{ contact }}.",
+        "مساحة عملك جاهزة.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "كل ما طلبته مع **{{ solution }}** في مكانه. افتحها متى شئت.\n\n"
+            "[افتح مساحة عملك]({{ workspace_link }})\n\n"
+            "{{ signin_note }}\n\n"
+            "> لا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل الدخول فتواصل مع {{ contact }}."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
+        mood="done",
     ),
     _m(
         "order_customer_returned",
@@ -162,9 +190,14 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "About your order: {{ solution }}",
-        "Your order needs a change",
-        "Hello {{ name }},\n\nWe sent your order of **{{ solution }}** back for a change before we can go on. "
-        "{{ reason }}\n\n{{ contact }} will be in touch.",
+        "Your order needs a small change.",
+        (
+            "Hi {{ name }},\n\n"
+            "Thank you for ordering **{{ solution }}**. Something in the order has to change before we "
+            "can go on.\n\n"
+            "{{ reason }}\n\n"
+            "{{ contact }} will be in touch."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
     ),
@@ -176,9 +209,13 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "بخصوص طلبك: {{ solution }}",
-        "طلبك يحتاج إلى تعديل",
-        "مرحبًا {{ name }}،\n\nأعدنا طلبك لـ **{{ solution }}** لإجراء تعديل قبل أن نتابع. {{ reason }}\n\n"
-        "سيتواصل معك {{ contact }}.",
+        "طلبك يحتاج إلى تعديل.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "شكرًا على طلبك **{{ solution }}**. يحتاج الطلب إلى تعديل قبل أن نتابع.\n\n"
+            "{{ reason }}\n\n"
+            "سيتواصل معك {{ contact }}."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
     ),
@@ -191,9 +228,14 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "Your order was not accepted: {{ solution }}",
-        "We could not accept your order",
-        "Hello {{ name }},\n\nWe could not accept your order of **{{ solution }}**. {{ reason }}\n\n"
-        "{{ contact }} can tell you more.",
+        "We could not accept your order.",
+        (
+            "Hi {{ name }},\n\n"
+            "Thank you for your interest in **{{ solution }}**. We are sorry, we could not accept this "
+            "order.\n\n"
+            "{{ reason }}\n\n"
+            "{{ contact }} can tell you more."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
     ),
@@ -205,9 +247,13 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "لم نتمكن من قبول طلبك: {{ solution }}",
-        "تعذّر قبول طلبك",
-        "مرحبًا {{ name }}،\n\nلم نتمكن من قبول طلبك لـ **{{ solution }}**. {{ reason }}\n\n"
-        "يستطيع {{ contact }} إخبارك بالمزيد.",
+        "تعذّر قبول طلبك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "شكرًا على اهتمامك بـ **{{ solution }}**. نأسف، لم نتمكن من قبول هذا الطلب.\n\n"
+            "{{ reason }}\n\n"
+            "يستطيع {{ contact }} إخبارك بالمزيد."
+        ),
         _CUSTOMER_ORDER,
         branded=True,
     ),
@@ -219,9 +265,14 @@ MESSAGES = (
         "Demos",
         "{{ who }}",
         "Demo requested: {{ solution }}",
-        "Someone asks for a demo",
-        "Hello {{ name }},\n\n**{{ who }}** asks for a demo of **{{ solution }}**.\n\n**Preferred:** {{ preferred }}"
-        "\n\nBook a free specialist for it.\n\n[Open the demo requests]({{ link }})",
+        "Someone would like to see a demo.",
+        (
+            "Hi {{ name }},\n\n"
+            "**{{ who }}** would like to see **{{ solution }}**.\n\n"
+            "**When it suits them:** {{ preferred }}\n\n"
+            "Book a free specialist for it.\n\n"
+            "[Open the demo requests]({{ link }})"
+        ),
         _REQUESTED,
     ),
     _m(
@@ -232,9 +283,14 @@ MESSAGES = (
         "العروض",
         "{{ who }}",
         "طلب عرض: {{ solution }}",
-        "طلب عرض جديد",
-        "مرحبًا {{ name }}،\n\nيطلب **{{ who }}** عرضًا لـ **{{ solution }}**.\n\n**الموعد المفضّل:** {{ preferred }}"
-        "\n\nاحجز له مختصًّا متاحًا.\n\n[افتح طلبات العروض]({{ link }})",
+        "هناك من يريد مشاهدة عرض.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "يريد **{{ who }}** مشاهدة **{{ solution }}**.\n\n"
+            "**الموعد المفضّل:** {{ preferred }}\n\n"
+            "احجز له مختصًّا متاحًا.\n\n"
+            "[افتح طلبات العروض]({{ link }})"
+        ),
         _REQUESTED,
     ),
     _m(
@@ -245,12 +301,17 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "Your demo of {{ solution }}: {{ when }}",
-        "Your demo is booked",
-        "Hello {{ name }},\n\nYour demo of **{{ solution }}** is booked for **{{ when }}** ({{ minutes }} minutes), "
-        "with {{ specialist }}.\n\nThe attached file adds it to your calendar.\n\n"
-        "> Need another time? Contact {{ contact }}.",
+        "Your demo is booked.",
+        (
+            "Hi {{ name }},\n\n"
+            "{{ specialist }} will show you **{{ solution }}** on **{{ when }}**. Set aside {{ minutes }}"
+            " minutes.\n\n"
+            "The attached file adds it to your calendar.\n\n"
+            "> Need another time? Contact {{ contact }}."
+        ),
         _BOOKED,
         branded=True,
+        mood="done",
     ),
     _m(
         "demo_booked_ar",
@@ -260,11 +321,17 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "عرض {{ solution }}: {{ when }}",
-        "حُجز عرضك",
-        "مرحبًا {{ name }}،\n\nحُجز عرض **{{ solution }}** لك في **{{ when }}** (لمدة {{ minutes }} دقيقة)، "
-        "مع {{ specialist }}.\n\nيضيف الملف المرفق الموعد إلى تقويمك.\n\n> تحتاج موعدًا آخر؟ تواصل مع {{ contact }}.",
+        "حُجز عرضك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "سيعرض عليك {{ specialist }} **{{ solution }}** في **{{ when }}**. مدة العرض بالدقائق: {{ "
+            "minutes }}.\n\n"
+            "يضيف الملف المرفق الموعد إلى تقويمك.\n\n"
+            "> تحتاج موعدًا آخر؟ تواصل مع {{ contact }}."
+        ),
         _BOOKED,
         branded=True,
+        mood="done",
     ),
     _m(
         "demo_assigned",
@@ -274,9 +341,14 @@ MESSAGES = (
         "Demos",
         "{{ when }}",
         "Demo of {{ solution }} at {{ when }}",
-        "You give a demo",
-        "Hello {{ name }},\n\nYou give the demo of **{{ solution }}** for **{{ who }}** at **{{ when }}** "
-        "({{ minutes }} minutes).\n\nThe attached file adds it to your calendar.\n\n[Open the booking]({{ link }})",
+        "This demo is yours to give.",
+        (
+            "Hi {{ name }},\n\n"
+            "You show **{{ solution }}** to **{{ who }}** on **{{ when }}**. It takes {{ minutes }} "
+            "minutes.\n\n"
+            "The attached file adds it to your calendar.\n\n"
+            "[Open the booking]({{ link }})"
+        ),
         _ASSIGNED,
     ),
     _m(
@@ -287,9 +359,14 @@ MESSAGES = (
         "العروض",
         "{{ when }}",
         "عرض {{ solution }} في {{ when }}",
-        "لديك عرض جديد",
-        "مرحبًا {{ name }}،\n\nستقدّم عرض **{{ solution }}** لـ **{{ who }}** في **{{ when }}** "
-        "(لمدة {{ minutes }} دقيقة).\n\nيضيف الملف المرفق الموعد إلى تقويمك.\n\n[افتح الحجز]({{ link }})",
+        "هذا العرض لك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "تقدّم **{{ solution }}** لـ **{{ who }}** في **{{ when }}**. مدة العرض بالدقائق: {{ minutes "
+            "}}.\n\n"
+            "يضيف الملف المرفق الموعد إلى تقويمك.\n\n"
+            "[افتح الحجز]({{ link }})"
+        ),
         _ASSIGNED,
     ),
     _m(
@@ -300,8 +377,8 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "Reminder: demo of {{ solution }} at {{ when }}",
-        "Your demo is coming",
-        "Hello {{ name }},\n\nThe demo of **{{ solution }}** starts at **{{ when }}**, in about {{ hours }} hours.",
+        "See you soon.",
+        ("Hi {{ name }},\n\n" "The demo of **{{ solution }}** starts at **{{ when }}**, in about {{ hours }} hours."),
         _REMINDER,
         branded=True,
     ),
@@ -313,8 +390,8 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "تذكير: عرض {{ solution }} في {{ when }}",
-        "اقترب موعد العرض",
-        "مرحبًا {{ name }}،\n\nيبدأ عرض **{{ solution }}** في **{{ when }}**، بعد نحو {{ hours }} ساعة.",
+        "نراك قريبًا.",
+        ("أهلًا {{ name }}،\n\n" "يبدأ عرض **{{ solution }}** في **{{ when }}**، بعد نحو {{ hours }} ساعة."),
         _REMINDER,
         branded=True,
     ),
@@ -326,9 +403,13 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "Demo cancelled: {{ solution }}",
-        "The demo is cancelled",
-        "Hello {{ name }},\n\nThe demo of **{{ solution }}** on {{ when }} is cancelled.\n\n**Why:** {{ reason }}\n\n"
-        "To choose another time, contact {{ contact }}.",
+        "The demo will not take place.",
+        (
+            "Hi {{ name }},\n\n"
+            "We are sorry, the demo of **{{ solution }}** on {{ when }} is cancelled.\n\n"
+            "**Why:** {{ reason }}\n\n"
+            "Another time? {{ contact }} will gladly find one with you."
+        ),
         _CANCELLED,
         branded=True,
     ),
@@ -340,9 +421,13 @@ MESSAGES = (
         "{{ company }}",
         "{{ when }}",
         "أُلغي العرض: {{ solution }}",
-        "أُلغي العرض",
-        "مرحبًا {{ name }}،\n\nأُلغي عرض **{{ solution }}** في {{ when }}.\n\n**السبب:** {{ reason }}\n\n"
-        "لاختيار موعد آخر، تواصل مع {{ contact }}.",
+        "أُلغي العرض.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "نأسف، أُلغي عرض **{{ solution }}** في {{ when }}.\n\n"
+            "**السبب:** {{ reason }}\n\n"
+            "لاختيار موعد آخر، تواصل مع {{ contact }}."
+        ),
         _CANCELLED,
         branded=True,
     ),
@@ -354,13 +439,18 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "Your demo is ready: {{ solution }}",
-        "Your demo is ready",
-        "Hello {{ name }},\n\nYour demo of **{{ solution }}** is ready. Open it at [{{ demo_link }}]({{ demo_link }}).\n\n"
-        "It is available until **{{ expires }}**.\n\n"
-        "> Outgoing e-mail is turned off inside the demo: nothing it sends leaves it.\n\n"
-        "[Open my demos]({{ link }})",
+        "Your demo is ready.",
+        (
+            "Hi {{ name }},\n\n"
+            "**{{ solution }}** is waiting for you, to look around as you like.\n\n"
+            "[Open the demo]({{ demo_link }})\n\n"
+            "It is available until **{{ expires }}**.\n\n"
+            "> Outgoing e-mail is turned off inside the demo: nothing it sends leaves it.\n\n"
+            "All of them in one place: [Open my demos]({{ link }})."
+        ),
         _READY,
         branded=True,
+        mood="done",
     ),
     _m(
         "demo_ready_ar",
@@ -370,13 +460,18 @@ MESSAGES = (
         "{{ company }}",
         "{{ solution }}",
         "عرضك جاهز: {{ solution }}",
-        "عرضك جاهز",
-        "مرحبًا {{ name }}،\n\nعرضك التجريبي لـ **{{ solution }}** جاهز. افتحه من [{{ demo_link }}]({{ demo_link }}).\n\n"
-        "يبقى متاحًا حتى **{{ expires }}**.\n\n"
-        "> البريد الصادر متوقف داخل العرض: لا تخرج منه أي رسالة.\n\n"
-        "[افتح عروضي]({{ link }})",
+        "عرضك جاهز.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "**{{ solution }}** بانتظارك لتتجوّل فيه كما تشاء.\n\n"
+            "[افتح العرض]({{ demo_link }})\n\n"
+            "يبقى متاحًا حتى **{{ expires }}**.\n\n"
+            "> البريد الصادر متوقف داخل العرض: لا تخرج منه أي رسالة.\n\n"
+            "كلها في مكان واحد: [افتح عروضي]({{ link }})."
+        ),
         _READY,
         branded=True,
+        mood="done",
     ),
     _m(
         "subscription_ending",
@@ -386,10 +481,13 @@ MESSAGES = (
         "{{ company }}",
         "Ends {{ ends }}",
         "{{ solution }} ends in {{ days }} days",
-        "Your subscription ends soon",
-        "Hello {{ name }},\n\nYour subscription to **{{ solution }}** ends on **{{ ends }}**, in {{ days }} days.\n\n"
-        "At the end a backup is taken, then what it added is removed from your Odoo.\n\n"
-        "To keep it, contact {{ contact }}.",
+        "Your subscription ends soon.",
+        (
+            "Hi {{ name }},\n\n"
+            "**{{ solution }}** is yours until **{{ ends }}**, for {{ days }} more days.\n\n"
+            "After that we take a backup, then remove what it added from your Odoo.\n\n"
+            "Would you like to keep it? Contact {{ contact }}."
+        ),
         _ENDING,
         branded=True,
     ),
@@ -401,10 +499,13 @@ MESSAGES = (
         "{{ company }}",
         "ينتهي في {{ ends }}",
         "ينتهي {{ solution }} قريبًا (الأيام المتبقية: {{ days }})",
-        "اشتراكك ينتهي قريبًا",
-        "مرحبًا {{ name }}،\n\nينتهي اشتراكك في **{{ solution }}** في **{{ ends }}** (الأيام المتبقية: {{ days }}).\n\n"
-        "عند الانتهاء تُؤخذ نسخة احتياطية، ثم يُزال ما أضافه إلى Odoo لديك.\n\n"
-        "للإبقاء عليه، تواصل مع {{ contact }}.",
+        "اشتراكك ينتهي قريبًا.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "يبقى **{{ solution }}** لديك حتى **{{ ends }}** (الأيام المتبقية: {{ days }}).\n\n"
+            "بعدها نأخذ نسخة احتياطية، ثم نزيل ما أضافه إلى Odoo لديك.\n\n"
+            "تريد الإبقاء عليه؟ تواصل مع {{ contact }}."
+        ),
         _ENDING,
         branded=True,
     ),
@@ -416,9 +517,14 @@ MESSAGES = (
         "{{ company }}",
         "Ended {{ ended }}",
         "Your subscription to {{ solution }} " "ended",
-        "Your subscription ended",
-        "Hello {{ name }},\n\nYour subscription to **{{ solution }}** ended on {{ ended }}. A backup was taken "
-        "first, so nothing is lost.\n\nTo continue, contact {{ contact }}.\n\n[Open your portal]({{ link }})",
+        "Your subscription ended.",
+        (
+            "Hi {{ name }},\n\n"
+            "Your subscription to **{{ solution }}** ended on {{ ended }}. We took a backup first, so "
+            "nothing is lost.\n\n"
+            "Would you like to go on? Contact {{ contact }}.\n\n"
+            "[Open your portal]({{ link }})"
+        ),
         _ENDED,
         branded=True,
     ),
@@ -430,9 +536,13 @@ MESSAGES = (
         "{{ company }}",
         "انتهى في {{ ended }}",
         "انتهى اشتراكك في {{ solution }}",
-        "انتهى اشتراكك",
-        "مرحبًا {{ name }}،\n\nانتهى اشتراكك في **{{ solution }}** في {{ ended }}. أُخذت نسخة احتياطية أولًا، "
-        "فلم يضع شيء.\n\nللاستمرار، تواصل مع {{ contact }}.\n\n[افتح بوابتك]({{ link }})",
+        "انتهى اشتراكك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "انتهى اشتراكك في **{{ solution }}** في {{ ended }}. أخذنا نسخة احتياطية أولًا، فلم يضع شيء.\n\n"
+            "تريد الاستمرار؟ تواصل مع {{ contact }}.\n\n"
+            "[افتح بوابتك]({{ link }})"
+        ),
         _ENDED,
         branded=True,
     ),

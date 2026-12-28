@@ -44,14 +44,14 @@ MESSAGES = (
         kicker="Security",
         preheader="{{ passkey }}, {{ time }}",
         subject="A passkey was added to your Sudoo.sh account",
-        title="Passkey added",
+        title="A new passkey opens your account.",
         body=(
-            "Hello {{ name }},\n\n"
+            "Hi {{ name }},\n\n"
             "The passkey **{{ passkey }}** was added to your account. It can now sign in to Sudoo.sh.\n\n"
             "{{ details }}\n\n"
             "If this was you, there is nothing to do.\n\n"
-            "> Not you? Remove the passkey and change your password now from your account page, or ask an "
-            "administrator.\n\n"
+            "> **Not you?** Remove the passkey and change your password now from your account page, or "
+            "ask an administrator.\n\n"
             "[Open your account]({{ account_link }})"
         ),
         placeholders=_placeholders(False),
@@ -65,13 +65,14 @@ MESSAGES = (
         kicker="الأمان",
         preheader="{{ passkey }}، {{ time }}",
         subject="أُضيف مفتاح مرور إلى حسابك في Sudoo.sh",
-        title="أُضيف مفتاح مرور",
+        title="مفتاح مرور جديد يفتح حسابك.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
+            "أهلًا {{ name }}،\n\n"
             "أُضيف مفتاح المرور **{{ passkey }}** إلى حسابك، ويمكنه الآن تسجيل الدخول إلى Sudoo.sh.\n\n"
             "{{ details }}\n\n"
-            "إن كنت أنت من أضافه فلا شيء عليك فعله.\n\n"
-            "> لست أنت؟ احذف مفتاح المرور وغيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من المسؤول.\n\n"
+            "إن كنت أنت من أضافه، فلا يلزمك فعل شيء.\n\n"
+            "> **لست أنت؟** احذف مفتاح المرور وغيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من "
+            "المسؤول.\n\n"
             "[افتح حسابك]({{ account_link }})"
         ),
         placeholders=_placeholders(True),
@@ -85,13 +86,14 @@ MESSAGES = (
         kicker="Security",
         preheader="{{ passkey }}, {{ time }}",
         subject="A passkey was removed from your Sudoo.sh account",
-        title="Passkey removed",
+        title="A passkey was removed.",
         body=(
-            "Hello {{ name }},\n\n"
-            "The passkey **{{ passkey }}** was removed from your account. It can no longer sign in to Sudoo.sh.\n\n"
+            "Hi {{ name }},\n\n"
+            "The passkey **{{ passkey }}** no longer belongs to your account. It can no longer sign in to"
+            " Sudoo.sh.\n\n"
             "{{ details }}\n\n"
             "If this was you, there is nothing to do.\n\n"
-            "> Not you? Change your password now from your account page, or ask an administrator.\n\n"
+            "> **Not you?** Change your password now from your account page, or ask an administrator.\n\n"
             "[Open your account]({{ account_link }})"
         ),
         placeholders=_placeholders(False),
@@ -105,13 +107,13 @@ MESSAGES = (
         kicker="الأمان",
         preheader="{{ passkey }}، {{ time }}",
         subject="حُذف مفتاح مرور من حسابك في Sudoo.sh",
-        title="حُذف مفتاح مرور",
+        title="حُذف مفتاح مرور.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "حُذف مفتاح المرور **{{ passkey }}** من حسابك، ولم يعد يستطيع تسجيل الدخول إلى Sudoo.sh.\n\n"
+            "أهلًا {{ name }}،\n\n"
+            "لم يعد مفتاح المرور **{{ passkey }}** تابعًا لحسابك، ولا يستطيع تسجيل الدخول إلى Sudoo.sh.\n\n"
             "{{ details }}\n\n"
-            "إن كنت أنت من حذفه فلا شيء عليك فعله.\n\n"
-            "> لست أنت؟ غيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من المسؤول.\n\n"
+            "إن كنت أنت من حذفه، فلا يلزمك فعل شيء.\n\n"
+            "> **لست أنت؟** غيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من المسؤول.\n\n"
             "[افتح حسابك]({{ account_link }})"
         ),
         placeholders=_placeholders(True),

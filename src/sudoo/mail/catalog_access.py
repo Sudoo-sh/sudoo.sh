@@ -50,16 +50,17 @@ MESSAGES = (
         description="The code that confirms a change of a production instance's access rules (beta).",
         recipients="The person changing the rules",
         kicker="Access rules",
-        preheader="Valid for {{ minutes }} minutes, works once",
+        preheader="Works once, for {{ minutes }} minutes",
         subject="Your verification code for the access rules of {{ instance }}",
-        title="Confirm the new access rules",
+        title="Confirm who may come in.",
         body=(
-            "Hello {{ name }},\n\n"
-            "Type this code in Sudoo.sh to confirm the new access rules of **{{ instance }}**.\n\n"
+            "Hi {{ name }},\n\n"
+            "You are changing who can open **{{ instance }}**. Type this code in Sudoo.sh to confirm the "
+            "new access rules.\n\n"
             "{{ code_box }}\n\n"
             "{{ request }}\n\n"
-            "> Did not ask for this? Someone with your password is trying to change who can open a production "
-            "instance. Do not share this code, and change your password."
+            "> **Did not ask for this?** Someone with your password is trying to change who can open a "
+            "production instance. Do not share this code, and change your password."
         ),
         placeholders=_CODE,
         required=("code", "code_box"),
@@ -70,16 +71,17 @@ MESSAGES = (
         description="The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
         recipients="The person changing the rules",
         kicker="قواعد الوصول",
-        preheader="يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
+        preheader="يعمل مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
         subject="رمز التحقق الخاص بقواعد الوصول إلى {{ instance }}",
-        title="أكّد قواعد الوصول الجديدة",
+        title="أكّد من يمكنه الدخول.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "اكتب هذا الرمز في Sudoo.sh لتأكيد قواعد الوصول الجديدة إلى **{{ instance }}**.\n\n"
+            "أهلًا {{ name }}،\n\n"
+            "أنت تغيّر من يمكنه فتح **{{ instance }}**. اكتب هذا الرمز في Sudoo.sh لتأكيد قواعد الوصول "
+            "الجديدة.\n\n"
             "{{ code_box }}\n\n"
             "{{ request }}\n\n"
-            "> لم تطلب ذلك؟ هناك من يعرف كلمة مرورك ويحاول تغيير من يمكنه فتح بيئة إنتاج. لا تشارك هذا الرمز، "
-            "وغيّر كلمة مرورك."
+            "> **لم تطلب ذلك؟** هناك من يعرف كلمة مرورك ويحاول تغيير من يمكنه فتح بيئة إنتاج. لا تشارك "
+            "هذا الرمز، وغيّر كلمة مرورك."
         ),
         placeholders=_CODE_AR,
         required=("code", "code_box"),
@@ -93,13 +95,15 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="{{ rules }}",
         subject="The access rules of {{ instance }} were changed",
-        title="Access rules changed",
+        title="{{ instance }} has new access rules.",
         body=(
-            "Hello {{ name }},\n\n"
-            "**{{ by }}** changed who can open the production instance **{{ instance }}** ({{ time }}).\n\n"
+            "Hi {{ name }},\n\n"
+            "**{{ by }}** changed who can open the production instance **{{ instance }}** ({{ time }}). "
+            "From now on:\n\n"
             "{{ rules }}\n\n"
             "[Open the instance's settings]({{ link }})\n\n"
-            "You receive this because you may change these rules too. If this change was not expected, check it now."
+            "> You receive this because you may change these rules too. If you did not expect this "
+            "change, check it now."
         ),
         placeholders=_CHANGED,
         required=("instance",),
@@ -113,13 +117,14 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="{{ rules }}",
         subject="تغيّرت قواعد الوصول إلى {{ instance }}",
-        title="تغيّرت قواعد الوصول",
+        title="قواعد وصول جديدة إلى {{ instance }}.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "غيّر **{{ by }}** من يمكنه فتح بيئة الإنتاج **{{ instance }}** ({{ time }}).\n\n"
+            "أهلًا {{ name }}،\n\n"
+            "غيّر **{{ by }}** من يمكنه فتح بيئة الإنتاج **{{ instance }}** ({{ time }}). من الآن:\n\n"
             "{{ rules }}\n\n"
             "[افتح إعدادات البيئة]({{ link }})\n\n"
-            "تصلك هذه الرسالة لأنك تستطيع تغيير هذه القواعد أيضًا. إن لم يكن هذا التغيير متوقعًا، فراجعه الآن."
+            "> تصلك هذه الرسالة لأنك تستطيع تغيير هذه القواعد أيضًا. إن لم تتوقع هذا التغيير، فراجعه "
+            "الآن."
         ),
         placeholders=_CHANGED,
         required=("instance",),

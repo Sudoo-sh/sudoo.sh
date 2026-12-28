@@ -323,7 +323,8 @@ it or turn it off in the account menu and in **My account**; add no other contro
 | Fonts | `--font` and `--mono` in `_tokens.scss`; add the font files with `npm install @fontsource/<name>` and import them in `web/src/main.tsx` |
 | One component | Its block in `_components.scss` or `_pages.scss`, named after the component |
 | The e-mails | Their texts on the **E-mail templates** page ([Admin guide](ADMIN_GUIDE.md#17-e-mail-templates)); their frame is `src/sudoo/mail/templates/layout.html`, or your own `layout.html` in the folder named by `MAIL_TEMPLATES_DIR` ([Configuration](CONFIGURATION.md)) |
-| The logo mark | `web/public/favicon.svg` is the drawing; `web/src/components/app/Brand.tsx`, `src/sudoo/instances/mark.svg` (status pages), `docs/images/brand/` and the e-mail header (`src/sudoo/mail/templates/layout.html`, drawn in HTML because Gmail removes SVG) repeat it. A test checks the copies match |
+| The pictures of the e-mails | `web/public/mail/`: `top-<mood>.png`, `land-<mood>.png` (`-rtl` for Arabic), `land-night.png` and the mark `letter-mark.png` (`-dark`). See-through PNG files, because some mail programs darken a message but not its pictures. After a change of a text or the frame, `uv run python tests/demo_mail.py` renews the demo's copy |
+| The logo mark | `web/public/favicon.svg` is the drawing; `web/src/components/app/Brand.tsx`, `src/sudoo/instances/mark.svg` (status pages), `docs/images/brand/` and the e-mails (`web/public/mail/letter-mark.png`, a picture because Gmail removes SVG) repeat it. A test checks the copies match |
 
 Working on the web app: `cd web && npm install && npm run dev` serves it with live reload on port 5173, using a
 backend on `127.0.0.1:9002` (see `web/vite.config.ts`; set `SUDOO_API` to use another one, for example through an

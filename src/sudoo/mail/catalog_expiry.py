@@ -32,15 +32,21 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="Expires {{ expires }}",
         subject="{{ instance }} expires in {{ days }} days",
-        title="This instance expires soon",
+        title="{{ instance }} is about to stop.",
         body=(
-            "Hello {{ name }},\n\n"
-            "The instance **{{ instance }}** expires on {{ expires }}. It is then stopped, and deleted a few days "
-            "later, with a backup.\n\n"
-            "[Open {{ instance }}]({{ link }}) and choose Extend to keep it longer."
+            "Hi {{ name }},\n\n"
+            "The time of **{{ instance }}** runs out on {{ expires }}. It is then stopped, and deleted a "
+            "few days later, with a backup.\n\n"
+            "Still need it? Open it and choose Extend.\n\n"
+            "[Open {{ instance }}]({{ link }})"
         ),
         placeholders=_WARNING,
         required=("instance",),
+        mood="trouble",
+        timeline=(
+            ("{{ expires }}", "It will be stopped", True),
+            ("A few days later", "It will be deleted, with a backup", False),
+        ),
     ),
     Message(
         key="instance_expiry_warning_ar",
@@ -50,15 +56,18 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="ينتهي في {{ expires }}",
         subject="تنتهي مدة {{ instance }} بعد {{ days }} أيام",
-        title="تنتهي مدة هذه البيئة قريبًا",
+        title="ستتوقف {{ instance }} قريبًا.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "تنتهي مدة البيئة **{{ instance }}** في {{ expires }}. بعدها تُوقَف، ثم تُحذف بعد بضعة أيام مع نسخة "
-            "احتياطية.\n\n"
-            "[افتح {{ instance }}]({{ link }}) واختر تمديد لإبقائها مدة أطول."
+            "أهلًا {{ name }}،\n\n"
+            "تنتهي مدة البيئة **{{ instance }}** في {{ expires }}. بعدها تُوقَف، ثم تُحذف بعد بضعة أيام "
+            "مع نسخة احتياطية.\n\n"
+            "ما زلت تحتاجها؟ افتحها واختر تمديد.\n\n"
+            "[افتح {{ instance }}]({{ link }})"
         ),
         placeholders=_WARNING,
         required=("instance",),
+        mood="trouble",
+        timeline=(("{{ expires }}", "ستتوقف", True), ("بعد بضعة أيام", "ستُحذف مع نسخة احتياطية", False)),
     ),
     Message(
         key="instance_stopped",
@@ -68,16 +77,22 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="Will be deleted on {{ delete_on }}",
         subject="{{ instance }} was stopped and will be deleted on {{ delete_on }}",
-        title="This instance was stopped",
+        title="{{ instance }} was stopped.",
         body=(
-            "Hello {{ name }},\n\n"
-            "The lifetime of **{{ instance }}** ended on {{ expires }}, so it was stopped. Nothing was deleted yet.\n\n"
-            "It will be deleted on {{ delete_on }}, with a backup, unless an administrator extends it: that starts "
-            "it again.\n\n"
+            "Hi {{ name }},\n\n"
+            "The time of **{{ instance }}** ran out on {{ expires }}, so it was stopped. Nothing was "
+            "deleted yet.\n\n"
+            "Still need it? An administrator can extend it, and it starts again. Otherwise it will be "
+            "deleted, with a backup.\n\n"
             "[Open {{ instance }}]({{ link }})"
         ),
         placeholders=_STOPPED,
         required=("instance",),
+        mood="trouble",
+        timeline=(
+            ("{{ expires }}", "It was stopped", False),
+            ("{{ delete_on }}", "It will be deleted, with a backup", True),
+        ),
     ),
     Message(
         key="instance_stopped_ar",
@@ -87,14 +102,17 @@ MESSAGES = (
         kicker="{{ instance }}",
         preheader="ستُحذف في {{ delete_on }}",
         subject="أُوقفت {{ instance }} وستُحذف في {{ delete_on }}",
-        title="أُوقفت هذه البيئة",
+        title="أُوقفت {{ instance }}.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
+            "أهلًا {{ name }}،\n\n"
             "انتهت مدة البيئة **{{ instance }}** في {{ expires }} فأُوقفت. لم يُحذف شيء بعد.\n\n"
-            "ستُحذف في {{ delete_on }} مع نسخة احتياطية، إلا إذا مدّدها مدير: عندها تعمل من جديد.\n\n"
+            "ما زلت تحتاجها؟ يستطيع مدير تمديدها فتعمل من جديد. وإلا فستُحذف مع نسخة "
+            "احتياطية.\n\n"
             "[افتح {{ instance }}]({{ link }})"
         ),
         placeholders=_STOPPED,
         required=("instance",),
+        mood="trouble",
+        timeline=(("{{ expires }}", "أُوقفت", False), ("{{ delete_on }}", "ستُحذف مع نسخة احتياطية", True)),
     ),
 )

@@ -278,7 +278,7 @@ const en = {
     titleHint: "The large line at the top of the e-mail",
     body: "Text",
     bodyHint:
-      "**bold** · - list item · > highlighted note · [label](link): a button when alone on its line · blank line: new paragraph",
+      "**bold** · - list item · > aside in a quieter colour · [label](link): a button when alone on its line · blank line: new paragraph",
     placeholders: "Placeholders: click one to insert it where the cursor is",
     ownLine: " (on its own line)",
     aLink: " (a link)",
@@ -572,7 +572,7 @@ const ar: typeof en = {
     titleHint: "السطر الكبير في أعلى الرسالة",
     body: "النص",
     bodyHint:
-      "‏**bold** للخط العريض · ‏- لعنصر قائمة · ‏> لملاحظة بارزة · ‏[label](link): زر حين يكون وحده في سطره · سطر فارغ: فقرة جديدة",
+      "‏**bold** للخط العريض · ‏- لعنصر قائمة · ‏> لملاحظة جانبية بلون أهدأ · ‏[label](link): زر حين يكون وحده في سطره · سطر فارغ: فقرة جديدة",
     placeholders: "العناصر النائبة: انقر أحدها لإدراجه في موضع المؤشر",
     ownLine: " (في سطر مستقل)",
     aLink: " (رابط)",

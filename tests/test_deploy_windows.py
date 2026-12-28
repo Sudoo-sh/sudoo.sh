@@ -381,6 +381,19 @@ def test_the_scheduled_result_tells_the_scheduler_and_the_admins(
     assert any(item["kind"] == "deploy_failed" for item in storage().all(centre.FEED).values())
 
 
+@pytest.mark.parametrize(("status", "mood"), [("success", "done"), ("failed", "trouble")])
+def test_the_result_is_coloured_by_how_it_went(
+    status: str, mood: str, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch, passwords: dict[str, str]
+) -> None:
+    moods: list[object] = []
+    monkeypatch.setattr(deploy_windows, "_mail", lambda *_, **values: moods.append(values["mood"]) or True)
+    job = Job("dw-dev", "Scheduled update", "update", "admin1")
+    job.details = {"deploy": {"kind": "scheduled", "by": "admin1", "reason": ""}}
+    job.status = status
+    deploy_windows.job_ended(job)
+    assert moods and set(moods) == {mood}
+
+
 # ---------------------------------------------------------------- the API
 
 

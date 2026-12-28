@@ -149,7 +149,7 @@ def test_email_code_setup_and_sign_in(app: Flask, mailbox: FakeMailer, monkeypat
     )
     assert started.get_json()["data"]["sent_to"] == "s***@example.com"
     code = mailbox.sent[-1][1]
-    assert "Your confirmation code" in mailbox.html and "#714B67" in mailbox.html
+    assert "Is this address yours?" in mailbox.html and 'class="mail-code"' in mailbox.html
     assert client.put("/api/v1/account/second-factors/email", json={"code": code}, headers=headers).status_code == 200
     assert accounts.get(name)["email"] == "sam@example.com"
 

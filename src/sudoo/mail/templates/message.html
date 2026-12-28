@@ -1,3 +1,5 @@
-{#- Every e-mail: its text (made from the plain format by format.py, already escaped) inside the layout. -#}
+{#- Every e-mail inside the layout. The built-in layout places the parts of the text itself (body_above, body_below);
+    a layout of your own (MAIL_TEMPLATES_DIR) may take the whole text in its block "content". The text is made from the
+    plain format by textformat.py and is already escaped. -#}
 {% extends "layout.html" %}
 {% block content %}{{ body }}{% endblock %}

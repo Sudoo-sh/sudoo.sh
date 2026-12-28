@@ -9,8 +9,7 @@
 {%- set pictures = pictures | default({}) -%}
 {%- set tone = {'trouble': '#B13E27', 'done': '#23704E'}.get(mood, '#714B67') -%}
 {%- set tone_dark = {'trouble': '#FF9A7F', 'done': '#8FE0B4'}.get(mood, '#E3B9D6') -%}
-{%- set serif = "Georgia,'Noto Serif','Noto Naskh Arabic','Times New Roman',serif" -%}
-{%- set sans = "Inter,'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans Arabic',sans-serif" -%}
+{%- set sans = "'Google Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans Arabic',Tahoma,sans-serif" -%}
 {%- macro dark(root='', surface='') %}
   {{ surface }}.mail-page { background-color:#141012 !important; }
   {{ surface }}.mail-card { background-color:#1F1A1D !important; }
@@ -38,7 +37,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>{{ subject }}</title>
-<!--[if mso]><style>td, p, a, li, div { font-family:'Segoe UI',Arial,sans-serif; }</style><![endif]-->
+<!--[if mso]><style>td, p, a, li, div { font-family:'Segoe UI',Arial,sans-serif; } h1 { font-family:'Segoe UI',Arial,sans-serif !important; }</style><![endif]-->
 <style>
   :root { color-scheme: light dark; supported-color-schemes: light dark; }
   @media (max-width: 520px) {
@@ -67,7 +66,7 @@
     <img class="mail-day" src="{{ pictures.mark }}" width="34" height="34" alt="Sudoo.sh" style="display:block; width:34px; height:34px; border:0;">
     <!--[if !mso]><!--><img class="mail-night" src="{{ pictures.mark_dark }}" width="34" height="34" alt="" style="display:none; max-height:0; width:34px; border:0; mso-hide:all;"><!--<![endif]-->
     {% endif %}
-    <h1 class="mail-title" style="margin:30px 0 18px; font-family:{{ serif | safe }}; font-size:31px; line-height:{{ '1.45' if rtl else '1.2' }}; font-weight:400; letter-spacing:{{ '0' if rtl else '-.015em' }}; color:#1F1A1D; overflow-wrap:anywhere;">{{ title }}</h1>
+    <h1 class="mail-title" style="margin:30px 0 18px; font-family:{{ sans | safe }}; font-size:31px; line-height:{{ '1.45' if rtl else '1.2' }}; font-weight:600; letter-spacing:{{ '0' if rtl else '-.02em' }}; color:#1F1A1D; overflow-wrap:anywhere;">{{ title }}</h1>
     <div class="mail-content" style="font-size:16px; line-height:{{ '28px' if rtl else '26px' }}; color:#1F1A1D; overflow-wrap:anywhere;">
       {{ body_above }}
       {% if timeline %}

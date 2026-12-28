@@ -455,7 +455,8 @@ CODE_MAILS = [key for key, message in MESSAGES.items() if "code" in message.requ
 
 def test_the_e_mails_with_a_code_are_known() -> None:
     assert set(CODE_MAILS) == {
-        "sign_in_code", "sign_in_code_ar", "email_sign_in_code", "step_up_code", "email_confirmation",
+        "sign_in_code", "sign_in_code_ar", "email_sign_in_code", "email_sign_in_code_ar", "step_up_code",
+        "step_up_code_ar", "email_confirmation", "email_confirmation_ar",
         "access_rules_code", "access_rules_code_ar", "client_action_confirm", "client_action_confirm_ar",
     }  # fmt: skip
 

@@ -31,7 +31,7 @@ from sudoo.core import shared
 
 from . import codes, methods
 from .base import Account, RequestInfo
-from .email_code import EMAIL_RE, masked, send_code
+from .email_code import EMAIL_RE, for_account, masked, send_code
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ def request_code(
 
         def job() -> None:
             try:
-                send_code(target, key, code, origin, template)
+                send_code(target, key, code, origin, for_account(template, account))
             except Exception as error:  # noqa: BLE001 - the person asks again; the failure is logged
                 log.warning("sign-in code for %s not sent: %r", key, error)
 

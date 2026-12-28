@@ -8,7 +8,8 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
     email_sign_in_code   the 6-digit code that signs in without a password (sign-in method "email_code")
     step_up_code         the 6-digit code that confirms it is the account holder before a sensitive change
     email_confirmation   the code that confirms an address for e-mail codes
-    sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL)
+                         (all four codes: _ar in Arabic, in the language of the account)
+    sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL); _ar in Arabic
     invitation           an invitation to the panel, with a link to choose a password (invitations.py)
     sub_address_flagged  an account uses a sub-addressed e-mail address (SUB_ADDRESS_POLICY=flag): to the super
                          admins (sub_address.py)
@@ -125,16 +126,21 @@ def details_block(rows: list[tuple[str, str]], heading: str = "") -> Block:
     return Block(_rows_table(shown, heading), text)
 
 
+def minutes_ar(count: int) -> str:
+    """'10 دقائق' but '15 دقيقة': after 3 to 10 the counted word is plural."""
+    return f"{count} {'دقائق' if 3 <= count <= 10 else 'دقيقة'}"
+
+
 def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
     """The one-time code, alone in its element and on its line of the text part, so a mail program finds it and offers
     to copy it; large and selectable with one tap (mail programs run no scripts, so no copy button of our own)."""
     html_hint = (
-        f"اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة {int(minutes)} دقيقة &middot; يُستخدم مرة واحدة"
+        f"اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة {minutes_ar(int(minutes))} &middot; يُستخدم مرة واحدة"
         if arabic
         else f"Tap the code to select it, then copy &middot; valid for {int(minutes)} minutes &middot; works once"
     )
     text_hint = (
-        f"صالح لمدة {int(minutes)} دقيقة ويُستخدم مرة واحدة."
+        f"صالح لمدة {minutes_ar(int(minutes))} ويُستخدم مرة واحدة."
         if arabic
         else f"Valid for {int(minutes)} minutes, works once."
     )
@@ -1492,6 +1498,13 @@ _REQUEST_AR = details_block(
     [("الوقت", "18 نوفمبر 2026، 09:41 UTC"), ("العنوان", "203.0.113.9"), ("الجهاز", "Firefox على macOS")],
     "تفاصيل الطلب",
 )
+_CODE_SAMPLES_AR = {
+    "time": "18 نوفمبر 2026، 09:41 UTC",
+    "device": "Firefox على macOS",
+    "request": _REQUEST_AR,
+    "code_box": code_block("482913", 10, arabic=True),
+}
+_CODE_PREHEADER_AR = "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}"
 _SAMPLE_ALERTS_AR = [
     {**_SAMPLE_ALERTS[0], "title": "البيئة shop-main لا تستجيب", "text": "لم تستجب لمدة 5 دقائق."},
     {**_SAMPLE_ALERTS[1], "title": "فشل نسخ crm-demo احتياطيًا", "text": "القرص ممتلئ."},
@@ -1519,7 +1532,7 @@ for _message in (
     _arabic(
         "sign_in_code",
         kicker="تسجيل الدخول",
-        preheader="صالح لمدة {{ minutes }} دقيقة ويُستخدم مرة واحدة",
+        preheader=_CODE_PREHEADER_AR,
         subject="رمز التحقق الخاص بك على Sudoo.sh",
         title="رمز تسجيل الدخول",
         body=(
@@ -1527,7 +1540,46 @@ for _message in (
             "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
             "> لم تحاول تسجيل الدخول؟ هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
         ),
-        samples={"request": _REQUEST_AR, "code_box": code_block("482913", 10, arabic=True)},
+        samples=_CODE_SAMPLES_AR,
+    ),
+    _arabic(
+        "email_sign_in_code",
+        kicker="تسجيل الدخول",
+        preheader=_CODE_PREHEADER_AR,
+        subject="رمز التحقق الخاص بك على Sudoo.sh",
+        title="رمز تسجيل الدخول",
+        body=(
+            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لتسجيل الدخول. لا تحتاج إلى كلمة مرور.\n\n"
+            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
+            "> لم تطلب رمزًا؟ يمكنك تجاهل هذه الرسالة: لا يستطيع أحد تسجيل الدخول من دونه. لا تشاركه مع أحد."
+        ),
+        samples=_CODE_SAMPLES_AR,
+    ),
+    _arabic(
+        "step_up_code",
+        kicker="تأكيد هويتك",
+        preheader=_CODE_PREHEADER_AR,
+        subject="رمز التحقق الخاص بك على Sudoo.sh",
+        title="أكّد أنك صاحب الحساب",
+        body=(
+            "مرحبًا {{ name }}،\n\nطلب Sudoo.sh هذا الرمز ليتأكد من أنك صاحب الحساب قبل تغيير حساس أو قبل عرض كلمة مرور "
+            "بيئة. لا يسجّل هذا الرمز دخول أحد.\n\n{{ code_box }}\n\n{{ request }}\n\n"
+            "> لم تطلب هذا؟ ربما هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+        ),
+        samples=_CODE_SAMPLES_AR,
+    ),
+    _arabic(
+        "email_confirmation",
+        kicker="تأكيد عنوانك",
+        preheader=_CODE_PREHEADER_AR,
+        subject="رمز التحقق الخاص بك على Sudoo.sh",
+        title="رمز التأكيد",
+        body=(
+            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لاستخدام هذا العنوان لرموز تسجيل الدخول.\n\n"
+            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
+            "> لم تطلب هذا؟ هناك من سجّل الدخول إلى حسابك: غيّر كلمة مرورك في Sudoo.sh."
+        ),
+        samples=_CODE_SAMPLES_AR,
     ),
     _arabic(
         "sign_in_notice",

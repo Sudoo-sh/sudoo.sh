@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Arabic e-mails with a code.** The codes to sign in, to confirm an address and to confirm it is you, and the e-mail about
+  a new sign-in, are written in Arabic for an account that uses the panel in Arabic. They always came in English, also when
+  the Arabic text was there. Each has its own page under **E-mail templates**, so a text you changed in English stays
+  for the accounts in English.
+
 ## [3.20.0] - 2026-12-27
 
 **Instances on joined servers:** what a stuck instance offers, **Install modules** and stopping an installation work for instances on

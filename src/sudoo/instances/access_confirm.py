@@ -14,8 +14,6 @@ changes: the API lists the channels an account can use (available) and the web a
 
 from __future__ import annotations
 
-import time
-from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from sudoo.auth import codes
@@ -55,13 +53,12 @@ class EmailChannel:
 
     def send(self, username: str, account: Account, instance: str, origin: RequestInfo) -> dict[str, Any]:
         from sudoo import accounts
-        from sudoo.auth.email_code import masked
+        from sudoo.auth.email_code import masked, requested
         from sudoo.mail import send
-        from sudoo.mail.catalog import code_block, details_block
+        from sudoo.mail.catalog import code_block
 
         code = codes.new(_key(username, instance))
         minutes = codes.VALID_SECONDS // 60
-        when = datetime.fromtimestamp(origin.at or time.time(), UTC).strftime("%A %d %B %Y, %H:%M UTC")
         arabic = accounts.language(account) == "ar"
         send(
             str(account["email"]),
@@ -71,7 +68,7 @@ class EmailChannel:
             code=code,
             minutes=minutes,
             code_box=code_block(code, minutes, arabic=arabic),
-            request=details_block([("When", when), ("From", origin.ip), ("Device", origin.browser)], "Requested"),
+            request=requested(origin, arabic)["request"],
         )
         return {"sent_to": masked(str(account["email"]))}
 

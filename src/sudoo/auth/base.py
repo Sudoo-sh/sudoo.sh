@@ -50,6 +50,11 @@ class RequestInfo:
         """'Chrome on Windows': enough to recognise one's own device."""
         return " on ".join(part for part in self.family if part)
 
+    @property
+    def browser_ar(self) -> str:
+        """The same in an Arabic e-mail: 'Chrome على Windows'."""
+        return " على ".join(part for part in self.family if part)
+
 
 @dataclass(frozen=True, slots=True)
 class Identity:

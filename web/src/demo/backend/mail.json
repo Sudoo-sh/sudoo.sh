@@ -73,7 +73,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -151,7 +151,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -229,7 +229,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -307,7 +307,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -386,7 +386,7 @@
         "device": "Firefox on macOS",
         "method": "Password and authenticator app",
         "sign_in": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">How</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Password and authenticator app</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">How</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Password and authenticator app</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "When: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS\nHow: Password and authenticator app"
         },
         "account_link": "https://panel.example.com/account",
@@ -635,8 +635,8 @@
         "alert_text": "Instance shop-main did not answer for 5 minutes.",
         "hint": "Restart it from its page.",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Last answer: 09:36 UTC</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Container: odoo-shop-main</td></tr></table>",
-          "text": "  - Last answer: 09:36 UTC\n  - Container: odoo-shop-main"
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Last answer: 09:36 UTC</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Instance: shop-main</td></tr></table>",
+          "text": "  - Last answer: 09:36 UTC\n  - Instance: shop-main"
         },
         "repeats": "3",
         "link": "https://panel.example.com/i/shop-main",
@@ -681,7 +681,7 @@
       "samples": {
         "count": "2 alerts",
         "alerts": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:13px;\"><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/shop-main\" style=\"color:#212529;\">Instance shop-main is down</a></b> <span style=\"color:#8F8F8F;\">(3 times)</span><br><span style=\"color:#495057;\">It did not answer for 5 minutes.</span></td></tr><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/crm-demo/activity\" style=\"color:#212529;\">Backup of crm-demo failed</a></b><br><span style=\"color:#495057;\">The disk is full.</span></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-digest\" style=\"margin:0 0 16px 0; font-size:14px;\"><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/shop-main\" style=\"color:#212529;\">Instance shop-main is down</a></b> <span style=\"color:#61616b;\">(3 times)</span><br><span style=\"color:#495057;\">It did not answer for 5 minutes.</span></td></tr><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/crm-demo/activity\" style=\"color:#212529;\">Backup of crm-demo failed</a></b><br><span style=\"color:#495057;\">The disk is full.</span></td></tr></table>",
           "text": "- Instance shop-main is down (3 times)\n  It did not answer for 5 minutes.\n  https://panel.example.com/i/shop-main\n\n- Backup of crm-demo failed\n  The disk is full.\n  https://panel.example.com/i/crm-demo/activity"
         },
         "link": "https://panel.example.com",
@@ -1012,11 +1012,11 @@
         "step": "Downloading the code from GitHub",
         "reason": "This code repository was not found, or it is private and the panel has no access to it yet.",
         "facts": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Project</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Acme ERP</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Branch</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">feature-invoices</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Commit</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">3f2a91c Add the invoice report</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Step</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Downloading the code from GitHub</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Project</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Acme ERP</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Branch</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">feature-invoices</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Commit</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">3f2a91c Add the invoice report</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Step</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Downloading the code from GitHub</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Project: Acme ERP\nBranch: feature-invoices\nCommit: 3f2a91c Add the invoice report\nStep: Downloading the code from GitHub"
         },
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">ERROR: Repository not found.</td></tr><tr><td style=\"padding:2px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">fatal: Could not read from remote repository.</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">fatal: clone of &#x27;git@github.com:acme/payments.git&#x27; into submodule path &#x27;payments&#x27; failed</td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">ERROR: Repository not found.</td></tr><tr><td style=\"padding:2px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">fatal: Could not read from remote repository.</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">fatal: clone of &#x27;git@github.com:acme/payments.git&#x27; into submodule path &#x27;payments&#x27; failed</td></tr></table>",
           "text": "  - ERROR: Repository not found.\n  - fatal: Could not read from remote repository.\n  - fatal: clone of 'git@github.com:acme/payments.git' into submodule path 'payments' failed"
         },
         "what_to_do": "The panel cannot read the repository acme/payments. Give the panel access to it: the panel's app on the repository's account, or a read-only access key for it. Then retry the update from the branch page.",
@@ -1102,11 +1102,11 @@
         "step": "Downloading the code from GitHub",
         "reason": "This code repository was not found, or it is private and the panel has no access to it yet.",
         "facts": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Project</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Acme ERP</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Branch</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">feature-invoices</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Commit</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">3f2a91c Add the invoice report</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Step</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Downloading the code from GitHub</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Project</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Acme ERP</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Branch</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">feature-invoices</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Commit</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">3f2a91c Add the invoice report</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Step</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Downloading the code from GitHub</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Project: Acme ERP\nBranch: feature-invoices\nCommit: 3f2a91c Add the invoice report\nStep: Downloading the code from GitHub"
         },
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">ERROR: Repository not found.</td></tr><tr><td style=\"padding:2px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">fatal: Could not read from remote repository.</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">fatal: clone of &#x27;git@github.com:acme/payments.git&#x27; into submodule path &#x27;payments&#x27; failed</td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">ERROR: Repository not found.</td></tr><tr><td style=\"padding:2px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">fatal: Could not read from remote repository.</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">fatal: clone of &#x27;git@github.com:acme/payments.git&#x27; into submodule path &#x27;payments&#x27; failed</td></tr></table>",
           "text": "  - ERROR: Repository not found.\n  - fatal: Could not read from remote repository.\n  - fatal: clone of 'git@github.com:acme/payments.git' into submodule path 'payments' failed"
         },
         "what_to_do": "The panel cannot read the repository acme/payments. Give the panel access to it: the panel's app on the repository's account, or a read-only access key for it. Then retry the update from the branch page.",
@@ -1690,13 +1690,13 @@
         "project": "Nile Logistics",
         "action": "Close the branch main",
         "code": "482913",
-        "minutes": 15,
-        "link": "https://portal.example.com/confirm#sample",
-        "panel_link": "https://demo.sudoo.sh",
         "code_box": {
           "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">Tap the code to select it, then copy &middot; valid for 15 minutes &middot; works once</td></tr></table>",
           "text": "482913\n\nValid for 15 minutes, works once."
-        }
+        },
+        "minutes": 15,
+        "link": "https://portal.example.com/confirm#sample",
+        "panel_link": "https://demo.sudoo.sh"
       }
     },
     {
@@ -1759,13 +1759,13 @@
         "project": "Nile Logistics",
         "action": "Close the branch main",
         "code": "482913",
-        "minutes": 15,
-        "link": "https://portal.example.com/confirm#sample",
-        "panel_link": "https://demo.sudoo.sh",
         "code_box": {
           "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 15 دقيقة &middot; يُستخدم مرة واحدة</td></tr></table>",
           "text": "482913\n\nصالح لمدة 15 دقيقة ويُستخدم مرة واحدة."
-        }
+        },
+        "minutes": 15,
+        "link": "https://portal.example.com/confirm#sample",
+        "panel_link": "https://demo.sudoo.sh"
       }
     },
     {
@@ -1891,7 +1891,7 @@
     {
       "key": "maintenance_planned",
       "name": "Maintenance planned",
-      "description": "Sudoo.sh planned maintenance on this panel (an update, new images, a restart): choose when it runs before the deadline, or the default window applies.",
+      "description": "Sudoo.sh planned maintenance on this panel (an update, a newer Odoo, a restart): choose when it runs before the deadline, or the default window applies.",
       "recipients": "Super admins and admins; clients of the affected projects (MAINTENANCE_REMIND_CLIENTS)",
       "kicker": "Maintenance",
       "preheader": "{{ what }}, by {{ deadline }}",
@@ -1970,8 +1970,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2066,8 +2066,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2162,8 +2162,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2258,8 +2258,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2354,8 +2354,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2450,8 +2450,8 @@
       "required": [],
       "samples": {
         "name": "Sara Nassar",
-        "what": "Update the Odoo images",
-        "reason": "A security fix in the Odoo 18.0 image.",
+        "what": "Update Odoo",
+        "reason": "A security fix in Odoo 18.0.",
         "where": "shop-main, shop-staging",
         "window": "2026-11-29 02:00 (Africa/Cairo)",
         "duration": 30,
@@ -2469,8 +2469,8 @@
       "name": "Support bundle",
       "description": "An instance's support bundle, sent to the support team after the person checked what it includes (Who is responsible > Send to support; instances/support.py).",
       "recipients": "The support team's address (SUPPORT_BUNDLE_EMAIL)",
-      "kicker": null,
-      "preheader": null,
+      "kicker": "Support",
+      "preheader": "A support bundle of {{ instance }}.",
       "default": {
         "subject": "Support bundle: {{ instance }}",
         "title": "Support bundle",
@@ -2505,6 +2505,10 @@
       ],
       "required": [],
       "samples": {
+        "sender": "Ada Lovelace",
+        "instance": "acme-prod",
+        "stage": "production",
+        "parts": "versions, recent changes, recent log lines",
         "panel_link": "https://demo.sudoo.sh"
       }
     },
@@ -2605,7 +2609,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -2680,7 +2684,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -2755,7 +2759,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -2830,7 +2834,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -2905,7 +2909,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -2980,7 +2984,7 @@
         "before": "Tester",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Production</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Staging</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Development</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can do</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See it, its history and status</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">See and test in Odoo</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Everything: code, logs, shell, backups</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
         },
         "how": "Continue with GitHub",
@@ -3397,7 +3401,7 @@
         "name": "Sara",
         "project": "Acme Retail",
         "people": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Karim Saleh: Developer (GitHub: write)</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Lena Brandt: Maintainer (grant)</td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Karim Saleh: Developer (GitHub: write)</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Lena Brandt: Maintainer (grant)</td></tr></table>",
           "text": "  - Karim Saleh: Developer (GitHub: write)\n  - Lena Brandt: Maintainer (grant)"
         },
         "count": 2,
@@ -3454,7 +3458,7 @@
         "name": "Sara",
         "project": "Acme Retail",
         "people": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Karim Saleh: Developer (GitHub: write)</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">Lena Brandt: Maintainer (grant)</td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box\" style=\"margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:10px 14px 2px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Karim Saleh: Developer (GitHub: write)</td></tr><tr><td style=\"padding:2px 14px 10px 14px; color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">Lena Brandt: Maintainer (grant)</td></tr></table>",
           "text": "  - Karim Saleh: Developer (GitHub: write)\n  - Lena Brandt: Maintainer (grant)"
         },
         "count": 2,
@@ -3468,7 +3472,7 @@
       "description": "The code that finishes signing in, for accounts that use e-mail codes.",
       "recipients": "The person signing in",
       "kicker": "تسجيل الدخول",
-      "preheader": "صالح لمدة {{ minutes }} دقيقة ويُستخدم مرة واحدة",
+      "preheader": "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
       "default": {
         "subject": "رمز التحقق الخاص بك على Sudoo.sh",
         "title": "رمز تسجيل الدخول",
@@ -3527,12 +3531,246 @@
         "code": "482913",
         "minutes": 10,
         "code_box": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقيقة &middot; يُستخدم مرة واحدة</td></tr></table>",
-          "text": "482913\n\nصالح لمدة 10 دقيقة ويُستخدم مرة واحدة."
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقائق &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
         },
-        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "time": "18 نوفمبر 2026، 09:41 UTC",
         "ip": "203.0.113.9",
-        "device": "Firefox on macOS",
+        "device": "Firefox على macOS",
+        "request": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">تفاصيل الطلب</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
+        },
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "email_sign_in_code_ar",
+      "name": "Sign-in code (no password) (Arabic)",
+      "description": "The code that signs in without a password, for accounts that sign in with an e-mail code.",
+      "recipients": "The person signing in",
+      "kicker": "تسجيل الدخول",
+      "preheader": "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
+      "default": {
+        "subject": "رمز التحقق الخاص بك على Sudoo.sh",
+        "title": "رمز تسجيل الدخول",
+        "body": "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لتسجيل الدخول. لا تحتاج إلى كلمة مرور.\n\n{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n> لم تطلب رمزًا؟ يمكنك تجاهل هذه الرسالة: لا يستطيع أحد تسجيل الدخول من دونه. لا تشاركه مع أحد."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "code",
+          "description": "The 6-digit code that signs in",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How many minutes the code is valid",
+          "kind": "text"
+        },
+        {
+          "name": "code_box",
+          "description": "The code, large and easy to copy",
+          "kind": "block"
+        },
+        {
+          "name": "time",
+          "description": "When it was asked for",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it was asked from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "request",
+          "description": "When, from where and from which device, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["code", "code_box"],
+      "samples": {
+        "name": "sam",
+        "code": "482913",
+        "minutes": 10,
+        "code_box": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقائق &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
+        },
+        "time": "18 نوفمبر 2026، 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox على macOS",
+        "request": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">تفاصيل الطلب</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
+        },
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "step_up_code_ar",
+      "name": "Confirm it's you (code) (Arabic)",
+      "description": "The code asked for before a sensitive change, such as seeing an instance password.",
+      "recipients": "The account holder, at the address of their e-mail factor",
+      "kicker": "تأكيد هويتك",
+      "preheader": "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
+      "default": {
+        "subject": "رمز التحقق الخاص بك على Sudoo.sh",
+        "title": "أكّد أنك صاحب الحساب",
+        "body": "مرحبًا {{ name }}،\n\nطلب Sudoo.sh هذا الرمز ليتأكد من أنك صاحب الحساب قبل تغيير حساس أو قبل عرض كلمة مرور بيئة. لا يسجّل هذا الرمز دخول أحد.\n\n{{ code_box }}\n\n{{ request }}\n\n> لم تطلب هذا؟ ربما هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "code",
+          "description": "The 6-digit code that confirms it is you",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How many minutes the code is valid",
+          "kind": "text"
+        },
+        {
+          "name": "code_box",
+          "description": "The code, large and easy to copy",
+          "kind": "block"
+        },
+        {
+          "name": "time",
+          "description": "When it was asked for",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it was asked from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "request",
+          "description": "When, from where and from which device, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["code", "code_box"],
+      "samples": {
+        "name": "sam",
+        "code": "482913",
+        "minutes": 10,
+        "code_box": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقائق &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
+        },
+        "time": "18 نوفمبر 2026، 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox على macOS",
+        "request": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">تفاصيل الطلب</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
+        },
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "email_confirmation_ar",
+      "name": "E-mail address confirmation (Arabic)",
+      "description": "The code that confirms an address when someone sets up e-mail codes.",
+      "recipients": "The address being set up",
+      "kicker": "تأكيد عنوانك",
+      "preheader": "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
+      "default": {
+        "subject": "رمز التحقق الخاص بك على Sudoo.sh",
+        "title": "رمز التأكيد",
+        "body": "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لاستخدام هذا العنوان لرموز تسجيل الدخول.\n\n{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n> لم تطلب هذا؟ هناك من سجّل الدخول إلى حسابك: غيّر كلمة مرورك في Sudoo.sh."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "code",
+          "description": "The 6-digit code that confirms the address",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How many minutes the code is valid",
+          "kind": "text"
+        },
+        {
+          "name": "code_box",
+          "description": "The code, large and easy to copy",
+          "kind": "block"
+        },
+        {
+          "name": "time",
+          "description": "When it was asked for",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it was asked from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "request",
+          "description": "When, from where and from which device, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["code", "code_box"],
+      "samples": {
+        "name": "sam",
+        "code": "482913",
+        "minutes": 10,
+        "code_box": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقائق &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
+        },
+        "time": "18 نوفمبر 2026، 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox على macOS",
         "request": {
           "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">تفاصيل الطلب</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
@@ -3726,7 +3964,7 @@
           "text": "482913\n\nValid for 10 minutes, works once."
         },
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -3738,7 +3976,7 @@
       "description": "The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
       "recipients": "The person changing the rules",
       "kicker": "قواعد الوصول",
-      "preheader": "صالح لمدة {{ minutes }} دقيقة ويُستخدم مرة واحدة",
+      "preheader": "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
       "default": {
         "subject": "رمز التحقق الخاص بقواعد الوصول إلى {{ instance }}",
         "title": "أكّد قواعد الوصول الجديدة",
@@ -3788,11 +4026,11 @@
         "code": "482913",
         "minutes": 10,
         "code_box": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقيقة &middot; يُستخدم مرة واحدة</td></tr></table>",
-          "text": "482913\n\nصالح لمدة 10 دقيقة ويُستخدم مرة واحدة."
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقائق &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
         },
         "request": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
         },
         "panel_link": "https://demo.sudoo.sh"
@@ -4460,8 +4698,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -4526,8 +4764,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -4592,8 +4830,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -4658,8 +4896,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -4724,8 +4962,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -4790,8 +5028,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com",
-        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password.",
+        "panel_link": "https://panel.example.com"
       }
     },
     {
@@ -5804,7 +6042,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "When: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS\nPasskey: MacBook"
         },
         "account_link": "https://panel.example.com/account",
@@ -5873,7 +6111,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "الوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox on macOS\nمفتاح المرور: MacBook"
         },
         "account_link": "https://panel.example.com/account",
@@ -5942,7 +6180,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "When: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS\nPasskey: MacBook"
         },
         "account_link": "https://panel.example.com/account",
@@ -6011,7 +6249,7 @@
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "الوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox on macOS\nمفتاح المرور: MacBook"
         },
         "account_link": "https://panel.example.com/account",
@@ -6090,7 +6328,7 @@
         "by": "Sara Nassar",
         "time": "Tuesday 18 November 2026, 09:41 UTC",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Administrator</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">To</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Super admin</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">By</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Administrator</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">To</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Super admin</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">By</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "From: Administrator\nTo: Super admin\nBy: Sara Nassar\nWhen: Tuesday 18 November 2026, 09:41 UTC"
         },
         "changes": {
@@ -6174,7 +6412,7 @@
         "by": "سارة نصار",
         "time": "Tuesday 18 November 2026, 09:41 UTC",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">من</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">إلى</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">سارة نصار</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">من</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">مسؤول</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">إلى</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">سارة نصار</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"
         },
         "changes": {
@@ -6258,7 +6496,7 @@
         "by": "Sara Nassar",
         "time": "Tuesday 18 November 2026, 09:41 UTC",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Administrator</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">To</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Super admin</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">By</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Administrator</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">To</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Super admin</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">By</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "From: Administrator\nTo: Super admin\nBy: Sara Nassar\nWhen: Tuesday 18 November 2026, 09:41 UTC"
         },
         "changes": {
@@ -6342,7 +6580,7 @@
         "by": "سارة نصار",
         "time": "Tuesday 18 November 2026, 09:41 UTC",
         "details": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">من</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">إلى</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">سارة نصار</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">من</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">مسؤول</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">إلى</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">سارة نصار</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
           "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"
         },
         "changes": {

@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type AnimationEvent as ReactAnimationEvent,
   type CSSProperties,
   type ElementType,
   type PointerEvent as ReactPointerEvent,
@@ -154,22 +155,77 @@ export function RollingNumber({
  *  read out whole; effects off: the plain text. */
 export function TextReveal({ text }: { text: string }) {
   const animate = useEffectsOn();
-  if (!animate) return <>{text}</>;
+  const [shown, setShown] = useState(false);
+  if (!animate || shown) return <>{text}</>;
   const words = text.split(/\s+/).filter(Boolean);
+  // once the last word is in, the title is plain text again: copied, searched and wrapped like any other
+  const ended = (event: ReactAnimationEvent) => {
+    if ((event.target as HTMLElement).dataset.last !== undefined) setShown(true);
+  };
   return (
-    <span className="text-reveal">
+    <span className="text-reveal" onAnimationEnd={ended}>
       <span className="sr-only">{text}</span>
       <span className="text-reveal-words" aria-hidden="true">
         {words.map((word, i) => (
           <span key={i}>
             {i > 0 && " "}
-            <span className="text-reveal-word" style={{ "--word": Math.min(i, 12) } as CSSProperties}>
+            <span
+              className="text-reveal-word"
+              data-last={i === words.length - 1 ? "" : undefined}
+              style={{ "--word": Math.min(i, 12) } as CSSProperties}
+            >
               {word}
             </span>
           </span>
         ))}
       </span>
     </span>
+  );
+}
+
+/** A title that is given as anything: plain words come in as TextReveal does, the rest (names with tags, links) is
+ *  shown as it is. Another title in the same place comes in anew. */
+export function RevealTitle({ children }: { children: ReactNode }) {
+  return typeof children === "string" ? <TextReveal key={children} text={children} /> : <>{children}</>;
+}
+
+let pageTitle: string | null = null;
+
+/** The title of a page, on arrival only: a page that draws its title again (its data came, another tab of it opened)
+ *  shows the same words at once. */
+export function PageTitle({ children }: { children: ReactNode }) {
+  const text = typeof children === "string" ? children : null;
+  const [now, setNow] = useState(() => ({ text, again: text !== null && pageTitle === text }));
+  if (text !== now.text) setNow({ text, again: false });
+  useEffect(() => {
+    pageTitle = text;
+    return () => {
+      pageTitle = null;
+    };
+  }, [text]);
+  return now.again ? <>{children}</> : <RevealTitle>{children}</RevealTitle>;
+}
+
+/** The steps of a flow in one place (a dialog with several steps): the next one comes in from the side it lies on,
+ *  as on the sign-in page, and going back brings the one before from the other side. `order` says which is further
+ *  on. The first one is simply there: the dialog around it already comes in. */
+export function StepIn({
+  step,
+  order,
+  className,
+  children,
+}: {
+  step: string | number;
+  order: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [now, setNow] = useState<{ step: string | number; order: number; from?: "forward" | "back" }>({ step, order });
+  if (step !== now.step) setNow({ step, order, from: order < now.order ? "back" : "forward" });
+  return (
+    <div key={step} className={cn("step-in", className)} data-from={now.from} data-step={step}>
+      {children}
+    </div>
   );
 }
 

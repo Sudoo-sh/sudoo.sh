@@ -33,6 +33,7 @@ import { Modal, useToast } from "./app/overlay";
 import { OtpInput, type CodeResult } from "./app/OtpInput";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
+import { StepIn } from "@/components/app/effects";
 
 const PRESETS: AccessPreset[] = ["payments", "webhooks", "portal", "livechat", "mail_links"];
 
@@ -291,61 +292,63 @@ function AccessRulesDialog({
           </li>
         ))}
       </ol>
-      {step === 0 && <RulesForm rules={rules} onChange={setRules} state={state} problem={problem} />}
-      {step === 1 && preview && <PreviewView preview={preview} rules={rules} path={path} />}
-      {step === 2 && (
-        <div className="stack">
-          <Callout tone="warning">{t.confirmText}</Callout>
-          <Field label={t.typeName(instance.name)}>
-            <Input
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              dir="ltr"
-            />
-          </Field>
-          {channels.length === 0 ? (
-            <Callout tone="danger">{t.noChannel}</Callout>
-          ) : (
-            <>
-              <Field label={t.method}>
-                <Segmented
-                  value={method}
-                  onChange={(m) => {
-                    setMethod(m);
-                    setCode("");
-                    setSentTo(null);
-                  }}
-                  options={channels.map((c) => ({ value: c, label: t.methods[c] }))}
-                />
-              </Field>
-              {method === "email" && (
-                <div className="row-wrap" style={{ gap: 8 }}>
-                  <Button size="sm" loading={send.isPending} onClick={() => sendCode("email")}>
-                    {sentTo === null ? t.sendCode : t.resend}
-                  </Button>
-                  {sentTo && <span className="small muted">{t.sentTo(sentTo)}</span>}
-                </div>
-              )}
-              {method === "app" && <p className="small muted">{t.appCode}</p>}
-              {(method === "app" || sentTo !== null) && (
-                <OtpInput
-                  value={code}
-                  onChange={(value) => {
-                    setCode(value);
-                    if (codeResult) setCodeResult(null);
-                  }}
-                  shake={shake}
-                  state={codeResult ?? undefined}
-                  label={t.code}
-                  onComplete={(value) => typed === instance.name && apply(value)}
-                />
-              )}
-            </>
-          )}
-        </div>
-      )}
+      <StepIn step={step} order={step}>
+        {step === 0 && <RulesForm rules={rules} onChange={setRules} state={state} problem={problem} />}
+        {step === 1 && preview && <PreviewView preview={preview} rules={rules} path={path} />}
+        {step === 2 && (
+          <div className="stack">
+            <Callout tone="warning">{t.confirmText}</Callout>
+            <Field label={t.typeName(instance.name)}>
+              <Input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                dir="ltr"
+              />
+            </Field>
+            {channels.length === 0 ? (
+              <Callout tone="danger">{t.noChannel}</Callout>
+            ) : (
+              <>
+                <Field label={t.method}>
+                  <Segmented
+                    value={method}
+                    onChange={(m) => {
+                      setMethod(m);
+                      setCode("");
+                      setSentTo(null);
+                    }}
+                    options={channels.map((c) => ({ value: c, label: t.methods[c] }))}
+                  />
+                </Field>
+                {method === "email" && (
+                  <div className="row-wrap" style={{ gap: 8 }}>
+                    <Button size="sm" loading={send.isPending} onClick={() => sendCode("email")}>
+                      {sentTo === null ? t.sendCode : t.resend}
+                    </Button>
+                    {sentTo && <span className="small muted">{t.sentTo(sentTo)}</span>}
+                  </div>
+                )}
+                {method === "app" && <p className="small muted">{t.appCode}</p>}
+                {(method === "app" || sentTo !== null) && (
+                  <OtpInput
+                    value={code}
+                    onChange={(value) => {
+                      setCode(value);
+                      if (codeResult) setCodeResult(null);
+                    }}
+                    shake={shake}
+                    state={codeResult ?? undefined}
+                    label={t.code}
+                    onComplete={(value) => typed === instance.name && apply(value)}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </StepIn>
     </Modal>
   );
 }

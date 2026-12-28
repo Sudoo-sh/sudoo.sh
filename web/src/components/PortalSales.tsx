@@ -15,6 +15,7 @@ import { Textarea } from "./ui/textarea";
 import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { dateTime } from "@/lib/format";
+import { PageTitle } from "@/components/app/effects";
 
 function day(value: string | null | undefined): string {
   return value ? dateTime(value) : "—";
@@ -50,7 +51,9 @@ export function PortalSubscriptionsPage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.subscriptions}</h1>
+          <h1>
+            <PageTitle>{t.subscriptions}</PageTitle>
+          </h1>
         </div>
       </div>
       {isPending ? (
@@ -141,7 +144,9 @@ export function PortalDemoPage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.demo}</h1>
+          <h1>
+            <PageTitle>{t.demo}</PageTitle>
+          </h1>
           <p>{t.demoLead}</p>
         </div>
       </div>

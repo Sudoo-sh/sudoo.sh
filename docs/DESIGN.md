@@ -249,7 +249,8 @@ Arabic.
 | Error shake | Sign-in and other invalid fields (the plain motion system) | `shake()` |
 | Input clear with dissolve: cleared words drift up, blur and fade, letter by letter (word by word in Arabic) | Search fields (Projects, logs, notifications, modules, caught mail) | `useClearDissolve()` |
 | Skeleton reveal: the skeleton, then the content fading in out of a 4 px blur | Overview and figure cards | `<SkeletonReveal>` |
-| Text reveal: word by word, each rising out of a blur | The title of every sign-in, invitation, access request, licence and first-run page | `<TextReveal>` |
+| Text reveal: word by word, each rising out of a blur; plain text again once it is in | The title of every page, dialog and empty state, and of every sign-in, invitation, licence and first-run page. Never names, rows or running text. A page's title comes in once, on arrival: not when its data comes or another of its tabs opens | `<PageTitle>` (pages), `<RevealTitle>` (dialogs, empty states), `<TextReveal>` |
+| The next step from the side it lies on, going back from the other | Dialogs with steps: connecting a repository, access rules (the sign-in and first-run pages have their own) | `<StepIn>` |
 | Shimmer text: a light sweeping across the words in the reading direction | The running step of a job | `<ShimmerText>` |
 | Organic shimmer: two soft lights at uneven speeds | "Creating" while an instance is created | `<ShimmerText organic>` |
 | Dropdown morph: the menu opens out of its button's size and corner, and closes back into it | Every menu (`Menu`) | CSS on `.menu` |

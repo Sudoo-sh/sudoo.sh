@@ -13,6 +13,7 @@ import problems from "@/i18n/problems";
 import { Button, Callout } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
+import { RevealTitle } from "@/components/app/effects";
 
 const SHOWN = 4; // problems listed in the banner; the rest are counted
 
@@ -23,7 +24,9 @@ export function ErrorScreen({ error }: { error?: unknown }) {
   return (
     <main role="alert" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: "16px" }}>
       <div style={{ maxWidth: 520, display: "flex", flexDirection: "column", gap: 16 }}>
-        <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>{t.title}</h1>
+        <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>
+          <RevealTitle>{t.title}</RevealTitle>
+        </h1>
         <p>{t.text}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button variant="primary" onClick={() => window.location.reload()}>

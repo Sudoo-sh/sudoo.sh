@@ -12,6 +12,7 @@ import { api, errorText } from "@/api/client";
 import type { RepositorySetup, RepositorySetupMeta } from "@/api/types";
 import { useCan } from "@/components/Session";
 import { Button, Callout, CopyField, Field, Spinner, Tag } from "@/components/app/basics";
+import { StepIn } from "@/components/app/effects";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -275,7 +276,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
 
   return (
     <Modal title={name && step !== "choose" ? t.title(name) : t.connect} onClose={onClose} footer={footer}>
-      <div className="stack connect-repository" data-step={step}>
+      <StepIn className="stack connect-repository" step={step} order={ORDER[step]}>
         {step === "choose" && (
           <>
             {repository ? (
@@ -474,10 +475,13 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
         )}
         {blocked?.step === step && <Blocked page={blocked} />}
         {problem && <Callout tone="danger">{problem}</Callout>}
-      </div>
+      </StepIn>
     </Modal>
   );
 }
+
+/** Which step is further on; GitHub and the key are two ways to do the same one. */
+const ORDER = { choose: 0, github: 1, key: 1, messages: 2, done: 3 } as const;
 
 /** Whether the secret made here is proven: GitHub's message to the repository's own address was accepted. */
 const secretWorks = ({ messages }: RepositorySetup) =>

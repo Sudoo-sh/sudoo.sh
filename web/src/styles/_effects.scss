@@ -146,14 +146,36 @@
 .text-reveal-word {
   display: inline-block;
   @include on {
-    animation: word-in 420ms var(--ease) calc(80ms + var(--word, 0) * 60ms) both;
+    animation: word-in 420ms var(--ease) calc(var(--word-wait, 80ms) + var(--word, 0) * 60ms) both;
   }
+}
+// a page's title waits until the page before has faded out (_motion.scss, page-out)
+.page-head .text-reveal-word {
+  --word-wait: 200ms;
 }
 @keyframes word-in {
   from {
     opacity: 0;
     transform: translateY(0.35em);
     filter: blur(6px);
+  }
+}
+
+// ---------------------------------------------------------------- the steps of a flow
+
+.step-in[data-from] {
+  --from: 28px;
+  @include on {
+    animation: step-in var(--dur-surface, 300ms) var(--spring) backwards;
+  }
+}
+.step-in[data-from="back"] {
+  --from: -28px;
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--from) * var(--dir, 1)));
   }
 }
 

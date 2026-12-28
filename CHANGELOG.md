@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **The titles come in as on the sign-in page.** The title of every page, dialog and empty state comes in word by word, and
+  the next step of a dialog with steps slides in from its side. **Interface effects** and the device's reduced motion turn
+  it off, as before.
+
 ### Fixed
 
 - **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next

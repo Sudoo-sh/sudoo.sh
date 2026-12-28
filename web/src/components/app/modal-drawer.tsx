@@ -2,6 +2,7 @@
 // own, loaded the first time a dialog opens on a phone: the drawer's library (vaul) adds a <style> element as it
 // loads, which the panel's Content-Security-Policy refuses (its rules are in styles/vaul.css instead).
 
+import { RevealTitle } from "./effects";
 import type { ComponentProps, ReactNode } from "react";
 import {
   Drawer,
@@ -36,7 +37,9 @@ export function ModalDrawer({
       <DrawerContent className="modal-sheet" {...contentProps}>
         <DrawerHeader className="modal-head">
           <div className="spacer">
-            <DrawerTitle>{title}</DrawerTitle>
+            <DrawerTitle>
+              <RevealTitle>{title}</RevealTitle>
+            </DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </div>
           {close}

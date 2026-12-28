@@ -10,11 +10,13 @@ import { applyEffects } from "@/lib/effects";
 import {
   CardStack,
   LearnMore,
+  PageTitle,
   PlusMenu,
   PLUS_CLOSE_DELAY,
   PLUS_OPEN_DELAY,
   RollingNumber,
   SkeletonReveal,
+  StepIn,
   TextReveal,
   TextSwap,
   useClearDissolve,
@@ -364,5 +366,58 @@ describe("CardStack", () => {
       ["c", "2"],
     ]);
     expect(host.querySelector(".card-stack")!.getAttribute("aria-label")).toBe("Latest backups");
+  });
+});
+
+const wordsIn = () => host.querySelectorAll(".text-reveal-word").length;
+
+describe("titles", () => {
+  it("are plain text again once the last word is in", () => {
+    draw(<TextReveal text="Your backups" />);
+    const words = host.querySelectorAll(".text-reveal-word");
+    // jsdom has no AnimationEvent, so React listens for the prefixed name there
+    const ended = (word: Element) =>
+      act(() => void word.dispatchEvent(new Event("webkitAnimationEnd", { bubbles: true })));
+    ended(words[0]!);
+    expect(wordsIn()).toBe(2);
+    ended(words[1]!);
+    expect(host.innerHTML).toBe("Your backups");
+  });
+
+  it("of a page come in on arrival, not when the page draws itself again", () => {
+    draw(<PageTitle key="loading">Backups</PageTitle>);
+    expect(wordsIn()).toBe(1);
+    draw(<PageTitle key="loaded">Backups</PageTitle>);
+    expect(wordsIn()).toBe(0);
+    draw(<PageTitle key="other">Two words</PageTitle>);
+    expect(wordsIn()).toBe(2);
+    draw(<PageTitle key="other">Other two words</PageTitle>);
+    expect(wordsIn()).toBe(3);
+  });
+
+  it("that are more than words are left as they are", () => {
+    draw(
+      <PageTitle>
+        <b>acme-main</b>
+      </PageTitle>,
+    );
+    expect(host.innerHTML).toBe("<b>acme-main</b>");
+  });
+});
+
+describe("StepIn", () => {
+  it("comes from the side the step lies on, and the first step is simply there", () => {
+    const from = () => host.querySelector(".step-in")!.getAttribute("data-from");
+    const at = (step: number) => (
+      <StepIn step={step} order={step}>
+        {step}
+      </StepIn>
+    );
+    draw(at(0));
+    expect(from()).toBe(null);
+    draw(at(1));
+    expect(from()).toBe("forward");
+    draw(at(0));
+    expect(from()).toBe("back");
   });
 });

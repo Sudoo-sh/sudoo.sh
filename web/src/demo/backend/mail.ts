@@ -1,5 +1,5 @@
-// The demo's e-mail templates: the panel's built-in texts and sample values (mail.json, made from
-// src/sudoo/mail/catalog.py; tests/test_account_security.py checks they match) and a small copy of the plain format
+// The demo's e-mail templates: the panel's built-in texts, sample values and frame (mail.json, made from src/sudoo/mail/
+// by tests/demo_mail.py; tests/test_mail_layout.py checks it is up to date) and a small copy of the plain format
 // of src/sudoo/mail/textformat.py, so the page's preview and checks behave like the real ones.
 
 import type { MailPreview, MailTemplate } from "@/api/types";
@@ -13,17 +13,18 @@ interface Seeded {
   name: string;
   description: string;
   recipients: string;
-  kicker: string;
+  mood: "calm" | "trouble" | "done";
   preheader: string;
   default: Text;
   placeholders: MailTemplate["placeholders"];
   required: string[];
+  middle: { html: string; text: string }; // its facts and times, above the first button
   samples: Record<string, Value>;
 }
 
-// The templates load on first use (mail.json is about 130 kB, more than a tenth of the demo's backend): the demo starts
+// The templates load on first use (mail.json is about 300 kB, more than a tenth of the demo's backend): the demo starts
 // without them, and api.ts calls ready() before it answers anything under /mail-templates.
-let seed: { messages: unknown[]; layout: string } = { messages: [], layout: "" };
+let seed: { messages: unknown[]; layout: string; layout_ar: string } = { messages: [], layout: "", layout_ar: "" };
 let MESSAGES: Seeded[] = [];
 
 export async function ready(): Promise<void> {
@@ -150,7 +151,7 @@ function shape(line: string, values: Record<string, Value>, accent: string): [st
     const [bh, bt] = inline(line.slice(position, m.index));
     const [lh, lt] = inline(m[1]!);
     const url = target(m[2]!);
-    html += bh + (url ? `<a href="${escape(url)}" style="color:${accent};">${lh}</a>` : lh);
+    html += bh + (url ? `<a class="mail-link" href="${escape(url)}" style="color:${accent};">${lh}</a>` : lh);
     text += bt + (url ? `${lt} (${url})` : lt);
     position = m.index! + m[0].length;
   }
@@ -158,8 +159,10 @@ function shape(line: string, values: Record<string, Value>, accent: string): [st
   return [html + rh, text + rt];
 }
 
-function render(body: string, values: Record<string, Value>, accent: string): [string, string] {
+/** The body in two, up to its first button and the rest: the facts and the times stand between them. */
+function render(body: string, values: Record<string, Value>, accent: string) {
   const html: string[] = [];
+  let first: [number, number] | null = null; // where the first button stands in html and in text
   const text: string[] = [];
   let kind = "";
   let lines: [string, string][] = [];
@@ -167,11 +170,11 @@ function render(body: string, values: Record<string, Value>, accent: string): [s
     if (kind === "p") html.push(`<p style="margin:0 0 16px 0;">${lines.map((l) => l[0]).join("<br>")}</p>`);
     if (kind === "ul")
       html.push(
-        `<ul style="margin:0 0 16px 0; padding-left:20px;">${lines.map((l) => `<li style="margin:0 0 4px 0;">${l[0]}</li>`).join("")}</ul>`,
+        `<ul style="margin:0 0 16px 0; padding-inline-start:20px;">${lines.map((l) => `<li style="margin:0 0 4px 0;">${l[0]}</li>`).join("")}</ul>`,
       );
     if (kind === "note")
       html.push(
-        `<table role="presentation" width="100%" style="margin:0 0 16px 0; font-size:13px; background-color:#FFF8E6; border-left:3px solid #E6A700; border-radius:4px;"><tr><td style="padding:10px 14px; color:#5C4400;">${lines.map((l) => l[0]).join("<br>")}</td></tr></table>`,
+        `<table role="presentation" class="mail-note" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;"><tr><td class="mail-muted" style="padding:0; font-size:15px; color:#6F646B;">${lines.map((l) => l[0]).join("<br>")}</td></tr></table>`,
       );
     if (kind) text.push(lines.map((l) => (kind === "ul" ? `- ${l[1]}` : l[1])).join("\n"));
     kind = "";
@@ -206,8 +209,9 @@ function render(body: string, values: Record<string, Value>, accent: string): [s
       const one = button[2]!.match(ONE_PLACEHOLDER);
       const url = one ? plain(values[one[1]!]) : button[2]!;
       if (LITERAL_TARGET.test(url)) {
+        first ??= [html.length, text.length];
         html.push(
-          `<p style="margin:0 0 16px 0; text-align:center;"><a href="${escape(url)}" style="display:inline-block; background-color:${accent}; border:1px solid ${accent}; border-radius:5px; padding:8px 18px; font-size:13px; color:#FFFFFF; text-decoration:none;">${labelHtml}</a></p>`,
+          `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:8px 0 22px 0;"><tr><td class="mail-button" align="center" bgcolor="${accent}" style="border-radius:8px; background-color:${accent};"><a href="${escape(url)}" style="display:inline-block; padding:12px 22px; font-size:15px; font-weight:600; line-height:20px; color:#FFFFFF; text-decoration:none; border-radius:8px;">${labelHtml}</a></td></tr></table>`,
         );
         text.push(`${label}: ${url}`);
       } else {
@@ -221,26 +225,36 @@ function render(body: string, values: Record<string, Value>, accent: string): [s
     else collect("p", line);
   }
   close();
-  return [html.join(""), text.filter((t) => t.trim()).join("\n\n")];
+  const [h, t] = first ?? [html.length, text.length];
+  return {
+    above: [html.slice(0, h).join(""), text.slice(0, t)],
+    below: [html.slice(h).join(""), text.slice(t)],
+  } as const;
 }
 
 export function preview(message: Seeded, text: Text, accent: string): MailPreview {
   const found = problems(message, text);
   if (found.length) return { subject: null, html: null, text: null, problems: found };
   const values = message.samples;
-  const [bodyHtml, bodyText] = render(text.body, values, accent);
+  const { above, below } = render(text.body, values, accent);
   const subject = fill(text.subject, values);
   const rtl = message.key.endsWith("_ar");
-  const layout = rtl
-    ? seed.layout.replace('<html lang="en">', '<html lang="ar" dir="rtl">').replace("<body ", '<body dir="rtl" ')
-    : seed.layout;
+  // the dark button is the plum of the panel: another accent colour keeps its own in the dark
+  const plum = accent.toUpperCase() === "#714B67";
+  const layout = (rtl ? seed.layout_ar : seed.layout)
+    .split("\n")
+    .filter((line) => plum || !/^(\[data-\w+\] )?\.mail-button/.test(line))
+    .join("\n");
   const html = layout
-    .replaceAll("#714B67", accent)
-    .replace(/@@SUBJECT@@/g, escape(subject))
-    .replace("@@KICKER@@", escape(fill(message.kicker, values)))
-    .replace("@@TITLE@@", escape(fill(text.title, values)))
-    .replace("@@PREHEADER@@", escape(fill(message.preheader, values)))
-    .replace("@@BODY@@", () => bodyHtml);
+    .replaceAll("@@MOOD@@", message.mood)
+    .replaceAll("@@TONE@@", { calm: "#E3B9D6", trouble: "#FF9A7F", done: "#8FE0B4" }[message.mood])
+    .replaceAll("@@SUBJECT@@", () => escape(subject))
+    .replace("@@TITLE@@", () => escape(fill(text.title, values)))
+    .replace("@@PREHEADER@@", () => escape(fill(message.preheader, values)))
+    .replace("@@BODY_ABOVE@@", () => above[0])
+    .replace("@@MIDDLE@@", () => message.middle.html)
+    .replace("@@BODY_BELOW@@", () => below[0]);
+  const bodyText = [...above[1], message.middle.text, ...below[1]].filter((part) => part.trim()).join("\n\n");
   return {
     subject,
     html,

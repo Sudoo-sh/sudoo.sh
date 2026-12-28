@@ -59,7 +59,7 @@ def _send(kind: str, name: str, account: dict[str, Any]) -> None:
 KINDS = {
     "second factor": "لإكمال تسجيل الدخول",
     "step-up": "لا يسجّل هذا الرمز دخول أحد",
-    "address": "لاستخدام هذا العنوان",
+    "address": "وستصل رموز تسجيل الدخول إلى هذا العنوان",
     "no password": "لا تحتاج إلى كلمة مرور",
     "notice": "سُجّل الدخول إلى حسابك",
 }

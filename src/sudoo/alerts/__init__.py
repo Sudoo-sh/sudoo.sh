@@ -368,6 +368,11 @@ def template(record: dict[str, Any]) -> str:
     return "alert"
 
 
+def _mood(record: dict[str, Any]) -> str:
+    """The colours of its e-mail (mail/catalog.py, MOODS): over, only a notice, or something is wrong."""
+    return {"recovered": "done", "info": "calm"}.get(str(record.get("severity")), "trouble")
+
+
 def _template_values(record: dict[str, Any], base: str | None) -> dict[str, Any]:
     key = template(record)
     if key == "alert":
@@ -404,7 +409,7 @@ def email(record: dict[str, Any], to: list[str], base: str | None) -> int:
     sent, failed = 0, ""
     for address in to:
         try:
-            mail.send(address, template(record), **_template_values(record, base))
+            mail.send(address, template(record), mood=_mood(record), **_template_values(record, base))
             sent += 1
         except (mail.MailError, OSError) as error:
             failed = str(error)

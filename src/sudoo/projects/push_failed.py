@@ -156,7 +156,7 @@ def notify(
     shown_commit = f"{(commit or {}).get('sha') or sha[:7]} {(commit or {}).get('subject') or ''}".strip()
     step = str(failure.get("step") or "")
     labels = ("المشروع", "الفرع", "الإيداع", "الخطوة") if arabic else ("Project", "Branch", "Commit", "Step")
-    values = {
+    values: dict[str, Any] = {
         "name": person["name"] or person["email"].split("@")[0],
         "project": project_name,
         "branch": branch,

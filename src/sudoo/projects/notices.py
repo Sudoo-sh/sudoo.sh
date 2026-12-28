@@ -219,6 +219,7 @@ def request_decided(project: Mapping[str, Any], request: Mapping[str, Any]) -> b
         until=until,
         decided_by=decided_by,
         link=_link(f"/projects/{project.get('id')}"),
+        mood="done" if request["status"] == "approved" else "calm",
     )
 
 

@@ -668,7 +668,8 @@ def job_ended(job: Job) -> None:
     for name, account in _recipients(project, str(deploy.get("by") or "")):
         _mail(str(account["email"]), "deploy_result", account, name=account.get("first_name") or name,
               project=project.get("name") or project["id"], branch=branch, instance=job.instance,
-              result=result, by=str(deploy.get("by") or ""), link=_link(str(project["id"]), branch))  # fmt: skip
+              result=result, by=str(deploy.get("by") or ""), link=_link(str(project["id"]), branch),
+              mood="done" if succeeded else "trouble")  # fmt: skip
 
 
 def listen() -> None:

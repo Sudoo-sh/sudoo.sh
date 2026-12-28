@@ -20,19 +20,18 @@ _WHO = "The person whose panel role changed (ROLE_CHANGE_EMAILS)"
 
 
 def list_block(heading: str, items: list[str]) -> Block:
-    """A heading and a bulleted list in a quiet box (what the new role allows, or no longer allows)."""
+    """A heading and a bulleted list (what the new role allows, or no longer allows)."""
     if not items:
         return Block(Markup(""), "")
     rows = "".join(
-        f'<tr><td dir="auto" style="padding:2px 14px; color:#212529;">&bull;&nbsp;{html.escape(item)}</td></tr>'
+        f'<tr><td dir="auto" style="padding:3px 0; color:#1F1A1D;">&bull;&nbsp;&nbsp;{html.escape(item)}</td></tr>'
         for item in items
     )
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0; '
-        'font-size:13px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;">'
-        '<tr><td style="padding:8px 0 0 0;"></td></tr>'
-        f'<tr><td dir="auto" style="padding:0 14px 4px 14px; font-weight:bold; color:#454748;">{html.escape(heading)}'
-        f'</td></tr>{rows}<tr><td style="padding:0 0 8px 0;"></td></tr></table>'
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-box" '
+        'style="margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;">'
+        f'<tr><td dir="auto" style="padding:0 0 6px 0; font-weight:600; color:#1F1A1D;">{html.escape(heading)}</td></tr>'
+        f"{rows}</table>"
     )
     return Block(Markup(box), heading + "\n" + "\n".join(f"  - {item}" for item in items))
 
@@ -70,18 +69,19 @@ MESSAGES = (
         kicker="Your account",
         preheader="{{ before }} -> {{ role }}",
         subject="You are now {{ role }} on Sudoo.sh",
-        title="Your role was raised",
+        title="You are now {{ role }}.",
         body=(
-            "Hello {{ name }},\n\n"
-            "Your role on the panel changed from {{ before }} to **{{ role }}** ({{ by }}).\n\n"
-            "{{ details }}\n\n"
+            "Hi {{ name }},\n\n"
+            "Your role on the panel changed from {{ before }} to **{{ role }}** (by {{ by }}).\n\n"
             "{{ changes }}\n\n"
             "You were signed out so that the new role applies. Sign in again to use it. {{ next_step }}\n\n"
-            "> Did not expect this change? Contact your administrator.\n\n"
-            "[Sign in]({{ sign_in_link }})"
+            "[Sign in]({{ sign_in_link }})\n\n"
+            "{{ details }}\n\n"
+            "> Did not expect this change? Contact your administrator."
         ),
         placeholders=_placeholders(False),
         required=("role",),
+        mood="done",
     ),
     Message(
         key="role_raised_ar",
@@ -91,18 +91,19 @@ MESSAGES = (
         kicker="حسابك",
         preheader="{{ before }} ← {{ role }}",
         subject="أصبحت الآن {{ role }} في Sudoo.sh",
-        title="رُفع دورك",
+        title="أنت الآن {{ role }}.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "تغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** ({{ by }}).\n\n"
-            "{{ details }}\n\n"
+            "أهلًا {{ name }}،\n\n"
+            "تغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** (بواسطة {{ by }}).\n\n"
             "{{ changes }}\n\n"
             "سُجّل خروجك ليُطبَّق الدور الجديد، فسجّل الدخول من جديد لاستخدامه. {{ next_step }}\n\n"
-            "> لم تتوقع هذا التغيير؟ تواصل مع المسؤول.\n\n"
-            "[تسجيل الدخول]({{ sign_in_link }})"
+            "[تسجيل الدخول]({{ sign_in_link }})\n\n"
+            "{{ details }}\n\n"
+            "> لم تتوقع هذا التغيير؟ تواصل مع المسؤول."
         ),
         placeholders=_placeholders(True),
         required=("role",),
+        mood="done",
     ),
     Message(
         key="role_lowered",
@@ -112,15 +113,15 @@ MESSAGES = (
         kicker="Your account",
         preheader="{{ before }} -> {{ role }}",
         subject="Your role on Sudoo.sh is now {{ role }}",
-        title="Your role was changed",
+        title="Your role is now {{ role }}.",
         body=(
-            "Hello {{ name }},\n\n"
-            "Your role on the panel changed from {{ before }} to **{{ role }}** ({{ by }}).\n\n"
-            "{{ details }}\n\n"
+            "Hi {{ name }},\n\n"
+            "Your role on the panel changed from {{ before }} to **{{ role }}** (by {{ by }}).\n\n"
             "{{ changes }}\n\n"
             "You were signed out so that the new role applies. Sign in again to continue. {{ next_step }}\n\n"
-            "> Did not expect this change? Contact your administrator.\n\n"
-            "[Sign in]({{ sign_in_link }})"
+            "[Sign in]({{ sign_in_link }})\n\n"
+            "{{ details }}\n\n"
+            "> Did not expect this change? Contact your administrator."
         ),
         placeholders=_placeholders(False),
         required=("role",),
@@ -133,15 +134,15 @@ MESSAGES = (
         kicker="حسابك",
         preheader="{{ before }} ← {{ role }}",
         subject="أصبح دورك في Sudoo.sh الآن {{ role }}",
-        title="تغيّر دورك",
+        title="دورك الآن {{ role }}.",
         body=(
-            "مرحبًا {{ name }}،\n\n"
-            "تغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** ({{ by }}).\n\n"
-            "{{ details }}\n\n"
+            "أهلًا {{ name }}،\n\n"
+            "تغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** (بواسطة {{ by }}).\n\n"
             "{{ changes }}\n\n"
             "سُجّل خروجك ليُطبَّق الدور الجديد، فسجّل الدخول من جديد للمتابعة. {{ next_step }}\n\n"
-            "> لم تتوقع هذا التغيير؟ تواصل مع المسؤول.\n\n"
-            "[تسجيل الدخول]({{ sign_in_link }})"
+            "[تسجيل الدخول]({{ sign_in_link }})\n\n"
+            "{{ details }}\n\n"
+            "> لم تتوقع هذا التغيير؟ تواصل مع المسؤول."
         ),
         placeholders=_placeholders(True),
         required=("role",),

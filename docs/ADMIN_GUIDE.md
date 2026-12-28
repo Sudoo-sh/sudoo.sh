@@ -2409,7 +2409,7 @@ fills in is escaped, so HTML you type shows as text.
 | A blank line | A new paragraph (a single line break stays a line break) |
 | `**words**` | Bold |
 | `- item` | A bulleted list, one item per line |
-| `> words` | A highlighted note, for warnings |
+| `> words` | An aside in a quieter colour, for "not you?" and the like |
 | `[label](https://...)` or `[label]({{ link }})` | A link; alone on its line, a button. Only `https://`, `http://`, `mailto:` and link placeholders are accepted |
 
 A few placeholders are blocks drawn by the panel (the code box, the details of a sign-in, an alert's details, the
@@ -2422,9 +2422,27 @@ lists every problem. The preview shows the e-mail with sample values as you type
 part mail programs show when they show no HTML). **Send me a test** sends the preview, unsaved changes included, to
 your own address with `[Test]` before the subject. Every change and reset is in the audit log.
 
-The frame around every e-mail (the header with the logo, the footer with the contact) is
-`src/sudoo/mail/templates/layout.html`. To change it, put your own `layout.html` in a folder and set
-`MAIL_TEMPLATES_DIR` to that folder ([Configuration](CONFIGURATION.md)). The accent colour is `BRAND_COLOR`. The default layout includes inline light styles and optional dark styles; individual mail clients may ignore or recolor them. A panel preview is not a test in a mail client.
+Every e-mail is a letter: a title that says what happened, a few lines, at most the facts it needs, one button and the
+name of the panel. Its colours say how things are:
+
+| Colours | When |
+| :--- | :--- |
+| Plum and pink | Ordinary messages: codes, invitations, requests, reminders |
+| Orange | Something needs you: an alert, a failed update, a certificate that runs out, an instance that will be deleted |
+| Green | It went well: an update succeeded, an alert is over, a demo or an order is ready |
+
+An alert and the result of an update or of maintenance take the colours of how it went; the preview shows one of them.
+In dark mode the letter is dark, with one night for all three.
+
+The pictures (the colour at the top, the landscape and the mark) are served by the panel at `<panel>/mail/`. They need
+the panel's own address, and a mail program shows them only when it can reach it and may load pictures. Without them
+the e-mail is plain paper with the same text. Older Outlook for Windows does not show the colour at the top.
+
+The frame is `src/sudoo/mail/templates/layout.html`. To change it, put your own `layout.html` in a folder and set
+`MAIL_TEMPLATES_DIR` to that folder ([Configuration](CONFIGURATION.md)); a layout you made before keeps working. Beside
+what it had, it now gets `mood`, `pictures`, `timeline`, `facts_block`, and the text in two parts, `body_above` and
+`body_below` its first button. The colour of the button and the links is `BRAND_COLOR`. A mail program may ignore or
+change some of the styles: a preview in the panel is not a test in a mail program, so use **Send me a test**.
 
 ---
 

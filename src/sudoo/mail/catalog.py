@@ -57,12 +57,17 @@ end of this file, from values the panel made; they are HTML-escaped like everyth
 from __future__ import annotations
 
 import html
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from markupsafe import Markup
 
 from .textformat import BLOCK, LINK, Block, Placeholder
+
+MOODS = ("calm", "trouble", "done")
+"""What the colours of an e-mail say: calm (plum and pink), trouble (orange) or done (green). Each has its pictures in
+web/public/mail/: top-<mood>.png behind the title and land-<mood>.png at the bottom."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +76,7 @@ class Message:
     name: str
     description: str
     recipients: str
-    kicker: str  # the small line above the title; may use placeholders (not editable)
+    kicker: str  # what it is about, in a word or two, for a layout that shows it; may use placeholders (not editable)
     preheader: str  # the line mail programs show after the subject; may use placeholders (not editable)
     subject: str
     title: str
@@ -79,10 +84,15 @@ class Message:
     placeholders: tuple[Placeholder, ...]
     required: tuple[str, ...] = ()  # at least one of these must stay in the text (the code of a code e-mail)
     branded: bool = False  # sent to the company's customers: its own name and logo in the header (sales/brand.py)
-    # the picture at the top (a file of web/public/mail/, served at <panel>/mail/<hero>); empty: the plain header
+    # a picture of its own (a file of web/public/mail/, served at <panel>/mail/<hero>) for a layout that shows it (your
+    # own, in MAIL_TEMPLATES_DIR); the built-in one has its landscape instead
     hero: str = ""
-    # a card of facts under the title: (label, value with placeholders); a fact whose value comes out empty is left out
+    # facts above the button: (label, value with placeholders); a fact whose value comes out empty is left out
     facts: tuple[tuple[str, str], ...] = ()
+    mood: str = "calm"  # one of MOODS, unless the sender knows better (mail.send(..., mood=...))
+    # what happened or will happen, and when, above the button: (when, what, whether it is the one that matters). Only
+    # for times the e-mail has; a line whose time comes out empty is left out
+    timeline: tuple[tuple[str, str, bool], ...] = ()
     spec: dict[str, Placeholder] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -96,29 +106,39 @@ class Message:
 # ---------------------------------------------------------------- blocks
 
 
+MONO = "Menlo, Consolas, 'Courier New', monospace"
+_TABLE = '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"'
+
+
+_ARABIC = re.compile("[\u0600-\u06ff]")
+
+
+def _value(text: str) -> str:
+    """A value in its own direction, whatever the language of the e-mail around it; its cell keeps its side."""
+    side = ' dir="rtl"' if _ARABIC.search(text) else ""
+    return f"<bdi{side}>{html.escape(text)}</bdi>"
+
+
 def _rows_table(rows: list[tuple[str, str]], heading: str = "") -> Markup:
     cells = "".join(
-        f'<tr><td style="padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;">{html.escape(label)}</td>'
-        f'<td dir="auto" style="padding:2px 10px; color:#212529; overflow-wrap:anywhere;">{html.escape(value)}</td></tr>'
+        '<tr><td class="mail-muted mail-line" width="32%" style="padding:9px 0; border-top:1px solid #E9E3E7; '
+        f'color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;">{html.escape(label)}</td>'
+        '<td class="mail-line" style="padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; '
+        f'vertical-align:top; overflow-wrap:anywhere;">{_value(value)}</td></tr>'
         for label, value in rows
         if value
     )
     head = (
-        f'<tr><td colspan="2" style="padding:0 14px 4px 14px; font-weight:bold; color:#454748;">'
-        f"{html.escape(heading)}</td></tr>"
-        if heading
-        else ""
+        f'<p style="margin:0 0 8px 0; font-size:15px; font-weight:600;">{html.escape(heading)}</p>' if heading else ""
     )
     return Markup(
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-box" style="table-layout:fixed; margin:0 0 16px 0; '
-        'font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;">'
-        f'<tr><td colspan="2" style="padding:8px 0 0 0;"></td></tr>{head}{cells}'
-        '<tr><td colspan="2" style="padding:0 0 8px 0;"></td></tr></table>'
+        f'{head}{_TABLE} class="mail-box" style="table-layout:fixed; margin:6px 0 24px 0; font-size:15px; '
+        f'line-height:22px; color:#1F1A1D;">{cells}</table>'
     )
 
 
 def details_block(rows: list[tuple[str, str]], heading: str = "") -> Block:
-    """Labelled facts in a quiet box: when, from where, which device."""
+    """Labelled facts, one a line: when, from where, which device."""
     shown = [(label, value) for label, value in rows if value]
     if not shown:
         return Block(Markup(""), "")
@@ -145,12 +165,11 @@ def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
         else f"Valid for {int(minutes)} minutes, works once."
     )
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;">'
-        '<tr><td align="center" style="padding:8px 0 4px 0;"><div class="mail-code" dir="ltr" style="display:inline-block; '
-        "background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; "
-        "direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; line-height:40px; font-weight:bold; letter-spacing:5px; "
-        f'color:#212529; -webkit-user-select:all; user-select:all; cursor:text;">{html.escape(code)}</div></td></tr>'
-        '<tr><td class="mail-muted" align="center" style="padding:4px 0 0 0; font-size:14px; color:#61616b;">'
+        f'{_TABLE} style="margin:6px 0 24px 0;"><tr><td style="padding:0;"><div class="mail-code" dir="ltr" '
+        'style="display:inline-block; direction:ltr; font-size:40px; line-height:48px; font-weight:600; '
+        "letter-spacing:.04em; white-space:nowrap; color:#1F1A1D; -webkit-user-select:all; user-select:all; "
+        f'cursor:text;">{html.escape(code)}</div></td></tr>'
+        '<tr><td class="mail-muted" style="padding:4px 0 0 0; font-size:14px; line-height:22px; color:#6F646B;">'
         f"{html_hint}</td></tr></table>"
     )
     return Block(Markup(box), f"{code}\n\n{text_hint}")
@@ -161,15 +180,14 @@ def lines_block(lines: list[str]) -> Block:
     if not lines:
         return Block(Markup(""), "")
     rows = "".join(
-        f'<tr><td style="padding:{"10px" if i == 0 else "2px"} 14px {"10px" if i == len(lines) - 1 else "2px"} 14px; '
-        "color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">"
-        f"{html.escape(str(line))}</td></tr>"
+        f'<tr><td style="padding:{"12px" if i == 0 else "2px"} 16px {"12px" if i == len(lines) - 1 else "2px"} 16px; '
+        f'color:#1F1A1D; font-family:{MONO}; font-size:13px; line-height:20px;">{html.escape(str(line))}</td></tr>'
         for i, line in enumerate(lines)
     )
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" dir="ltr" class="mail-box" '
-        'style="margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; '
-        f'border-radius:6px;">{rows}</table>'
+        f'{_TABLE} dir="ltr" class="mail-box mail-lines" style="margin:6px 0 24px 0; direction:ltr; text-align:left; '
+        "table-layout:fixed; overflow-wrap:anywhere; background-color:#F7F2F5; border-collapse:separate; "
+        f'border-radius:10px;">{rows}</table>'
     )
     return Block(Markup(box), "\n".join(f"  - {line}" for line in lines))
 
@@ -184,21 +202,23 @@ def alerts_block(items: list[dict[str, Any]], *, arabic: bool = False) -> Block:
         link = str(item.get("link") or "")
         safe_link = link if link.startswith(("https://", "http://")) else ""
         shown = (
-            f'<a href="{html.escape(safe_link, quote=True)}" style="color:#212529;">{html.escape(title)}</a>'
+            f'<a href="{html.escape(safe_link, quote=True)}" style="color:#1F1A1D;">{html.escape(title)}</a>'
             if safe_link
             else html.escape(title)
         )
         repeats = (f" (التكرار: {count})" if arabic else f" ({count} times)") if count > 1 else ""
-        times = f' <span style="color:#61616b;">{html.escape(repeats.strip())}</span>' if repeats else ""
+        times = (
+            f' <span class="mail-muted" style="color:#6F646B;">{html.escape(repeats.strip())}</span>' if repeats else ""
+        )
         rows.append(
-            '<tr><td style="padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;">'
-            f'<b>{shown}</b>{times}<br><span style="color:#495057;">{html.escape(str(item.get("text", "")))}</span>'
+            '<tr><td class="mail-line" style="padding:12px 0; border-top:1px solid #E9E3E7; color:#1F1A1D;">'
+            f'<b>{shown}</b>{times}<br><span class="mail-muted" style="color:#6F646B;">{html.escape(str(item.get("text", "")))}</span>'
             "</td></tr>"
         )
         text.append(f"- {title}{repeats}\n  {item.get('text', '')}" + (f"\n  {safe_link}" if safe_link else ""))
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-digest" style="margin:0 0 16px 0; '
-        f'font-size:14px;">{"".join(rows)}</table>'
+        f'{_TABLE} class="mail-digest" style="margin:6px 0 24px 0; font-size:15px; line-height:22px;">'
+        f"{''.join(rows)}</table>"
     )
     return Block(Markup(box), "\n\n".join(text))
 
@@ -416,9 +436,10 @@ _REVIEW_PLACEHOLDERS = (
 
 
 def _access(key: str, name: str, description: str, recipients: str, kicker: str, preheader: str, subject: str,
-            title: str, body: str, placeholders: tuple[Placeholder, ...]) -> Message:  # fmt: skip
+            title: str, body: str, placeholders: tuple[Placeholder, ...], mood: str = "calm") -> Message:  # fmt: skip
     return Message(key=key, name=name, description=description, recipients=recipients, kicker=kicker,
-                   preheader=preheader, subject=subject, title=title, body=body, placeholders=placeholders)  # fmt: skip
+                   preheader=preheader, subject=subject, title=title, body=body, placeholders=placeholders,
+                   mood=mood)  # fmt: skip
 
 
 ACCESS_MESSAGES = (
@@ -430,10 +451,16 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ role }} in {{ project }}",
         "You can now work in {{ project }}",
-        "Welcome to {{ project }}",
-        "Hello {{ name }},\n\nYou now have the role **{{ role }}** in **{{ project }}** ({{ by }}).\n\n"
-        "{{ rights }}\n\n[Open {{ project }}]({{ link }})\n\nSign in with: {{ how }}.",
+        "Welcome to {{ project }}.",
+        (
+            "Hi {{ name }},\n\n"
+            "You are in. You now work in **{{ project }}** as **{{ role }}** (by {{ by }}).\n\n"
+            "{{ rights }}\n\n"
+            "[Open {{ project }}]({{ link }})\n\n"
+            "Sign in with: {{ how }}."
+        ),
         _ACCESS_PLACEHOLDERS,
+        mood="done",
     ),
     _access(
         "access_granted_ar",
@@ -443,10 +470,16 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ role }} في {{ project }}",
         "يمكنك الآن العمل في {{ project }}",
-        "أهلًا بك في {{ project }}",
-        "مرحبًا {{ name }}،\n\nأصبح لك الدور **{{ role }}** في **{{ project }}** ({{ by }}).\n\n"
-        "{{ rights }}\n\n[افتح {{ project }}]({{ link }})\n\nتسجّل الدخول بـ: {{ how }}.",
+        "أهلًا بك في {{ project }}.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "صرت معنا. تعمل الآن في **{{ project }}** بدور **{{ role }}** (بواسطة {{ by }}).\n\n"
+            "{{ rights }}\n\n"
+            "[افتح {{ project }}]({{ link }})\n\n"
+            "تسجّل الدخول بـ: {{ how }}."
+        ),
         _ACCESS_PLACEHOLDERS,
+        mood="done",
     ),
     _access(
         "access_changed",
@@ -456,9 +489,13 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ before }} -> {{ role }}",
         "Your role in {{ project }} is now {{ role }}",
-        "Your role changed",
-        "Hello {{ name }},\n\nYour role in **{{ project }}** changed from {{ before }} to **{{ role }}** "
-        "({{ by }}).\n\n{{ rights }}\n\n[Open {{ project }}]({{ link }})",
+        "You are now {{ role }} in {{ project }}.",
+        (
+            "Hi {{ name }},\n\n"
+            "Your role in **{{ project }}** changed from {{ before }} to **{{ role }}** (by {{ by }}).\n\n"
+            "{{ rights }}\n\n"
+            "[Open {{ project }}]({{ link }})"
+        ),
         _ACCESS_PLACEHOLDERS,
     ),
     _access(
@@ -469,9 +506,13 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ before }} -> {{ role }}",
         "دورك في {{ project }} أصبح {{ role }}",
-        "تغيّر دورك",
-        "مرحبًا {{ name }}،\n\nتغيّر دورك في **{{ project }}** من {{ before }} إلى **{{ role }}** "
-        "({{ by }}).\n\n{{ rights }}\n\n[افتح {{ project }}]({{ link }})",
+        "دورك في {{ project }} الآن {{ role }}.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "تغيّر دورك في **{{ project }}** من {{ before }} إلى **{{ role }}** (بواسطة {{ by }}).\n\n"
+            "{{ rights }}\n\n"
+            "[افتح {{ project }}]({{ link }})"
+        ),
         _ACCESS_PLACEHOLDERS,
     ),
     _access(
@@ -482,9 +523,12 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "No more access to {{ project }}",
         "Your access to {{ project }} was removed",
-        "Access removed",
-        "Hello {{ name }},\n\nYou no longer have access to **{{ project }}** ({{ by }}). You had the role "
-        "{{ before }}.\n\n> Not expected? Ask an admin of the project.",
+        "Your access to {{ project }} has ended.",
+        (
+            "Hi {{ name }},\n\n"
+            "You no longer have access to **{{ project }}** (by {{ by }}). Your role there was {{ before }}.\n\n"
+            "> Not expected? Ask an admin of the project."
+        ),
         _ACCESS_PLACEHOLDERS,
     ),
     _access(
@@ -495,9 +539,12 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "لم يعد لك وصول إلى {{ project }}",
         "أُزيل وصولك إلى {{ project }}",
-        "أُزيل الوصول",
-        "مرحبًا {{ name }}،\n\nلم يعد لك وصول إلى **{{ project }}** ({{ by }}). كان دورك {{ before }}.\n\n"
-        "> لم تتوقع ذلك؟ تواصل مع أحد مديري المشروع.",
+        "انتهى وصولك إلى {{ project }}.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "لم يعد لك وصول إلى **{{ project }}** (بواسطة {{ by }}). كان دورك فيه {{ before }}.\n\n"
+            "> لم تتوقع ذلك؟ تواصل مع أحد مديري المشروع."
+        ),
         _ACCESS_PLACEHOLDERS,
     ),
     _access(
@@ -508,10 +555,15 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ who }}: {{ role }} in {{ stage }} for {{ hours }} h",
         "{{ who }} asks for temporary access to {{ project }}",
-        "Temporary access asked",
-        "Hello {{ name }},\n\n**{{ who }}** asks for the role **{{ role }}** in **{{ stage }}** of "
-        "**{{ project }}** for {{ hours }} hours.\n\n**Why:** {{ reason }}\n\n"
-        "[Approve or refuse]({{ link }})\n\nIt ends by itself when the time is over.",
+        "{{ who }} asks for more access, for a while.",
+        (
+            "Hi {{ name }},\n\n"
+            "**{{ who }}** would like the role **{{ role }}** in **{{ stage }}** of **{{ project }}** for"
+            " {{ hours }} hours.\n\n"
+            "**Why:** {{ reason }}\n\n"
+            "[Approve or refuse]({{ link }})\n\n"
+            "If you approve, it ends by itself when the time is over."
+        ),
         _ELEVATION_PLACEHOLDERS,
     ),
     _access(
@@ -522,10 +574,15 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ who }}: {{ role }} في {{ stage }} لمدة {{ hours }} س",
         "{{ who }} يطلب وصولًا مؤقتًا إلى {{ project }}",
-        "طلب وصول مؤقت",
-        "مرحبًا {{ name }}،\n\nيطلب **{{ who }}** الدور **{{ role }}** في **{{ stage }}** من "
-        "**{{ project }}** لمدة {{ hours }} ساعات.\n\n**السبب:** {{ reason }}\n\n"
-        "[وافق أو ارفض]({{ link }})\n\nينتهي تلقائيًا حين تنقضي المدة.",
+        "يطلب {{ who }} وصولًا أوسع لبعض الوقت.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "يريد **{{ who }}** الدور **{{ role }}** في **{{ stage }}** من **{{ project }}** لمدة {{ "
+            "hours }} ساعات.\n\n"
+            "**السبب:** {{ reason }}\n\n"
+            "[وافق أو ارفض]({{ link }})\n\n"
+            "إن وافقت فهو ينتهي من تلقاء نفسه حين تنقضي المدة."
+        ),
         _ELEVATION_PLACEHOLDERS,
     ),
     _access(
@@ -536,11 +593,16 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ decision }}",
         "Your request for {{ project }} was {{ decision }}",
-        "Your request was {{ decision }}",
-        "Hello {{ name }},\n\n{{ decided_by }} {{ decision }} your request for the role **{{ role }}** in "
-        "**{{ stage }}** of **{{ project }}**.\n\nWhen approved, it ends on {{ until }}.\n\n"
-        "[Open {{ project }}]({{ link }})",
+        "Your request was {{ decision }}.",
+        (
+            "Hi {{ name }},\n\n"
+            "{{ decided_by }} {{ decision }} your request for the role **{{ role }}** in **{{ stage }}** "
+            "of **{{ project }}**.\n\n"
+            "When approved, it ends by itself on {{ until }}.\n\n"
+            "[Open {{ project }}]({{ link }})"
+        ),
         _ELEVATION_PLACEHOLDERS,
+        mood="done",
     ),
     _access(
         "access_request_decided_ar",
@@ -550,11 +612,16 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ decision }}",
         "طلبك في {{ project }}: {{ decision }}",
-        "نتيجة طلبك",
-        "مرحبًا {{ name }}،\n\nقرار {{ decided_by }} في طلبك للدور **{{ role }}** في **{{ stage }}** من "
-        "**{{ project }}**: {{ decision }}.\n\nإن وُوفق عليه فهو ينتهي في {{ until }}.\n\n"
-        "[افتح {{ project }}]({{ link }})",
+        "وصل الرد على طلبك.",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "ردّ {{ decided_by }} على طلبك للدور **{{ role }}** في **{{ stage }}** من **{{ project }}**: "
+            "{{ decision }}.\n\n"
+            "إن وُوفق عليه فهو ينتهي من تلقاء نفسه في {{ until }}.\n\n"
+            "[افتح {{ project }}]({{ link }})"
+        ),
         _ELEVATION_PLACEHOLDERS,
+        mood="done",
     ),
     _access(
         "access_review",
@@ -564,9 +631,14 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ count }} people have access",
         "Access review: {{ project }}",
-        "Who has access",
-        "Hello {{ name }},\n\nThese {{ count }} people can work in **{{ project }}** now:\n\n{{ people }}\n\n"
-        "Remove anyone who no longer needs it.\n\n[Review the access]({{ link }})",
+        "Who still needs {{ project }}?",
+        (
+            "Hi {{ name }},\n\n"
+            "These people can work in **{{ project }}** today ({{ count }}):\n\n"
+            "{{ people }}\n\n"
+            "Remove anyone who no longer needs it.\n\n"
+            "[Review the access]({{ link }})"
+        ),
         _REVIEW_PLACEHOLDERS,
     ),
     _access(
@@ -577,9 +649,14 @@ ACCESS_MESSAGES = (
         "{{ project }}",
         "{{ count }} لهم وصول",
         "مراجعة الوصول: {{ project }}",
-        "من له وصول",
-        "مرحبًا {{ name }}،\n\nيستطيع هؤلاء ({{ count }}) العمل في **{{ project }}** الآن:\n\n{{ people }}\n\n"
-        "أزل من لم يعد بحاجة إليه.\n\n[راجع الوصول]({{ link }})",
+        "من ما زال يحتاج إلى {{ project }}؟",
+        (
+            "أهلًا {{ name }}،\n\n"
+            "يستطيع هؤلاء العمل في **{{ project }}** اليوم ({{ count }}):\n\n"
+            "{{ people }}\n\n"
+            "أزل من لم يعد بحاجة إليه.\n\n"
+            "[راجع الوصول]({{ link }})"
+        ),
         _REVIEW_PLACEHOLDERS,
     ),
 )
@@ -594,16 +671,16 @@ MESSAGES: dict[str, Message] = {
             description="The code that finishes signing in, for accounts that use e-mail codes.",
             recipients="The person signing in",
             kicker="Sign in",
-            preheader="Valid for {{ minutes }} minutes, works once",
+            preheader="Works once, for {{ minutes }} minutes",
             subject=CODE_SUBJECT,
-            title="Your sign-in code",
+            title="Come on in.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Type this code in Sudoo.sh to finish signing in.\n\n"
+                "Hi {{ name }},\n\n"
+                "Type this code on the page you left open to finish signing in.\n\n"
                 "{{ code_box }}\n\n"
                 "[Open Sudoo.sh]({{ panel_link }})\n\n"
                 "{{ request }}\n\n"
-                "> Did not try to sign in? Someone knows your password. Do not share this code, and change your "
+                "> **Not you?** Then someone knows your password. Do not share this code, and change your "
                 "password in Sudoo.sh."
             ),
             placeholders=_code_placeholders("finishes signing in"),
@@ -615,16 +692,17 @@ MESSAGES: dict[str, Message] = {
             description="The code that signs in without a password, for accounts that sign in with an e-mail code.",
             recipients="The person signing in",
             kicker="Sign in",
-            preheader="Valid for {{ minutes }} minutes, works once",
+            preheader="Works once, for {{ minutes }} minutes",
             subject=CODE_SUBJECT,
-            title="Your sign-in code",
+            title="Come on in.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Type this code in Sudoo.sh to sign in. You do not need a password.\n\n"
+                "Hi {{ name }},\n\n"
+                "Type this code on the page you left open and you are signed in. You do not need a password.\n\n"
                 "{{ code_box }}\n\n"
                 "[Open Sudoo.sh]({{ panel_link }})\n\n"
                 "{{ request }}\n\n"
-                "> Did not ask for a code? You can ignore this e-mail: nobody signs in without it. Never share it."
+                "> **Not you?** You can leave this e-mail. Nobody gets in without the code, so keep it to "
+                "yourself."
             ),
             placeholders=_code_placeholders("signs in"),
             required=("code", "code_box"),
@@ -635,17 +713,17 @@ MESSAGES: dict[str, Message] = {
             description="The code asked for before a sensitive change, such as seeing an instance password.",
             recipients="The account holder, at the address of their e-mail factor",
             kicker="Confirm it's you",
-            preheader="Valid for {{ minutes }} minutes, works once",
+            preheader="Works once, for {{ minutes }} minutes",
             subject=CODE_SUBJECT,
-            title="Confirm it's you",
+            title="Just checking it's you.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Sudoo.sh asked for this code to confirm it is you before a sensitive change or before showing an "
-                "instance password. It does not sign anyone in.\n\n"
+                "Hi {{ name }},\n\n"
+                "Sudoo.sh asks for this code before a sensitive change, or before it shows an instance "
+                "password. It does not sign anyone in.\n\n"
                 "{{ code_box }}\n\n"
                 "{{ request }}\n\n"
-                "> Did not ask for this? Someone may know your password. Do not share this code, and change your "
-                "password in Sudoo.sh."
+                "> **Did not ask for this?** Someone may know your password. Do not share this code, and "
+                "change your password in Sudoo.sh."
             ),
             placeholders=_code_placeholders("confirms it is you"),
             required=("code", "code_box"),
@@ -656,16 +734,17 @@ MESSAGES: dict[str, Message] = {
             description="The code that confirms an address when someone sets up e-mail codes.",
             recipients="The address being set up",
             kicker="Confirm your address",
-            preheader="Valid for {{ minutes }} minutes, works once",
+            preheader="Works once, for {{ minutes }} minutes",
             subject=CODE_SUBJECT,
-            title="Your confirmation code",
+            title="Is this address yours?",
             body=(
-                "Hello {{ name }},\n\n"
-                "Type this code in Sudoo.sh to use this address for sign-in codes.\n\n"
+                "Hi {{ name }},\n\n"
+                "Type this code in Sudoo.sh, and your sign-in codes will come to this address.\n\n"
                 "{{ code_box }}\n\n"
                 "[Open Sudoo.sh]({{ panel_link }})\n\n"
                 "{{ request }}\n\n"
-                "> Did not ask for this? Someone signed in to your account: change your password in Sudoo.sh."
+                "> **Did not ask for this?** Then someone is signed in to your account. Change your password "
+                "in Sudoo.sh."
             ),
             placeholders=_code_placeholders("confirms the address"),
             required=("code", "code_box"),
@@ -678,14 +757,15 @@ MESSAGES: dict[str, Message] = {
             kicker="Security",
             preheader="{{ device }} from {{ ip }}, {{ time }}",
             subject="New sign-in to your Sudoo.sh account",
-            title="New sign-in",
+            title="A new sign-in to your account.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Your account just signed in to Sudoo.sh. {{ reason }}\n\n"
+                "Hi {{ name }},\n\n"
+                "Your account just signed in to Sudoo.sh.\n\n"
+                "{{ reason }}\n\n"
                 "{{ sign_in }}\n\n"
                 "If this was you, there is nothing to do.\n\n"
-                "> Not you? Change your password now: it signs out every other session. You can also sign out "
-                "everywhere from your account page.\n\n"
+                "> **Not you?** Change your password now: it signs out every other session. You can also sign"
+                " out everywhere from your account page.\n\n"
                 "[Open your account]({{ account_link }})\n\n"
                 "{{ opt_out }}"
             ),
@@ -736,16 +816,16 @@ MESSAGES: dict[str, Message] = {
             description="Invites a new person: they open the link, choose their password and sign in.",
             recipients="The person invited (Accounts, Invite)",
             kicker="Invitation",
-            preheader="{{ inviter }} invited you to Sudoo.sh as {{ role }}",
+            preheader="Choose your password and you are in",
             subject="{{ inviter }} invited you to Sudoo.sh",
-            title="You're invited to Sudoo.sh",
+            title="{{ inviter }} would like you on the team.",
             body=(
-                "Hello {{ name }},\n\n"
-                "{{ inviter }} invited you to their Sudoo.sh panel, where your team's Odoo instances are built, "
-                "tested and released. Choose your password and you are in.\n\n"
+                "Hi {{ name }},\n\n"
+                "{{ inviter }} invites you to their Sudoo.sh panel. It is where your team's Odoo instances "
+                "are built, tested and released. Choose your password and you are in.\n\n"
                 "[Accept the invitation]({{ link }})\n\n"
-                "The link works once. If it has expired, ask {{ inviter }} to send it again. Not expecting this? "
-                "Ignore this e-mail: nothing happens unless the link is opened."
+                "The link works once. If it has expired, ask {{ inviter }} for a new one.\n\n"
+                "> Not expecting this? You can leave this e-mail. Nothing happens unless the link is opened."
             ),
             hero="invitation.gif",
             facts=(
@@ -775,16 +855,16 @@ MESSAGES: dict[str, Message] = {
             description="Sent to a person who asks for an account from the sign-in page: the link confirms the address.",
             recipients="The person who asked (the Request access page)",
             kicker="Access request",
-            preheader="Confirm your e-mail address to finish your request",
+            preheader="Confirm your address and your request goes to an administrator",
             subject="Confirm your request for a Sudoo.sh account",
-            title="Confirm your e-mail address",
+            title="One step left: confirm your address.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Someone asked for an account on this Sudoo.sh panel with this address. If it was you, confirm it; an "
-                "administrator then decides.\n\n"
+                "Hi {{ name }},\n\n"
+                "Someone asked for an account on this Sudoo.sh panel with this address. If it was you, "
+                "confirm it here. An administrator then decides.\n\n"
                 "[Confirm my address]({{ link }})\n\n"
-                "The link works once and until {{ expires }}.\n\n"
-                "> Not you? Ignore this e-mail: nothing happens unless you press the button."
+                "The link works once, until {{ expires }}.\n\n"
+                "> **Not you?** You can leave this e-mail. Nothing happens unless you press the button."
             ),
             placeholders=(
                 Placeholder("name", "The person's first name, or their e-mail address", "Huda"),
@@ -804,13 +884,14 @@ MESSAGES: dict[str, Message] = {
             description="Tells administrators that a person confirmed an access request and waits for a decision.",
             recipients="Administrators with an e-mail address (Accounts, Pending approval)",
             kicker="Access request",
-            preheader="{{ requester }} asked for an account",
+            preheader="They confirmed their address and wait for your answer",
             subject="{{ requester }} asked for a Sudoo.sh account",
-            title="An access request is waiting",
+            title="Someone would like to join.",
             body=(
-                "{{ requester }} confirmed their address and asked for an account.\n\n"
+                "{{ requester }} confirmed their address and asks for an account.\n\n"
                 "[Review the request]({{ link }})\n\n"
-                "Approving sends them an invitation with the role you choose; rejecting keeps your reason in the list."
+                "If you approve, they get an invitation with the role you choose. If you reject, your reason "
+                "stays in the list."
             ),
             placeholders=(
                 Placeholder("requester", "The person's name and address", "Huda Saleh (huda@example.com)"),
@@ -827,11 +908,11 @@ MESSAGES: dict[str, Message] = {
             kicker="Accounts",
             preheader="{{ account }} shares an inbox with {{ base }}",
             subject="Sub-address flagged: {{ account }}",
-            title="An account uses a sub-address",
+            title="Two addresses, one inbox.",
             body=(
-                "{{ account }} uses a sub-addressed e-mail address: its mail reaches the same inbox as "
+                "{{ account }} uses a sub-addressed e-mail address. Its mail arrives in the same inbox as "
                 "**{{ base }}**.\n\n"
-                "The account works as usual. It is marked on the Accounts page, under Sub-addresses.\n\n"
+                "The account works as usual. You find it on the Accounts page, under Sub-addresses.\n\n"
                 "[Review the accounts]({{ link }})"
             ),
             placeholders=(
@@ -851,13 +932,12 @@ MESSAGES: dict[str, Message] = {
             subject="Sudoo.sh {{ kind }}: {{ alert_title }}",
             title="{{ alert_title }}",
             body=(
-                "Hello,\n\n"
                 "{{ alert_text }}\n\n"
                 "{{ hint }}\n\n"
                 "{{ details }}\n\n"
                 "Seen {{ repeats }} times.\n\n"
                 "[Open Sudoo.sh]({{ link }})\n\n"
-                "You receive this because alerts are sent to you (Settings, Alerts)."
+                "> You receive this because alerts are sent to you (Settings, Alerts)."
             ),
             placeholders=(
                 Placeholder("kind", "Alert, Resolved or Notice", "Alert"),
@@ -875,6 +955,7 @@ MESSAGES: dict[str, Message] = {
                 Placeholder("repeats", "How many times it was seen; empty when once", "3"),
                 Placeholder("link", "The page about it", "https://panel.example.com/i/shop-main", LINK),
             ),
+            mood="trouble",
         ),
         Message(
             key="alert_digest",
@@ -882,11 +963,11 @@ MESSAGES: dict[str, Message] = {
             description="With one e-mail a day (Settings, Alerts), every alert not e-mailed one by one.",
             recipients="Alert recipients (Settings, Alerts)",
             kicker="Daily summary",
-            preheader="{{ count }} in the last day",
+            preheader="What needed attention since the last summary",
             subject="Sudoo.sh: {{ count }} in the last day",
-            title="{{ count }}",
+            title="{{ count }} since the last summary.",
             body=(
-                "Hello,\n\nWhat needed attention since the last summary:\n\n{{ alerts }}\n\n[Open Sudoo.sh]({{ link }})"
+                "Here is what needed attention, all in one e-mail.\n\n" "{{ alerts }}\n\n" "[Open Sudoo.sh]({{ link }})"
             ),
             placeholders=(
                 Placeholder("count", 'How many alerts, as words: "3 alerts"', "2 alerts"),
@@ -905,15 +986,16 @@ MESSAGES: dict[str, Message] = {
             kicker="Custom domains",
             preheader="{{ reason }}",
             subject="Sudoo.sh alert: no certificate for {{ domain }}",
-            title="No certificate for {{ domain }}",
+            title="{{ domain }} did not get its certificate.",
             body=(
-                "Hello,\n\n"
-                "The certificate of **{{ domain }}** (instance {{ instance }}) could not be issued or renewed:\n\n"
+                "The certificate of **{{ domain }}** (instance {{ instance }}) could not be issued or "
+                "renewed:\n\n"
                 "{{ reason }}\n\n"
-                "The panel tries again on its own, waiting longer each time. Check the domain's DNS record and that "
-                "ports 80 and 443 of the server are open, then choose Check now on the instance's Domains tab.\n\n"
+                "The panel tries again by itself and waits longer each time. To help it along, check the "
+                "domain's DNS record and that ports 80 and 443 of the server are open. Then choose Check now "
+                "on the instance's Domains tab.\n\n"
                 "[Open the domains]({{ link }})\n\n"
-                "You receive this because alerts are sent to you (Settings, Alerts)."
+                "> You receive this because alerts are sent to you (Settings, Alerts)."
             ),
             placeholders=(
                 Placeholder("domain", "The custom domain", "erp.client.com"),
@@ -928,6 +1010,7 @@ MESSAGES: dict[str, Message] = {
                 ),
             ),
             required=("domain",),
+            mood="trouble",
         ),
         Message(
             key="certificate_expiring",
@@ -937,16 +1020,16 @@ MESSAGES: dict[str, Message] = {
             kicker="Custom domains",
             preheader="It expires on {{ expires }}",
             subject="Sudoo.sh alert: the certificate of {{ domain }} expires on {{ expires }}",
-            title="Certificate of {{ domain }} expires soon",
+            title="The certificate of {{ domain }} runs out soon.",
             body=(
-                "Hello,\n\n"
-                "The certificate of **{{ domain }}** (instance {{ instance }}) expires on **{{ expires }}** and was "
-                "not renewed yet:\n\n"
+                "The certificate of **{{ domain }}** (instance {{ instance }}) expires on **{{ expires }}** "
+                "and was not renewed yet:\n\n"
                 "{{ reason }}\n\n"
-                "After that date browsers warn visitors and refuse to open the instance through this domain. The "
-                "panel keeps trying; fix what the reason says, then choose Check now on the instance's Domains tab.\n\n"
+                "After that day browsers warn visitors and refuse to open the instance through this domain. "
+                "The panel keeps trying. Fix what the reason says, then choose Check now on the instance's "
+                "Domains tab.\n\n"
                 "[Open the domains]({{ link }})\n\n"
-                "You receive this because alerts are sent to you (Settings, Alerts)."
+                "> You receive this because alerts are sent to you (Settings, Alerts)."
             ),
             placeholders=(
                 Placeholder("domain", "The custom domain", "erp.client.com"),
@@ -960,6 +1043,7 @@ MESSAGES: dict[str, Message] = {
                 ),
             ),
             required=("domain",),
+            mood="trouble",
         ),
         Message(
             key="offsite_failed",
@@ -969,17 +1053,17 @@ MESSAGES: dict[str, Message] = {
             kicker="Off-site copies",
             preheader="{{ reason }}",
             subject="Sudoo.sh alert: off-site copy of {{ instance }} failed",
-            title="Off-site copy of {{ instance }} failed",
+            title="An off-site copy of {{ instance }} failed.",
             body=(
-                "Hello,\n\n"
-                "An off-site copy of **{{ instance }}** ({{ copy }}) failed:\n\n"
+                "Your backup on the server is fine. Its copy off-site is not: **{{ instance }}** ({{ copy "
+                "}}).\n\n"
                 "{{ reason }}\n\n"
-                "The backup on the server is not affected. If the storage refused the copy, check the off-site "
-                "settings and choose Test connection (Settings, Backups); if a copy failed its check, it was changed "
-                "or removed in the bucket ({{ storage }}): do not restore it, and look at who can write to the "
-                "bucket.\n\n"
+                "If the storage refused the copy, check the off-site settings and choose Test connection "
+                "(Settings, Backups).\n\n"
+                "If a copy failed its check, it was changed or removed in the bucket ({{ storage }}). Do not "
+                "restore it, and look at who can write to the bucket.\n\n"
                 "[Open the backups]({{ link }})\n\n"
-                "You receive this because alerts are sent to you (Settings, Alerts)."
+                "> You receive this because alerts are sent to you (Settings, Alerts)."
             ),
             placeholders=(
                 Placeholder("instance", "The instance the backup is of", "shop-main"),
@@ -994,6 +1078,7 @@ MESSAGES: dict[str, Message] = {
                 Placeholder("link", "The Backups page", "https://panel.example.com/backups?view=offsite", LINK),
             ),
             required=("instance",),
+            mood="trouble",
         ),
         Message(
             key="offsite_missing",
@@ -1003,15 +1088,14 @@ MESSAGES: dict[str, Message] = {
             kicker="Off-site copies",
             preheader="Last copy: {{ last_copy }}",
             subject="Sudoo.sh alert: no off-site copy of {{ instance }} for {{ hours }} hours",
-            title="No off-site copy of {{ instance }} for {{ hours }} hours",
+            title="{{ instance }} has no recent copy off-site.",
             body=(
-                "Hello,\n\n"
-                "Production instance **{{ instance }}** has had no successful off-site copy for {{ hours }} hours "
-                "(last copy: {{ last_copy }}).\n\n"
-                "If the server were lost now, its newest backups would be lost with it. Check that its daily backup "
-                "works and that the storage accepts copies (Settings, Backups, Test connection).\n\n"
+                "The production instance **{{ instance }}** has had no successful off-site copy for {{ hours "
+                "}} hours. The last one: {{ last_copy }}.\n\n"
+                "If the server were lost now, its newest backups would be lost with it. Check that the daily "
+                "backup works and that the storage accepts copies (Settings, Backups, Test connection).\n\n"
                 "[Open the backups]({{ link }})\n\n"
-                "You receive this because alerts are sent to you (Settings, Alerts)."
+                "> You receive this because alerts are sent to you (Settings, Alerts)."
             ),
             placeholders=(
                 Placeholder("instance", "The production instance", "shop-main"),
@@ -1020,6 +1104,7 @@ MESSAGES: dict[str, Message] = {
                 Placeholder("link", "The Backups page", "https://panel.example.com/backups?view=offsite", LINK),
             ),
             required=("instance",),
+            mood="trouble",
         ),
         Message(
             key="plugin_notice",
@@ -1030,7 +1115,7 @@ MESSAGES: dict[str, Message] = {
             preheader="{{ notice_text }}",
             subject="{{ notice_title }}",
             title="{{ notice_title }}",
-            body="Hello,\n\n{{ notice_text }}\n\n[Open Plugins]({{ plugins_link }})",
+            body=("{{ notice_text }}\n\n" "[Open Plugins]({{ plugins_link }})"),
             placeholders=(
                 Placeholder("notice_title", "What it is about, in a few words", "Backup to S3 ends soon"),
                 Placeholder(
@@ -1052,19 +1137,21 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ reason }}",
             subject="Your push to {{ branch }} in {{ project }} could not be deployed",
-            title="Your push could not be deployed",
+            title="Your push was not deployed.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Your push to **{{ branch }}** in **{{ project }}** could not be deployed.\n\n"
-                "{{ facts }}\n\n"
-                "**What failed:** {{ reason }}\n\n"
+                "Hi {{ name }},\n\n"
+                "Your push to **{{ branch }}** in **{{ project }}** could not be deployed. Here is why:\n\n"
+                "{{ reason }}\n\n"
                 "{{ details }}\n\n"
-                "**What to do:** {{ what_to_do }}\n\n"
+                "**What helps:** {{ what_to_do }}\n\n"
+                "{{ facts }}\n\n"
                 "[Open the branch]({{ link }})\n\n"
-                "You receive this because you pushed this commit. The project's managers can turn these e-mails off."
+                "> You receive this because you pushed this commit. The project's managers can turn these "
+                "e-mails off."
             ),
             placeholders=_PUSH_PLACEHOLDERS,
             required=("reason",),
+            mood="trouble",
         ),
         Message(
             key="push_failed_ar",
@@ -1074,19 +1161,20 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ reason }}",
             subject="تعذّر نشر دفعك إلى {{ branch }} في {{ project }}",
-            title="تعذّر نشر دفعك",
+            title="لم يُنشر ما دفعته.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "تعذّر نشر دفعك إلى **{{ branch }}** في **{{ project }}**.\n\n"
-                "{{ facts }}\n\n"
-                "**ما الذي فشل:** {{ reason }}\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "تعذّر نشر دفعك إلى **{{ branch }}** في **{{ project }}**. إليك السبب:\n\n"
+                "{{ reason }}\n\n"
                 "{{ details }}\n\n"
-                "**ما العمل:** {{ what_to_do }}\n\n"
+                "**ما الذي يفيد:** {{ what_to_do }}\n\n"
+                "{{ facts }}\n\n"
                 "[افتح الفرع]({{ link }})\n\n"
-                "تصلك هذه الرسالة لأنك دفعت هذا الإيداع. يستطيع مديرو المشروع إيقاف هذه الرسائل."
+                "> تصلك هذه الرسالة لأنك دفعت هذا الإيداع. يستطيع مديرو المشروع إيقاف هذه الرسائل."
             ),
             placeholders=_PUSH_PLACEHOLDERS,
             required=("reason",),
+            mood="trouble",
         ),
         Message(
             key="deploy_result",
@@ -1097,16 +1185,18 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="The scheduled update of {{ instance }} {{ result }}",
             subject="Scheduled update of {{ branch }} in {{ project }}: {{ result }}",
-            title="The scheduled update {{ result }}",
+            title="The scheduled update {{ result }}.",
             body=(
-                "Hello {{ name }},\n\n"
-                "The update of **{{ branch }}** ({{ instance }}) in **{{ project }}** scheduled by {{ by }} "
-                "**{{ result }}**.\n\n"
-                "A backup was taken first; a failed update or failed tests put the instance back.\n\n"
+                "Hi {{ name }},\n\n"
+                "The update of **{{ branch }}** ({{ instance }}) in **{{ project }}**, scheduled by {{ by }},"
+                " **{{ result }}**.\n\n"
+                "A backup was taken first. When an update or its tests fail, the instance is put back as it "
+                "was.\n\n"
                 "[Open the branch]({{ link }})"
             ),
             placeholders=_DEPLOY_RESULT_PLACEHOLDERS,
             required=("result",),
+            mood="done",
         ),
         Message(
             key="deploy_result_ar",
@@ -1116,16 +1206,17 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="نتيجة التحديث المجدول لـ {{ instance }}: {{ result }}",
             subject="التحديث المجدول لـ {{ branch }} في {{ project }}: {{ result }}",
-            title="نتيجة التحديث المجدول: {{ result }}",
+            title="التحديث المجدول: {{ result }}",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "تحديث **{{ branch }}** ({{ instance }}) في **{{ project }}** الذي جدوله {{ by }}: "
-                "**{{ result }}**.\n\n"
-                "أُخذت نسخة احتياطية أولًا، ويُعاد المثيل إلى حاله إن فشل التحديث أو الاختبارات.\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "انتهى تحديث **{{ branch }}** ({{ instance }}) في **{{ project }}**، الذي جدوله {{ by }}. "
+                "النتيجة: **{{ result }}**.\n\n"
+                "أُخذت نسخة احتياطية أولًا. وإن فشل التحديث أو اختباراته يعود المثيل كما كان.\n\n"
                 "[افتح الفرع]({{ link }})"
             ),
             placeholders=_DEPLOY_RESULT_PLACEHOLDERS,
             required=("result",),
+            mood="done",
         ),
         Message(
             key="deploy_forced",
@@ -1136,16 +1227,17 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ by }}: {{ reason }}",
             subject="{{ by }} forced an update of {{ branch }} in {{ project }}",
-            title="An update was forced outside the deploy window",
+            title="An update did not wait for its window.",
             body=(
-                "Hello {{ name }},\n\n"
-                "**{{ by }}** applied an update of **{{ branch }}** in **{{ project }}** while its deploy window "
-                "was closed.\n\n"
-                "**Reason:** {{ reason }}\n\n"
+                "Hi {{ name }},\n\n"
+                "**{{ by }}** applied an update of **{{ branch }}** in **{{ project }}** while its deploy "
+                "window was closed.\n\n"
+                "**Their reason:** {{ reason }}\n\n"
                 "[Open the branch]({{ link }})"
             ),
             placeholders=_DEPLOY_FORCED_PLACEHOLDERS,
             required=("by",),
+            mood="trouble",
         ),
         Message(
             key="deploy_forced_ar",
@@ -1155,16 +1247,17 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ by }}: {{ reason }}",
             subject="فرض {{ by }} تحديث {{ branch }} في {{ project }}",
-            title="فُرض تحديث خارج نافذة النشر",
+            title="تحديث لم ينتظر نافذته.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
+                "أهلًا {{ name }}،\n\n"
                 "طبّق **{{ by }}** تحديثًا على **{{ branch }}** في **{{ project }}** بينما كانت نافذة النشر "
                 "مغلقة.\n\n"
-                "**السبب:** {{ reason }}\n\n"
+                "**السبب المذكور:** {{ reason }}\n\n"
                 "[افتح الفرع]({{ link }})"
             ),
             placeholders=_DEPLOY_FORCED_PLACEHOLDERS,
             required=("by",),
+            mood="trouble",
         ),
         Message(
             key="client_access_request",
@@ -1175,14 +1268,14 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ person }} asks to open {{ where }} for {{ hours }} hours",
             subject="{{ person }} asks for access to {{ where }} ({{ project }})",
-            title="An access request is waiting for you",
+            title="{{ person }} would like to come in.",
             body=(
-                "Hello {{ name }},\n\n"
-                "**{{ person }}** asks for access to **{{ where }}** in **{{ project }}**, which you closed, for "
+                "Hi {{ name }},\n\n"
+                "You closed **{{ where }}** in **{{ project }}**. **{{ person }}** asks you to open it for "
                 "**{{ hours }} hours**.\n\n"
                 "**Why:** {{ reason }}\n\n"
-                "Approve it (for these people and this time, or less) or refuse it in the client portal. Nothing "
-                "opens until you answer.\n\n"
+                "Approve it in the client portal, for these people and this time or less, or refuse it. "
+                "Nothing opens until you answer.\n\n"
                 "[Answer the request]({{ link }})"
             ),
             placeholders=_REQUEST_PLACEHOLDERS,
@@ -1196,14 +1289,13 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="يطلب {{ person }} فتح {{ where }} لمدة {{ hours }} ساعات",
             subject="يطلب {{ person }} الوصول إلى {{ where }} ({{ project }})",
-            title="طلب وصول بانتظارك",
+            title="يطلب {{ person }} الدخول.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "يطلب **{{ person }}** الوصول إلى **{{ where }}** في **{{ project }}**، الذي أغلقته، لمدة "
-                "**{{ hours }} ساعات**.\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "أغلقت **{{ where }}** في **{{ project }}**، ويطلب منك **{{ person }}** فتحه لمدة **{{ hours "
+                "}} ساعات**.\n\n"
                 "**السبب:** {{ reason }}\n\n"
-                "وافق عليه (لهؤلاء الأشخاص ولهذه المدة، أو أقل) أو ارفضه في بوابة العملاء. لا يُفتح شيء حتى "
-                "تجيب.\n\n"
+                "وافق في بوابة العملاء، لهؤلاء الأشخاص ولهذه المدة أو أقل، أو ارفض. لا يُفتح شيء حتى تجيب.\n\n"
                 "[أجب عن الطلب]({{ link }})"
             ),
             placeholders=_REQUEST_PLACEHOLDERS,
@@ -1218,18 +1310,19 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="{{ person }} opened {{ where }} for {{ minutes }} minutes",
             subject="Emergency access to {{ where }} ({{ project }})",
-            title="Emergency access was used",
+            title="{{ person }} used emergency access.",
             body=(
-                "Hello {{ name }},\n\n"
-                "**{{ person }}** used emergency access to **{{ where }}** in **{{ project }}**, which you closed. "
-                "It lasts **{{ minutes }} minutes**, then it closes again by itself.\n\n"
+                "Hi {{ name }},\n\n"
+                "You closed **{{ where }}** in **{{ project }}**. **{{ person }}** just opened it with "
+                "emergency access. It lasts **{{ minutes }} minutes**, then it closes again by itself.\n\n"
                 "**Why:** {{ reason }}\n\n"
-                "Everything they do is in your activity log. You can end this access now, and turn emergency access "
-                "off for this project, in the client portal.\n\n"
+                "Everything they do is in your activity log. In the client portal you can end this access "
+                "now, and turn emergency access off for this project.\n\n"
                 "[Open the project]({{ link }})"
             ),
             placeholders=_EMERGENCY_PLACEHOLDERS,
             required=("reason",),
+            mood="trouble",
         ),
         Message(
             key="client_emergency_access_ar",
@@ -1239,18 +1332,19 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="فتح {{ person }} {{ where }} لمدة {{ minutes }} دقيقة",
             subject="وصول طارئ إلى {{ where }} ({{ project }})",
-            title="استُخدم الوصول الطارئ",
+            title="استخدم {{ person }} الوصول الطارئ.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "استخدم **{{ person }}** الوصول الطارئ إلى **{{ where }}** في **{{ project }}**، الذي أغلقته. "
+                "أهلًا {{ name }}،\n\n"
+                "أغلقت **{{ where }}** في **{{ project }}**، وفتحه **{{ person }}** للتو بالوصول الطارئ. "
                 "يستمر **{{ minutes }} دقيقة**، ثم يُغلق من تلقاء نفسه.\n\n"
                 "**السبب:** {{ reason }}\n\n"
-                "كل ما يفعلونه مسجّل في سجل نشاطك. يمكنك إنهاء هذا الوصول الآن، وإيقاف الوصول الطارئ لهذا المشروع، "
-                "من بوابة العملاء.\n\n"
+                "كل ما يفعلونه مسجّل في سجل نشاطك. ومن بوابة العملاء يمكنك إنهاء هذا الوصول الآن، وإيقاف "
+                "الوصول الطارئ لهذا المشروع.\n\n"
                 "[افتح المشروع]({{ link }})"
             ),
             placeholders=_EMERGENCY_PLACEHOLDERS,
             required=("reason",),
+            mood="trouble",
         ),
         Message(
             key="client_action_confirm",
@@ -1261,16 +1355,17 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="Confirm: {{ action }}",
             subject="Confirm in {{ project }}: {{ action }}",
-            title="Confirm this change",
+            title="Is this change yours?",
             body=(
-                "Hello {{ name }},\n\n"
-                "You asked for this change in **{{ project }}**:\n\n"
+                "Hi {{ name }},\n\n"
+                "You asked for this in **{{ project }}**:\n\n"
                 "**{{ action }}**\n\n"
-                "It happens only once you confirm it, in the browser where you asked, within {{ minutes }} minutes. "
-                "Open the link, or type the code in the portal.\n\n"
+                "It happens only once you confirm it, in the browser where you asked, within {{ minutes }} "
+                "minutes. Open the link, or type the code in the portal.\n\n"
                 "[Confirm the change]({{ link }})\n\n"
                 "{{ code_box }}\n\n"
-                "> Did not ask for this? Do nothing: nothing changes, and the link stops working by itself."
+                "> **Did not ask for this?** Do nothing. Nothing changes, and the link stops working by "
+                "itself."
             ),
             placeholders=_CONFIRM_PLACEHOLDERS,
             required=("code", "code_box"),
@@ -1283,16 +1378,16 @@ MESSAGES: dict[str, Message] = {
             kicker="{{ project }}",
             preheader="أكّد: {{ action }}",
             subject="أكّد في {{ project }}: {{ action }}",
-            title="أكّد هذا التغيير",
+            title="هل هذا التغيير منك؟",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "طلبت هذا التغيير في **{{ project }}**:\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "طلبت هذا في **{{ project }}**:\n\n"
                 "**{{ action }}**\n\n"
-                "لا يحدث إلا بعد أن تؤكّده، في المتصفح الذي طلبته منه، خلال {{ minutes }} دقيقة. "
-                "افتح الرابط، أو اكتب الرمز في البوابة.\n\n"
+                "لا يحدث إلا بعد أن تؤكّده، في المتصفح الذي طلبته منه، خلال {{ minutes }} دقيقة. افتح الرابط،"
+                " أو اكتب الرمز في البوابة.\n\n"
                 "[أكّد التغيير]({{ link }})\n\n"
                 "{{ code_box }}\n\n"
-                "> لم تطلب هذا؟ لا تفعل شيئًا: لن يتغيّر شيء، ويتوقف الرابط عن العمل من تلقاء نفسه."
+                "> **لم تطلب هذا؟** لا تفعل شيئًا. لن يتغيّر شيء، ويتوقف الرابط عن العمل من تلقاء نفسه."
             ),
             placeholders=_CONFIRM_PLACEHOLDERS_AR,
             required=("code", "code_box"),
@@ -1305,11 +1400,11 @@ MESSAGES: dict[str, Message] = {
             kicker="Updates",
             preheader="Version {{ version }} is available",
             subject="Panel update available: {{ version }}",
-            title="A new panel version is available",
+            title="Version {{ version }} is here.",
             body=(
-                "Hello {{ name }},\n\n"
-                "Version **{{ version }}** of the panel is available. This panel runs **{{ current }}**. It is a "
-                "{{ kind }} update.\n\n"
+                "Hi {{ name }},\n\n"
+                "A new version of the panel is ready for you: **{{ version }}**, a {{ kind }} update. Yours "
+                "runs **{{ current }}**.\n\n"
                 "{{ approval }}\n\n"
                 "[Open the Updates page]({{ link }})"
             ),
@@ -1323,11 +1418,11 @@ MESSAGES: dict[str, Message] = {
             kicker="التحديثات",
             preheader="الإصدار {{ version }} متاح",
             subject="تحديث متاح للوحة: {{ version }}",
-            title="إصدار جديد من اللوحة متاح",
+            title="وصل الإصدار {{ version }}.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "الإصدار **{{ version }}** من اللوحة متاح. تعمل هذه اللوحة بالإصدار **{{ current }}**. وهو تحديث "
-                "{{ kind }}.\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "إصدار جديد من اللوحة جاهز لك: **{{ version }}**، وهو تحديث {{ kind }}. تعمل لوحتك الآن "
+                "بالإصدار **{{ current }}**.\n\n"
                 "{{ approval }}\n\n"
                 "[افتح صفحة التحديثات]({{ link }})"
             ),
@@ -1341,15 +1436,15 @@ MESSAGES: dict[str, Message] = {
             kicker="Maintenance",
             preheader="{{ what }}, by {{ deadline }}",
             subject="Planned maintenance: {{ what }}",
-            title="Maintenance is planned",
+            title="Maintenance is planned. When suits you?",
             body=(
-                "Hello {{ name }},\n\n"
-                "Sudoo.sh planned this maintenance: **{{ what }}**.\n\n"
+                "Hi {{ name }},\n\n"
+                "Sudoo.sh planned some maintenance: **{{ what }}**.\n\n"
                 "**Why:** {{ reason }}\n\n"
-                "**Works on:** {{ where }}. It takes about {{ duration }} minutes and starts by {{ deadline }} at the "
-                "latest.\n\n"
-                "Choose when it runs, for example tonight or at the weekend. If nobody chooses, the panel picks its "
-                "default maintenance window.\n\n"
+                "It works on {{ where }}, takes about {{ duration }} minutes and starts by {{ deadline }} at "
+                "the latest.\n\n"
+                "Choose when it runs, tonight or at the weekend for example. If nobody chooses, the panel "
+                "picks its default maintenance window.\n\n"
                 "[Choose a time]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
@@ -1362,14 +1457,14 @@ MESSAGES: dict[str, Message] = {
             kicker="الصيانة",
             preheader="{{ what }}، قبل {{ deadline }}",
             subject="صيانة مخطّطة: {{ what }}",
-            title="صيانة مخطّطة",
+            title="صيانة مخطّطة. متى تناسبك؟",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "خطّطت Sudoo.sh لهذه الصيانة: **{{ what }}**.\n\n"
+                "أهلًا {{ name }}،\n\n"
+                "خطّطت Sudoo.sh لصيانة: **{{ what }}**.\n\n"
                 "**السبب:** {{ reason }}\n\n"
-                "**تشمل:** {{ where }}. تستغرق نحو {{ duration }} دقيقة، وتبدأ في موعد أقصاه {{ deadline }}.\n\n"
-                "اختر موعدها، الليلة مثلًا أو في عطلة نهاية الأسبوع. إن لم يختر أحد، تختار اللوحة نافذة الصيانة "
-                "الافتراضية.\n\n"
+                "تشمل {{ where }}، وتستغرق نحو {{ duration }} دقيقة، وتبدأ في موعد أقصاه {{ deadline }}.\n\n"
+                "اختر موعدها، الليلة مثلًا أو في عطلة نهاية الأسبوع. إن لم يختر أحد، تختار اللوحة نافذة "
+                "الصيانة الافتراضية.\n\n"
                 "[اختر موعدًا]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
@@ -1382,13 +1477,14 @@ MESSAGES: dict[str, Message] = {
             kicker="Maintenance",
             preheader="{{ what }} at {{ window }}",
             subject="Maintenance at {{ window }}: {{ what }}",
-            title="Maintenance is coming",
+            title="Maintenance starts soon.",
             body=(
-                "Hello {{ name }},\n\n"
-                "**{{ what }}** starts at **{{ window }}**, in about {{ hours }} hours, and takes about {{ duration }} "
-                "minutes. {{ chosen }}\n\n"
+                "Hi {{ name }},\n\n"
+                "**{{ what }}** starts at **{{ window }}**, in about {{ hours }} hours. It takes about {{ "
+                "duration }} minutes.\n\n"
+                "{{ chosen }}\n\n"
                 "**Why:** {{ reason }}\n\n"
-                "**Works on:** {{ where }}. Instances may restart and be unavailable for a few minutes during it.\n\n"
+                "It works on {{ where }}. Instances may restart and be away for a few minutes.\n\n"
                 "[See the maintenance]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
@@ -1401,13 +1497,14 @@ MESSAGES: dict[str, Message] = {
             kicker="الصيانة",
             preheader="{{ what }} في {{ window }}",
             subject="صيانة في {{ window }}: {{ what }}",
-            title="الصيانة تقترب",
+            title="تبدأ الصيانة قريبًا.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
-                "تبدأ **{{ what }}** في **{{ window }}**، بعد نحو {{ hours }} ساعة، وتستغرق نحو {{ duration }} دقيقة. "
+                "أهلًا {{ name }}،\n\n"
+                "تبدأ **{{ what }}** في **{{ window }}**، بعد نحو {{ hours }} ساعة، وتستغرق نحو {{ duration "
+                "}} دقيقة.\n\n"
                 "{{ chosen }}\n\n"
                 "**السبب:** {{ reason }}\n\n"
-                "**تشمل:** {{ where }}. قد تُعاد تشغيل البيئات وتتوقف بضع دقائق أثناءها.\n\n"
+                "تشمل {{ where }}. قد يُعاد تشغيل البيئات وتتوقف بضع دقائق.\n\n"
                 "[اعرض الصيانة]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
@@ -1420,14 +1517,15 @@ MESSAGES: dict[str, Message] = {
             kicker="Maintenance",
             preheader="{{ result }}: {{ what }}",
             subject="Maintenance {{ result }}: {{ what }}",
-            title="Maintenance: {{ result }}",
+            title="Maintenance {{ result }}.",
             body=(
-                "Hello {{ name }},\n\n"
+                "Hi {{ name }},\n\n"
                 "**{{ what }}** ({{ where }}): **{{ result }}**.\n\n"
                 "{{ detail }}\n\n"
                 "[See what was done]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
+            mood="done",
         ),
         Message(
             key="maintenance_result_ar",
@@ -1437,14 +1535,15 @@ MESSAGES: dict[str, Message] = {
             kicker="الصيانة",
             preheader="{{ result }}: {{ what }}",
             subject="الصيانة {{ result }}: {{ what }}",
-            title="الصيانة: {{ result }}",
+            title="الصيانة {{ result }}.",
             body=(
-                "مرحبًا {{ name }}،\n\n"
+                "أهلًا {{ name }}،\n\n"
                 "**{{ what }}** ({{ where }}): **{{ result }}**.\n\n"
                 "{{ detail }}\n\n"
                 "[اعرض ما تمّ]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
+            mood="done",
         ),
         Message(
             key="support_bundle",
@@ -1453,13 +1552,13 @@ MESSAGES: dict[str, Message] = {
             "includes (Who is responsible > Send to support; instances/support.py).",
             recipients="The support team's address (SUPPORT_BUNDLE_EMAIL)",
             kicker="Support",
-            preheader="A support bundle of {{ instance }}.",
+            preheader="It is attached as a text file",
             subject="Support bundle: {{ instance }}",
-            title="Support bundle",
+            title="A support bundle for you.",
             body=(
-                "Hello,\n\n"
-                "**{{ sender }}** sends the support bundle of **{{ instance }}** ({{ stage }}). It includes: "
-                "{{ parts }}. The bundle is attached as a text file.\n\n"
+                "**{{ sender }}** sends you the support bundle of **{{ instance }}** ({{ stage }}). It is "
+                "attached as a text file.\n\n"
+                "In it: {{ parts }}.\n\n"
                 "[Open Sudoo.sh]({{ panel_link }})"
             ),
             placeholders=(
@@ -1475,19 +1574,19 @@ MESSAGES: dict[str, Message] = {
             description="Proves the mail settings work (Settings, E-mail, Send a test; sudoo.sh test-email).",
             recipients="The address typed by whoever sends the test",
             kicker="E-mail settings",
-            preheader="Your mail settings work.",
+            preheader="Your mail settings are right",
             subject="Sudoo.sh e-mail works",
-            title="It works",
+            title="It works.",
             body=(
-                "Hello,\n\n"
-                "This is a test message from your Sudoo.sh panel. If you are reading it, e-mail works: sign-in codes "
-                "and other messages will arrive like this one.\n\n"
+                "You are reading a test from your Sudoo.sh panel, so your mail settings are right. Sign-in "
+                "codes and all other e-mails will arrive like this one.\n\n"
                 "Sent through **{{ server }}**.\n\n"
                 "[Open Sudoo.sh]({{ panel_link }})"
             ),
             placeholders=(
                 Placeholder("server", "The mail server and its encryption", "smtp.example.com:587 (starttls)"),
             ),
+            mood="done",
         ),
     )
 }
@@ -1532,52 +1631,66 @@ for _message in (
     _arabic(
         "sign_in_code",
         kicker="تسجيل الدخول",
-        preheader=_CODE_PREHEADER_AR,
+        preheader="يعمل مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
         subject="رمز التحقق الخاص بك على Sudoo.sh",
-        title="رمز تسجيل الدخول",
+        title="تفضّل بالدخول.",
         body=(
-            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لإكمال تسجيل الدخول.\n\n"
-            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
-            "> لم تحاول تسجيل الدخول؟ هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+            "أهلًا {{ name }}،\n\n"
+            "اكتب هذا الرمز في الصفحة التي تركتها مفتوحة لإكمال تسجيل الدخول.\n\n"
+            "{{ code_box }}\n\n"
+            "[افتح Sudoo.sh]({{ panel_link }})\n\n"
+            "{{ request }}\n\n"
+            "> **لست أنت؟** إذن هناك من يعرف كلمة مرورك. لا تشارك هذا الرمز، وغيّر كلمة مرورك في "
+            "Sudoo.sh."
         ),
         samples=_CODE_SAMPLES_AR,
     ),
     _arabic(
         "email_sign_in_code",
         kicker="تسجيل الدخول",
-        preheader=_CODE_PREHEADER_AR,
+        preheader="يعمل مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
         subject="رمز التحقق الخاص بك على Sudoo.sh",
-        title="رمز تسجيل الدخول",
+        title="تفضّل بالدخول.",
         body=(
-            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لتسجيل الدخول. لا تحتاج إلى كلمة مرور.\n\n"
-            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
-            "> لم تطلب رمزًا؟ يمكنك تجاهل هذه الرسالة: لا يستطيع أحد تسجيل الدخول من دونه. لا تشاركه مع أحد."
+            "أهلًا {{ name }}،\n\n"
+            "اكتب هذا الرمز في الصفحة التي تركتها مفتوحة وتكون قد دخلت. لا تحتاج إلى كلمة مرور.\n\n"
+            "{{ code_box }}\n\n"
+            "[افتح Sudoo.sh]({{ panel_link }})\n\n"
+            "{{ request }}\n\n"
+            "> **لم تطلبه؟** اترك هذه الرسالة. لا يدخل أحد من دون الرمز، فاحتفظ به لنفسك."
         ),
         samples=_CODE_SAMPLES_AR,
     ),
     _arabic(
         "step_up_code",
         kicker="تأكيد هويتك",
-        preheader=_CODE_PREHEADER_AR,
+        preheader="يعمل مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
         subject="رمز التحقق الخاص بك على Sudoo.sh",
-        title="أكّد أنك صاحب الحساب",
+        title="نتأكد فقط أنه أنت.",
         body=(
-            "مرحبًا {{ name }}،\n\nطلب Sudoo.sh هذا الرمز ليتأكد من أنك صاحب الحساب قبل تغيير حساس أو قبل عرض كلمة مرور "
-            "بيئة. لا يسجّل هذا الرمز دخول أحد.\n\n{{ code_box }}\n\n{{ request }}\n\n"
-            "> لم تطلب هذا؟ ربما هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+            "أهلًا {{ name }}،\n\n"
+            "يطلب Sudoo.sh هذا الرمز قبل تغيير حساس، أو قبل عرض كلمة مرور بيئة. لا يسجّل هذا الرمز دخول "
+            "أحد.\n\n"
+            "{{ code_box }}\n\n"
+            "{{ request }}\n\n"
+            "> **لم تطلب هذا؟** ربما هناك من يعرف كلمة مرورك. لا تشارك هذا الرمز، وغيّر كلمة مرورك في "
+            "Sudoo.sh."
         ),
         samples=_CODE_SAMPLES_AR,
     ),
     _arabic(
         "email_confirmation",
         kicker="تأكيد عنوانك",
-        preheader=_CODE_PREHEADER_AR,
+        preheader="يعمل مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}",
         subject="رمز التحقق الخاص بك على Sudoo.sh",
-        title="رمز التأكيد",
+        title="هل هذا عنوانك؟",
         body=(
-            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لاستخدام هذا العنوان لرموز تسجيل الدخول.\n\n"
-            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
-            "> لم تطلب هذا؟ هناك من سجّل الدخول إلى حسابك: غيّر كلمة مرورك في Sudoo.sh."
+            "أهلًا {{ name }}،\n\n"
+            "اكتب هذا الرمز في Sudoo.sh، وستصل رموز تسجيل الدخول إلى هذا العنوان.\n\n"
+            "{{ code_box }}\n\n"
+            "[افتح Sudoo.sh]({{ panel_link }})\n\n"
+            "{{ request }}\n\n"
+            "> **لم تطلب هذا؟** إذن هناك من سجّل الدخول إلى حسابك. غيّر كلمة مرورك في Sudoo.sh."
         ),
         samples=_CODE_SAMPLES_AR,
     ),
@@ -1586,12 +1699,17 @@ for _message in (
         kicker="أمان الحساب",
         preheader="{{ device }} من {{ ip }}، {{ time }}",
         subject="تسجيل دخول جديد إلى حسابك في Sudoo.sh",
-        title="تسجيل دخول جديد",
+        title="تسجيل دخول جديد إلى حسابك.",
         body=(
-            "مرحبًا {{ name }}،\n\nسُجّل الدخول إلى حسابك في Sudoo.sh للتو. {{ reason }}\n\n"
-            "{{ sign_in }}\n\nإذا كان هذا أنت، فلا يلزمك فعل شيء.\n\n"
-            "> لم تكن أنت؟ غيّر كلمة مرورك الآن لإنهاء الجلسات الأخرى. يمكنك أيضًا إنهاؤها من صفحة حسابك.\n\n"
-            "[افتح حسابك]({{ account_link }})\n\n{{ opt_out }}"
+            "أهلًا {{ name }}،\n\n"
+            "سُجّل الدخول إلى حسابك في Sudoo.sh للتو.\n\n"
+            "{{ reason }}\n\n"
+            "{{ sign_in }}\n\n"
+            "إن كنت أنت، فلا يلزمك فعل شيء.\n\n"
+            "> **لست أنت؟** غيّر كلمة مرورك الآن، فتنتهي كل الجلسات الأخرى. ويمكنك أيضًا إنهاؤها من صفحة "
+            "حسابك.\n\n"
+            "[افتح حسابك]({{ account_link }})\n\n"
+            "{{ opt_out }}"
         ),
         samples={
             "reason": "سُجّل الدخول من جهاز لم نره من قبل.",
@@ -1611,10 +1729,10 @@ for _message in (
     _arabic(
         "alert_digest",
         kicker="الملخص اليومي",
-        preheader="{{ count }} خلال اليوم الماضي",
+        preheader="ما احتاج إلى انتباه منذ الملخص السابق",
         subject="Sudoo.sh: {{ count }} خلال اليوم الماضي",
-        title="{{ count }}",
-        body="مرحبًا،\n\nما احتاج إلى انتباه منذ الملخص السابق:\n\n{{ alerts }}\n\n[افتح Sudoo.sh]({{ link }})",
+        title="{{ count }} منذ الملخص السابق.",
+        body=("هذا ما احتاج إلى انتباه، في رسالة واحدة.\n\n" "{{ alerts }}\n\n" "[افتح Sudoo.sh]({{ link }})"),
         samples={"count": "تنبيهان", "alerts": alerts_block(_SAMPLE_ALERTS_AR, arabic=True)},
     ),
 ):

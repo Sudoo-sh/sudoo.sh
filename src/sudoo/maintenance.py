@@ -1123,8 +1123,11 @@ def _send(
         "detail": str(item.get("detail") or ""),
         "link": link,
     }
+    # how it went colours the e-mail that tells it (mail/catalog.py, MOODS)
+    ended = {"done": "done", "failed": "trouble", "cancelled": "calm"}
+    mood = ended.get(str(item.get("status"))) if key == "maintenance_result" else None
     try:
-        send(str(account["email"]), f"{key}_ar" if arabic else key, **values)
+        send(str(account["email"]), f"{key}_ar" if arabic else key, mood=mood, **values)
     except (MailError, KeyError, ValueError) as error:
         audit.record(WHO, None, "maintenance e-mail not sent", ok=False, detail=f"{key}: {name}: {error}")
 

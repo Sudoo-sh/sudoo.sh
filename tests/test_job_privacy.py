@@ -381,6 +381,41 @@ def test_the_e_mail_names_the_step_in_plain_words_and_its_own_language(
     assert "GitHub" not in values["facts"].text
 
 
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (
+            "fatal: clone of 'git@github.com:acme/payments.git' into submodule path 'payments' failed",
+            "fatal: clone of 'acme/payments' into submodule path 'payments' failed",
+        ),
+        ("fatal: repository 'https://github.com/acme/payments.git/' not found", "fatal: repository 'acme/payments' not found"),
+        ("fatal: unable to access 'https://********@code.acme.example:8443/erp/base.git/': 403", "fatal: unable to access 'erp/base': 403"),
+        ("ssh://git@code.acme.example:2222/erp/base.git", "erp/base"),
+        ("Collecting x@ git+https://github.com/acme/x.git@main", "Collecting x@ acme/x@main"),
+        ("Could not resolve host: github.com", "Could not resolve host: the code server"),
+        ("remote: Write access to this repository not granted by GitHub.", "remote: Write access to this repository not granted by the code server."),
+        # nothing of these is where the code is kept
+        ("ModuleNotFoundError: No module named 'github'", "ModuleNotFoundError: No module named 'github'"),
+        ("No matching distribution found for PyGithub==99", "No matching distribution found for PyGithub==99"),
+        ("psycopg2: postgresql://odoo@db:5432/shop refused", "psycopg2: postgresql://odoo@db:5432/shop refused"),
+        ("see https://www.odoo.com/documentation/18.0", "see https://www.odoo.com/documentation/18.0"),
+    ],
+)  # fmt: skip
+def test_the_e_mail_never_says_where_the_code_is_kept(line: str, shown: str) -> None:
+    assert push_failed.without_addresses(line) == shown
+
+
+def test_the_address_of_the_code_is_in_no_part_of_the_e_mail(sent: list[Any]) -> None:
+    job = _failed_job({"name": "Huda", "email": "huda@example.com"})
+    assert job.failure is not None
+    failure_ = {**job.failure, "reason": "GitHub refused git@github.com:acme/payments.git", "repository": "https://code.acme.example/erp/base.git"}  # fmt: skip
+    push_failed.notify(job, _project(), "feature-a", COMMIT, failure_)
+    ((_, _, values),) = sent
+    text = " ".join(str(getattr(v, "text", v)) + str(getattr(v, "html", "")) for k, v in values.items() if k != "link")
+    assert "github" not in text.lower() and "code.acme.example" not in text
+    assert "acme/payments" in values["details"].text and "erp/base" in values["what_to_do"]
+
+
 def test_noreply_addresses_are_skipped(sent: list[Any]) -> None:
     pid = _project()
     job = _failed_job({"name": "Huda", "email": "123+huda@users.noreply.github.com"})

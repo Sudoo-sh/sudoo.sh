@@ -328,7 +328,7 @@ _PUSH_PLACEHOLDERS = (
             [
                 "ERROR: Repository not found.",
                 "fatal: Could not read from remote repository.",
-                "fatal: clone of 'git@github.com:acme/payments.git' into submodule path 'payments' failed",
+                "fatal: clone of 'acme/payments' into submodule path 'payments' failed",
             ]
         ),
         BLOCK,

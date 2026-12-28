@@ -18,6 +18,7 @@ never its text. The language is the matching panel account's, else the panel's d
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -69,6 +70,21 @@ WHAT_TO_DO_AR = {
     "git": "تعذّر تنزيل الشيفرة الجديدة. توضّح تفاصيل الخطأ السبب؛ أصلحه في المستودع وادفع من جديد.",
     "other": "اقرأ السبب والسطر الأخير أعلاه، ثم ادفع إصلاحًا ليُبنى الفرع من جديد.",
 }
+
+
+# where code is kept: git@host:owner/name.git, or a web address of a known code host or one that ends in .git
+_CODE_ADDRESS = re.compile(
+    r"(?:(?<![\w/@])[\w.-]+@[\w.-]+:(?!\d+/)|(?:git\+)?(?:https?|ssh|git)://(?:[^\s'\"@/]*@)?"
+    r"(?:(?:[\w-]+\.)*(?:github\.com|gitlab\.com|bitbucket\.org)(?::\d+)?/|[\w.-]+(?::\d+)?/(?=[^\s'\"]+\.git\b)))"
+    r"(?P<name>[\w.~-]+/[\w./~-]*[\w~-])"
+)
+_CODE_HOST = re.compile(r"\b(?:[\w-]+\.)*github\.com\b|\bGitHub\b")
+
+
+def without_addresses(text: str) -> str:
+    """`text` without where the code is kept: "acme/payments" for git@github.com:acme/payments.git."""
+    text = _CODE_ADDRESS.sub(lambda found: found["name"], text)
+    return _CODE_HOST.sub("the code server", re.sub(r"\.git/?(?=['\"\s:@#]|$)", "", text))
 
 
 def _last(failure: dict[str, Any]) -> list[str]:
@@ -150,7 +166,7 @@ def notify(
     todo = (WHAT_TO_DO_AR if arabic else WHAT_TO_DO).get(kind, (WHAT_TO_DO_AR if arabic else WHAT_TO_DO)["other"])
     rule = failure.get("rule")
     if isinstance(rule, dict) and not arabic:  # the rules' text is English; an Arabic mail keeps its own text
-        todo = f"{rule['title']}. {rule['fix']} " + todo
+        todo = without_addresses(f"{rule['title']}. {rule['fix']} ") + todo
     from sudoo import mail
     from sudoo.mail.catalog import details_block, lines_block
 
@@ -164,11 +180,11 @@ def notify(
         "branch": branch,
         "commit": shown_commit,
         "step": step,
-        "reason": str(failure.get("reason") or ""),
+        "reason": without_addresses(str(failure.get("reason") or "")),
         "facts": details_block(list(zip(labels, (project_name, branch, shown_commit, step), strict=True))),
         # the error details; without them, the one last line the job kept (secrets hidden already)
-        "details": lines_block([str(line) for line in failure.get("details") or []] or _last(failure)),
-        "what_to_do": todo.format(repository=failure.get("repository") or "?"),
+        "details": lines_block([without_addresses(str(line)) for line in failure.get("details") or _last(failure)]),
+        "what_to_do": todo.format(repository=without_addresses(str(failure.get("repository") or "?"))),
         "link": branch_link(project_id, branch),
     }
     try:

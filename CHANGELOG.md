@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   bottom: plum for ordinary messages, orange when something needs you, green when it went well. There is a night for dark
   mode. Your company's name and logo, your accent colour, the texts you changed under **E-mail templates** and your own
   `layout.html` (`MAIL_TEMPLATES_DIR`) stay as they are.
+- The e-mail about a failed push no longer shows the address of the repository, only its name.
 - The e-mails about an instance whose time runs out show when it stops and when it will be deleted.
 
 ### Fixed

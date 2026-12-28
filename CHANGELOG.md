@@ -6,8 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **The titles come in as on the sign-in page.** The title of every page, dialog and empty state comes in word by word, and
+  the next step of a dialog with steps slides in from its side. **Interface effects** and the device's reduced motion turn
+  it off, as before.
+
 ### Fixed
 
+- **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next
+  line when both do not fit. The details lay under **Open Odoo** and the name was cut to one letter.
+- Why a shell cannot be opened, and the steps of a maintenance and how it ended, are in Arabic in the Arabic panel.
 - **Arabic e-mails with a code.** The codes to sign in, to confirm an address and to confirm it is you, and the e-mail about
   a new sign-in, are written in Arabic for an account that uses the panel in Arabic. They always came in English, also when
   the Arabic text was there. Each has its own page under **E-mail templates**, so a text you changed in English stays

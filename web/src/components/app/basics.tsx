@@ -31,6 +31,7 @@ import common from "@/i18n/common";
 import { statusLabel } from "@/lib/format";
 import { useNamedBy } from "./setting-row";
 import { MorphIcon } from "./motion";
+import { RevealTitle } from "./effects";
 
 type Variant = "primary" | "danger" | "ghost" | "soft" | "default";
 
@@ -365,7 +366,9 @@ export function Empty({
   return (
     <div className="empty">
       {icon}
-      <Heading>{title}</Heading>
+      <Heading>
+        <RevealTitle>{title}</RevealTitle>
+      </Heading>
       {children && <p>{children}</p>}
       {action}
     </div>

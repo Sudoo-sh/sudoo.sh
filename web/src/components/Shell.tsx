@@ -95,6 +95,7 @@ import { AREAS, MENU_AREAS, type Area } from "@/lib/ui-layout-registry";
 import { useLocale } from "@/i18n";
 import { BRAND, useDocumentTitle } from "@/lib/page-title";
 import { partOfAddress, pathPart } from "@/lib/path-part";
+import { PageTitle } from "@/components/app/effects";
 
 export { RequirePermission, RequireSession, useCan, useMe } from "./Session";
 
@@ -885,11 +886,15 @@ export function PageHead({
       <div className="titles">
         {mark ? (
           <div className="row-wrap" style={{ gap: 12 }}>
-            <h1>{title}</h1>
+            <h1>
+              <PageTitle>{title}</PageTitle>
+            </h1>
             {mark}
           </div>
         ) : (
-          <h1>{title}</h1>
+          <h1>
+            <PageTitle>{title}</PageTitle>
+          </h1>
         )}
         {children && <p>{children}</p>}
         {below}

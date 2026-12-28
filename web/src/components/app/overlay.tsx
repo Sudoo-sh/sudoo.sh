@@ -44,6 +44,7 @@ import { SuccessCheck } from "./motion";
 import { useNoticeRoom, useSwipe } from "./phone-notices";
 import { effectsOn } from "@/lib/effects";
 import { DEFAULT_NOTIFY, toastShownFor, type ToastTime } from "@/lib/notify";
+import { RevealTitle } from "./effects";
 
 const ModalDrawer = lazy(() => import("./modal-drawer").then((module) => ({ default: module.ModalDrawer })));
 
@@ -146,7 +147,9 @@ function ModalFrame({
       >
         <DialogHeader className="modal-head">
           <div className="spacer">
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle>
+              <RevealTitle>{title}</RevealTitle>
+            </DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </div>
           {close}

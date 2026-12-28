@@ -71,6 +71,7 @@ import salesWords from "@/i18n/sales";
 import { bytes, dateTime } from "@/lib/format";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
+import { PageTitle } from "@/components/app/effects";
 
 const AccountPage = lazy(() => import("./Account").then((m) => ({ default: m.AccountPage })));
 const ShellTab = lazy(() => import("@/components/shell/ShellTab").then((m) => ({ default: m.ShellTab })));
@@ -294,7 +295,9 @@ function HomePage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.title}</h1>
+          <h1>
+            <PageTitle>{t.title}</PageTitle>
+          </h1>
           <p>{t.text}</p>
         </div>
       </div>
@@ -1104,7 +1107,9 @@ function ConfirmPage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.title}</h1>
+          <h1>
+            <PageTitle>{t.title}</PageTitle>
+          </h1>
         </div>
       </div>
       {state.status === "working" ? (
@@ -1141,7 +1146,9 @@ function ActivityPage({ id }: { id: string }) {
       </Link>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.title}</h1>
+          <h1>
+            <PageTitle>{t.title}</PageTitle>
+          </h1>
           <p>{t.text}</p>
         </div>
         <div className="actions">
@@ -1265,7 +1272,9 @@ function MaintenancePage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{t.title}</h1>
+          <h1>
+            <PageTitle>{t.title}</PageTitle>
+          </h1>
           <p>{t.clientLead}</p>
         </div>
       </div>
@@ -1280,7 +1289,9 @@ function HelpPage() {
     <main className="page portal-page" tabIndex={-1}>
       <div className="page-head">
         <div className="titles">
-          <h1>{all.portal.help}</h1>
+          <h1>
+            <PageTitle>{all.portal.help}</PageTitle>
+          </h1>
         </div>
       </div>
       <section className="card">

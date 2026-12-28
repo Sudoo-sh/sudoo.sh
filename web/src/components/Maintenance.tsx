@@ -19,6 +19,7 @@ import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT, type Locale } from "@/i18n";
 import words from "@/i18n/maintenance";
+import { serverText } from "@/i18n/server-text";
 
 type Words = (typeof words)["en"];
 
@@ -216,17 +217,17 @@ function MaintenanceCard({
           <ul>
             {item.steps.map((step, i) => (
               <li key={`${step.name}-${i}`} data-status={step.status}>
-                <span className="maintenance-step-name">{step.name}</span>
+                <span className="maintenance-step-name">{serverText(step.name)}</span>
                 <Tag tone={TONE[step.status === "skipped" ? "proposed" : step.status]}>
                   {t.steps[step.status] ?? step.status}
                 </Tag>
-                {step.detail && <span className="small muted">{step.detail}</span>}
+                {step.detail && <span className="small muted">{serverText(step.detail)}</span>}
               </li>
             ))}
           </ul>
         </div>
       )}
-      {item.detail && !OPEN.has(item.status) && <p className="small muted">{item.detail}</p>}
+      {item.detail && !OPEN.has(item.status) && <p className="small muted">{serverText(item.detail)}</p>}
     </section>
   );
 }

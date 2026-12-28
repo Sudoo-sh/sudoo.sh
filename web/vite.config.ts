@@ -32,6 +32,7 @@ function version(name: string): string {
 function demoStart(): Plugin {
   return {
     name: "sudoo-demo-start",
+    apply: "build", // `npm run dev:demo` serves the page as it is: no built entry script or stylesheet to look for
     transformIndexHtml: {
       order: "post",
       handler(html) {
@@ -62,11 +63,11 @@ function demoSite(): Plugin {
   const file = (name: string) => readFileSync(new URL(`./demo/${name}`, import.meta.url), "utf8");
   return {
     name: "sudoo-demo-site",
-    transformIndexHtml: (html) =>
+    transformIndexHtml: (html, { server }) =>
       html
         .replace("<title>Sudoo.sh</title>", "<title>Sudoo.sh demo: the panel with sample data</title>")
         // a first screen drawn from the page itself while the scripts load (demo/first-screen.html); the app replaces it
-        .replace('<div id="root"></div>', `<div id="root">${file("first-screen.html").trim()}</div>`)
+        .replace('<div id="root"></div>', `<div id="root">${server ? "" : file("first-screen.html").trim()}</div>`)
         .replace(
           /<meta name="description" content="[^"]*" \/>/,
           '<meta name="description" content="Click through the Sudoo.sh panel with sample data: Odoo instances per branch, live metrics, backups and roles. Nothing to install." />\n    <link rel="canonical" href="https://sudoo.sh/" />',

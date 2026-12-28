@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next
+  line when both do not fit. The details lay under **Open Odoo** and the name was cut to one letter.
+- Why a shell cannot be opened, and the steps of a maintenance and how it ended, are in Arabic in the Arabic panel.
+
 ## [3.20.0] - 2026-12-27
 
 **Instances on joined servers:** what a stuck instance offers, **Install modules** and stopping an installation work for instances on

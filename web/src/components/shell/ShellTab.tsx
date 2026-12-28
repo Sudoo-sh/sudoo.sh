@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Modal } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
+import { serverText } from "@/i18n/server-text";
 import words from "@/i18n/shell";
 import { dateTime, duration, elapsed } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
@@ -80,7 +81,7 @@ export function ShellTab({ instance }: { instance: Instance }) {
   if (!options.enabled) body = <Callout>{t.disabled}</Callout>;
   else if (!chosen) {
     const reason = Object.values(options.targets).find((x) => !x.allowed && x.code !== "permission");
-    body = <Callout>{reason && !reason.allowed ? reason.reason : t.noneAllowed}</Callout>;
+    body = <Callout>{reason && !reason.allowed ? serverText(reason.reason) : t.noneAllowed}</Callout>;
   } else if (opened) {
     body = (
       <ShellTerminal

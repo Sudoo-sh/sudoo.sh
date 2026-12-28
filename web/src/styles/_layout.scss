@@ -515,6 +515,11 @@
     align-items: center;
   }
 }
+// an instance's name and details keep a readable width: without room for them beside the actions, the actions take the
+// next line (they covered the details before)
+.page-head > .hero {
+  flex: 1 1 320px;
+}
 // with something under the actions (a project's branch commands) the actions sit at the top, and that column is as
 // wide as the commands need
 .page-head-split {

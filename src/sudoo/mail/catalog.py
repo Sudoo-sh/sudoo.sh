@@ -302,7 +302,7 @@ _PUSH_PLACEHOLDERS = (
     Placeholder("project", "The project", "Acme ERP"),
     Placeholder("branch", "The branch pushed to", "feature-invoices"),
     Placeholder("commit", "The commit: short SHA and message", "3f2a91c Add the invoice report"),
-    Placeholder("step", "The step that failed", "Downloading the code from GitHub"),
+    Placeholder("step", "The step that failed", "Downloading the code"),
     Placeholder(
         "reason",
         "What failed, in plain words",
@@ -316,7 +316,7 @@ _PUSH_PLACEHOLDERS = (
                 ("Project", "Acme ERP"),
                 ("Branch", "feature-invoices"),
                 ("Commit", "3f2a91c Add the invoice report"),
-                ("Step", "Downloading the code from GitHub"),
+                ("Step", "Downloading the code"),
             ]
         ),
         BLOCK,
@@ -345,6 +345,24 @@ _PUSH_PLACEHOLDERS = (
         "https://panel.example.com/projects/acme/branches/feature-invoices/history",
         LINK,
     ),
+)
+
+_PUSH_SAMPLES_AR: dict[str, Any] = {
+    "step": "تنزيل الشيفرة",
+    "reason": "لم يُعثر على مستودع الشيفرة هذا، أو أنه خاص ولا تملك اللوحة صلاحية الوصول إليه بعد.",
+    "facts": details_block(
+        [
+            ("المشروع", "Acme ERP"),
+            ("الفرع", "feature-invoices"),
+            ("الإيداع", "3f2a91c Add the invoice report"),
+            ("الخطوة", "تنزيل الشيفرة"),
+        ]
+    ),
+    "what_to_do": "لا تستطيع اللوحة قراءة المستودع acme/payments. امنح اللوحة صلاحية الوصول إليه: تطبيق اللوحة على حساب "
+    "المستودع، أو مفتاح وصول للقراءة فقط له. ثم أعد محاولة التحديث من صفحة الفرع.",
+}
+_PUSH_PLACEHOLDERS_AR = tuple(
+    replace(one, sample=_PUSH_SAMPLES_AR.get(one.name, one.sample)) for one in _PUSH_PLACEHOLDERS
 )
 
 
@@ -1172,7 +1190,7 @@ MESSAGES: dict[str, Message] = {
                 "[افتح الفرع]({{ link }})\n\n"
                 "> تصلك هذه الرسالة لأنك دفعت هذا الإيداع. يستطيع مديرو المشروع إيقاف هذه الرسائل."
             ),
-            placeholders=_PUSH_PLACEHOLDERS,
+            placeholders=_PUSH_PLACEHOLDERS_AR,
             required=("reason",),
             mood="trouble",
         ),

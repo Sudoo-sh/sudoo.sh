@@ -25,8 +25,10 @@ from sudoo import projects
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.jobs import Job
+from sudoo.core.plain_titles import plain
 from sudoo.core.shell import capture
 from sudoo.instances import store
+from sudoo.instances.job_titles_ar import translate
 from sudoo.repos.gitrepo import git
 from sudoo.storage import Document, storage
 
@@ -154,7 +156,7 @@ def notify(
 
     project_name = str(project.get("name") or project_id)
     shown_commit = f"{(commit or {}).get('sha') or sha[:7]} {(commit or {}).get('subject') or ''}".strip()
-    step = str(failure.get("step") or "")
+    step = (translate if arabic else plain)(str(failure.get("step") or ""))
     labels = ("المشروع", "الفرع", "الإيداع", "الخطوة") if arabic else ("Project", "Branch", "Commit", "Step")
     values: dict[str, Any] = {
         "name": person["name"] or person["email"].split("@")[0],

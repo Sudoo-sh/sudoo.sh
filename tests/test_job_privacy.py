@@ -368,6 +368,19 @@ def test_a_submodule_access_failure_is_e_mailed_to_who_pushed(sent: list[Any]) -
     assert len(sent) == 1
 
 
+@pytest.mark.parametrize(("language", "step"), [("en", "Downloading the latest code"), ("ar", "تنزيل أحدث شيفرة")])
+def test_the_e_mail_names_the_step_in_plain_words_and_its_own_language(
+    sent: list[Any], monkeypatch: pytest.MonkeyPatch, language: str, step: str
+) -> None:
+    monkeypatch.setattr(push_failed, "_language", lambda email: language)
+    job = _failed_job({"name": "Huda", "email": "huda@example.com"})
+    assert job.failure is not None
+    push_failed.notify(job, _project(), "feature-a", COMMIT, job.failure)
+    ((_, _, values),) = sent
+    assert values["step"] == step and step in values["facts"].text
+    assert "GitHub" not in values["facts"].text
+
+
 def test_noreply_addresses_are_skipped(sent: list[Any]) -> None:
     pid = _project()
     job = _failed_job({"name": "Huda", "email": "123+huda@users.noreply.github.com"})

@@ -27,6 +27,7 @@ from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.jobs import Job
 from sudoo.core.plain_titles import plain
+from sudoo.core.reasons_ar import in_arabic
 from sudoo.core.shell import capture
 from sudoo.instances import store
 from sudoo.instances.job_titles_ar import translate
@@ -62,7 +63,7 @@ WHAT_TO_DO_AR = {
         "من صفحة الفرع."
     ),
     "requirements": (
-        "تعذّر تثبيت أحد متطلبات Python للشيفرة، فبقيت البيئة العاملة كما كانت. تحقّق من اسم الحزمة وإصدارها في "
+        "تعذّر تثبيت أحد متطلبات بايثون للشيفرة، فبقيت البيئة العاملة كما كانت. تحقّق من اسم الحزمة وإصدارها في "
         "requirements.txt، وادفع إصلاحًا ليُنشر الفرع من جديد."
     ),
     "tests": "أصلح الاختبارات الفاشلة وادفع من جديد: يُبنى الفرع مرة أخرى مع إيداعك التالي.",
@@ -84,7 +85,7 @@ _CODE_HOST = re.compile(r"\b(?:[\w-]+\.)*github\.com\b|\bGitHub\b")
 def without_addresses(text: str) -> str:
     """`text` without where the code is kept: "acme/payments" for git@github.com:acme/payments.git."""
     text = _CODE_ADDRESS.sub(lambda found: found["name"], text)
-    return _CODE_HOST.sub("the code server", re.sub(r"\.git/?(?=['\"\s:@#]|$)", "", text))
+    return _CODE_HOST.sub("the code server", re.sub(r"\.git/?(?=['\"\s:@#\u2069]|$)", "", text))
 
 
 def _last(failure: dict[str, Any]) -> list[str]:
@@ -165,8 +166,9 @@ def notify(
     kind = str(failure.get("kind") or "other")
     todo = (WHAT_TO_DO_AR if arabic else WHAT_TO_DO).get(kind, (WHAT_TO_DO_AR if arabic else WHAT_TO_DO)["other"])
     rule = failure.get("rule")
-    if isinstance(rule, dict) and not arabic:  # the rules' text is English; an Arabic mail keeps its own text
-        todo = without_addresses(f"{rule['title']}. {rule['fix']} ") + todo
+    if isinstance(rule, dict):
+        cause = f"{rule['title']}. {rule['fix']}"
+        todo = f"{without_addresses(in_arabic(cause) if arabic else cause)} {todo}"
     from sudoo import mail
     from sudoo.mail.catalog import details_block, lines_block
 
@@ -174,13 +176,14 @@ def notify(
     shown_commit = f"{(commit or {}).get('sha') or sha[:7]} {(commit or {}).get('subject') or ''}".strip()
     step = (translate if arabic else plain)(str(failure.get("step") or ""))
     labels = ("المشروع", "الفرع", "الإيداع", "الخطوة") if arabic else ("Project", "Branch", "Commit", "Step")
+    reason = str(failure.get("reason") or "")
     values: dict[str, Any] = {
         "name": person["name"] or person["email"].split("@")[0],
         "project": project_name,
         "branch": branch,
         "commit": shown_commit,
         "step": step,
-        "reason": without_addresses(str(failure.get("reason") or "")),
+        "reason": without_addresses(in_arabic(reason) if arabic else reason),
         "facts": details_block(list(zip(labels, (project_name, branch, shown_commit, step), strict=True))),
         # the error details; without them, the one last line the job kept (secrets hidden already)
         "details": lines_block([without_addresses(str(line)) for line in failure.get("details") or _last(failure)]),

@@ -18,6 +18,7 @@ import { TechnicalDetails } from "@/components/WhyItFailed";
 import { useT } from "@/i18n";
 import words from "@/i18n/access-check";
 import { looksLikeRepository } from "@/lib/connect-repository";
+import { serverReason } from "@/lib/server-reasons";
 
 const path = (url: string, branch: string, refresh = false) =>
   `/repositories/access-check?url=${encodeURIComponent(url)}&branch=${encodeURIComponent(branch)}` +
@@ -72,7 +73,7 @@ function problemText(t: (typeof words)["en"], found: AccessProblem): { message: 
       message: t.problems.submoduleAccess(found.path, repository),
       hint: t.problems.submoduleAccessHint(repository),
     };
-  return { message: found.message, hint: found.hint === found.message ? "" : found.hint };
+  return { message: serverReason(found.message), hint: found.hint === found.message ? "" : serverReason(found.hint) };
 }
 
 /** The way out of a problem. A repository the panel cannot read is connected right here, by those who may. */

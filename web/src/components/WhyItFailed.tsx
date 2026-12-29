@@ -18,6 +18,7 @@ import { useT } from "@/i18n";
 import buildWords, { buildText } from "@/i18n/build-reasons";
 import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
+import { serverReason } from "@/lib/server-reasons";
 import { BuildFix } from "./BuildFix";
 import { ConnectRepositoryButton } from "./ConnectRepository";
 import { useCan } from "./Session";
@@ -238,7 +239,7 @@ export function useShortReason(): (failure: Failure | null | undefined, fallback
   return (failure, fallback) => {
     if (failure?.submodule) return submoduleText(t, failure.submodule).reason;
     const text = failure?.build && buildText(b, failure.build);
-    return text ? `${text.reason} ${text.kept}`.trim() : failure?.reason || fallback || "";
+    return text ? `${text.reason} ${text.kept}`.trim() : serverReason(failure?.reason || fallback || "");
   };
 }
 
@@ -300,7 +301,7 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
           <div key={r.url}>
             <Button asChild size="sm">
               <a href={r.fix.url} target="_blank" rel="noreferrer">
-                {r.fix.label} <ArrowUpRight className="flip-rtl" />
+                {serverReason(r.fix.label)} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
           </div>
@@ -374,17 +375,17 @@ export function WhyItFailed({
             </div>
           </>
         ) : (
-          !reasonIsTheRule && <div>{reason}</div>
+          !reasonIsTheRule && <div>{serverReason(reason)}</div>
         )}
         {failure?.fix?.url && (
           <div>
             {failure.fix.url.startsWith("/") ? (
               <Link to={failure.fix.url} viewTransition>
-                {failure.fix.url === "/github" ? t.openCodeAccess : failure.fix.label}
+                {failure.fix.url === "/github" ? t.openCodeAccess : serverReason(failure.fix.label)}
               </Link>
             ) : (
               <a href={failure.fix.url} target="_blank" rel="noreferrer">
-                {failure.fix.label} <ArrowUpRight size={12} className="flip-rtl" />
+                {serverReason(failure.fix.label)} <ArrowUpRight size={12} className="flip-rtl" />
               </a>
             )}
           </div>

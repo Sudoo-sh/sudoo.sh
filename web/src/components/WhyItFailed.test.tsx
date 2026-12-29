@@ -282,3 +282,25 @@ describe("WhyItFailed for code that could not be built", () => {
     expect(renderToStaticMarkup(<WhyItFailed failure={newer} />)).toContain("the server&#x27;s English");
   });
 });
+
+describe("a reason the server only has in English", () => {
+  const reason =
+    "The update to a1b2c3d failed at starting Odoo; the instance was put back to 9f8e7d6. The server's disk is full. Delete instances that are no longer needed.";
+  function Short({ failure }: { failure: Failure | null }) {
+    return <p>{useShortReason()(failure, reason)}</p>;
+  }
+  it("is shown in Arabic in the box and in the lists, with its names as they are", () => {
+    lang.current = "ar";
+    vi.stubGlobal("document", { documentElement: { lang: "ar" } });
+    const arabic =
+      "فشل التحديث إلى ⁦a1b2c3d⁩ عند تشغيل Odoo، وأُعيدت البيئة إلى ⁦9f8e7d6⁩. قرص الخادم ممتلئ. احذف البيئات التي لم تعد مطلوبة.";
+    try {
+      expect(renderToStaticMarkup(<WhyItFailed failure={{ ...base, reason }} />)).toContain(arabic);
+      expect(renderToStaticMarkup(<WhyItFailed failure={null} fallback={reason} />)).toContain(arabic);
+      expect(renderToStaticMarkup(<Short failure={null} />)).toContain(arabic);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(renderToStaticMarkup(<Short failure={null} />)).toContain("The update to a1b2c3d failed at starting Odoo");
+  });
+});

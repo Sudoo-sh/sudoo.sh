@@ -31,6 +31,7 @@ import { stepTitle } from "@/i18n/jobs";
 import { ago, duration, elapsed, fullDateTime } from "@/lib/format";
 import { githubCommitUrl } from "@/lib/git";
 import { pathParts } from "@/lib/path-part";
+import { serverReason } from "@/lib/server-reasons";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const PER_BRANCH = 4;
@@ -118,7 +119,7 @@ function BuildTile({
       {summary && (
         <Modal title={t.builds.issues} onClose={() => setSummary(false)}>
           <div className="stack">
-            {build.result && <p>{build.result}</p>}
+            {build.result && <p>{serverReason(build.result)}</p>}
             {tests && <p>{t.builds.testIssues(tests.failed, tests.errors, tests.warnings)}</p>}
             {!!tests?.modules.length && (
               <p>

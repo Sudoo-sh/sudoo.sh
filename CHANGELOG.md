@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
+  nobody is notified that it is down. An installation that hangs is still down.
+
 ## [3.21.0] - 2026-12-29
 
 ### Added

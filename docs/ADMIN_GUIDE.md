@@ -1933,7 +1933,7 @@ Without a connected app, the message advises a deploy key instead.
 One installation token reads every repository the GitHub App is installed on. So the panel does not download a
 submodule that is the repository of **another project** of this panel: otherwise anyone who may work in project A
 could get the code of a project B they were never given, by naming B's repository in A's `.gitmodules`. The job stops
-at **Downloading the code from GitHub** and says which submodule (its path and repository), which project it belongs
+at **Downloading the code** and says which submodule (its path and repository), which project it belongs
 to and what to do, with a button to the setting. This holds for a relative address (`../other`) and for the submodules of
 a submodule too. Putting back the code an instance had before an update uses what is on the server and is not refused.
 
@@ -2331,7 +2331,7 @@ notifications](CONFIGURATION.md#project-status-and-notifications).
 
 | What | Up when | Degraded when |
 | :--- | :--- | :--- |
-| Each production instance | `GET /web/health` through the instance's own gateway port answers below 500 within `STATUS_CHECK_TIMEOUT_SECONDS` (it is not counted as a visit) | It answers slower than `STATUS_SLOW_MS`, or fails while a job runs on it |
+| Each production instance | `GET /web/health` through the instance's own gateway port answers below 500 within `STATUS_CHECK_TIMEOUT_SECONDS` (it is not counted as a visit) | It answers slower than `STATUS_SLOW_MS`, or fails while a job runs on it or while it installs modules (one that hangs is down) |
 | The server | The monitor measured it recently (its heartbeat) | The disk is below `ALERT_DISK_FREE_PERCENT` free, or memory above `CAPACITY_WARNING_PERCENT` |
 | The production instance's backups | Its latest backup is newer than the last `DAILY_BACKUP_TIME`, `STATUS_BACKUP_GRACE_HOURS` (2) allowed | |
 | Its off-site copies (with off-site copies on) | The latest successful copy is newer than `ALERT_OFFSITE_MISSING_HOURS` | |

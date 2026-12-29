@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { serverReason, texts, units } from "./server-reasons";
+import own from "./server-reasons.json";
+import { notices, serverNotice, serverReason, texts, units } from "./server-reasons";
 
 const ARABIC = /[؀-ۿ]/;
 const TWIN = new URL("../../../src/sudoo/core/reasons_ar.json", import.meta.url);
@@ -77,7 +78,14 @@ describe("a sentence of the server", () => {
 
 /** An English sentence with something in each of its places. */
 const fill = (english: string) =>
-  english.replaceAll("{n}", "7").replaceAll("{step}", "Restarting Odoo").replaceAll("{}", "acme/x-1.2");
+  english
+    .replaceAll("{n}", "7")
+    .replaceAll("{stage}", "staging")
+    .replaceAll("{plugin}", "storage")
+    .replaceAll("{month}", "December")
+    .replaceAll("{raw}", "Traceback (most recent call last): line 3. End")
+    .replaceAll("{step}", "Restarting Odoo")
+    .replaceAll("{}", "acme/x-1.2");
 
 describe("every sentence", () => {
   it.each(Object.keys(texts).map((english) => [english]))("%s", (english) => {
@@ -87,17 +95,39 @@ describe("every sentence", () => {
   });
 });
 
+describe("every title of an alert or a notification", () => {
+  it.each(Object.keys(notices).map((english) => [english]))("%s", (english) => {
+    const arabic = serverNotice(fill(english));
+    expect(arabic).toMatch(ARABIC);
+    expect(arabic).not.toMatch(/[{}]|undefined|[٠-٩]/);
+  });
+  it("is read as a title only: a line of a log that looks like one stays as it is", () => {
+    for (const line of ["The database is down", "worker failed on start", "Project: acme", "service web was removed"])
+      expect(serverReason(line)).toBe(line);
+    expect(serverNotice("acme-main is down").replace(/[⁦-⁩]/g, "")).toBe("توقفت acme-main عن العمل");
+  });
+  it("names the stages and leaves a line of a log alone", () => {
+    expect(serverNotice("shop moved from staging to production by sara.").replace(/[⁦-⁩]/g, "")).toBe(
+      "نقل sara الفرع shop من التجهيز إلى الإنتاج.",
+    );
+    expect(serverNotice("Last line: The build failed.")).toBe("آخر سطر: ⁦The build failed.⁩");
+    lang = "en";
+    expect(serverNotice("acme-main is down")).toBe("acme-main is down");
+    lang = "ar";
+  });
+});
+
 // UPDATE_SERVER_REASONS=1 writes both files again.
 describe("the Arabic e-mails", () => {
   it("have the same words", () => {
-    const now = { units, texts };
+    const now = { units, words: own.words, notices, texts };
     if (WRITE) writeFileSync(TWIN, `${JSON.stringify(now, null, 2)}\n`);
     expect(JSON.parse(readFileSync(TWIN, "utf8"))).toEqual(now);
   });
   it("say the same as this module", () => {
     const before: Record<string, string> = JSON.parse(readFileSync(SAMPLE, "utf8"));
-    const all = [...new Set([...Object.keys(before), ...Object.keys(texts).map(fill)])].sort();
-    const now = Object.fromEntries(all.map((english) => [english, serverReason(english)]));
+    const all = [...new Set([...Object.keys(before), ...Object.keys({ ...texts, ...notices }).map(fill)])].sort();
+    const now = Object.fromEntries(all.map((english) => [english, serverNotice(english)]));
     if (WRITE) writeFileSync(SAMPLE, `${JSON.stringify(now, null, 2)}\n`);
     else expect(before).toEqual(now);
   });

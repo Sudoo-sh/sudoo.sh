@@ -654,6 +654,7 @@ def job_ended(job: Job) -> None:
     deploy = job.details.get("deploy") or {}
     if deploy.get("kind") != "scheduled":
         return
+    from sudoo import accounts
     from sudoo.projects import access
 
     project, branch = access.scope_of_instance(job.instance)
@@ -665,10 +666,12 @@ def job_ended(job: Job) -> None:
     _tell("deploy_succeeded" if succeeded else "deploy_failed", f"deploy-result-{job.id}", project, branch,
           job.instance, f"Scheduled update of {branch} {'succeeded' if succeeded else 'failed'}", text,
           str(deploy.get("by") or ""))  # fmt: skip
+    result_ar = "نجح" if succeeded else "فشل (أُعيدت البيئة كما كانت)"
     for name, account in _recipients(project, str(deploy.get("by") or "")):
+        said = result_ar if accounts.language(account) == "ar" else result
         _mail(str(account["email"]), "deploy_result", account, name=account.get("first_name") or name,
               project=project.get("name") or project["id"], branch=branch, instance=job.instance,
-              result=result, by=str(deploy.get("by") or ""), link=_link(str(project["id"]), branch),
+              result=said, by=str(deploy.get("by") or ""), link=_link(str(project["id"]), branch),
               mood="done" if succeeded else "trouble")  # fmt: skip
 
 

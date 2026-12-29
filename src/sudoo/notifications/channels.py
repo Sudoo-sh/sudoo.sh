@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sudoo.alerts import arabic as words
 from sudoo.alerts import webhooks as alert_webhooks
 
 from . import guard
@@ -66,9 +67,11 @@ def as_alert(note: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def plain_text(note: Mapping[str, Any], link: str | None) -> str:
-    mark = {"recovered": "Resolved", "info": "Notice"}.get(str(note.get("severity")), "Alert")
-    parts = [f"{mark}: {note['title']}", str(note["text"])]
-    parts += [f"- {item}" for item in note.get("details") or []]
+    """The message of a chat without formatting, in the panel's language (DEFAULT_LANGUAGE)."""
+    arabic = words.channel()
+    shown = words.translated(dict(note)) if arabic else note
+    parts = [f"{words.mark(dict(note), arabic)}: {shown['title']}", str(shown["text"])]
+    parts += [f"- {item}" for item in shown.get("details") or []]
     text = "\n".join(p for p in parts if p)[:_TEXT_LIMIT]
     return text + (f"\n{link}" if link else "")
 
@@ -147,7 +150,7 @@ def send(
 
 
 def _email(note: Mapping[str, Any], link: str | None, config: Mapping[str, Any]) -> str:
-    from sudoo import mail
+    from sudoo import accounts, mail
     from sudoo.alerts import _mail_values
 
     addresses = [a for a in config.get("addresses") or [] if a]
@@ -156,11 +159,12 @@ def _email(note: Mapping[str, Any], link: str | None, config: Mapping[str, Any])
     if not mail.mailer().ready:
         raise guard.DeliveryError("e-mail is not set up yet (SMTP settings)", retry=False)
     record = as_alert(note)
-    values = _mail_values(record, None) | {"link": link or ""}
     sent, failed = 0, ""
     for address in addresses:
         try:
-            mail.send(address, "alert", **values)
+            arabic = accounts.language_of(address) == "ar"
+            values = _mail_values(record, None, arabic) | {"link": link or ""}
+            mail.send(address, "alert_ar" if arabic else "alert", **values)
             sent += 1
         except (mail.MailError, OSError) as error:
             failed = type(error).__name__

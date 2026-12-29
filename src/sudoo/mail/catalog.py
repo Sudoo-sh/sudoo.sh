@@ -11,6 +11,9 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
                          (all four codes: _ar in Arabic, in the language of the account)
     sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL); _ar in Arabic
     invitation           an invitation to the panel, with a link to choose a password (invitations.py)
+                         (invitation_ar: in the inviter's language)
+    access_request_confirm, access_request_admin
+                         someone asks for an account: to the person, then to the administrators; _ar in Arabic
     sub_address_flagged  an account uses a sub-addressed e-mail address (SUB_ADDRESS_POLICY=flag): to the super
                          admins (sub_address.py)
     alert                one alert: a failed job, an instance down, a full disk, ... or that it is over
@@ -48,6 +51,9 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
     passkey_added        a passkey was added to the account; passkey_removed: one was removed (auth/passkeys.py);
                          _ar in Arabic
     support_bundle       an instance's support bundle, to SUPPORT_BUNDLE_EMAIL (instances/support.py)
+                         (alerts, certificates, off-site copies, plugin notices, sub-addresses and the test
+                         e-mail: _ar in Arabic, catalog_notices_ar.py, in the language of the account with the
+                         address, else DEFAULT_LANGUAGE)
     test                 the test e-mail of Settings, E-mail and `sudoo.sh test-email`
 
 Block placeholders (the code box, the details of a request, the list of alerts) are drawn by the functions at the
@@ -176,17 +182,20 @@ def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
     return Block(Markup(box), f"{code}\n\n{text_hint}")
 
 
-def lines_block(lines: list[str]) -> Block:
-    """Technical lines (an alert's details) in a monospace box."""
+def lines_block(lines: list[str], *, arabic: bool = False) -> Block:
+    """Technical lines (an alert's details) in a monospace box; `arabic`: facts in words, read from the right."""
     if not lines:
         return Block(Markup(""), "")
+    font = "font-size:15px; line-height:24px;" if arabic else f"font-family:{MONO}; font-size:13px; line-height:20px;"
+    side = ("rtl", "right") if arabic else ("ltr", "left")
     rows = "".join(
         f'<tr><td style="padding:{"12px" if i == 0 else "2px"} 16px {"12px" if i == len(lines) - 1 else "2px"} 16px; '
-        f'color:#1F1A1D; font-family:{MONO}; font-size:13px; line-height:20px;">{html.escape(str(line))}</td></tr>'
+        f'color:#1F1A1D; {font}">{html.escape(str(line))}</td></tr>'
         for i, line in enumerate(lines)
     )
     box = (
-        f'{_TABLE} dir="ltr" class="mail-box mail-lines" style="margin:6px 0 24px 0; direction:ltr; text-align:left; '
+        f'{_TABLE} dir="{side[0]}" class="mail-box mail-lines" style="margin:6px 0 24px 0; direction:{side[0]}; '
+        f"text-align:{side[1]}; "
         "table-layout:fixed; overflow-wrap:anywhere; background-color:#F7F2F5; border-collapse:separate; "
         f'border-radius:10px;">{rows}</table>'
     )
@@ -426,6 +435,15 @@ _ACCESS_PLACEHOLDERS = (
     Placeholder("how", "How the person signs in (GitHub, a code by e-mail, a password)", "Continue with GitHub"),
     Placeholder("link", "The project's page", "https://panel.example.com/projects/acme-retail", LINK),
 )
+_ACCESS_RIGHTS_AR = details_block(
+    [("الإنتاج", "رؤية الفروع والحالة والسجل وعمليات البناء"), ("التجهيز", "رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة"),
+     ("التطوير", "قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها")],
+    "ما يمكنك فعله",
+)  # fmt: skip
+_ACCESS_SAMPLES_AR = {"role": "مطوّر", "before": "مختبِر", "rights": _ACCESS_RIGHTS_AR, "how": "المتابعة بحساب GitHub"}
+_ACCESS_PLACEHOLDERS_AR = tuple(
+    replace(p, sample=_ACCESS_SAMPLES_AR.get(p.name, p.sample)) for p in _ACCESS_PLACEHOLDERS
+)
 _ELEVATION_PLACEHOLDERS = (
     Placeholder("name", "The person the e-mail is for", "Sara"),
     Placeholder("who", "The person who asked", "Karim Saleh"),
@@ -439,8 +457,10 @@ _ELEVATION_PLACEHOLDERS = (
     Placeholder("decided_by", "Who decided (decided e-mail only)", "Sara Nassar"),
     Placeholder("link", "The project's Access tab", "https://panel.example.com/projects/acme-retail/access", LINK),
 )
-_ELEVATION_PLACEHOLDERS_AR = tuple(
-    replace(p, sample="تمت الموافقة") if p.name == "decision" else p for p in _ELEVATION_PLACEHOLDERS
+_ELEVATION_SAMPLES_AR = {"decision": "تمت الموافقة", "role": "مشرف صيانة", "stage": "الإنتاج"}
+_ELEVATION_PLACEHOLDERS_AR = (
+    *(replace(p, sample=_ELEVATION_SAMPLES_AR.get(p.name, p.sample)) for p in _ELEVATION_PLACEHOLDERS),
+    Placeholder("duration", "For how long, in words", "ساعتين"),
 )
 _REVIEW_PLACEHOLDERS = (
     Placeholder("name", "The admin the review is for", "Sara"),
@@ -454,6 +474,10 @@ _REVIEW_PLACEHOLDERS = (
     Placeholder("count", "How many people have access", 2),
     Placeholder("link", "The project's Access tab", "https://panel.example.com/projects/acme-retail/access", LINK),
 )
+_REVIEW_PLACEHOLDERS_AR = tuple(
+    replace(p, sample=lines_block(["\u2066Karim Saleh\u2069: مطوّر (GitHub: write)", "\u2066Lena Brandt\u2069: مشرف صيانة (ممنوح على هذا المشروع)"], arabic=True))
+    if p.name == "people" else p for p in _REVIEW_PLACEHOLDERS
+)  # fmt: skip
 
 
 def _access(key: str, name: str, description: str, recipients: str, kicker: str, preheader: str, subject: str,
@@ -499,7 +523,7 @@ ACCESS_MESSAGES = (
             "[افتح {{ project }}]({{ link }})\n\n"
             "تسجّل الدخول بـ: {{ how }}."
         ),
-        _ACCESS_PLACEHOLDERS,
+        _ACCESS_PLACEHOLDERS_AR,
         mood="done",
     ),
     _access(
@@ -534,7 +558,7 @@ ACCESS_MESSAGES = (
             "{{ rights }}\n\n"
             "[افتح {{ project }}]({{ link }})"
         ),
-        _ACCESS_PLACEHOLDERS,
+        _ACCESS_PLACEHOLDERS_AR,
     ),
     _access(
         "access_removed",
@@ -566,7 +590,7 @@ ACCESS_MESSAGES = (
             "لم يعد لك وصول إلى **{{ project }}** (بواسطة {{ by }}). كان دورك فيه {{ before }}.\n\n"
             "> لم تتوقع ذلك؟ تواصل مع أحد مديري المشروع."
         ),
-        _ACCESS_PLACEHOLDERS,
+        _ACCESS_PLACEHOLDERS_AR,
     ),
     _access(
         "access_request",
@@ -593,18 +617,18 @@ ACCESS_MESSAGES = (
         "The same e-mail in Arabic.",
         "The admins of the project",
         "{{ project }}",
-        "{{ who }}: {{ role }} في {{ stage }} لمدة {{ hours }} س",
+        "{{ who }}: {{ role }} في {{ stage }} لمدة {{ duration }}",
         "{{ who }} يطلب وصولًا مؤقتًا إلى {{ project }}",
         "يطلب {{ who }} وصولًا أوسع لبعض الوقت.",
         (
             "أهلًا {{ name }}،\n\n"
             "يريد **{{ who }}** الدور **{{ role }}** في **{{ stage }}** من **{{ project }}** لمدة {{ "
-            "hours }} ساعات.\n\n"
+            "duration }}.\n\n"
             "**السبب:** {{ reason }}\n\n"
             "[وافق أو ارفض]({{ link }})\n\n"
             "إن وافقت فهو ينتهي من تلقاء نفسه حين تنقضي المدة."
         ),
-        _ELEVATION_PLACEHOLDERS,
+        _ELEVATION_PLACEHOLDERS_AR,
     ),
     _access(
         "access_request_decided",
@@ -678,7 +702,7 @@ ACCESS_MESSAGES = (
             "أزل من لم يعد بحاجة إليه.\n\n"
             "[راجع الوصول]({{ link }})"
         ),
-        _REVIEW_PLACEHOLDERS,
+        _REVIEW_PLACEHOLDERS_AR,
     ),
 )
 
@@ -1625,14 +1649,22 @@ _CODE_SAMPLES_AR = {
     "code_box": code_block("482913", 10, arabic=True),
 }
 _CODE_PREHEADER_AR = "يُستخدم مرة واحدة. مدة الصلاحية بالدقائق: {{ minutes }}"
-_SAMPLE_ALERTS_AR = [
+_SAMPLE_ALERTS_AR: list[dict[str, Any]] = [
     {**_SAMPLE_ALERTS[0], "title": "البيئة shop-main لا تستجيب", "text": "لم تستجب لمدة 5 دقائق."},
     {**_SAMPLE_ALERTS[1], "title": "فشل نسخ crm-demo احتياطيًا", "text": "القرص ممتلئ."},
 ]
 
 
 def _arabic(
-    key: str, *, samples: dict[str, Any], kicker: str, preheader: str, subject: str, title: str, body: str
+    key: str,
+    *,
+    samples: dict[str, Any],
+    kicker: str,
+    preheader: str,
+    subject: str,
+    title: str,
+    body: str,
+    facts: tuple[tuple[str, str], ...] = (),
 ) -> Message:
     original = MESSAGES[key]
     return replace(
@@ -1645,6 +1677,7 @@ def _arabic(
         subject=subject,
         title=title,
         body=body,
+        facts=facts,
     )
 
 
@@ -1784,6 +1817,11 @@ MESSAGES.update({message.key: message for message in _PASSKEY_MESSAGES})
 from .catalog_roles import MESSAGES as _ROLE_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _ROLE_MESSAGES})
+
+# the Arabic of the alerts, invitations and notices above lives in its own module (catalog_notices_ar.py)
+from .catalog_notices_ar import MESSAGES as _NOTICES_AR  # noqa: E402
+
+MESSAGES.update({message.key: message for message in _NOTICES_AR})
 
 # the previews of the Arabic e-mails show Arabic dates, as the e-mails themselves do
 for _key in [key for key in MESSAGES if key.endswith("_ar")]:

@@ -42,7 +42,7 @@ def send(to: str, key: str, *, mood: str | None = None, **values: Any) -> None:
     Nothing is sent for a plugin notice, which goes to super admins only, while SUPER_ADMIN_MAIL_PLUGINS is off."""
     from .render import compose
 
-    if key == "plugin_notice" and not settings.super_admin_mail_plugins:
+    if key in ("plugin_notice", "plugin_notice_ar") and not settings.super_admin_mail_plugins:
         return
     message = compose(key, values, mood=mood)
     mailer().send(to, message.subject, message.text, message.html)

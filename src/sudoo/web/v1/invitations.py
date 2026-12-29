@@ -25,14 +25,15 @@ address or the new account (target). Wrong, used or expired links count against 
 from __future__ import annotations
 
 import time
-from datetime import UTC, datetime
 from typing import Any, NoReturn
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import accounts, auth, invitations, roles
+from sudoo import accounts, auth, invitations, role_notices, roles
+from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError, mailer, send
+from sudoo.mail.dates import deadline
 from sudoo.mail.render import panel_url
 from sudoo.storage import Document
 
@@ -92,14 +93,15 @@ def send_invitation(link: invitations.Link, invitation: Document) -> None:
     base = (clients.portal_url() if invitation.get("role") == roles.CLIENT else panel_url()) or request.host_url
     base = base.rstrip("/")
     inviter = accounts.get(g.user["name"]) or {}
-    expires = datetime.fromtimestamp(float(invitation["expires"]), UTC).strftime("%A %d %B %Y, %H:%M UTC")
+    arabic = accounts.language(inviter) == "ar"  # the person invited has no language yet: the inviter's is used
+    role = str(invitation["role"])
     send(
         str(invitation["email"]),
-        "invitation",
+        "invitation_ar" if arabic else "invitation",
         name=invitation.get("first_name") or invitation["email"],
         inviter=accounts.display_name(g.user["name"], inviter),
-        role=accounts.ROLES.get(str(invitation["role"]), str(invitation["role"])),
-        expires=expires,
+        role=role_notices.role_label(role, True) if arabic else accounts.ROLES.get(role, role),
+        expires=deadline(float(invitation["expires"]), arabic, settings.mail_arabic_digits),
         hours=invitations.lifetime_seconds() // 3600,
         link=f"{base}{invitations.PATH}#{link.token}",
     )

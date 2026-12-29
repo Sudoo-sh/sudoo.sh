@@ -3,6 +3,7 @@
 // the server filters, sorts and pages (GET /audit), and exports what the filters show as CSV or XLSX.
 
 import { Avatar } from "@/components/Avatar";
+import { Breakable } from "@/components/Breakable";
 import {
   ArrowDown,
   ArrowUp,
@@ -122,7 +123,7 @@ export function AuditPage() {
   const filtered = FILTERS.some((key) => params.get(key));
 
   const head = (key: Sort, label: string) => (
-    <TableHead aria-sort={column === key ? (descending ? "descending" : "ascending") : undefined}>
+    <TableHead role="columnheader" aria-sort={column === key ? (descending ? "descending" : "ascending") : undefined}>
       <button
         type="button"
         className="sort"
@@ -299,9 +300,10 @@ export function AuditPage() {
         ) : !entries.length ? (
           <Empty icon={<ScrollText />} title={t.nothing} />
         ) : (
-          <Table aria-busy={isFetching} className="audit-table">
-            <TableHeader>
-              <TableRow>
+          // the roles are said because a phone draws the table as cards, and a table drawn as something else loses them
+          <Table role="table" aria-busy={isFetching} className="audit-table">
+            <TableHeader role="rowgroup">
+              <TableRow role="row">
                 {head("ts", t.when)}
                 {head("user", t.who)}
                 {head("event", t.what)}
@@ -309,16 +311,18 @@ export function AuditPage() {
                 {head("ip", t.address)}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody role="rowgroup">
               {entries.map((e, i) => (
-                <TableRow key={`${e.ts}-${i}`} data-tour={i === 0 ? "audit-rows" : undefined}>
-                  <TableCell className="small nowrap" title={dateTime(e.ts)}>
+                <TableRow role="row" key={`${e.ts}-${i}`} data-tour={i === 0 ? "audit-rows" : undefined}>
+                  <TableCell role="cell" className="small nowrap audit-when" title={dateTime(e.ts)}>
                     {ago(e.ts)}
                   </TableCell>
-                  <TableCell className="small">
+                  <TableCell role="cell" className="small audit-who">
                     <span className="row" style={{ gap: 8 }}>
                       <Avatar name={e.user} picture={e.picture_url} size={22} className="avatar avatar-sm" />
-                      <bdi>{e.user}</bdi>
+                      <bdi>
+                        <Breakable text={e.user} />
+                      </bdi>
                     </span>
                     {e.support && (
                       <>
@@ -327,14 +331,16 @@ export function AuditPage() {
                       </>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell role="cell" className="audit-what">
                     <div className="row">
                       {e.ok ? (
                         <CircleCheck size={15} color="var(--positive)" aria-label={t.allowed} />
                       ) : (
                         <CircleX size={15} color="var(--negative)" aria-label={t.refused} />
                       )}
-                      <bdi>{auditAction(e.event)}</bdi>
+                      <bdi>
+                        <Breakable text={auditAction(e.event)} />
+                      </bdi>
                     </div>
                     {e.target && (
                       <div className="xsmall audit-target" style={{ marginInlineStart: 23 }}>
@@ -345,41 +351,42 @@ export function AuditPage() {
                           title={t.targetFilter(e.target)}
                           onClick={() => set({ target: e.target! })}
                         >
-                          <bdi>{e.target}</bdi>
+                          <bdi>
+                            <Breakable text={e.target} />
+                          </bdi>
                         </button>
                       </div>
                     )}
                     {e.detail && (
                       <div className="xsmall faint" dir="auto" style={{ marginInlineStart: 23 }}>
-                        {e.detail}
-                      </div>
-                    )}
-                    {e.instance && (
-                      <div className="xsmall faint phone-only" style={{ marginInlineStart: 23 }}>
-                        <bdi>{e.instance}</bdi>
+                        <Breakable text={e.detail} />
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell role="cell" className="audit-instance">
                     <div className="row-wrap">
                       {e.instance && (
                         <Tag>
-                          <bdi>{e.instance}</bdi>
+                          <bdi>
+                            <Breakable text={e.instance} />
+                          </bdi>
                         </Tag>
                       )}
                       {!e.instance && e.project && (
                         <Tag>
-                          <bdi>{e.project}</bdi>
+                          <bdi>
+                            <Breakable text={e.project} />
+                          </bdi>
                         </Tag>
                       )}
                       {e.branch && (
                         <span className="xsmall faint mono" dir="ltr">
-                          {e.branch}
+                          <Breakable text={e.branch} />
                         </span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="xsmall faint">
+                  <TableCell role="cell" className="xsmall faint audit-address">
                     <span className="mono">{e.ip}</span>
                   </TableCell>
                 </TableRow>

@@ -788,7 +788,9 @@ class Settings(BaseSettings):
         "#714B67", pattern=r"^#[0-9A-Fa-f]{6}$", description="Accent colour of e-mails, as #RRGGBB."
     )
     default_language: Literal["en", "ar"] = Field(
-        "en", description='Language of the web app for accounts that have not chosen one: "en" or "ar".'
+        "en",
+        description="Language for accounts that have not chosen one, e-mails to an address without an account and chat "
+        'channels: "en" or "ar".',
     )
     tours_enabled: bool = Field(
         True,

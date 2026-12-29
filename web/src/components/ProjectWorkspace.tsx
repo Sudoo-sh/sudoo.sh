@@ -122,6 +122,7 @@ import { ago, count } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { DURATION, easing } from "@/lib/motion";
 import { pathPart, pathParts } from "@/lib/path-part";
+import { serverReason } from "@/lib/server-reasons";
 import { shellWord } from "@/lib/shell-word";
 import { InstanceView } from "@/pages/Instance";
 import { LearnMore } from "./app/effects";
@@ -1205,7 +1206,7 @@ export function ProjectWorkspace({
       <div className="stack">
         {capacity?.warning && capacity.message && (
           <Callout tone="warning">
-            {t.capacity(capacity.message)} {running > 1 && t.parallel(running)}{" "}
+            {t.capacity(serverReason(capacity.message))} {running > 1 && t.parallel(running)}{" "}
             <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.howMany}</LearnMore>
           </Callout>
         )}

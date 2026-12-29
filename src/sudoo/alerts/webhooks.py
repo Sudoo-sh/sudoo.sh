@@ -31,7 +31,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sudoo.config import settings
+from sudoo.core.reasons_ar import counted
 from sudoo.notifications import guard
+
+from . import arabic as words
 
 FORMATS = ("json", "slack", "discord", "teams")
 NUMBERS = (1, 2, 3)
@@ -103,30 +106,36 @@ def _safe(record: dict[str, Any], clean: Any) -> dict[str, Any]:
     }
 
 
-def _lines(record: dict[str, Any], link: str | None, bold: tuple[str, str]) -> str:
-    mark = {"recovered": "Resolved", "info": "Notice"}.get(record["severity"], "Alert")
+def _lines(record: dict[str, Any], link: str | None, bold: tuple[str, str], arabic: bool = False) -> str:
+    mark = words.mark(record, arabic)
     parts = [f"{bold[0]}{mark}: {record['title']}{bold[1]}", record["text"]]
     if record.get("hint"):
         parts.append(record["hint"])
     parts += [f"- {item}" for item in record.get("details") or []]
     if record.get("count", 1) > 1:
-        parts.append(f"(seen {record['count']} times)")
+        seen = f"(تكرر {counted(int(record['count']), 'repeat')})" if arabic else f"(seen {record['count']} times)"
+        parts.append(seen)
     text = "\n".join(part for part in parts if part)[:_TEXT_LIMIT]
     return text + (f"\n{link}" if link else "")
 
 
 def payload(record: dict[str, Any], form: str, link: str | None, now: float | None = None) -> dict[str, Any]:
     """The JSON document sent for `record` in format `form`. For a chat service the alert's words are shown as
-    written: they never mention a channel or form a link (a failed job's hint comes from its output)."""
+    written: they never mention a channel or form a link (a failed job's hint comes from its output). A chat service
+    gets them in the panel's language (DEFAULT_LANGUAGE), the signed JSON always in English."""
+    arabic = form in ("slack", "discord", "teams") and words.channel()
+    if arabic:  # before the words are made safe: the markup of a service would hide what they say
+        record = words.translated(record)
+    opens = words.OPEN_AR if arabic else words.OPEN
     if form == "slack":
         record = _safe(record, slack_safe)
     elif form in ("discord", "teams"):
         record = _safe(record, markdown_safe)
     if form == "slack":
-        text = _lines(record, None, ("*", "*"))
-        return {"text": text + (f"\n<{link}|Open Sudoo.sh>" if link else "")}
+        text = _lines(record, None, ("*", "*"), arabic)
+        return {"text": text + (f"\n<{link}|{opens}>" if link else "")}
     if form == "discord":
-        return {"content": _lines(record, link, ("**", "**")), "allowed_mentions": {"parse": []}}
+        return {"content": _lines(record, link, ("**", "**"), arabic), "allowed_mentions": {"parse": []}}
     if form == "teams":
         body: list[dict[str, Any]] = [
             {"type": "TextBlock", "text": record["title"], "weight": "Bolder", "size": "Medium", "wrap": True},
@@ -143,7 +152,7 @@ def payload(record: dict[str, Any], form: str, link: str | None, now: float | No
             "body": body,
         }
         if link:
-            card["actions"] = [{"type": "Action.OpenUrl", "title": "Open Sudoo.sh", "url": link}]
+            card["actions"] = [{"type": "Action.OpenUrl", "title": opens, "url": link}]
         return {
             "type": "message",
             "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive", "content": card}],

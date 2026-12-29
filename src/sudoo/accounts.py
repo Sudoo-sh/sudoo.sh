@@ -386,6 +386,16 @@ def language(account: dict[str, Any]) -> str:
     return own_language(account) or settings.default_language
 
 
+def language_of(email: str) -> str:
+    """The language for an e-mail to this address: of the account that has it, otherwise the server's default."""
+    try:
+        name = find(email)
+        account = get(name) if name else None
+    except Exception:  # noqa: BLE001 - an e-mail in the default language is better than none
+        account = None
+    return language(account or {})
+
+
 TOURS_FIELD = "tours"  # the account's guided-tour state: {"seen": [tour ids], "tips": bool}, or absent (nothing seen)
 TOUR_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 TOURS_SEEN_MAX = 50

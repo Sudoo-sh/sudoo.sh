@@ -182,7 +182,9 @@ def announce(username: str, before: Mapping[str, Any] | None, by: str, ip: str |
             return
         for address in admins:
             try:
-                send(address, "sub_address_flagged", account=who, base=str(base), link=link)
+                arabic = accounts.language_of(address) == "ar"
+                key = "sub_address_flagged_ar" if arabic else "sub_address_flagged"
+                send(address, key, account=who, base=str(base), link=link)
             except MailError as error:
                 audit.record("system", None, "sub-address notice not sent", ok=False, detail=str(error)[:200],
                              target=username)  # fmt: skip

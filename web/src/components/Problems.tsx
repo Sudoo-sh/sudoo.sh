@@ -10,6 +10,7 @@ import { keys, usePanelHealth } from "@/api/queries";
 import type { FailedPlugin } from "@/api/types";
 import { useT } from "@/i18n";
 import problems from "@/i18n/problems";
+import { serverReason } from "@/lib/server-reasons";
 import { Button, Callout } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
@@ -82,8 +83,8 @@ export function PanelProblems() {
         <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>
           {listed.map((p) => (
             <li key={`${p.kind}-${p.key}`}>
-              {t.kinds[p.kind] ?? p.kind}: {p.title}
-              {p.detail && <span style={{ opacity: 0.8, overflowWrap: "anywhere" }}> ({p.detail})</span>}
+              {t.kinds[p.kind] ?? p.kind}: {serverReason(p.title)}
+              {p.detail && <span style={{ opacity: 0.8, overflowWrap: "anywhere" }}> ({serverReason(p.detail)})</span>}
             </li>
           ))}
           {data.problems.length > SHOWN && <li>{t.more(data.problems.length - SHOWN)}</li>}

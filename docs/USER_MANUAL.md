@@ -2263,6 +2263,7 @@ secret setting (a password or webhook secret) appears as `(set)`, never with its
 
 Filter by **Project** and **Branch**, **Instance**, **Account** (the account an entry is about), **User**, **Action**, **From** and **To** dates and **Result**
 (allowed or refused), or search any text; click a column's title to sort by it, and page through the results.
+On a phone each entry is a card, with the titles that sort above the list.
 The filters are part of the page's address, so a filtered view can be bookmarked or shared; a project's page links
 to its own entries (**Audit log**, under its name). **Export** downloads what the filters show as CSV or Excel
 (XLSX), a year at most; each export is recorded in the audit log too.
@@ -2425,8 +2426,8 @@ of the sidebar switches to the other language, and **My account, Language** choo
 shows the panel in it. Before you sign in, the sign-in page uses your browser's language, and has the same switch.
 Code, branches, addresses, logs and e-mail addresses stay left to right in Arabic, digits are 0-9, and messages
 written by the server itself (a job's log, an error's explanation, Odoo's logs) are shown as the server wrote them,
-in English. E-mails the panel sends to a person follow that person's language setting where the e-mail has an
-Arabic text; the others are in English.
+in English, unless the panel has Arabic for the sentence. E-mails the panel sends to a person follow that person's
+language setting. An invitation is in the language of the person who invites.
 
 ---
 

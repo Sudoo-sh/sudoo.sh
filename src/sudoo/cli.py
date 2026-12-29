@@ -90,7 +90,7 @@ def test_email(args: argparse.Namespace) -> None:
         )
     server = f"{settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security}) as {settings.smtp_username or '-'}"
     try:
-        send(args.address, "test", server=server)
+        send(args.address, "test_ar" if accounts.language_of(args.address) == "ar" else "test", server=server)
     except MailError as error:
         sys.exit(f"{error}\nCheck SMTP_* in .env; for Gmail, SMTP_PASSWORD must be an app password.")
     audit.record("command line", None, "test e-mail sent", detail=args.address)

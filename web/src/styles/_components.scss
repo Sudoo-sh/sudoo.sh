@@ -1731,7 +1731,8 @@ th button.sort:focus-visible {
 .audit-pager .faint {
   white-space: nowrap;
 }
-.audit-table .phone-only {
+// where a long path may break: on a phone only, a wider screen keeps it on one line
+.audit-table wbr {
   display: none;
 }
 // the account an entry is about: a button drawn as a link that shows only that account's entries
@@ -1749,20 +1750,6 @@ th button.sort:focus-visible {
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-}
-@media (max-width: 767px) {
-  // on a phone: when, who and what (the instance under it); the instance and address columns on wider screens
-  .audit-table th:nth-child(n + 4),
-  .audit-table td:nth-child(n + 4) {
-    display: none;
-  }
-  .audit-table td {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .audit-table .phone-only {
-    display: block;
   }
 }
 // long action names (refusals carry a path) must not widen the filters past the screen

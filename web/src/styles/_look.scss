@@ -1122,6 +1122,90 @@
 .licence-check > [data-slot="checkbox"] {
   margin-top: 3px;
 }
+// The audit log on a phone: each entry is a card, what happened across the full width, then who, the instance, when and
+// the address; the column heads stay above them as the buttons that sort. Wider screens keep the table.
+@media (max-width: 767px) {
+  .audit-table,
+  .audit-table :is(thead, tbody) {
+    display: block;
+  }
+  .audit-table wbr {
+    display: inline;
+  }
+  .audit-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--s4);
+    padding: var(--s1) var(--s4);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .audit-table [data-slot="table-head"] {
+    display: flex;
+    align-items: center;
+    height: auto;
+    padding: 0;
+    border: 0;
+    button.sort {
+      min-height: 36px;
+    }
+  }
+  .audit-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+    grid-template-areas:
+      "what what"
+      "who instance"
+      "when address";
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) var(--s4);
+    & + tr {
+      border-top: 1px solid var(--hairline);
+    }
+  }
+  .audit-table [data-slot="table-cell"] {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    bdi {
+      min-width: 0;
+    }
+  }
+  @each $part in what, who, instance, when, address {
+    .audit-table .audit-#{$part} {
+      grid-area: #{$part};
+    }
+  }
+  .audit-table .audit-what > .row {
+    align-items: flex-start;
+    > svg {
+      flex: none;
+      margin-top: 4px;
+    }
+    > bdi {
+      font-weight: 500;
+    }
+  }
+  .audit-table .audit-instance,
+  .audit-table .audit-address {
+    justify-self: end;
+    text-align: end;
+  }
+  .audit-table .audit-instance {
+    .row-wrap {
+      justify-content: flex-end;
+      gap: var(--s1) var(--s2);
+    }
+    [data-slot="badge"] {
+      max-width: 100%;
+      height: auto;
+      white-space: normal;
+    }
+  }
+}
 .resources-table [data-slot="table-head"][scope="row"] {
   min-width: 200px;
   max-width: 320px;

@@ -15,6 +15,7 @@ DAYS_AR = ("الاثنين", "الثلاثاء", "الأربعاء", "الخمي
 MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
              "ديسمبر")  # fmt: skip
 _LONG = re.compile(rf"\b({'|'.join(DAYS)}) (\d\d?) ({'|'.join(MONTHS)}) (\d{{4}})(,?)")
+_DAY = re.compile(rf"\b(\d\d?) ({'|'.join(MONTHS)}) (\d{{4}})\b")
 _INDIC = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 
@@ -49,3 +50,13 @@ def in_arabic(text: str) -> str:
         return f"{DAYS_AR[DAYS.index(day)]} {int(number)} {MONTHS_AR[MONTHS.index(month)]} {year}{'،' if comma else ''}"
 
     return _LONG.sub(said, text)
+
+
+def day_in_arabic(text: str) -> str:
+    """`text` with a day such as "02 December 2026" (when a certificate expires) in Arabic."""
+    return _DAY.sub(lambda day: f"{int(day[1])} {MONTHS_AR[MONTHS.index(day[2])]} {day[3]}", text)
+
+
+def deadline(at: float, arabic: bool, indic: bool = False) -> str:
+    """When a link in an e-mail stops working, in UTC and saying so."""
+    return f"{long_date(at, ZoneInfo('UTC'), arabic, indic)} UTC"

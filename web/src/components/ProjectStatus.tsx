@@ -32,6 +32,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/status";
 import { ago, day as dayText, duration, fullDateTime, ms, number } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
+import { serverReason } from "@/lib/server-reasons";
 import { dayTone } from "@/lib/uptime";
 import { Sparkline } from "./charts/Sparkline";
 import { ProjectHealth } from "./ProjectHealth";
@@ -165,7 +166,7 @@ function TargetCard({ target }: { target: StatusTarget }) {
       <div className="card-body stack">
         {(target.detail || target.since) && (
           <p className="xsmall muted">
-            {target.detail}
+            {serverReason(target.detail ?? "")}
             {target.detail && target.since ? " · " : ""}
             {target.since && <span title={fullDateTime(target.since)}>{t.since(ago(target.since))}</span>}
           </p>
@@ -282,7 +283,7 @@ function Incidents({
                         </bdi>
                       )}
                     </div>
-                    {incident.what && <div className="xsmall muted">{incident.what}</div>}
+                    {incident.what && <div className="xsmall muted">{serverReason(incident.what)}</div>}
                   </TableCell>
                   <TableCell className="small" title={fullDateTime(incident.start)}>
                     {ago(incident.start)}

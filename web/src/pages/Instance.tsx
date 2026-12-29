@@ -117,6 +117,7 @@ import { UnfinishedCopy } from "./instance/UnfinishedCopy";
 import { isCopied } from "@/lib/copies";
 import { pathPart } from "@/lib/path-part";
 import { appNames, applicationOf, kindOf, runsOdoo, versionOf } from "@/lib/runs";
+import { serverReason } from "@/lib/server-reasons";
 export { useRun };
 
 const BACKUP_RIGHTS: Permission[] = ["backups.manage", "instances.operate", "instances.restore"];
@@ -236,7 +237,7 @@ function UpdateFailureText({ failure }: { failure: NonNullable<Instance["update_
   const b = useT(words).banners;
   const found = useT(buildWords);
   const why = failure.build && buildText(found, failure.build);
-  if (!why) return failure.message;
+  if (!why) return serverReason(failure.message);
   const next = failure.next_try;
   // no pause after the first failed download: due from the moment it failed
   const now = !!next && !!failure.failed_at && next <= failure.failed_at;

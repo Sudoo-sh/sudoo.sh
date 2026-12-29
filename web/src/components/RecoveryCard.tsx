@@ -10,6 +10,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/readiness";
 import { ago, bytes, dateTime, fullDateTime } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
+import { serverReason } from "@/lib/server-reasons";
 import { Button, Callout, Loading } from "./app/basics";
 import { useToast } from "./app/overlay";
 
@@ -126,7 +127,7 @@ export function RecoveryCard({ instance, canRestore }: { instance: Instance; can
           <dt />
           <dd className="faint">{t.every(data.every_days)}</dd>
         </dl>
-        {failed && <Callout tone="danger">{t.lastFailed(failed.reason ?? "")}</Callout>}
+        {failed && <Callout tone="danger">{t.lastFailed(serverReason(failed.reason ?? ""))}</Callout>}
         {data.results.length > 0 && (
           <ul className="small restore-tests">
             {data.results.slice(0, 5).map((r) => (

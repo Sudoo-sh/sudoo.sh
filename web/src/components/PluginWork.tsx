@@ -17,6 +17,7 @@ import { percent } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
 import { adopted, readyToRestart, underWay, type Verb, type Work, type Works } from "@/lib/plugin-work";
 import { waitForBackend } from "@/lib/restart";
+import { serverReason } from "@/lib/server-reasons";
 
 /** How long the tick stays before the card shows its new state. */
 const DONE_MS = 2200;
@@ -97,7 +98,7 @@ export function PluginWorkProvider({ children }: { children: ReactNode }) {
     if (job.status === "failed") {
       const text = t.notDone[work.verb](nameOf(id));
       setSaid(text);
-      toast("error", text, job.error ?? t.openDetails);
+      toast("error", text, job.error ? serverReason(job.error) : t.openDetails);
       put(id, (current) => current && (work.verb === "uninstalled" ? undefined : { ...current, stage: "failed" }));
     } else if (work.restarts) {
       put(id, (current) => current && { ...current, stage: "restarting" });

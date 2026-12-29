@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
   nobody is notified that it is down. An installation that hangs is still down.
+- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
+  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
+  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
+  e-mails about a lifetime and an answered request write their dates in Arabic.
 
 ## [3.21.0] - 2026-12-29
 

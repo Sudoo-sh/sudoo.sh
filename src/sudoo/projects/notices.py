@@ -190,17 +190,22 @@ def request_asked(project: Mapping[str, Any], request: Mapping[str, Any]) -> int
     return sent
 
 
+DECISIONS_AR = {"approved": "تمت الموافقة", "refused": "رُفض الطلب"}
+
+
 def request_decided(project: Mapping[str, Any], request: Mapping[str, Any]) -> bool:
-    from datetime import datetime
+    from sudoo.mail.dates import long_date
 
     account = accounts.get(str(request["user"])) or {}
     if not account.get("email"):
         return False
+    arabic = accounts.language(dict(account)) == "ar"
     decided_by = accounts.display_name(
         str(request.get("decided_by")), accounts.get(str(request.get("decided_by"))) or {}
     )
+    status = str(request["status"])
     until = (
-        datetime.fromtimestamp(float(request["expires"]), settings.zone).strftime("%A %d %B %Y, %H:%M")
+        long_date(float(request["expires"]), settings.zone, arabic, settings.mail_arabic_digits)
         if request.get("expires")
         else ""
     )
@@ -215,11 +220,11 @@ def request_decided(project: Mapping[str, Any], request: Mapping[str, Any]) -> b
         stage=request["stage"],
         hours=request["hours"],
         reason=request["reason"],
-        decision=str(request["status"]),
+        decision=DECISIONS_AR.get(status, status) if arabic else status,
         until=until,
         decided_by=decided_by,
         link=_link(f"/projects/{project.get('id')}"),
-        mood="done" if request["status"] == "approved" else "calm",
+        mood="done" if status == "approved" else "calm",
     )
 
 

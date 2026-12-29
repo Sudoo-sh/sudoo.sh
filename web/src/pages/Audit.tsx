@@ -30,6 +30,7 @@ import words from "@/i18n/operations";
 import supportWords from "@/i18n/premium";
 import { ago, dateTime, number } from "@/lib/format";
 import { oneOf, usePreference } from "@/lib/preferences";
+import { auditAction } from "@/lib/audit-names";
 
 const FILTERS = ["q", "project", "branch", "instance", "target", "user", "event", "ok", "since", "until"] as const;
 const SIZES = ["50", "100", "200"];
@@ -115,6 +116,9 @@ export function AuditPage() {
   exported.set("sort", sort);
   const exportUrl = (format: "csv" | "xlsx") => `/api/v1/audit/export?format=${format}&${exported.toString()}`;
   const projectName = facets?.projects.find((p) => p.id === get("project"))?.name ?? get("project");
+  // the server's own text stays the filter's value; its names are sorted as they are read
+  const actions = (facets?.events ?? []).map((e) => ({ e, shown: auditAction(e) }));
+  if (actions.some(({ e, shown }) => e !== shown)) actions.sort((a, b) => a.shown.localeCompare(b.shown, "ar"));
   const filtered = FILTERS.some((key) => params.get(key));
 
   const head = (key: Sort, label: string) => (
@@ -231,9 +235,9 @@ export function AuditPage() {
             <Field label={t.action}>
               <SelectBox value={get("event")} onValueChange={(v) => set({ event: v })}>
                 <option value="">{t.anyAction}</option>
-                {(facets?.events ?? []).map((e) => (
+                {actions.map(({ e, shown }) => (
                   <option key={e} value={e}>
-                    {e}
+                    {shown}
                   </option>
                 ))}
               </SelectBox>
@@ -330,7 +334,7 @@ export function AuditPage() {
                       ) : (
                         <CircleX size={15} color="var(--negative)" aria-label={t.refused} />
                       )}
-                      <bdi>{e.event}</bdi>
+                      <bdi>{auditAction(e.event)}</bdi>
                     </div>
                     {e.target && (
                       <div className="xsmall audit-target" style={{ marginInlineStart: 23 }}>

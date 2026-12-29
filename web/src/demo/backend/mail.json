@@ -3351,7 +3351,7 @@
         "hours": 2,
         "reason": "Read the production logs of the failed import",
         "decision": "approved",
-        "until": "Tuesday 18 November 2026, 11:41 UTC",
+        "until": "الثلاثاء 18 نوفمبر 2026، 11:41 UTC",
         "decided_by": "Sara Nassar",
         "link": "https://panel.example.com/projects/acme-retail/access",
         "panel_link": "https://panel.example.com"
@@ -3538,8 +3538,8 @@
         "stage": "production",
         "hours": 2,
         "reason": "Read the production logs of the failed import",
-        "decision": "approved",
-        "until": "Tuesday 18 November 2026, 11:41 UTC",
+        "decision": "تمت الموافقة",
+        "until": "الثلاثاء 18 نوفمبر 2026، 11:41 UTC",
         "decided_by": "Sara Nassar",
         "link": "https://panel.example.com/projects/acme-retail/access",
         "panel_link": "https://panel.example.com"
@@ -4263,8 +4263,8 @@
           "text": "482913\n\nصالح لمدة 10 دقائق ويُستخدم مرة واحدة."
         },
         "request": {
-          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">Requested</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">When</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Tuesday 18 November 2026, 09:41 UTC</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">From</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>203.0.113.9</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Device</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Firefox on macOS</bdi></td></tr></table>",
-          "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
+          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">تفاصيل الطلب</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">18 نوفمبر 2026، 09:41 UTC</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>203.0.113.9</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">Firefox على macOS</bdi></td></tr></table>",
+          "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
         },
         "panel_link": "https://panel.example.com"
       }
@@ -4512,14 +4512,14 @@
       ],
       "required": ["instance"],
       "middle": {
-        "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستتوقف<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 02 December 2026, 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">بعد بضعة أيام</span></td></tr></table>",
-        "text": "Tuesday 02 December 2026, 09:41 UTC: ستتوقف\nبعد بضعة أيام: ستُحذف مع نسخة احتياطية"
+        "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستتوقف<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 2 ديسمبر 2026، 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">بعد بضعة أيام</span></td></tr></table>",
+        "text": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC: ستتوقف\nبعد بضعة أيام: ستُحذف مع نسخة احتياطية"
       },
       "samples": {
         "name": "Huda",
         "instance": "acme-dev-3",
         "project": "Acme Retail",
-        "expires": "Tuesday 02 December 2026, 09:41 UTC",
+        "expires": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC",
         "link": "https://panel.example.com/i/acme-dev-3",
         "days": 3,
         "panel_link": "https://panel.example.com"
@@ -4640,16 +4640,16 @@
       ],
       "required": ["instance"],
       "middle": {
-        "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">أُوقفت<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 02 December 2026, 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 09 December 2026, 09:41 UTC</span></td></tr></table>",
-        "text": "Tuesday 02 December 2026, 09:41 UTC: أُوقفت\nTuesday 09 December 2026, 09:41 UTC: ستُحذف مع نسخة احتياطية"
+        "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">أُوقفت<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 2 ديسمبر 2026، 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 9 ديسمبر 2026، 09:41 UTC</span></td></tr></table>",
+        "text": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC: أُوقفت\nالثلاثاء 9 ديسمبر 2026، 09:41 UTC: ستُحذف مع نسخة احتياطية"
       },
       "samples": {
         "name": "Huda",
         "instance": "acme-dev-3",
         "project": "Acme Retail",
-        "expires": "Tuesday 02 December 2026, 09:41 UTC",
+        "expires": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC",
         "link": "https://panel.example.com/i/acme-dev-3",
-        "delete_on": "Tuesday 09 December 2026, 09:41 UTC",
+        "delete_on": "الثلاثاء 9 ديسمبر 2026، 09:41 UTC",
         "panel_link": "https://panel.example.com"
       }
     },
@@ -5577,7 +5577,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "when": "الثلاثاء 2 ديسمبر 2026، 10:00 Asia/Gaza",
         "minutes": 60,
         "specialist": "Karim Saleh",
         "company": "Plum Partners",
@@ -5706,7 +5706,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "when": "الثلاثاء 2 ديسمبر 2026، 10:00 Asia/Gaza",
         "minutes": 60,
         "who": "Lena Brandt, Acme Trading",
         "link": "https://panel.example.com/orders",
@@ -5823,7 +5823,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "when": "الثلاثاء 2 ديسمبر 2026، 10:00 Asia/Gaza",
         "hours": 24,
         "company": "Plum Partners",
         "panel_link": "https://panel.example.com"
@@ -5950,7 +5950,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "when": "الثلاثاء 2 ديسمبر 2026، 10:00 Asia/Gaza",
         "reason": "The specialist is ill.",
         "company": "Plum Partners",
         "contact": "Sara Nassar (sales@plum.example)",
@@ -6079,7 +6079,7 @@
         "name": "Huda",
         "solution": "Retail Starter",
         "demo_link": "https://demo-retail-pos.example.com",
-        "expires": "Tuesday 09 December 2026, 10:00",
+        "expires": "الثلاثاء 9 ديسمبر 2026، 10:00",
         "company": "Plum Partners",
         "link": "https://panel.example.com/demos",
         "panel_link": "https://panel.example.com"
@@ -6206,7 +6206,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "ends": "Sunday 30 November 2026, 23:59",
+        "ends": "الأحد 30 نوفمبر 2026، 23:59",
         "days": 7,
         "company": "Plum Partners",
         "contact": "Sara Nassar (sales@plum.example)",
@@ -6334,7 +6334,7 @@
       "samples": {
         "name": "Huda",
         "solution": "Retail Starter",
-        "ended": "Sunday 30 November 2026, 23:59",
+        "ended": "الأحد 30 نوفمبر 2026، 23:59",
         "company": "Plum Partners",
         "contact": "Sara Nassar (sales@plum.example)",
         "link": "https://panel.example.com/subscriptions",
@@ -6476,7 +6476,7 @@
       "samples": {
         "name": "Huda",
         "passkey": "MacBook",
-        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "time": "الثلاثاء 18 نوفمبر 2026، 09:41 UTC",
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
@@ -6622,7 +6622,7 @@
       "samples": {
         "name": "Huda",
         "passkey": "MacBook",
-        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "time": "الثلاثاء 18 نوفمبر 2026، 09:41 UTC",
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",
         "details": {
@@ -6795,7 +6795,7 @@
         "before": "مسؤول",
         "role": "مسؤول أعلى",
         "by": "سارة نصار",
-        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "time": "الثلاثاء 18 نوفمبر 2026، 09:41 UTC",
         "details": {
           "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">من</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">مسؤول</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">إلى</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">مسؤول أعلى</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">بواسطة</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">سارة نصار</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</bdi></td></tr></table>",
           "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"
@@ -6971,7 +6971,7 @@
         "before": "مسؤول",
         "role": "مسؤول أعلى",
         "by": "سارة نصار",
-        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "time": "الثلاثاء 18 نوفمبر 2026، 09:41 UTC",
         "details": {
           "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">من</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">مسؤول</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">إلى</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">مسؤول أعلى</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">بواسطة</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">سارة نصار</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</bdi></td></tr></table>",
           "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"

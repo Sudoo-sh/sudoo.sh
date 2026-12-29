@@ -26,6 +26,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/upgrades";
 import { ago, dateTime } from "@/lib/format";
+import { upgradeEvent } from "@/lib/audit-names";
 import { pathPart, pathParts } from "@/lib/path-part";
 
 const STATUS_TONE: Record<UpgradeModuleStatus, "positive" | "caution" | "negative" | undefined> = {
@@ -353,7 +354,7 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
             <ul className="stack-sm small" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {data.history.map((h, i) => (
                 <li key={`${h.at}-${i}`}>
-                  <span className="faint">{dateTime(h.at)}</span> · <b>{h.event}</b>{" "}
+                  <span className="faint">{dateTime(h.at)}</span> · <b>{upgradeEvent(h.event)}</b>{" "}
                   <span className="muted">{h.detail}</span>{" "}
                   <span className="faint">
                     · <bdi>{h.user}</bdi>

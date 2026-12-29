@@ -63,6 +63,7 @@ from typing import Any
 
 from markupsafe import Markup
 
+from .dates import in_arabic
 from .textformat import BLOCK, LINK, Block, Placeholder
 
 MOODS = ("calm", "trouble", "done")
@@ -438,6 +439,9 @@ _ELEVATION_PLACEHOLDERS = (
     Placeholder("decided_by", "Who decided (decided e-mail only)", "Sara Nassar"),
     Placeholder("link", "The project's Access tab", "https://panel.example.com/projects/acme-retail/access", LINK),
 )
+_ELEVATION_PLACEHOLDERS_AR = tuple(
+    replace(p, sample="تمت الموافقة") if p.name == "decision" else p for p in _ELEVATION_PLACEHOLDERS
+)
 _REVIEW_PLACEHOLDERS = (
     Placeholder("name", "The admin the review is for", "Sara"),
     Placeholder("project", "The project", "Acme Retail"),
@@ -637,7 +641,7 @@ ACCESS_MESSAGES = (
             "إن وُوفق عليه فهو ينتهي من تلقاء نفسه في {{ until }}.\n\n"
             "[افتح {{ project }}]({{ link }})"
         ),
-        _ELEVATION_PLACEHOLDERS,
+        _ELEVATION_PLACEHOLDERS_AR,
         mood="done",
     ),
     _access(
@@ -1610,7 +1614,7 @@ MESSAGES: dict[str, Message] = {
 MESSAGES.update({message.key: message for message in ACCESS_MESSAGES})
 
 # Localized catalog entries are previewable without changing which mail any caller selects or sends.
-_REQUEST_AR = details_block(
+_REQUEST_AR: Block = details_block(
     [("الوقت", "18 نوفمبر 2026، 09:41 UTC"), ("العنوان", "203.0.113.9"), ("الجهاز", "Firefox على macOS")],
     "تفاصيل الطلب",
 )
@@ -1780,3 +1784,13 @@ MESSAGES.update({message.key: message for message in _PASSKEY_MESSAGES})
 from .catalog_roles import MESSAGES as _ROLE_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _ROLE_MESSAGES})
+
+# the previews of the Arabic e-mails show Arabic dates, as the e-mails themselves do
+for _key in [key for key in MESSAGES if key.endswith("_ar")]:
+    MESSAGES[_key] = replace(
+        MESSAGES[_key],
+        placeholders=tuple(
+            replace(p, sample=in_arabic(p.sample)) if isinstance(p.sample, str) else p
+            for p in MESSAGES[_key].placeholders
+        ),
+    )

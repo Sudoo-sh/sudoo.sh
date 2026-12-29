@@ -55,6 +55,7 @@ import { ago, dateTime, duration, fullDateTime } from "@/lib/format";
 import { githubCommitUrl, shortSha } from "@/lib/git";
 import { pathPart } from "@/lib/path-part";
 import { useEffectSurface } from "@/visual-effects/surfaces";
+import { serverReason } from "@/lib/server-reasons";
 
 const PAGE = 25;
 const LIVE: BuildStatus[] = ["success", "warning"];
@@ -263,7 +264,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
         />
       ) : (
         (build.status === "failed" || build.status === "warning") &&
-        build.result && <p className={`bh-result ${build.status}`}>{build.result}</p>
+        build.result && <p className={`bh-result ${build.status}`}>{serverReason(build.result)}</p>
       )}
       {build.status === "failed" && build.failure && (
         <ExplainWithAi project={ctx.project} build={build.id} lang={locale === "ar" ? "ar" : "en"} />
@@ -431,7 +432,9 @@ function RestoreCard({ entry, ctx }: { entry: RestoreEntry; ctx: Context }) {
           <bdi>{entry.by && entry.by !== "system" ? entry.by : t.system}</bdi> · <When at={entry.at} />
         </span>
       </div>
-      {entry.result && <blockquote className={`bh-quote ${failed ? "failed" : ""}`}>{entry.result}</blockquote>}
+      {entry.result && (
+        <blockquote className={`bh-quote ${failed ? "failed" : ""}`}>{serverReason(entry.result)}</blockquote>
+      )}
       {entry.job && (
         <div className="bh-foot">
           <span className="spacer" />

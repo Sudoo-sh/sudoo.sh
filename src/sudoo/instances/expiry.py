@@ -18,13 +18,13 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
 
 from sudoo import accounts, api_tokens
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.instances import operations, store
+from sudoo.mail.dates import long_date
 from sudoo.storage import storage
 
 log = logging.getLogger(__name__)
@@ -65,11 +65,12 @@ def recipients(name: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-def _when(at: float) -> str:
-    return f"{datetime.fromtimestamp(at, settings.zone).strftime('%A %d %B %Y, %H:%M')} {settings.timezone}"
+def _when(at: float, arabic: bool) -> str:
+    return f"{long_date(at, settings.zone, arabic, settings.mail_arabic_digits)} {settings.timezone}"
 
 
-def _send(name: str, key: str, **values: Any) -> int:
+def _send(name: str, key: str, times: Mapping[str, float], **values: Any) -> int:
+    """E-mail the instance's people. `times`: the values that are times, written in each person's language."""
     from sudoo import projects
     from sudoo.mail.render import panel_url
     from sudoo.projects import notices
@@ -79,9 +80,11 @@ def _send(name: str, key: str, **values: Any) -> int:
     base = (panel_url() or "").rstrip("/")
     sent = 0
     for user, account in recipients(name):
+        arabic = accounts.language(account) == "ar"
+        said = {field: _when(at, arabic) for field, at in times.items()}
         if notices._send(  # noqa: SLF001 - the same sender as the access e-mails (language, failures)
             str(account["email"]), key, account, name=account.get("first_name") or user, instance=name,
-            project=(project or {}).get("name") or "", link=f"{base}/i/{name}", **values,
+            project=(project or {}).get("name") or "", link=f"{base}/i/{name}", **said, **values,
         ):  # fmt: skip
             sent += 1
     if sent:
@@ -95,7 +98,7 @@ def notify_stopped(name: str, deletion: float) -> int:
     try:
         env = store.read_env(name)
         expires = operations.expires_at(env) or 0
-        return _send(name, "instance_stopped", expires=_when(expires), delete_on=_when(deletion))
+        return _send(name, "instance_stopped", {"expires": expires, "delete_on": deletion})
     except Exception as error:  # noqa: BLE001 - reported, never blocks the job
         log.warning("expiry e-mail for %s not sent: %r", name, error)
         return 0
@@ -136,7 +139,7 @@ def warn_expiring(now: float | None = None) -> list[str]:
             continue
         try:
             if _send(
-                name, "instance_expiry_warning", expires=_when(expires), days=max(1, round((expires - moment) / 86400))
+                name, "instance_expiry_warning", {"expires": expires}, days=max(1, round((expires - moment) / 86400))
             ):
                 warned.append(name)
         except Exception as error:  # noqa: BLE001 - reported, never blocks the loop

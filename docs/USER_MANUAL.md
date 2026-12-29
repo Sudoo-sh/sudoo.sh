@@ -2267,6 +2267,8 @@ The filters are part of the page's address, so a filtered view can be bookmarked
 to its own entries (**Audit log**, under its name). **Export** downloads what the filters show as CSV or Excel
 (XLSX), a year at most; each export is recorded in the audit log too.
 
+In the Arabic panel the actions are shown in Arabic. The search, the export and the API use the English text they are kept in.
+
 ### Alerts (the bell)
 
 The bell at the top right lists the latest alerts: a job that failed, an update that was rolled back, a failed

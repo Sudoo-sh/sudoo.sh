@@ -26,3 +26,16 @@ describe("a number with its unit inside a sentence", () => {
     expect(bytes(null)).toBe("—");
   });
 });
+
+it("names months and days in Arabic as the server's e-mails do (src/sudoo/mail/dates.py)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const server = readFileSync("../src/sudoo/mail/dates.py", "utf8");
+  const named = (list: string) =>
+    [...server.match(new RegExp(`^${list} = \\(([^)]*)\\)`, "m"))![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const shown = (count: number, part: Intl.DateTimeFormatOptions, date: (i: number) => number) =>
+    Array.from({ length: count }, (_, i) =>
+      new Date(date(i)).toLocaleDateString("ar-u-nu-latn", { ...part, timeZone: "UTC" }),
+    );
+  expect(named("MONTHS_AR")).toEqual(shown(12, { month: "long" }, (i) => Date.UTC(2026, i, 5)));
+  expect(named("DAYS_AR")).toEqual(shown(7, { weekday: "long" }, (i) => Date.UTC(2024, 0, 1 + i)));
+});

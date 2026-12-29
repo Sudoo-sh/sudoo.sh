@@ -2426,8 +2426,8 @@ of the sidebar switches to the other language, and **My account, Language** choo
 shows the panel in it. Before you sign in, the sign-in page uses your browser's language, and has the same switch.
 Code, branches, addresses, logs and e-mail addresses stay left to right in Arabic, digits are 0-9, and messages
 written by the server itself (a job's log, an error's explanation, Odoo's logs) are shown as the server wrote them,
-in English. E-mails the panel sends to a person follow that person's language setting where the e-mail has an
-Arabic text; the others are in English.
+in English, unless the panel has Arabic for the sentence. E-mails the panel sends to a person follow that person's
+language setting. An invitation is in the language of the person who invites.
 
 ---
 

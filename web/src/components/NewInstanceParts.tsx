@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/new-instance";
 import { bytes } from "@/lib/format";
+import { serverReason } from "@/lib/server-reasons";
 import { radioGroupKeys } from "@/lib/radio-group";
 
 const LIFETIMES = [7, 14, 30, 60, 90];
@@ -192,7 +193,7 @@ export function CapacityNote() {
   if (!capacity.warning || !capacity.message) return null;
   return (
     <Callout tone="warning">
-      {capacity.message}{" "}
+      {serverReason(capacity.message)}{" "}
       <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.why}</LearnMore>
     </Callout>
   );

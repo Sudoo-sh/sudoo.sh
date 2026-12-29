@@ -19,8 +19,10 @@ from typing import Any
 from flask import Blueprint, Response, abort, g
 
 from sudoo import access_requests, accounts, invitations, roles, sub_address, super_admin_mail
+from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError, mailer, send
+from sudoo.mail.dates import deadline
 from sudoo.mail.render import panel_url
 
 from .. import sub_addresses
@@ -70,13 +72,11 @@ def ask() -> Response:
     if made is not None and mailer().ready:
         request_id, secret = made
         import time
-        from datetime import UTC, datetime
 
-        expires = datetime.fromtimestamp(time.time() + access_requests.CONFIRM_HOURS * 3600, UTC)
+        expires = time.time() + access_requests.CONFIRM_HOURS * 3600
         link = f"{_base()}{access_requests.PATH}#{request_id}.{secret}"  # needs the request: made here
         ip, address, name = client_ip(), email.strip(), first.strip() or email.strip()
-        stamp = expires.strftime("%A %d %B %Y, %H:%M UTC")
-        _spawn(lambda: _send_confirmation(ip, address, name, stamp, link))
+        _spawn(lambda: _send_confirmation(ip, address, name, expires, link))
     return ok(ANSWER, status=202)
 
 
@@ -85,11 +85,14 @@ def _spawn(fn: Callable[[], None]) -> None:
     threading.Thread(target=fn, daemon=True, name="access-request-mail").start()
 
 
-def _send_confirmation(ip: str, email: str, name: str, expires: str, link: str) -> None:
+def _send_confirmation(ip: str, email: str, name: str, expires: float, link: str) -> None:
     """The confirmation mail. The form has answered already, the same for everyone: a failure is audited (the person
-    can ask again; nothing is retried by itself) and never reaches the form."""
+    can ask again; nothing is retried by itself) and never reaches the form. The person has no account and so no
+    language of their own: the panel's is used."""
+    arabic = settings.default_language == "ar"
+    key = "access_request_confirm_ar" if arabic else "access_request_confirm"
     try:
-        send(email, "access_request_confirm", name=name, expires=expires, link=link)
+        send(email, key, name=name, expires=deadline(expires, arabic, settings.mail_arabic_digits), link=link)
     except MailError as error:
         audit.record("access request", ip, "access request mail not sent", ok=False, detail=str(error)[:200])
         return
@@ -125,7 +128,8 @@ def _tell_administrators(item: dict[str, Any]) -> None:
             and "accounts.manage" in roles.permissions(roles.normalize(str(account["role"])))
         ):
             try:
-                send(str(account["email"]), "access_request_admin", requester=requester, link=f"{_base()}/accounts")
+                key = "access_request_admin_ar" if accounts.language(account) == "ar" else "access_request_admin"
+                send(str(account["email"]), key, requester=requester, link=f"{_base()}/accounts")
             except MailError:
                 continue
 

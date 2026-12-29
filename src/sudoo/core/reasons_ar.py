@@ -9,39 +9,62 @@ import json
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from sudoo.instances.job_titles_ar import ar_count, ltr
 from sudoo.instances.job_titles_ar import translate as title
 
 _FILE = Path(__file__).with_name("reasons_ar.json")
-_HOLE = re.compile(r"\{(n|step)?\}")
+_HOLE = re.compile(r"\{(n|step|stage|plugin|month|raw)?\}")
 _PLACE = re.compile(r"\{(\d)(?:#(\w+))?\}")
 _SENTENCE_END = re.compile(r"(?<=[.!?:]) +")
 
 Pattern = tuple[re.Pattern[str], list[str], str]
 
 
-@lru_cache(maxsize=1)
-def _words() -> tuple[dict[str, str], dict[str, dict[str, str]], list[Pattern]]:
-    """(the sentences, the counted words, the sentences with values: the most precise first)."""
-    found = json.loads(_FILE.read_text(encoding="utf-8"))
-    texts: dict[str, str] = found["texts"]
+def _patterns(texts: dict[str, str], words: dict[str, dict[str, str]]) -> list[Pattern]:
+    """The sentences with values, the most precise first."""
     patterns = []
     for english, arabic in texts.items():
         if "{" not in english:
             continue
         kinds = [match[1] or "" for match in _HOLE.finditer(english)]
-        fixed = re.split(r"\{(?:n|step)?\}", english)
-        holes = [r"([0-9][0-9.,]*)" if kind == "n" else "(.+?)" for kind in kinds] + [""]
+        fixed = re.split(r"\{(?:n|step|stage|plugin|month|raw)?\}", english)
+        hole = {"n": r"([0-9][0-9.,]*)"} | {kind: f"({'|'.join(known)})" for kind, known in words.items()}
+        holes = [hole.get(kind, "(.+?)") for kind in kinds] + [""]
         source = "".join(re.escape(part) + hole for part, hole in zip(fixed, holes, strict=True))
         patterns.append((len("".join(fixed)), (re.compile(source), kinds, arabic)))
     patterns.sort(key=lambda one: -one[0])
-    return texts, found["units"], [pattern for _, pattern in patterns]
+    return [pattern for _, pattern in patterns]
+
+
+@lru_cache(maxsize=1)
+def _file() -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = json.loads(_FILE.read_text(encoding="utf-8"))
+    return found
+
+
+@lru_cache(maxsize=1)
+def _words() -> tuple[dict[str, str], dict[str, dict[str, str]], list[Pattern]]:
+    """(the sentences, the counted words, the sentences with values: the most precise first)."""
+    found = _file()
+    return found["texts"], found["units"], _patterns(found["texts"], found["words"])
+
+
+@lru_cache(maxsize=1)
+def _notices() -> tuple[dict[str, str], list[Pattern]]:
+    """The titles of alerts and notifications and the facts under them, apart: "{} is down" also fits a line of a log."""
+    found = _file()
+    return found["notices"], _patterns(found["notices"], found["words"])
 
 
 def _value(text: str, kind: str) -> str:
     if kind == "n":
         return text
+    if kind == "raw":
+        return ltr(text)
+    if kind in _file()["words"]:
+        return str(_file()["words"][kind][text])
     if kind == "step":
         return ltr(text) if (shown := title(text)) == text else shown
     shown, some, whole = _sentences(text)
@@ -110,3 +133,19 @@ def in_arabic(text: str) -> str:
     """A reason in Arabic, sentence by sentence; what has none, such as a line of a log, stays as it is."""
     shown, some, _ = _sentences(text) if text else ("", False, False)
     return shown if some else text
+
+
+def counted(count: int, unit: str) -> str:
+    """A number with its counted word ("minute", "hour", "alert", ...)."""
+    return ar_count(str(count), _words()[1][unit])
+
+
+def notice_in_arabic(text: str) -> str:
+    """The title of an alert or a notification, or a fact under it, in Arabic; what has none stays as it is."""
+    texts, patterns = _notices()
+    if text in texts:
+        return texts[text]
+    for pattern, kinds, arabic in patterns:
+        if found := pattern.fullmatch(text):
+            return _fill(arabic, found.groups(), kinds)
+    return in_arabic(text)

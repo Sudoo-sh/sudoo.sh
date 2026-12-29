@@ -4,10 +4,14 @@
  * is translated where it is shown.
  *
  * server-reasons.json holds one entry per sentence. In the English, {} is a value (a name, a version, another sentence),
- * {n} a number and {step} the title of a job's step; in the Arabic, {1} is the first of them and {1#minute} a number
+ * {n} a number, {step} the title of a job's step, {stage} a stage, {plugin} a kind of plugin, {month} a month and {raw}
+ * what is never translated, such as a line of a log; in the Arabic, {1} is the first of them and {1#minute} a number
  * with its counted word. The sentences of the rules (i18n/failure.ts) and of a code that could not be built
- * (i18n/build-reasons.ts) are added from there. A text of several sentences is translated one by one; what has no Arabic,
- * such as a line of a log, stays as the server wrote it.
+ * (i18n/build-reasons.ts) are added from there. A text of several sentences is translated one by one; what has no
+ * Arabic, such as a line of a log, stays as the server wrote it.
+ *
+ * The titles of alerts and notifications, and the short facts under them, are apart ("notices"): "{} is down" would also
+ * fit a line of a log. serverNotice() reads them, as a whole only.
  *
  * The Arabic e-mails do the same in Python (src/sudoo/core/reasons_ar.py) with a file written from here:
  * server-reasons.test.ts keeps the two equal.
@@ -19,6 +23,11 @@ import { countIn, ltr, type Plural } from "@/i18n/plural";
 import own from "./server-reasons.json";
 
 export const units: Record<string, Plural> = own.units;
+
+/** The words a {stage}, a {plugin} or a {month} can be. */
+const named: Record<string, Record<string, string>> = own.words;
+/** The titles of alerts and notifications and the facts under them. */
+export const notices: Record<string, string> = own.notices;
 
 /** "{app} needs {other}" as "{} needs {}", and its Arabic with the places of those values. */
 function numbered(english: string, arabic: string): [string, string] {
@@ -49,9 +58,16 @@ function collected(): Record<string, string> {
 /** Every English sentence with its Arabic. */
 export const texts: Record<string, string> = collected();
 
-type Kind = "value" | "number" | "step";
-const HOLE = /\{(n|step)?\}/g;
-const KINDS: Record<string, Kind> = { n: "number", step: "step" };
+type Kind = "value" | "number" | "step" | "stage" | "plugin" | "month" | "raw";
+const HOLE = /\{(n|step|stage|plugin|month|raw)?\}/g;
+const KINDS: Record<string, Kind> = {
+  n: "number",
+  step: "step",
+  stage: "stage",
+  plugin: "plugin",
+  month: "month",
+  raw: "raw",
+};
 
 interface Pattern {
   test: RegExp;
@@ -62,23 +78,28 @@ interface Pattern {
 }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-let patterns: Pattern[] | undefined;
-const known = () =>
-  (patterns ??= Object.entries(texts)
+const compiled = (from: Record<string, string>): Pattern[] =>
+  Object.entries(from)
     .filter(([english]) => english.includes("{"))
     .map(([english, arabic]) => {
       const kinds = [...english.matchAll(HOLE)].map((found): Kind => KINDS[found[1] ?? ""] ?? "value");
-      const fixed = english.split(/\{(?:n|step)?\}/);
+      const fixed = english.split(/\{(?:n|step|stage|plugin|month|raw)?\}/);
       const source = fixed.map((part, i) => escaped(part) + (i < kinds.length ? hole(kinds[i]!) : "")).join("");
       return { test: new RegExp(`^${source}$`), kinds, arabic, weight: fixed.join("").length };
     })
-    .sort((a, b) => b.weight - a.weight));
-const hole = (kind: Kind) => (kind === "number" ? "(\\d[\\d.,]*)" : "(.+?)");
+    .sort((a, b) => b.weight - a.weight);
+const hole = (kind: Kind) =>
+  kind === "number" ? "(\\d[\\d.,]*)" : named[kind] ? `(${Object.keys(named[kind]).join("|")})` : "(.+?)";
+let patterns: Pattern[] | undefined;
+const known = () => (patterns ??= compiled(texts));
+let noticePatterns: Pattern[] | undefined;
 
 const LATIN = /[A-Za-z]/;
 
 function value(text: string, kind: Kind): string {
   if (kind === "number") return text;
+  if (kind === "raw") return ltr(text);
+  if (named[kind]) return named[kind][text]!;
   if (kind === "step") {
     const title = stepTitle(text);
     return title === text ? ltr(text) : title;
@@ -171,4 +192,15 @@ export function serverReason(text: string): string {
     cache.set(text, shown);
   }
   return shown;
+}
+
+/** The title of an alert or a notification, or a fact under it, in the panel's language. */
+export function serverNotice(text: string): string {
+  if (globalThis.document?.documentElement.lang !== "ar") return text;
+  if (Object.hasOwn(notices, text)) return notices[text]!;
+  for (const { test, kinds, arabic } of (noticePatterns ??= compiled(notices))) {
+    const found = test.exec(text);
+    if (found) return fill(arabic, found.slice(1), kinds);
+  }
+  return serverReason(text);
 }

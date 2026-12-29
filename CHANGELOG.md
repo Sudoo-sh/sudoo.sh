@@ -14,6 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
   are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
   e-mails about a lifetime and an answered request write their dates in Arabic.
+- **E-mails and alerts in Arabic.** Invitations, access requests, alerts, certificate and off-site copy alerts, the daily
+  summary, plugin notices and the test e-mail now have an Arabic text. It goes to people whose panel is in Arabic; an
+  address without an account and the chat channels follow **Default language**, and an invitation follows the person who
+  invites. The Arabic e-mails about access name roles, rights and stages in Arabic. In the Arabic panel, the bell, the
+  panel's own problems, the notes about a full server and the reasons of a refusal are in Arabic too. Signed webhooks and
+  the API stay in English.
 - **The audit log on a phone.** Each entry is a card: what happened across the full width, then the person, the instance,
   the time and the address. Long paths break after a slash, no longer letter by letter. Wider screens stay as they were.
 

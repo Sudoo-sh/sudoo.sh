@@ -20,6 +20,7 @@ import {
   type CentreItem,
   type NotifyEvent,
 } from "@/lib/notify";
+import { serverNotice } from "@/lib/server-reasons";
 import { usePreferences } from "@/lib/preferences";
 import { installAudioUnlock, playSound } from "@/lib/sounds";
 import { useSetToastTime, useToast } from "./app/overlay";
@@ -144,7 +145,7 @@ export function describe(event: NotifyEvent, t: (typeof words)["en"]): { title: 
   const lines: string[] = [];
   if (event.projectName) lines.push(event.projectName);
   if (event.commit?.sha) lines.push(`${event.commit.sha.slice(0, 7)} ${event.commit.subject}`.trim());
-  if (event.text && event.kind !== "push_received") lines.push(event.text);
+  if (event.text && event.kind !== "push_received") lines.push(serverNotice(event.text));
   if (event.by && event.kind === "push_received") lines.push(t.bell.by(event.by));
   return { title, text: lines.join(" · ") };
 }

@@ -32,6 +32,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/notifications";
 import { ago } from "@/lib/format";
 import { notifySettings, type CentreItem } from "@/lib/notify";
+import { serverNotice, serverReason } from "@/lib/server-reasons";
 import { usePreferences, useSavePreferences } from "@/lib/preferences";
 import { Input } from "@/components/ui/input";
 import { Button, Empty, Skeleton, Switch } from "./app/basics";
@@ -148,22 +149,22 @@ function useWording() {
     if (item.source === "alert") {
       if (STANDING.has(item.type))
         return {
-          title: item.type === "default_admin_password" ? shell.defaultPasswordTitle : item.title,
+          title: item.type === "default_admin_password" ? shell.defaultPasswordTitle : serverNotice(item.title),
           text:
             item.type === "default_admin_password"
               ? can("settings.manage")
                 ? shell.defaultPasswordText
                 : shell.defaultPasswordTextAdmin
-              : item.text,
+              : serverReason(item.text),
         };
-      return { title: item.title, text: item.text };
+      return { title: serverNotice(item.title), text: serverReason(item.text) };
     }
     const branch = item.branch ?? item.instance ?? ""; // an instance of several apps has no branch
-    const title = item.kind !== "alert" ? t.titles[item.kind](branch) : item.title;
+    const title = item.kind !== "alert" ? t.titles[item.kind](branch) : serverNotice(item.title);
     const parts: string[] = [];
     if (item.commit?.sha) parts.push(`${item.commit.sha.slice(0, 7)} ${item.commit.subject}`.trim());
     if (item.kind === "push_received" && item.by) parts.push(t.bell.by(item.by));
-    else if (item.text) parts.push(item.text);
+    else if (item.text) parts.push(serverReason(item.text));
     return { title, text: parts.join(" · ") };
   };
 }

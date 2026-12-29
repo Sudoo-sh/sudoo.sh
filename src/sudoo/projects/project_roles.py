@@ -106,6 +106,55 @@ RIGHT_LABELS = {
     "projects.resources": "change the project's resources",
     "projects.branding": "change the project's icon and banner",
 }
+# their Arabic, for the e-mails (the web app's own words, web/src/i18n/teams.ts)
+RIGHT_LABELS_AR = {
+    "instances.view": "رؤية البيئات وحالتها وسجلها",
+    "instances.connect": "فتح أودو مسجّلًا الدخول (اتصال)",
+    "instances.logs": "قراءة السجلات والمراقبة",
+    "instances.update": "إعادة التشغيل والتشغيل وجلب الشيفرة",
+    "deploys.force": "التطبيق والنافذة مغلقة",
+    "instances.operate": "الإيقاف المؤقت والإطفاء والنسخ الاحتياطي والأتمتة",
+    "instances.create": "إنشاء البيئات",
+    "instances.delete": "حذف البيئات",
+    "instances.credentials": "رؤية كلمات مرور أودو والمنافذ",
+    "instances.shell": "فتح طرفية Odoo",
+    "instances.database_shell": "فتح قاعدة البيانات (SQL)",
+    "backups.manage": "عرض النسخ الاحتياطية وتنزيلها",
+    "instances.restore": "الاستعادة والتراجع",
+    "instances.upgrade": "الترقية إلى إصدار أحدث من أودو",
+    "caught_mail.view": "قراءة الرسائل الملتقطة",
+    "caught_mail.manage": "حذف الرسائل الملتقطة وإطلاقها",
+    "instances.profile": "محلّل الشيفرة",
+    "instances.resources": "موارد البيئة",
+    "instances.move": "النقل إلى خادم آخر",
+    "domains.manage": "النطاقات المخصّصة",
+    "offsite.restore": "الاستعادة من النسخ الخارجية",
+    "offsite.delete": "حذف النسخ الخارجية",
+    "projects.manage": "إعدادات المشروع ومراحله",
+    "branches.create": "إنشاء الفروع في GitHub",
+    "projects.move": "تنفيذ النقل من Odoo.sh وطلب النسخة الاحتياطية من العميل",
+    "projects.access": "الوصول والأدوار والأقفال",
+    "projects.resources": "موارد المشروع",
+    "projects.branding": "أيقونة المشروع وغلافه",
+}
+LABELS_AR = {
+    "none": "بلا وصول",
+    "view": "مشاهد",
+    "tester": "مختبِر",
+    "developer": "مطوّر",
+    "maintainer": "مشرف صيانة",
+    "admin": "مسؤول",
+}
+STAGES_AR = {"production": "الإنتاج", "staging": "التجهيز", "development": "التطوير"}
+
+
+def level_label(level: str, arabic: bool) -> str:
+    return (LABELS_AR if arabic else LABELS).get(level, level)
+
+
+def stage_label(stage: str, arabic: bool) -> str:
+    return STAGES_AR.get(stage, stage) if arabic else stage
+
 
 _SEE = frozenset({"instances.view"})
 _TEST = _SEE | {"instances.connect"}

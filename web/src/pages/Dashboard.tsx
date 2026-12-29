@@ -43,6 +43,7 @@ import { bytes, duration, ms, number, percent } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
 import { readRemembered } from "@/lib/remembered";
 import { oneOf, usePreference } from "@/lib/preferences";
+import { serverReason } from "@/lib/server-reasons";
 import { OVERVIEW_TOUR } from "@/lib/tour";
 import { ProjectCard, ProjectCardSkeleton, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
 import { Input } from "@/components/ui/input";
@@ -305,7 +306,7 @@ function Overview() {
 
       {capacity?.overloaded && capacity.alert && (
         <Callout tone="warning">
-          {capacity.alert}{" "}
+          {serverReason(capacity.alert)}{" "}
           <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{howMany}</LearnMore>
         </Callout>
       )}

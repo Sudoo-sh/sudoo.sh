@@ -31,10 +31,12 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core import events
+from sudoo.core.reasons_ar import counted, in_arabic
 from sudoo.core.shared import SharedLock
 from sudoo.core.shell import redact
 from sudoo.storage import storage
 
+from . import arabic as words
 from . import webhooks
 
 COLLECTION = "alerts"
@@ -334,18 +336,35 @@ def deliver(record: dict[str, Any]) -> list[str]:
     return notes
 
 
-def _mail_values(record: dict[str, Any], base: str | None) -> dict[str, Any]:
+def _in_arabic(record: dict[str, Any]) -> dict[str, Any]:
+    """The alert's words in Arabic, with the day a certificate expires."""
+    from sudoo.mail.dates import day_in_arabic, digits
+
+    shown = words.translated(record)
+    facts = dict(record.get("facts") or {})
+    if facts.get("expires"):
+        facts["expires"] = digits(day_in_arabic(facts["expires"]), settings.mail_arabic_digits)
+    if facts.get("reason"):
+        facts["reason"] = in_arabic(facts["reason"])
+    if facts.get("last_copy") == "never":
+        facts["last_copy"] = "لا توجد"
+    return {**shown, "facts": facts}
+
+
+def _mail_values(record: dict[str, Any], base: str | None, arabic: bool = False) -> dict[str, Any]:
     """The placeholders of the "alert" e-mail (mail/catalog.py)."""
     from sudoo.mail.catalog import lines_block
 
     count = int(record.get("count") or 1)
+    if arabic:
+        record = _in_arabic(record)
     return {
-        "kind": {"recovered": "Resolved", "info": "Notice"}.get(record["severity"], "Alert"),
+        "kind": words.mark(record, arabic),
         "alert_title": record["title"],
         "alert_text": record["text"],
         "hint": record.get("hint") or "",
-        "details": lines_block([str(item) for item in record.get("details") or []]),
-        "repeats": str(count) if count > 1 else "",
+        "details": lines_block([str(item) for item in record.get("details") or []], arabic=arabic),
+        "repeats": (counted(count, "repeat") if arabic else str(count)) if count > 1 else "",
         "link": link(record, base) or "",
     }
 
@@ -373,10 +392,13 @@ def _mood(record: dict[str, Any]) -> str:
     return {"recovered": "done", "info": "calm"}.get(str(record.get("severity")), "trouble")
 
 
-def _template_values(record: dict[str, Any], base: str | None) -> dict[str, Any]:
+def _template_values(record: dict[str, Any], base: str | None, arabic: bool = False) -> dict[str, Any]:
     key = template(record)
     if key == "alert":
-        return _mail_values(record, base)
+        return _mail_values(record, base, arabic)
+    storage_line = next((d for d in record.get("details") or [] if d.startswith("Storage: ")), "")
+    if arabic:
+        record = _in_arabic(record)
     facts = record.get("facts") or {}
     if key in ("offsite_failed", "offsite_missing"):
         return {
@@ -385,9 +407,7 @@ def _template_values(record: dict[str, Any], base: str | None) -> dict[str, Any]
             "copy": facts.get("copy", ""),
             "hours": facts.get("hours", ""),
             "last_copy": facts.get("last_copy", ""),
-            "storage": next(
-                (d.split(": ", 1)[1] for d in record.get("details") or [] if d.startswith("Storage: ")), ""
-            ),
+            "storage": storage_line.partition(": ")[2],
             "link": link(record, base) or "",
         }
     return {
@@ -402,14 +422,16 @@ def _template_values(record: dict[str, Any], base: str | None) -> dict[str, Any]
 def email(record: dict[str, Any], to: list[str], base: str | None) -> int:
     """E-mail one alert to each address; the number sent. Raises AlertError when e-mail is not set up or nothing
     could be sent."""
-    from sudoo import mail
+    from sudoo import accounts, mail
 
     if not mail.mailer().ready:
         raise NotConfigured("E-mail is not set up yet: fill in the mail server (SMTP) settings first.")
     sent, failed = 0, ""
     for address in to:
         try:
-            mail.send(address, template(record), mood=_mood(record), **_template_values(record, base))
+            arabic = accounts.language_of(address) == "ar"  # the reader's, or the panel's for an address of nobody
+            key = template(record) + ("_ar" if arabic else "")
+            mail.send(address, key, mood=_mood(record), **_template_values(record, base, arabic))
             sent += 1
         except (mail.MailError, OSError) as error:
             failed = str(error)
@@ -503,7 +525,7 @@ def send_digest(now: float | None = None) -> int:
     to = recipients()
     if not due or not to:
         return 0
-    from sudoo import mail
+    from sudoo import accounts, mail
 
     if not mail.mailer().ready:
         return 0
@@ -515,7 +537,11 @@ def send_digest(now: float | None = None) -> int:
     sent = 0
     for address in to:
         try:
-            mail.send(address, "alert_digest", count=count, alerts=alerts_block(items), link=base or "")
+            if accounts.language_of(address) == "ar":
+                said = alerts_block([words.translated(item) for item in items], arabic=True)
+                mail.send(address, "alert_digest_ar", count=counted(len(due), "alert"), alerts=said, link=base or "")
+            else:
+                mail.send(address, "alert_digest", count=count, alerts=alerts_block(items), link=base or "")
             sent += 1
         except (mail.MailError, OSError) as error:
             print("alert summary e-mail:", repr(error), flush=True)

@@ -662,11 +662,14 @@ The web app is in English and Arabic (right to left). `DEFAULT_LANGUAGE` (`en` o
 applies at once) is the language of every account that has not chosen one; each person can choose their own on
 **My account** or with the switch at the bottom of the sidebar, and the choice is kept on the account, so it follows
 them to every browser. Before signing in, the sign-in and setup pages use the browser's language (or a `sudoo_lang`
-cookie, which the other Sudoo.sh sites set), and the default when the browser asks for neither. Messages written by
-the server (problem details, error details, Odoo's logs) stay in English. Many e-mails have an Arabic version, sent to
-people whose language is Arabic, for example: access changes, the failed-push e-mail, the client portal's e-mails, maintenance,
-the panel update e-mail, and the selling e-mails (orders, demos, "Your demo is ready", subscriptions); the others are
-in English.
+cookie, which the other Sudoo.sh sites set), and the default when the browser asks for neither. What the
+server says itself (alerts, refusals, why something failed) is shown in Arabic where the panel knows the sentence; the
+API, exports, signed webhooks and Odoo's logs stay in English.
+
+E-mails follow the reader: the language of the account with that address, or `DEFAULT_LANGUAGE` when there is none
+(alert addresses, a person who asks for access). An invitation is in the language of the person who sends it. Chat
+channels (Slack, Discord, Teams, Telegram) follow `DEFAULT_LANGUAGE`. Only the support bundle, which goes to the support
+team, is always in English.
 
 ### What the web app shows
 

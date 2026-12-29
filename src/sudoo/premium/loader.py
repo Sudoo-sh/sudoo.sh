@@ -1063,6 +1063,7 @@ def overview(details: bool) -> dict[str, Any]:
 def _mail_super_admins(subject: str, text: str) -> None:
     try:
         from sudoo import accounts
+        from sudoo.core.reasons_ar import in_arabic, notice_in_arabic
         from sudoo.mail import mailer, send
         from sudoo.mail.render import panel_url
 
@@ -1071,7 +1072,10 @@ def _mail_super_admins(subject: str, text: str) -> None:
         panel = panel_url()
         for user in accounts.all_users().values():
             if user.get("role") == "super_admin" and user.get("email"):
-                send(user["email"], "plugin_notice", notice_title=subject, notice_text=text,
+                arabic = accounts.language(user) == "ar"
+                send(user["email"], "plugin_notice_ar" if arabic else "plugin_notice",
+                     notice_title=notice_in_arabic(subject) if arabic else subject,
+                     notice_text=in_arabic(text) if arabic else text,
                      plugins_link=f"{panel}/settings?tab=plan" if panel else "")  # fmt: skip
     except Exception:  # noqa: BLE001 - a missing e-mail never stops premium work
         log.exception("premium: could not e-mail the super admins")

@@ -1279,6 +1279,7 @@ def _mail_super_admins(subject: str, title: str, text: str) -> None:
     """E-mail every super admin with an address, through the panel's mailer; never raises."""
     try:
         from sudoo import accounts
+        from sudoo.core.reasons_ar import in_arabic, notice_in_arabic
         from sudoo.mail import mailer, send
         from sudoo.mail.render import panel_url
 
@@ -1288,6 +1289,10 @@ def _mail_super_admins(subject: str, title: str, text: str) -> None:
         plugins_link = f"{panel}/plugins" if panel else ""
         for user in accounts.all_users().values():
             if user.get("role") == "super_admin" and user.get("email"):
+                if accounts.language(user) == "ar":
+                    send(user["email"], "plugin_notice_ar", notice_title=notice_in_arabic(title),
+                         notice_text=in_arabic(text), plugins_link=plugins_link)  # fmt: skip
+                    continue
                 send(user["email"], "plugin_notice", notice_title=title, notice_text=text, plugins_link=plugins_link)
     except Exception:  # noqa: BLE001 - a missing e-mail never stops plugin work
         log.exception("plugins: could not e-mail the super admins")

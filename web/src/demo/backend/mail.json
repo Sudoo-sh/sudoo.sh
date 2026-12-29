@@ -2841,14 +2841,14 @@
       "samples": {
         "name": "Huda",
         "project": "Acme Retail",
-        "role": "Developer",
-        "before": "Tester",
+        "role": "مطوّر",
+        "before": "مختبِر",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">What you can do</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See it, its history and status</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See and test in Odoo</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Everything: code, logs, shell, backups</bdi></td></tr></table>",
-          "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
+          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">ما يمكنك فعله</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الإنتاج</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التجهيز</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التطوير</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها</bdi></td></tr></table>",
+          "text": "ما يمكنك فعله\nالإنتاج: رؤية الفروع والحالة والسجل وعمليات البناء\nالتجهيز: رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة\nالتطوير: قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها"
         },
-        "how": "Continue with GitHub",
+        "how": "المتابعة بحساب GitHub",
         "link": "https://panel.example.com/projects/acme-retail",
         "panel_link": "https://panel.example.com"
       }
@@ -2999,14 +2999,14 @@
       "samples": {
         "name": "Huda",
         "project": "Acme Retail",
-        "role": "Developer",
-        "before": "Tester",
+        "role": "مطوّر",
+        "before": "مختبِر",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">What you can do</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See it, its history and status</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See and test in Odoo</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Everything: code, logs, shell, backups</bdi></td></tr></table>",
-          "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
+          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">ما يمكنك فعله</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الإنتاج</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التجهيز</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التطوير</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها</bdi></td></tr></table>",
+          "text": "ما يمكنك فعله\nالإنتاج: رؤية الفروع والحالة والسجل وعمليات البناء\nالتجهيز: رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة\nالتطوير: قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها"
         },
-        "how": "Continue with GitHub",
+        "how": "المتابعة بحساب GitHub",
         "link": "https://panel.example.com/projects/acme-retail",
         "panel_link": "https://panel.example.com"
       }
@@ -3157,14 +3157,14 @@
       "samples": {
         "name": "Huda",
         "project": "Acme Retail",
-        "role": "Developer",
-        "before": "Tester",
+        "role": "مطوّر",
+        "before": "مختبِر",
         "by": "Sara Nassar",
         "rights": {
-          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">What you can do</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Production</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See it, its history and status</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Staging</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>See and test in Odoo</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Development</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Everything: code, logs, shell, backups</bdi></td></tr></table>",
-          "text": "What you can do\nProduction: See it, its history and status\nStaging: See and test in Odoo\nDevelopment: Everything: code, logs, shell, backups"
+          "html": "<p style=\"margin:0 0 8px 0; font-size:15px; font-weight:600;\">ما يمكنك فعله</p><table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الإنتاج</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التجهيز</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">التطوير</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها</bdi></td></tr></table>",
+          "text": "ما يمكنك فعله\nالإنتاج: رؤية الفروع والحالة والسجل وعمليات البناء\nالتجهيز: رؤية الفروع والحالة والسجل وعمليات البناء؛ قراءة السجلات والمراقبة\nالتطوير: قراءة السجلات والمراقبة؛ إنشاء البيئات؛ عرض النسخ الاحتياطية وتنزيلها"
         },
-        "how": "Continue with GitHub",
+        "how": "المتابعة بحساب GitHub",
         "link": "https://panel.example.com/projects/acme-retail",
         "panel_link": "https://panel.example.com"
       }
@@ -3269,11 +3269,11 @@
       "description": "The same e-mail in Arabic.",
       "recipients": "The admins of the project",
       "mood": "calm",
-      "preheader": "{{ who }}: {{ role }} في {{ stage }} لمدة {{ hours }} س",
+      "preheader": "{{ who }}: {{ role }} في {{ stage }} لمدة {{ duration }}",
       "default": {
         "subject": "{{ who }} يطلب وصولًا مؤقتًا إلى {{ project }}",
         "title": "يطلب {{ who }} وصولًا أوسع لبعض الوقت.",
-        "body": "أهلًا {{ name }}،\n\nيريد **{{ who }}** الدور **{{ role }}** في **{{ stage }}** من **{{ project }}** لمدة {{ hours }} ساعات.\n\n**السبب:** {{ reason }}\n\n[وافق أو ارفض]({{ link }})\n\nإن وافقت فهو ينتهي من تلقاء نفسه حين تنقضي المدة."
+        "body": "أهلًا {{ name }}،\n\nيريد **{{ who }}** الدور **{{ role }}** في **{{ stage }}** من **{{ project }}** لمدة {{ duration }}.\n\n**السبب:** {{ reason }}\n\n[وافق أو ارفض]({{ link }})\n\nإن وافقت فهو ينتهي من تلقاء نفسه حين تنقضي المدة."
       },
       "placeholders": [
         {
@@ -3332,6 +3332,11 @@
           "kind": "link"
         },
         {
+          "name": "duration",
+          "description": "For how long, in words",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -3346,14 +3351,15 @@
         "name": "Sara",
         "who": "Karim Saleh",
         "project": "Acme Retail",
-        "role": "Maintainer",
-        "stage": "production",
+        "role": "مشرف صيانة",
+        "stage": "الإنتاج",
         "hours": 2,
         "reason": "Read the production logs of the failed import",
-        "decision": "approved",
+        "decision": "تمت الموافقة",
         "until": "الثلاثاء 18 نوفمبر 2026، 11:41 UTC",
         "decided_by": "Sara Nassar",
         "link": "https://panel.example.com/projects/acme-retail/access",
+        "duration": "ساعتين",
         "panel_link": "https://panel.example.com"
       }
     },
@@ -3520,6 +3526,11 @@
           "kind": "link"
         },
         {
+          "name": "duration",
+          "description": "For how long, in words",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -3534,14 +3545,15 @@
         "name": "Sara",
         "who": "Karim Saleh",
         "project": "Acme Retail",
-        "role": "Maintainer",
-        "stage": "production",
+        "role": "مشرف صيانة",
+        "stage": "الإنتاج",
         "hours": 2,
         "reason": "Read the production logs of the failed import",
         "decision": "تمت الموافقة",
         "until": "الثلاثاء 18 نوفمبر 2026، 11:41 UTC",
         "decided_by": "Sara Nassar",
         "link": "https://panel.example.com/projects/acme-retail/access",
+        "duration": "ساعتين",
         "panel_link": "https://panel.example.com"
       }
     },
@@ -3659,8 +3671,8 @@
         "name": "Sara",
         "project": "Acme Retail",
         "people": {
-          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"ltr\" class=\"mail-box mail-lines\" style=\"margin:6px 0 24px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; background-color:#F7F2F5; border-collapse:separate; border-radius:10px;\"><tr><td style=\"padding:12px 16px 2px 16px; color:#1F1A1D; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:13px; line-height:20px;\">Karim Saleh: Developer (GitHub: write)</td></tr><tr><td style=\"padding:2px 16px 12px 16px; color:#1F1A1D; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:13px; line-height:20px;\">Lena Brandt: Maintainer (grant)</td></tr></table>",
-          "text": "  - Karim Saleh: Developer (GitHub: write)\n  - Lena Brandt: Maintainer (grant)"
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"rtl\" class=\"mail-box mail-lines\" style=\"margin:6px 0 24px 0; direction:rtl; text-align:right; table-layout:fixed; overflow-wrap:anywhere; background-color:#F7F2F5; border-collapse:separate; border-radius:10px;\"><tr><td style=\"padding:12px 16px 2px 16px; color:#1F1A1D; font-size:15px; line-height:24px;\">⁦Karim Saleh⁩: مطوّر (GitHub: write)</td></tr><tr><td style=\"padding:2px 16px 12px 16px; color:#1F1A1D; font-size:15px; line-height:24px;\">⁦Lena Brandt⁩: مشرف صيانة (ممنوح على هذا المشروع)</td></tr></table>",
+          "text": "  - ⁦Karim Saleh⁩: مطوّر (GitHub: write)\n  - ⁦Lena Brandt⁩: مشرف صيانة (ممنوح على هذا المشروع)"
         },
         "count": 2,
         "link": "https://panel.example.com/projects/acme-retail/access",
@@ -6982,6 +6994,575 @@
         },
         "next_step": "سيُطلب منك إعداد تطبيق المصادقة عند تسجيل الدخول التالي.",
         "sign_in_link": "https://panel.example.com/login",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "invitation_ar",
+      "name": "Invitation (Arabic)",
+      "description": "Invites a new person: they open the link, choose their password and sign in.",
+      "recipients": "The person invited (Accounts, Invite)",
+      "mood": "calm",
+      "preheader": "اختر كلمة مرورك وتكون قد دخلت",
+      "default": {
+        "subject": "يدعوك {{ inviter }} إلى Sudoo.sh",
+        "title": "يريدك {{ inviter }} ضمن الفريق.",
+        "body": "أهلًا {{ name }}،\n\nيدعوك {{ inviter }} إلى لوحة Sudoo.sh، حيث تُبنى بيئات Odoo لفريقك وتُختبر وتُطلق. اختر كلمة مرورك وتكون قد دخلت.\n\n[اقبل الدعوة]({{ link }})\n\nيعمل الرابط مرة واحدة. إن انتهت صلاحيته فاطلب من {{ inviter }} رابطًا جديدًا.\n\n> لم تتوقع هذه الدعوة؟ اترك هذه الرسالة. لا يحدث شيء ما لم يُفتح الرابط."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their e-mail address",
+          "kind": "text"
+        },
+        {
+          "name": "inviter",
+          "description": "Who sent the invitation",
+          "kind": "text"
+        },
+        {
+          "name": "role",
+          "description": "The role the person will have",
+          "kind": "text"
+        },
+        {
+          "name": "expires",
+          "description": "When the link stops working",
+          "kind": "text"
+        },
+        {
+          "name": "hours",
+          "description": "How many hours the link works",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The link that accepts the invitation (works once)",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["link"],
+      "middle": {
+        "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">الدعوة من</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Sara Nassar</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">دورك</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">مطوّر</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">اللوحة</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>demo.sudoo.sh</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">يعمل الرابط حتى</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi dir=\"rtl\">الجمعة 21 نوفمبر 2026، 09:41 UTC</bdi></td></tr></table>",
+        "text": "الدعوة من: Sara Nassar\nدورك: مطوّر\nاللوحة: demo.sudoo.sh\nيعمل الرابط حتى: الجمعة 21 نوفمبر 2026، 09:41 UTC"
+      },
+      "samples": {
+        "name": "Huda",
+        "inviter": "Sara Nassar",
+        "role": "مطوّر",
+        "expires": "الجمعة 21 نوفمبر 2026، 09:41 UTC",
+        "hours": 72,
+        "link": "https://panel.example.com/invite#sample-link",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "access_request_confirm_ar",
+      "name": "Access request: confirm your address (Arabic)",
+      "description": "Sent to a person who asks for an account from the sign-in page: the link confirms the address.",
+      "recipients": "The person who asked (the Request access page)",
+      "mood": "calm",
+      "preheader": "أكّد عنوانك فيصل طلبك إلى مسؤول",
+      "default": {
+        "subject": "أكّد طلبك لحساب في Sudoo.sh",
+        "title": "بقيت خطوة واحدة: أكّد عنوانك.",
+        "body": "أهلًا {{ name }}،\n\nطلب أحدهم حسابًا في لوحة Sudoo.sh هذه بهذا العنوان. إن كنت أنت فأكّد ذلك هنا، ثم يقرر مسؤول.\n\n[أكّد عنواني]({{ link }})\n\nيعمل الرابط مرة واحدة، حتى {{ expires }}.\n\n> **لست أنت؟** اترك هذه الرسالة. لا يحدث شيء ما لم تضغط الزر."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their e-mail address",
+          "kind": "text"
+        },
+        {
+          "name": "expires",
+          "description": "When the link stops working",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The link that confirms the address (works once)",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["link"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "name": "Huda",
+        "expires": "الجمعة 21 نوفمبر 2026، 09:41 UTC",
+        "link": "https://panel.example.com/request-access#sample-link",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "access_request_admin_ar",
+      "name": "Access request: waiting for approval (Arabic)",
+      "description": "Tells administrators that a person confirmed an access request and waits for a decision.",
+      "recipients": "Administrators with an e-mail address (Accounts, Pending approval)",
+      "mood": "calm",
+      "preheader": "أكّد عنوانه وينتظر ردك",
+      "default": {
+        "subject": "يطلب {{ requester }} حسابًا في Sudoo.sh",
+        "title": "هناك من يود الانضمام.",
+        "body": "أكّد {{ requester }} عنوانه ويطلب حسابًا.\n\n[راجع الطلب]({{ link }})\n\nإن وافقت، تصله دعوة بالدور الذي تختاره. وإن رفضت، يبقى السبب في القائمة."
+      },
+      "placeholders": [
+        {
+          "name": "requester",
+          "description": "The person's name and address",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Accounts page, Pending approval",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["link"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "requester": "Huda Saleh (huda@example.com)",
+        "link": "https://panel.example.com/accounts",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "sub_address_flagged_ar",
+      "name": "Sub-address flagged (Arabic)",
+      "description": "Tells super admins that an account was made with (or changed to) a sub-addressed e-mail address while SUB_ADDRESS_POLICY is flag.",
+      "recipients": "Super admins with an e-mail address",
+      "mood": "calm",
+      "preheader": "يشترك {{ account }} و{{ base }} في صندوق بريد واحد",
+      "default": {
+        "subject": "عنوان فرعي: {{ account }}",
+        "title": "عنوانان وصندوق بريد واحد.",
+        "body": "يستخدم {{ account }} عنوان بريد فرعيًا، وتصل رسائله إلى صندوق **{{ base }}** نفسه.\n\nيعمل الحساب كالمعتاد. تجده في صفحة الحسابات، ضمن العناوين الفرعية.\n\n[راجع الحسابات]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "account",
+          "description": "The account's name and address",
+          "kind": "text"
+        },
+        {
+          "name": "base",
+          "description": "The address whose inbox it shares",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Accounts page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["link"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "account": "Huda Saleh (huda+test@example.com)",
+        "base": "huda@example.com",
+        "link": "https://panel.example.com/accounts",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "alert_ar",
+      "name": "Alert (Arabic)",
+      "description": "One alert as it happens: a failed job, an instance down, a full disk... and when it is over.",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "mood": "trouble",
+      "preheader": "{{ alert_text }}",
+      "default": {
+        "subject": "Sudoo.sh - {{ kind }}: {{ alert_title }}",
+        "title": "{{ alert_title }}",
+        "body": "{{ alert_text }}\n\n{{ hint }}\n\n{{ details }}\n\nتكرر ذلك {{ repeats }}.\n\n[افتح Sudoo.sh]({{ link }})\n\n> تصلك هذه الرسالة لأن التنبيهات تُرسل إليك (الإعدادات، التنبيهات)."
+      },
+      "placeholders": [
+        {
+          "name": "kind",
+          "description": "Alert, Resolved or Notice",
+          "kind": "text"
+        },
+        {
+          "name": "alert_title",
+          "description": "What happened, in a few words",
+          "kind": "text"
+        },
+        {
+          "name": "alert_text",
+          "description": "What happened, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "hint",
+          "description": "What to do about it, when the panel knows",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "Technical details, in a monospace box",
+          "kind": "block"
+        },
+        {
+          "name": "repeats",
+          "description": "How many times it was seen; empty when once",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page about it",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "kind": "تنبيه",
+        "alert_title": "البيئة shop-main لا تستجيب",
+        "alert_text": "البيئة ⁦shop-main⁩ لا تجيب منذ 5 دقائق.",
+        "hint": "أعد تشغيلها من صفحتها.",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" dir=\"rtl\" class=\"mail-box mail-lines\" style=\"margin:6px 0 24px 0; direction:rtl; text-align:right; table-layout:fixed; overflow-wrap:anywhere; background-color:#F7F2F5; border-collapse:separate; border-radius:10px;\"><tr><td style=\"padding:12px 16px 2px 16px; color:#1F1A1D; font-size:15px; line-height:24px;\">فشلت عند: تشغيل Odoo</td></tr><tr><td style=\"padding:2px 16px 12px 16px; color:#1F1A1D; font-size:15px; line-height:24px;\">بدأها: ⁦omar⁩</td></tr></table>",
+          "text": "  - فشلت عند: تشغيل Odoo\n  - بدأها: ⁦omar⁩"
+        },
+        "repeats": "3 مرات",
+        "link": "https://panel.example.com/i/shop-main",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "certificate_failed_ar",
+      "name": "Certificate not issued (Arabic)",
+      "description": "A custom domain's certificate could not be issued or renewed (an alert).",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "mood": "trouble",
+      "preheader": "{{ reason }}",
+      "default": {
+        "subject": "تنبيه من Sudoo.sh: لا شهادة للنطاق {{ domain }}",
+        "title": "لم يحصل {{ domain }} على شهادته.",
+        "body": "تعذّر إصدار شهادة **{{ domain }}** (البيئة {{ instance }}) أو تجديدها:\n\n{{ reason }}\n\nتعيد اللوحة المحاولة من تلقاء نفسها وتنتظر مدة أطول كل مرة. لتساعدها، تحقق من سجل DNS للنطاق ومن أن المنفذين 80 و443 في الخادم مفتوحان، ثم اضغط «افحص الآن» في تبويب النطاقات في البيئة.\n\n[افتح النطاقات]({{ link }})\n\n> تصلك هذه الرسالة لأن التنبيهات تُرسل إليك (الإعدادات، التنبيهات)."
+      },
+      "placeholders": [
+        {
+          "name": "domain",
+          "description": "The custom domain",
+          "kind": "text"
+        },
+        {
+          "name": "instance",
+          "description": "The instance it belongs to",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The instance's Domains tab",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["domain"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "domain": "erp.client.com",
+        "instance": "shop-main",
+        "reason": "تعذّر على جهة إصدار الشهادات الوصول إلى ⁦erp.client.com⁩ عبر http.",
+        "link": "https://panel.example.com/i/shop-main/domains",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "certificate_expiring_ar",
+      "name": "Certificate expires soon (Arabic)",
+      "description": "A custom domain's certificate expires soon and could not be renewed yet (an alert).",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "mood": "trouble",
+      "preheader": "تنتهي في {{ expires }}",
+      "default": {
+        "subject": "تنبيه من Sudoo.sh: تنتهي شهادة {{ domain }} في {{ expires }}",
+        "title": "تنتهي شهادة {{ domain }} قريبًا.",
+        "body": "تنتهي شهادة **{{ domain }}** (البيئة {{ instance }}) في **{{ expires }}**، ولم تُجدَّد بعد:\n\n{{ reason }}\n\nبعد ذلك اليوم تحذّر المتصفحات الزوار وترفض فتح البيئة عبر هذا النطاق. تواصل اللوحة المحاولة. عالج ما يذكره السبب، ثم اضغط «افحص الآن» في تبويب النطاقات في البيئة.\n\n[افتح النطاقات]({{ link }})\n\n> تصلك هذه الرسالة لأن التنبيهات تُرسل إليك (الإعدادات، التنبيهات)."
+      },
+      "placeholders": [
+        {
+          "name": "domain",
+          "description": "The custom domain",
+          "kind": "text"
+        },
+        {
+          "name": "instance",
+          "description": "The instance it belongs to",
+          "kind": "text"
+        },
+        {
+          "name": "expires",
+          "description": "The day the certificate expires",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why it was not renewed",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The instance's Domains tab",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["domain"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "domain": "erp.client.com",
+        "instance": "shop-main",
+        "expires": "2 ديسمبر 2026",
+        "reason": "لم تُجدَّد بعد: تعذّر على جهة إصدار الشهادات الوصول إلى ⁦erp.client.com⁩ عبر http.",
+        "link": "https://panel.example.com/i/shop-main/domains",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "offsite_failed_ar",
+      "name": "Off-site copy failed (Arabic)",
+      "description": "A backup could not be copied off-site, or an off-site copy failed its check (an alert).",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "mood": "trouble",
+      "preheader": "{{ reason }}",
+      "default": {
+        "subject": "تنبيه من Sudoo.sh: فشلت النسخة الخارجية للبيئة {{ instance }}",
+        "title": "فشلت نسخة خارجية للبيئة {{ instance }}.",
+        "body": "نسختك الاحتياطية على الخادم سليمة، أما نسختها خارجه فلا: **{{ instance }}** ({{ copy }}).\n\n{{ reason }}\n\nإن رفض التخزين النسخة، فتحقق من إعدادات النسخ الخارجية واضغط «اختبار الاتصال» (الإعدادات، النسخ الاحتياطية).\n\nوإن فشل فحص نسخة، فقد غُيّرت أو أُزيلت من مكان التخزين ({{ storage }}). لا تستعدها، وتحقق ممن يستطيع الكتابة فيه.\n\n[افتح النسخ الاحتياطية]({{ link }})\n\n> تصلك هذه الرسالة لأن التنبيهات تُرسل إليك (الإعدادات، التنبيهات)."
+      },
+      "placeholders": [
+        {
+          "name": "instance",
+          "description": "The instance the backup is of",
+          "kind": "text"
+        },
+        {
+          "name": "copy",
+          "description": "The copy, as the Backups page names it",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "What went wrong, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "storage",
+          "description": "The bucket and folder of the copies",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Backups page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["instance"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "instance": "shop-main",
+        "copy": "shop-main__20261118-000000__daily",
+        "reason": "رفض التخزين حفظ النسخة: لا يحق لمفتاح الوصول ذلك.",
+        "storage": "acme-backups/sudoo",
+        "link": "https://panel.example.com/backups?view=offsite",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "offsite_missing_ar",
+      "name": "No recent off-site copy (Arabic)",
+      "description": "A production instance has had no successful off-site copy for too long (an alert).",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "mood": "trouble",
+      "preheader": "آخر نسخة: {{ last_copy }}",
+      "default": {
+        "subject": "تنبيه من Sudoo.sh: لا نسخة خارجية حديثة للبيئة {{ instance }}",
+        "title": "لا نسخة خارجية حديثة للبيئة {{ instance }}.",
+        "body": "لم تنجح أي نسخة خارجية لبيئة الإنتاج **{{ instance }}** منذ مدة. الحد بالساعات: {{ hours }}. آخر نسخة: {{ last_copy }}.\n\nلو فُقد الخادم الآن لفُقدت معه أحدث نسخها. تحقق من أن النسخ اليومي يعمل وأن التخزين يقبل النسخ (الإعدادات، النسخ الاحتياطية، «اختبار الاتصال»).\n\n[افتح النسخ الاحتياطية]({{ link }})\n\n> تصلك هذه الرسالة لأن التنبيهات تُرسل إليك (الإعدادات، التنبيهات)."
+      },
+      "placeholders": [
+        {
+          "name": "instance",
+          "description": "The production instance",
+          "kind": "text"
+        },
+        {
+          "name": "hours",
+          "description": "Hours without a copy that start the alert",
+          "kind": "text"
+        },
+        {
+          "name": "last_copy",
+          "description": "When the last successful copy was made, or never",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Backups page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["instance"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "instance": "shop-main",
+        "hours": "26",
+        "last_copy": "2026-11-16 00:04",
+        "link": "https://panel.example.com/backups?view=offsite",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "plugin_notice_ar",
+      "name": "Plugin notice (Arabic)",
+      "description": "A plugin's licence ends soon or ended, or a plugin was switched off.",
+      "recipients": "Every super admin with an e-mail address",
+      "mood": "calm",
+      "preheader": "{{ notice_text }}",
+      "default": {
+        "subject": "{{ notice_title }}",
+        "title": "{{ notice_title }}",
+        "body": "{{ notice_text }}\n\n[افتح الإضافات]({{ plugins_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "notice_title",
+          "description": "What it is about, in a few words",
+          "kind": "text"
+        },
+        {
+          "name": "notice_text",
+          "description": "What happens and what to do",
+          "kind": "text"
+        },
+        {
+          "name": "plugins_link",
+          "description": "The Plugins page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["notice_text"],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "notice_title": "ينتهي ترخيص ⁦Backup to S3⁩ قريبًا",
+        "notice_text": "ينتهي ترخيص ⁦Backup to S3⁩ في 25 نوفمبر 2026. جدّده على ⁦app.sudoo.sh⁩ لتبقى تعمل.",
+        "plugins_link": "https://panel.example.com/plugins",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "test_ar",
+      "name": "Test e-mail (Arabic)",
+      "description": "Proves the mail settings work (Settings, E-mail, Send a test; sudoo.sh test-email).",
+      "recipients": "The address typed by whoever sends the test",
+      "mood": "done",
+      "preheader": "إعدادات بريدك صحيحة",
+      "default": {
+        "subject": "بريد Sudoo.sh يعمل",
+        "title": "إنه يعمل.",
+        "body": "تقرأ رسالة تجريبية من لوحة Sudoo.sh، فإعدادات بريدك صحيحة. ستصل رموز تسجيل الدخول وكل الرسائل الأخرى مثل هذه.\n\nأُرسلت عبر **{{ server }}**.\n\n[افتح Sudoo.sh]({{ panel_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "server",
+          "description": "The mail server and its encryption",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "middle": {
+        "html": "",
+        "text": ""
+      },
+      "samples": {
+        "server": "smtp.example.com:587 (starttls)",
         "panel_link": "https://panel.example.com"
       }
     }

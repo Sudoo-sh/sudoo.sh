@@ -9,6 +9,7 @@ import subAddress from "@/i18n/sub-address";
 import { noteError } from "@/lib/diagnostics";
 import { resolvesElsewhere } from "@/lib/path-part";
 import { isActivity } from "@/lib/presence";
+import { serverReason } from "@/lib/server-reasons";
 import type { Envelope } from "./types";
 
 export class ApiError extends Error {
@@ -164,7 +165,7 @@ function ownWords(error: ApiError): string | null {
 
 export const errorText = (error: unknown) =>
   error instanceof ApiError
-    ? (ownWords(error) ?? error.detail)
+    ? (ownWords(error) ?? serverReason(error.detail))
     : error instanceof Error
       ? error.message
       : words(common).common.error;

@@ -365,7 +365,7 @@ def test_email() -> Response:
         abort(400, "E-mail is not set up yet: fill in the mail server (SMTP) settings first.")
     server = f"{settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security})"
     try:
-        send(to, "test", server=server)
+        send(to, "test_ar" if accounts.language_of(to) == "ar" else "test", server=server)
     except MailError as error:
         abort(502, f"{error} For Gmail, the password must be an app password.")
     log("test e-mail sent", detail=to)

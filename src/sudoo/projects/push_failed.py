@@ -23,7 +23,6 @@ import time
 from typing import Any
 
 from sudoo import projects
-from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.jobs import Job
 from sudoo.core.plain_titles import plain
@@ -118,12 +117,7 @@ def recipient(job: Job, commit: dict[str, Any] | None) -> dict[str, str] | None:
 def _language(email: str) -> str:
     from sudoo import accounts
 
-    try:
-        name = accounts.find(email)
-        account = accounts.get(name) if name else None
-    except Exception:  # noqa: BLE001 - the panel's default language then
-        account = None
-    return accounts.language(account) if account else settings.default_language
+    return accounts.language_of(email)
 
 
 def branch_link(project_id: str, branch: str) -> str:

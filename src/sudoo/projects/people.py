@@ -22,7 +22,17 @@ SOURCE_LABELS = {
 }
 
 
-def _source_detail(user: Mapping[str, Any], project: Mapping[str, Any], source: str) -> str:
+SOURCE_LABELS_AR = {
+    "admin": "مسؤول اللوحة",
+    "grant": "ممنوح على هذا المشروع",
+    "team": "فريق",
+    "github": "GitHub",
+    "role": "دوره في اللوحة",
+    "none": "بلا وصول",
+}  # the web app's own words (web/src/i18n/teams.ts), for the access review
+
+
+def _source_detail(user: Mapping[str, Any], project: Mapping[str, Any], source: str, arabic: bool = False) -> str:
     """The team ("team Backend", "GitHub team acme/backend") or GitHub permission behind a role."""
     name = access.person(user)
     if source == "github":
@@ -30,7 +40,8 @@ def _source_detail(user: Mapping[str, Any], project: Mapping[str, Any], source: 
 
         key = str(project.get("repository_id") or "")
         entry = (github_access._stored(name or "").get("repos") or {}).get(key) or {}
-        via = f", via team {entry['via']}" if entry.get("via") else ""
+        by = "عبر الفريق" if arabic else "via team"
+        via = f"{'،' if arabic else ','} {by} {entry['via']}" if entry.get("via") else ""
         return f"GitHub: {entry.get('permission') or '?'}{via}"
     if source == "team":
         member_of = teams.of_user(name)
@@ -39,15 +50,15 @@ def _source_detail(user: Mapping[str, Any], project: Mapping[str, Any], source: 
         for grant in access.access_of(project).get("grants") or ():
             if grant.get("type") == "team" and grant.get("id") in member_of:
                 team = teams.get(str(grant["id"])) or {}
-                found.append(f"team {team.get('name') or grant['id']}")
+                found.append(f"{'فريق' if arabic else 'team'} {team.get('name') or grant['id']}")
             if grant.get("type") == "github_team" and str(grant.get("id") or "").lower() in github_teams:
-                found.append(f"GitHub team {grant['id']}")
-        return ", ".join(found) or "a team"
-    return SOURCE_LABELS.get(source, source)
+                found.append(f"{'فريق GitHub' if arabic else 'GitHub team'} {grant['id']}")
+        return ("، " if arabic else ", ").join(found) or ("فريق" if arabic else "a team")
+    return (SOURCE_LABELS_AR if arabic else SOURCE_LABELS).get(source, source)
 
 
-def of_project(project: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Every account with its role, the role's source and its rights per stage, those with access first."""
+def of_project(project: Mapping[str, Any], arabic: bool = False) -> list[dict[str, Any]]:
+    """(`arabic`: the source of a role in Arabic, for an e-mail.) Every account with its role, the role's source and its rights per stage, those with access first."""
     found = []
     for name, account in sorted(accounts.all_users().items()):
         user = {"name": name, "role": roles.normalize(str(account.get("role")))}
@@ -70,7 +81,7 @@ def of_project(project: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "panel_role": user["role"],
                 "level": level,
                 "source": source,
-                "source_label": _source_detail(user, project, source),
+                "source_label": _source_detail(user, project, source, arabic),
                 "stages": stages,
                 "project": project_roles.stage_list(
                     access.permissions(user, project, with_lock=False) & frozenset(project_roles.PROJECT_RIGHTS),

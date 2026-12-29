@@ -1636,7 +1636,8 @@ const en = {
     access_review: "E-mail each project's admins, every ACCESS_REVIEW_DAYS, who has access to it.",
     access_review_days: "Days between two access reviews of a project.",
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
-    default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
+    default_language:
+      'Language for accounts that have not chosen one, e-mails to an address without an account and chat channels: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     visual_effects:
       "Allow visual effects (snow, leaves) on this panel. Nothing shows until a super admin installs an effect on the Plugins page and turns it on, and each person can turn it off for themselves. Off: no effect shows for anyone.",
@@ -4298,7 +4299,7 @@ const ar: typeof en = {
     access_review: "راسل مديري كل مشروع، كل ACCESS_REVIEW_DAYS، بقائمة من له وصول إليه.",
     access_review_days: "عدد الأيام بين مراجعتين للوصول إلى المشروع.",
     brand_color: "لون التمييز في الرسائل، بالصيغة #RRGGBB.",
-    default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
+    default_language: 'لغة الحسابات التي لم تختر لغة، والرسائل إلى عنوان بلا حساب، وقنوات الدردشة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
     visual_effects:

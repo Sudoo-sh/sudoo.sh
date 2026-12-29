@@ -4773,7 +4773,7 @@ Every answer to a push, and every progress report the panel sends back to the hu
 hub could not take is sent again by the selling timer.
 
 **Dates in Arabic e-mails** use Arabic day and month names; `MAIL_ARABIC_DIGITS` switches their digits to
-Arabic-Indic (default: Western digits). This applies to the selling and the maintenance e-mails.
+Arabic-Indic (default: Western digits). This applies to every Arabic e-mail that names a day.
 
 **E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
 `demo_assigned`, `demo_reminder`, `demo_cancelled`, `demo_ready`, `subscription_ending`, `subscription_ended`, each

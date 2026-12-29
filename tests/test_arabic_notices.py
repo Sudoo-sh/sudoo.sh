@@ -15,11 +15,12 @@ import pytest
 import sudoo.mail
 from sudoo import accounts, alerts, plugin_manager
 from sudoo.alerts import webhooks
+from sudoo.auth import methods
 from sudoo.config import settings
 from sudoo.core.jobs import Job
 from sudoo.mail.render import compose
 from sudoo.notifications import channels
-from sudoo.projects import access, deploy_windows, notices, people
+from sudoo.projects import access, deploy_windows, notices, people, project_roles
 from sudoo.web.v1 import access_requests, invitations
 
 PEOPLE: dict[str, dict[str, Any]] = {
@@ -244,6 +245,19 @@ def test_the_result_of_a_scheduled_update_is_arabic(monkeypatch: pytest.MonkeyPa
     job.details, job.status = {"deploy": {"kind": "scheduled", "by": "tom"}}, status
     deploy_windows.job_ended(job)
     assert said in sent["sara@example.com"] and english(sent["tom@example.com"])
+
+
+def test_every_role_right_stage_and_source_has_its_arabic_word() -> None:
+    for same, arabic in (
+        (project_roles.LABELS, project_roles.LABELS_AR),
+        (project_roles.RIGHT_LABELS, project_roles.RIGHT_LABELS_AR),
+        (dict.fromkeys(project_roles.STAGES), project_roles.STAGES_AR),
+        (people.SOURCE_LABELS, people.SOURCE_LABELS_AR),
+    ):
+        assert same.keys() == arabic.keys()
+        assert all(re.search("[\u0600-\u06ff]", word) or word == "GitHub" for word in arabic.values())
+    for method in methods.METHODS:  # an access e-mail names each way to sign in
+        assert notices._how({"sign_in_methods": [method]}, True)
 
 
 # ------------------------------------------------------------------ plugins

@@ -51,6 +51,7 @@ EXPANDED = {
         ["archive", "delete", "keep"],
     ),
     # web/v1/instances.py ACTIONS: what is done to an instance, by its name in the API or by its title
+    "refused: {} on {}": ("web/v1/instances.py", ['f"{action} on {name}"'], [f"{slug}" for slug in sorted(ACTIONS)]),
     "{} of {} refused (running instances)": ("web/v1/instances.py", ["ACTIONS = {"], sorted(ACTIONS)),
     "{} on {} refused (panel not linked)": ("web/v1/instances.py", ["ACTIONS = {"], sorted(ACTIONS)),
     "{} refused (deploy window closed)": ("web/v1/instances.py", ["ACTIONS = {"], sorted(ACTIONS)),
@@ -67,7 +68,11 @@ BY_HAND = {
     # web/security.py: a call that was refused, named by its address or by what it does
     "refused: {}": ("web/security.py", 'f"refused: {what}"', ["refused: /api/v1/{}"]),
 }
-ONLY_VALUES = re.compile(r"^(refused: )?[\W_]*(\{\}[\W_]*)+$")
+
+
+def only_values(name: str) -> bool:
+    """Whether a name says nothing itself: "{}", "refused: {}", "{} ({})"."""
+    return "{}" in name and not re.search(r"[A-Za-z]", name.removeprefix("refused: "))
 
 
 def collect() -> list[str]:
@@ -80,7 +85,7 @@ def collect() -> list[str]:
         assert name in found, f"{name!r} is no longer written: take it out of BY_HAND"
         found.remove(name)
         found.update(names)
-    bare = sorted(name for name in found if ONLY_VALUES.match(name))
+    bare = sorted(name for name in found if only_values(name))
     assert not bare, f"an action's name the source does not say: list what it can be in BY_HAND: {bare}"
     # "refused ()", "backup  for": a part that is only missing in a sentence that is not written
     return sorted(name for name in found if "()" not in name and not name.endswith((" of )", " for")))

@@ -20,17 +20,26 @@ const PERMISSIONS: Table = teams.ar.roles.rights;
 const LATIN_OR_DIGIT = /[A-Za-z\d]/;
 const own = (table: Table, key: string) => (Object.hasOwn(table, key) ? table[key]! : null);
 
-/** A value inside a name: a word with Arabic, a right, a list of them, else a name kept left to right. */
-function value(text: string): string {
-  const word = own(names.words, text.toLowerCase()) ?? own(PERMISSIONS, text);
-  if (word) return word;
-  if (text.includes(", ")) return text.split(", ").map(value).join("، ");
-  return LATIN_OR_DIGIT.test(text) ? ltr(text) : text;
-}
+/** A value: a name (of an instance, a project, a person) is never translated, whatever it is called. */
+const asName = (text: string) =>
+  text
+    .split(", ")
+    .map((one) => (LATIN_OR_DIGIT.test(one) ? ltr(one) : one))
+    .join("، ");
+
+/** A value that is one of a few words ("app", the authenticator app), or a list of them. */
+const asWord = (text: string): string =>
+  text.includes(", ")
+    ? text.split(", ").map(asWord).join("، ")
+    : (own(names.words, text.toLowerCase()) ?? own(PERMISSIONS, text) ?? asName(text));
+
+/** {word} is one of the words, {permission} a right; {} is a name. */
+const shownAs: Record<string, (text: string) => string> = { "{word}": asWord, "{permission}": asWord };
 
 interface Pattern {
   test: RegExp;
   arabic: string;
+  holes: string[];
   /** How much of the text is fixed: the most precise is tried first. */
   weight: number;
 }
@@ -44,7 +53,7 @@ function patterns(table: Table): Pattern[] {
       const source = fixed
         .map((part, i) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (i < kinds.length ? hole(kinds[i]!) : ""))
         .join("");
-      return { test: new RegExp(`^${source}$`), arabic, weight: fixed.join("").length };
+      return { test: new RegExp(`^${source}$`), arabic, holes: kinds, weight: fixed.join("").length };
     })
     .sort((a, b) => b.weight - a.weight);
 }
@@ -52,13 +61,17 @@ function patterns(table: Table): Pattern[] {
 const hole = (kind: string) => (kind === "{permission}" ? "([a-z_]+\\.[a-z_]+)" : "(.+?)");
 
 const compiled = new Map<Table, Pattern[]>();
-function find(table: Table, text: string, show = value): string | null {
+function find(table: Table, text: string): string | null {
   const exact = own(table, text);
   if (exact) return exact;
   if (!compiled.has(table)) compiled.set(table, patterns(table));
-  for (const { test, arabic } of compiled.get(table)!) {
+  for (const { test, arabic, holes } of compiled.get(table)!) {
     const found = test.exec(text);
-    if (found) return arabic.replace(/\{(\d)\}/g, (_, place: string) => show(found[Number(place)]!));
+    if (found)
+      return arabic.replace(/\{(\d)\}/g, (_, place: string) => {
+        const at = Number(place);
+        return (shownAs[holes[at - 1]!] ?? asName)(found[at]!);
+      });
   }
   return null;
 }
@@ -77,16 +90,19 @@ function action(text: string): string | null {
   if (found) return found;
   // "restart of acme-main": the action of an instance as the API calls it
   const [, slug = "", instance] = /^([a-z-]+) (?:of|on) (\S+)$/.exec(text) ?? [];
-  if (instance && own(names.slugs, slug)) return `${own(names.slugs, slug)} في ${value(instance)}`;
+  if (instance && own(names.slugs, slug)) return `${own(names.slugs, slug)} في ${asName(instance)}`;
   const noted = NOTE.exec(text);
   const base = noted && action(noted[1]!);
-  if (base && own(names.notes, noted[2]!)) return `${base} (${own(names.notes, noted[2]!)})`;
+  if (base) return `${base} (${find(names.notes, noted[2]!)})`;
   return find(names.actions, text) ?? titled(text);
 }
 
 function refusal(text: string): string | null {
   const early = /^refused: (.+)$/.exec(text);
-  if (early) return `رُفض: ${action(early[1]!) ?? value(early[1]!)}`;
+  const [, thing = "", why] = (early && NOTE.exec(early[1]!)) ?? [];
+  if (early && why && !action(early[1]!) && own(names.notes, why))
+    return `رُفض: ${asWord(thing)} (${own(names.notes, why)})`;
+  if (early) return `رُفض: ${action(early[1]!) ?? asWord(early[1]!)}`;
   const late = /^(.+?) refused(?:: (.+)| \((.+)\))?$/.exec(text);
   const what = late && action(late[1]!);
   if (!what) return null;
@@ -100,16 +116,23 @@ function translated(text: string): string | null {
   const refused = refusal(text);
   if (refused) return refused;
   const instance = /^instance action: (.+)$/.exec(text);
-  if (instance) return `إجراء على البيئة: ${titled(instance[1]!) ?? value(instance[1]!)}`;
+  if (instance) return `إجراء على البيئة: ${titled(instance[1]!) ?? asName(instance[1]!)}`;
   const noted = NOTE.exec(text);
   if (noted) {
     const base = own(names.events, noted[1]!) ?? titled(noted[1]!);
+    if (base && own(names.notes, noted[2]!)) return `${base} (${own(names.notes, noted[2]!)})`;
     if (base) return titled(text) ?? `${base} (${find(names.notes, noted[2]!)})`;
   }
   return find(names.events, text) ?? titled(text);
 }
 
 const cache = new Map<string, string>();
+
+/** An event of a database upgrade's own history; the audit log has it as "database upgrade: <event>". */
+export function upgradeEvent(event: string): string {
+  const shown = auditAction(`database upgrade: ${event}`);
+  return shown.startsWith("database upgrade: ") ? event : shown.replace(/^[^:]+: /, "");
+}
 
 /** An action of the audit log in the panel's language: Arabic where there is some, else as the server wrote it. */
 export function auditAction(text: string): string {

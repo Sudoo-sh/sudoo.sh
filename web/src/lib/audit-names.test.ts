@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import actions from "@/i18n/audit-actions.json";
-import { auditAction } from "./audit-names";
+import { auditAction, upgradeEvent } from "./audit-names";
 
 const original = Object.getOwnPropertyDescriptor(globalThis, "document");
 let lang = "ar";
@@ -30,8 +30,12 @@ const english = (text: string) => text.replace(/⁦[^⁩]*⁩/g, "").replace(NAM
 describe("every action the server writes", () => {
   it.each(actions.map((name) => [name]))("%s", (name) => {
     lang = "ar";
-    const shown = auditAction(name.replaceAll("{}", "my-value_1.2"));
+    // the first value of these is a right, as in "projects.manage in project acme"
+    const right = /^refused: \{\} (?:in project|in job|on the copy|products of)/.test(name);
+    const shown = auditAction((right ? name.replace("{}", "projects.manage") : name).replaceAll("{}", "my-value_1.2"));
     expect(shown, `no Arabic for "${name}": add it to audit-names.json`).toMatch(/[؀-ۿ]/);
+    // what stays as it was written may only be the value: anything more is English nobody translated
+    for (const [, kept] of shown.matchAll(/⁦([^⁩]*)⁩/g)) expect(kept).toMatch(/^\S*my-value_1\.2\S*$/);
     expect(english(shown)).not.toMatch(/[A-Za-z{}]|undefined|null|[٠-٩]/);
   });
 });
@@ -66,6 +70,20 @@ describe("an action's name", () => {
       "رُفض: تغيير ⁦MAX_INSTANCES⁩، ⁦SMTP_HOST⁩ (لم يُؤكَّد)",
     );
     expect(auditAction("refused: /api/v1/users")).toBe("رُفض: ⁦/api/v1/users⁩");
+  });
+  it.each(["app", "shell", "logs", "name", "role", "en", "production"])(
+    "keeps the name of an instance called %s",
+    (name) => {
+      lang = "ar";
+      expect(auditAction(`delete ${name} refused: wrong password`)).toBe(`رُفض: حذف ⁦${name}⁩ (كلمة المرور خاطئة)`);
+    },
+  );
+  it("translates the history of a database upgrade", () => {
+    lang = "ar";
+    expect(upgradeEvent("test started")).toBe("بدأ الاختبار");
+    expect(upgradeEvent("something new")).toBe("something new");
+    lang = "en";
+    expect(upgradeEvent("test started")).toBe("test started");
   });
   it("uses the job's title for a job", () => {
     lang = "ar";

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .catalog import BLOCK, LINK, Message, Placeholder, code_block, details_block
+from .catalog import _REQUEST_AR, BLOCK, LINK, Message, Placeholder, code_block, details_block
 
 _REQUEST = details_block(
     [("When", "Tuesday 18 November 2026, 09:41 UTC"), ("From", "203.0.113.9"), ("Device", "Firefox on macOS")],
@@ -26,9 +26,8 @@ _CODE = (
     Placeholder("request", "When, from where and from which device it was asked for, in a box", _REQUEST, BLOCK),
 )
 
-_CODE_AR = tuple(
-    replace(one, sample=code_block("482913", 10, arabic=True)) if one.name == "code_box" else one for one in _CODE
-)
+_SAMPLES_AR = {"code_box": code_block("482913", 10, arabic=True), "request": _REQUEST_AR}
+_CODE_AR = tuple(replace(one, sample=_SAMPLES_AR.get(one.name, one.sample)) for one in _CODE)
 
 _CHANGED = (
     Placeholder("name", "The name of the person told", "Huda"),

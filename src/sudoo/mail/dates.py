@@ -4,12 +4,17 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+          "December")  # fmt: skip
 DAYS_AR = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
              "ديسمبر")  # fmt: skip
+_LONG = re.compile(rf"\b({'|'.join(DAYS)}) (\d\d?) ({'|'.join(MONTHS)}) (\d{{4}})(,?)")
 _INDIC = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 
@@ -34,3 +39,13 @@ def short_date(at: float, zone: ZoneInfo, arabic: bool, indic: bool = False) -> 
     if not arabic:
         return f"{moment:%Y-%m-%d %H:%M}"
     return digits(f"{moment.day} {MONTHS_AR[moment.month - 1]} {moment.year}، {moment:%H:%M}", indic)
+
+
+def in_arabic(text: str) -> str:
+    """`text` with the long dates written in it in Arabic (the samples of the Arabic e-mails)."""
+
+    def said(found: re.Match[str]) -> str:
+        day, number, month, year, comma = found.groups()
+        return f"{DAYS_AR[DAYS.index(day)]} {int(number)} {MONTHS_AR[MONTHS.index(month)]} {year}{'،' if comma else ''}"
+
+    return _LONG.sub(said, text)

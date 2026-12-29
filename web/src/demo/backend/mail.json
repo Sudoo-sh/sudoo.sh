@@ -61,10 +61,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -146,10 +143,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -231,10 +225,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -316,10 +307,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -476,9 +464,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Invited by</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Sara Nassar</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Your role</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Developer</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Panel</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>demo.sudoo.sh</bdi></td></tr><tr><td class=\"mail-muted mail-line\" width=\"32%\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#6F646B; width:32%; vertical-align:top; overflow-wrap:anywhere;\">Link works until</td><td class=\"mail-line\" style=\"padding:9px 0; border-top:1px solid #E9E3E7; color:#1F1A1D; vertical-align:top; overflow-wrap:anywhere;\"><bdi>Friday 21 November 2026, 09:41 UTC</bdi></td></tr></table>",
         "text": "Invited by: Sara Nassar\nYour role: Developer\nPanel: demo.sudoo.sh\nLink works until: Friday 21 November 2026, 09:41 UTC"
@@ -527,9 +513,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "",
         "text": ""
@@ -570,9 +554,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "",
         "text": ""
@@ -617,9 +599,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "",
         "text": ""
@@ -738,9 +718,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "alerts"
-      ],
+      "required": ["alerts"],
       "middle": {
         "html": "",
         "text": ""
@@ -794,9 +772,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "domain"
-      ],
+      "required": ["domain"],
       "middle": {
         "html": "",
         "text": ""
@@ -853,9 +829,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "domain"
-      ],
+      "required": ["domain"],
       "middle": {
         "html": "",
         "text": ""
@@ -913,9 +887,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "",
         "text": ""
@@ -968,9 +940,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "",
         "text": ""
@@ -1017,9 +987,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "notice_text"
-      ],
+      "required": ["notice_text"],
       "middle": {
         "html": "",
         "text": ""
@@ -1100,9 +1068,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "reason"
-      ],
+      "required": ["reason"],
       "middle": {
         "html": "",
         "text": ""
@@ -1196,9 +1162,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "reason"
-      ],
+      "required": ["reason"],
       "middle": {
         "html": "",
         "text": ""
@@ -1277,9 +1241,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "result"
-      ],
+      "required": ["result"],
       "middle": {
         "html": "",
         "text": ""
@@ -1349,9 +1311,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "result"
-      ],
+      "required": ["result"],
       "middle": {
         "html": "",
         "text": ""
@@ -1416,9 +1376,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "by"
-      ],
+      "required": ["by"],
       "middle": {
         "html": "",
         "text": ""
@@ -1482,9 +1440,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "by"
-      ],
+      "required": ["by"],
       "middle": {
         "html": "",
         "text": ""
@@ -1553,9 +1509,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "",
         "text": ""
@@ -1625,9 +1579,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "link"
-      ],
+      "required": ["link"],
       "middle": {
         "html": "",
         "text": ""
@@ -1697,9 +1649,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "reason"
-      ],
+      "required": ["reason"],
       "middle": {
         "html": "",
         "text": ""
@@ -1769,9 +1719,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "reason"
-      ],
+      "required": ["reason"],
       "middle": {
         "html": "",
         "text": ""
@@ -1841,10 +1789,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -1917,10 +1862,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -3784,10 +3726,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -3869,10 +3808,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -3954,10 +3890,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -4039,10 +3972,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -4184,9 +4114,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "alerts"
-      ],
+      "required": ["alerts"],
       "middle": {
         "html": "",
         "text": ""
@@ -4250,10 +4178,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -4323,10 +4248,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "code",
-        "code_box"
-      ],
+      "required": ["code", "code_box"],
       "middle": {
         "html": "",
         "text": ""
@@ -4396,9 +4318,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "",
         "text": ""
@@ -4462,9 +4382,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "",
         "text": ""
@@ -4528,9 +4446,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">It will be stopped<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 02 December 2026, 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">It will be deleted, with a backup<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">A few days later</span></td></tr></table>",
         "text": "Tuesday 02 December 2026, 09:41 UTC: It will be stopped\nA few days later: It will be deleted, with a backup"
@@ -4594,9 +4510,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستتوقف<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 2 ديسمبر 2026، 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">بعد بضعة أيام</span></td></tr></table>",
         "text": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC: ستتوقف\nبعد بضعة أيام: ستُحذف مع نسخة احتياطية"
@@ -4660,9 +4574,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">It was stopped<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 02 December 2026, 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">It will be deleted, with a backup<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">Tuesday 09 December 2026, 09:41 UTC</span></td></tr></table>",
         "text": "Tuesday 02 December 2026, 09:41 UTC: It was stopped\nTuesday 09 December 2026, 09:41 UTC: It will be deleted, with a backup"
@@ -4726,9 +4638,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "instance"
-      ],
+      "required": ["instance"],
       "middle": {
         "html": "<table role=\"presentation\" class=\"mail-box\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:6px 0 24px 0; font-size:15px; line-height:22px; color:#1F1A1D;\"><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#CFC4CB;\">&nbsp;</div></td><td valign=\"top\" class=\"\" style=\"padding:8px 0; color:#1F1A1D;\">أُوقفت<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 2 ديسمبر 2026، 09:41 UTC</span></td></tr><tr><td width=\"22\" valign=\"top\" style=\"width:22px; padding:14px 0 0;\"><div class=\"mail-dot mail-dot-tone\" style=\"width:9px; height:9px; border-radius:9px; font-size:0; line-height:0; background-color:#B13E27;\">&nbsp;</div></td><td valign=\"top\" class=\"mail-tone\" style=\"padding:8px 0; color:#B13E27; font-weight:600;\">ستُحذف مع نسخة احتياطية<br><span class=\"mail-muted\" dir=\"auto\" style=\"font-size:14px; font-weight:400; color:#6F646B;\">الثلاثاء 9 ديسمبر 2026، 09:41 UTC</span></td></tr></table>",
         "text": "الثلاثاء 2 ديسمبر 2026، 09:41 UTC: أُوقفت\nالثلاثاء 9 ديسمبر 2026، 09:41 UTC: ستُحذف مع نسخة احتياطية"
@@ -6485,9 +6395,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "passkey"
-      ],
+      "required": ["passkey"],
       "middle": {
         "html": "",
         "text": ""
@@ -6560,9 +6468,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "passkey"
-      ],
+      "required": ["passkey"],
       "middle": {
         "html": "",
         "text": ""
@@ -6635,9 +6541,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "passkey"
-      ],
+      "required": ["passkey"],
       "middle": {
         "html": "",
         "text": ""
@@ -6710,9 +6614,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "passkey"
-      ],
+      "required": ["passkey"],
       "middle": {
         "html": "",
         "text": ""
@@ -6795,9 +6697,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "role"
-      ],
+      "required": ["role"],
       "middle": {
         "html": "",
         "text": ""
@@ -6885,9 +6785,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "role"
-      ],
+      "required": ["role"],
       "middle": {
         "html": "",
         "text": ""
@@ -6975,9 +6873,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "role"
-      ],
+      "required": ["role"],
       "middle": {
         "html": "",
         "text": ""
@@ -7065,9 +6961,7 @@
           "kind": "link"
         }
       ],
-      "required": [
-        "role"
-      ],
+      "required": ["role"],
       "middle": {
         "html": "",
         "text": ""

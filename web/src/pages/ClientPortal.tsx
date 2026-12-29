@@ -71,6 +71,7 @@ import salesWords from "@/i18n/sales";
 import { bytes, dateTime } from "@/lib/format";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
+import { auditAction } from "@/lib/audit-names";
 import { PageTitle } from "@/components/app/effects";
 
 const AccountPage = lazy(() => import("./Account").then((m) => ({ default: m.AccountPage })));
@@ -1189,7 +1190,7 @@ function ActivityPage({ id }: { id: string }) {
                   <b>
                     <bdi>{e.user === "system" ? t.system : e.user}</bdi>
                   </b>{" "}
-                  {e.event}
+                  {auditAction(e.event)}
                   {e.emergency && (
                     <>
                       {" "}

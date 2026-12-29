@@ -29,6 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next
   line when both do not fit. The details lay under **Open Odoo** and the name was cut to one letter.
 - Why a shell cannot be opened, and the steps of a maintenance and how it ended, are in Arabic in the Arabic panel.
+- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
+  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
+  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
+  e-mails about a lifetime and an answered request write their dates in Arabic.
 - **Arabic e-mails with a code.** The codes to sign in, to confirm an address and to confirm it is you, and the e-mail about
   a new sign-in, are written in Arabic for an account that uses the panel in Arabic. They always came in English, also when
   the Arabic text was there. Each has its own page under **E-mail templates**, so a text you changed in English stays

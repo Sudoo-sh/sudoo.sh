@@ -5,6 +5,7 @@ import { useOverviewActivity } from "@/api/queries";
 import { useT } from "@/i18n";
 import words from "@/i18n/expiry";
 import { ago, fullDateTime } from "@/lib/format";
+import { auditAction } from "@/lib/audit-names";
 import { useCan } from "./Session";
 
 /** The home page's list of the last 10 audit events: the audit log's own permission decides who sees it, and
@@ -39,7 +40,7 @@ export function RecentActivity() {
             )}
             <Avatar name={e.user} picture={e.picture_url} size={24} className="avatar avatar-sm" />
             <div className="expiry-name">
-              <bdi>{e.event}</bdi>
+              <bdi>{auditAction(e.event)}</bdi>
               <span className="sub truncate" dir="auto">
                 {[e.user, e.instance, e.detail].filter(Boolean).join(" · ")}
               </span>

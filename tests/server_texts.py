@@ -43,9 +43,10 @@ def _given(function: Function, name: str) -> Iterator[ast.expr]:
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name:
             if node.value:
                 yield node.value
-        elif isinstance(node, ast.For) and isinstance(node.iter, ast.Tuple | ast.List):
-            if isinstance(node.target, ast.Name) and node.target.id == name:
-                yield from node.iter.elts
+        elif isinstance(node, ast.For):
+            target, given = node.target, node.iter
+            if isinstance(given, ast.Tuple | ast.List) and isinstance(target, ast.Name) and target.id == name:
+                yield from given.elts
 
 
 def _argument(call: ast.Call, function: Function, name: str) -> ast.expr | None:

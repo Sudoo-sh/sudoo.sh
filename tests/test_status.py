@@ -16,7 +16,7 @@ from flask.testing import FlaskClient
 
 from sudoo import projects, status
 from sudoo.config import live
-from sudoo.instances import backups, monitor, store
+from sudoo.instances import backups, monitor, stall, store
 from sudoo.status import DAY, DEGRADED, DOWN, HOUR, SERVER, UP, Result, checks, pages
 from sudoo.storage import storage
 
@@ -216,6 +216,39 @@ def test_instance_is_checked_through_its_gateway(production: dict[str, Any]) -> 
     live.change({"status_slow_ms": 100})
     Gateway.delay = 0.2
     assert checks.check_instance("watched-main").state == DEGRADED
+
+
+def test_an_instance_that_installs_modules_is_degraded_not_down(
+    production: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Modules installed from Odoo itself are no job of the panel; the instance works, and nobody has to be woken."""
+    found: dict[str, Any] = {"state": stall.WORKING, "progress": {"number": 3, "of": 12, "name": "sale", "at": T0}}
+    monkeypatch.setattr(stall, "of", lambda name: found)
+    Gateway.answer = 503
+    seen = checks.check_instance("watched-main")
+    assert (seen.state, seen.detail) == (DEGRADED, "HTTP 503 while modules are installed (3 of 12)")
+    live.change({"status_check_timeout_seconds": 1})
+    Gateway.answer, Gateway.delay = 200, 1.5
+    seen = checks.check_instance("watched-main")
+    assert (seen.state, seen.detail) == (DEGRADED, "No answer within 1 seconds while modules are installed (3 of 12)")
+
+
+@pytest.mark.parametrize("state", [stall.STUCK, stall.LONG])
+def test_an_installation_that_hangs_is_down(
+    production: dict[str, Any], monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    progress = {"number": 3, "of": 12, "name": "sale", "at": T0}
+    monkeypatch.setattr(stall, "of", lambda name: {"state": state, "progress": progress})
+    Gateway.answer = 503
+    assert checks.check_instance("watched-main").state == DOWN
+
+
+def test_an_instance_that_works_on_something_unknown_is_down(
+    production: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stall, "of", lambda name: {"state": stall.WORKING, "progress": None})
+    Gateway.answer = 503
+    assert checks.check_instance("watched-main").state == DOWN
 
 
 def test_a_round_looks_at_every_instance_once_whatever_the_number_of_projects(

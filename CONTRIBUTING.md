@@ -177,7 +177,7 @@ Style: black formats the code and ruff checks it; add type hints to every functi
 4. Sign off every commit (`git commit -s`). The sign-off line certifies the [Developer Certificate of Origin](https://developercertificate.org/): that you wrote the change or otherwise have the right to submit it.
 5. Open the pull request against `main` and fill in the template. Link the issue it closes (`Closes #123`).
 6. Make sure the automatic checks pass. A maintainer will review; please answer review comments by pushing new commits to the same branch.
-7. Pull requests are merged by a maintainer, usually with a squash merge.
+7. Pull requests are merged by a maintainer, with a merge commit, once its checks are green.
 
 Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for any change users or administrators will notice.
 

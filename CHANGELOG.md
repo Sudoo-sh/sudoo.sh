@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
+  nobody is notified that it is down. An installation that hangs is still down.
+- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
+  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
+  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
+  e-mails about a lifetime and an answered request write their dates in Arabic.
+
+## [3.21.0] - 2026-12-29
+
 ### Added
 
 - **The titles come in as on the sign-in page.** The title of every page, dialog and empty state comes in word by word, and
@@ -25,14 +36,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The e-mail about a new sign-in left out its first sentence when it is sent at every sign-in.
-
 - **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next
   line when both do not fit. The details lay under **Open Odoo** and the name was cut to one letter.
 - Why a shell cannot be opened, and the steps of a maintenance and how it ended, are in Arabic in the Arabic panel.
-- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
-  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
-  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
-  e-mails about a lifetime and an answered request write their dates in Arabic.
 - **Arabic e-mails with a code.** The codes to sign in, to confirm an address and to confirm it is you, and the e-mail about
   a new sign-in, are written in Arabic for an account that uses the panel in Arabic. They always came in English, also when
   the Arabic text was there. Each has its own page under **E-mail templates**, so a text you changed in English stays
@@ -3569,7 +3575,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.20.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.0...HEAD
+[3.21.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...v3.19.0
 [3.18.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.0...v3.18.1

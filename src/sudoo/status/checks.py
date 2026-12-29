@@ -96,6 +96,17 @@ def _without_verification() -> ssl.SSLContext:
 _NO_VERIFY = _without_verification()
 
 
+def _installing(name: str) -> str:
+    """How far an instance is that answers nobody because it installs modules, started from the application itself (no
+    job of the panel); "" for one that hangs or works on something else."""
+    from sudoo.instances import stall
+
+    found = stall.of(name)
+    if found is None or found["state"] in (stall.STUCK, stall.LONG) or not found["progress"]:
+        return ""
+    return f" while modules are installed ({found['progress']['number']} of {found['progress']['of']})"
+
+
 def check_instance(name: str) -> Result:
     """GET /web/health through the instance's gateway, as a visitor would (it is not counted as a visit)."""
     from sudoo.core import jobs
@@ -116,12 +127,16 @@ def check_instance(name: str) -> Result:
             if timed_out
             else "The gateway could not be reached"
         )
-        return Result(DEGRADED if jobs.busy(name) else DOWN, what + (" (a job is running)" if jobs.busy(name) else ""))
+        if jobs.busy(name):
+            return Result(DEGRADED, what + " (a job is running)")
+        installing = _installing(name)
+        return Result(DEGRADED if installing else DOWN, what + installing)
     ms = round((time.monotonic() - started) * 1000, 1)
     if status >= 500:
         if jobs.busy(name):
             return Result(DEGRADED, f"HTTP {status} while a job is running", ms)
-        return Result(DOWN, f"HTTP {status}", ms)
+        installing = _installing(name)
+        return Result(DEGRADED if installing else DOWN, f"HTTP {status}{installing}", ms)
     if ms > settings.status_slow_ms:
         return Result(DEGRADED, f"Slow answer: {ms:.0f} ms", ms)
     return Result(UP, f"HTTP {status}", ms)

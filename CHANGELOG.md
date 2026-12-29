@@ -8,12 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
-  nobody is notified that it is down. An installation that hangs is still down.
-- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
-  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
-  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
-  e-mails about a lifetime and an answered request write their dates in Arabic.
 - **E-mails and alerts in Arabic.** Invitations, access requests, alerts, certificate and off-site copy alerts, the daily
   summary, plugin notices and the test e-mail now have an Arabic text. It goes to people whose panel is in Arabic; an
   address without an account and the chat channels follow **Default language**, and an invitation follows the person who
@@ -22,6 +16,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the API stay in English.
 - **The audit log on a phone.** Each entry is a card: what happened across the full width, then the person, the instance,
   the time and the address. Long paths break after a slash, no longer letter by letter. Wider screens stay as they were.
+
+## [3.21.1] - 2026-12-29
+
+### Fixed
+
+- **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
+  nobody is notified that it is down. An installation that hangs is still down.
+- **English left in the Arabic panel and its e-mails.** The actions in the **Audit log**, **Why it failed** with what a failed
+  update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
+  are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
+  e-mails about a lifetime and an answered request write their dates in Arabic.
 
 ## [3.21.0] - 2026-12-29
 
@@ -3583,7 +3588,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.1...HEAD
+[3.21.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.0...v3.21.1
 [3.21.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...v3.19.0

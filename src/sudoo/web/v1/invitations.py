@@ -30,6 +30,7 @@ from typing import Any, NoReturn
 from flask import Blueprint, Response, abort, g, request
 
 from sudoo import accounts, auth, invitations, role_notices, roles
+from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError, mailer, send
 from sudoo.mail.dates import deadline
@@ -100,7 +101,7 @@ def send_invitation(link: invitations.Link, invitation: Document) -> None:
         name=invitation.get("first_name") or invitation["email"],
         inviter=accounts.display_name(g.user["name"], inviter),
         role=role_notices.role_label(role, True) if arabic else accounts.ROLES.get(role, role),
-        expires=deadline(float(invitation["expires"]), arabic),
+        expires=deadline(float(invitation["expires"]), arabic, settings.mail_arabic_digits),
         hours=invitations.lifetime_seconds() // 3600,
         link=f"{base}{invitations.PATH}#{link.token}",
     )

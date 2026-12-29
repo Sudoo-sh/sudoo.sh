@@ -618,7 +618,7 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
 | Commands are lists of arguments, never shell strings. | `["git", "clone", "-b", branch, "--", url, path]` |
 | One way to do each thing; no silent fallbacks. | A repository with a key is fetched over SSH, every other one over HTTPS, nothing else. |
 | Errors shown to people are sentences that say what to do. | "This branch name is not valid." rather than a stack trace; "Why it failed" shows the few lines that explain it, and the full technical log is in the server's log. |
-| Long actions are jobs with named steps. | "Downloading the code from GitHub", "Starting Odoo" |
+| Long actions are jobs with named steps. | "Downloading the code", "Starting Odoo" |
 | The web app takes its look from tokens and talks to the backend only through `/api/v1`. | Colours, sizes and motion in `web/src/styles/_tokens.scss`; data through `web/src/api/queries.ts`. |
 | Every permission check names a permission. | `@require("instances.create")`, `refuse_unless("instances.delete", ...)` |
 | Where an instance runs goes through its engine, never straight to Docker. | `engines.of(name).up(job, name, "db")`, `engines.of(name).exec_cmd(name, "db", "psql", ...)` ([Kubernetes engine](KUBERNETES_ENGINE.md#2-the-engine-layer)) |

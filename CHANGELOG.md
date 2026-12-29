@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
+  nobody is notified that it is down. An installation that hangs is still down.
 - The e-mail about a new sign-in left out its first sentence when it is sent at every sign-in.
 
 - **The page of an instance on a window of middle width.** Its name and details keep their room, and the buttons take the next

@@ -1,0 +1,58 @@
+name: Any minute proof
+
+# Whether a database can be put back to any minute with the tools of its own image, and whether keeping its journal can
+# ever stop it (tests/any_minute_proof.py), each database on a runner of its own. Started by hand only. The actions and
+# the images are pinned and no secret is used.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: any-minute-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    name: ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: postgres
+            image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+          - database: mariadb
+            image: mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    defaults:
+      run:
+        shell: bash # with pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install the project
+        run: uv sync --frozen --no-dev
+
+      - name: Restore to a minute, and write on without the journal's archive
+        env:
+          DATABASE: ${{ matrix.database }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          df -h / && free -m && nproc && docker version
+          mkdir -p "$RUNNER_TEMP/root/manager" "$RUNNER_TEMP/root/instances"
+          export ODOO_ROOT="$RUNNER_TEMP/root"
+          uv run --frozen --no-dev python tests/any_minute_proof.py "$DATABASE" "$IMAGE" "$RUNNER_TEMP/proof"
+
+      - name: What was used
+        if: always()
+        run: |
+          df -h /
+          free -m
+          docker ps -a

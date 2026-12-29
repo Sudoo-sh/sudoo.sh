@@ -5,6 +5,7 @@ compare what the panel writes in English with the Arabic it is shown in (test_re
 from __future__ import annotations
 
 import ast
+import gc
 import itertools
 import re
 from collections import defaultdict
@@ -203,3 +204,12 @@ def given_to(module: str, *functions: str, parameter: str) -> dict[str, str]:
             for text in read.texts(value, caller):
                 found.setdefault(clean(text), f"{read.files[caller]}:{call.lineno}")
     return dict(sorted(found.items()))
+
+
+def let_go() -> Iterator[None]:
+    """For a fixture of a test file (scope="module", autouse): give the source's trees back when its tests are over.
+    They are more than a million objects; while they stay, Python looks for garbage so rarely that the connections the
+    later tests leave open pile up past 1024."""
+    yield
+    reader.cache_clear()
+    gc.collect()

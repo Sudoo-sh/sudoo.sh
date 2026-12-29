@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.server_texts import SOURCE, clean, reader
+from tests.server_texts import SOURCE, clean, let_go, reader
 
 from sudoo import mail, projects
 from sudoo.core import build_reasons, failure, failure_rules, hints
@@ -30,6 +30,7 @@ def test_the_mails_say_the_same_as_the_web_app(english: str) -> None:
 # ------------------------------------------------------------------ nothing the panel says is left out
 
 
+source = pytest.fixture(scope="module", autouse=True, name="source")(let_go)
 VALUE = "7"  # fits every place in a sentence: a name, a number, a step
 
 

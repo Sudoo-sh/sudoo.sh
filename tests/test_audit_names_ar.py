@@ -11,12 +11,14 @@ import json
 import re
 from pathlib import Path
 
-from tests.server_texts import SOURCE, given_to
+import pytest
+from tests.server_texts import SOURCE, given_to, let_go
 
 from sudoo.upgrades.rehearsal import VERDICT_TEXT
 from sudoo.web.signin import FIRST_FACTOR_EVENTS
 from sudoo.web.v1.instances import ACTIONS
 
+source = pytest.fixture(scope="module", autouse=True, name="source")(let_go)
 LIST = Path(__file__).resolve().parent.parent / "web" / "src" / "i18n" / "audit-actions.json"
 
 # Names with a value that is one of a few words and not a name: each of them, with a text its file must still hold.

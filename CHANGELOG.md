@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.21.1] - 2026-12-29
+
 ### Fixed
 
 - **The status of a production instance that installs modules** started from Odoo itself is degraded, no longer down, and
@@ -3575,7 +3577,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.1...HEAD
+[3.21.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.21.0...v3.21.1
 [3.21.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.18.1...v3.19.0

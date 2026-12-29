@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   update or build says, and what the **Status** tab found are now in Arabic. Names, versions and lines of a log stay as they
   are, and so do the API and the exports. The Arabic e-mail about a failed push gives its reason in Arabic, and the Arabic
   e-mails about a lifetime and an answered request write their dates in Arabic.
+- **The audit log on a phone.** Each entry is a card: what happened across the full width, then the person, the instance,
+  the time and the address. Long paths break after a slash, no longer letter by letter. Wider screens stay as they were.
 
 ## [3.21.0] - 2026-12-29
 

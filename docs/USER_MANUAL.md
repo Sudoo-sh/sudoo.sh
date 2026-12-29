@@ -2263,6 +2263,7 @@ secret setting (a password or webhook secret) appears as `(set)`, never with its
 
 Filter by **Project** and **Branch**, **Instance**, **Account** (the account an entry is about), **User**, **Action**, **From** and **To** dates and **Result**
 (allowed or refused), or search any text; click a column's title to sort by it, and page through the results.
+On a phone each entry is a card, with the titles that sort above the list.
 The filters are part of the page's address, so a filtered view can be bookmarked or shared; a project's page links
 to its own entries (**Audit log**, under its name). **Export** downloads what the filters show as CSV or Excel
 (XLSX), a year at most; each export is recorded in the audit log too.

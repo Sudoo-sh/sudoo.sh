@@ -15,6 +15,7 @@ from sudoo.config import settings
 from sudoo.instances import expiry
 from sudoo.mail.catalog import MESSAGES
 from sudoo.mail.dates import long_date
+from sudoo.mail.render import compose
 from sudoo.projects import notices
 
 AT = 1796205600.0  # Wednesday 2 December 2026, 10:00 UTC
@@ -76,6 +77,15 @@ def test_the_answer_about_temporary_access_is_arabic_with_its_date(
     sent = mailbox.sent[0]
     assert not ENGLISH.search(sent["text"]) and status not in sent["subject"] + sent["text"]
     assert (long_date(AT, settings.zone, True) in sent["text"]) == (status == "approved")
+
+
+@pytest.mark.parametrize("key", ["access_request_decided", "access_request_decided_ar"])
+def test_an_answer_without_an_end_has_no_line_about_it(key: str) -> None:
+    said = {**MESSAGES[key].samples(), "until": "2 December"}
+    ends = {"access_request_decided": "it ends by itself", "access_request_decided_ar": "ينتهي من تلقاء نفسه"}[key]
+    approved, refused = compose(key, said), compose(key, {**said, "until": ""})
+    assert ends in approved.text and ends in approved.html
+    assert ends not in refused.text and ends not in refused.html
 
 
 def test_the_samples_of_arabic_e_mails_show_no_english_day_or_month() -> None:

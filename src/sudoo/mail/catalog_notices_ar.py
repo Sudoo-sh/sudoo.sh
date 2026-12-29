@@ -91,7 +91,7 @@ MESSAGES = (
             "alert_title": _SAMPLE_ALERTS_AR[0]["title"],
             "alert_text": "البيئة \u2066shop-main\u2069 لا تجيب منذ 5 دقائق.",
             "hint": "أعد تشغيلها من صفحتها.",
-            "details": lines_block(["فشلت عند: تشغيل Odoo", "بدأها: \u2066omar\u2069"], arabic=True),
+            "details": lines_block(["فشلت عند: إعادة تشغيل البيئة", "بدأها: \u2066omar\u2069"], arabic=True),
             "repeats": "3 مرات",
         },
     ),

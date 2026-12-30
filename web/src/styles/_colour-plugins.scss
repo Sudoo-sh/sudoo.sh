@@ -101,22 +101,22 @@
   @include on($theme, "glass") {
     // a plain blur: the panel's own also raises the saturation, which turns the light into a coloured band
     --material-blur: blur(14px);
+    --side-glass: var(--cp-#{$theme}-side);
     .topbar {
       background: var(--cp-#{$theme}-bar);
       &::after {
         display: none;
       }
     }
-    .sidebar:not(.sidebar-sheet *),
-    .demo-bar {
-      background: var(--cp-#{$theme}-side);
+    .sidebar:not(.sidebar-sheet *) {
+      background: var(--side-glass);
     }
     // nothing shows through when less transparency is asked for
     @media (prefers-reduced-transparency: reduce) {
       --material-blur: none;
+      --side-glass: var(--bg);
       .topbar,
-      .sidebar:not(.sidebar-sheet *),
-      .demo-bar {
+      .sidebar:not(.sidebar-sheet *) {
         background: var(--bg);
       }
     }

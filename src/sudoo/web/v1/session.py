@@ -55,6 +55,7 @@ from sudoo import (
     account_pictures,
     accounts,
     auth,
+    colour_plugins,
     frameworks,
     licence,
     preferences,
@@ -99,6 +100,8 @@ def me() -> dict[str, Any]:
         "effects": {"on": settings.panel_effects},  # PANEL_EFFECTS: the web app's extra effects
         # VISUAL_EFFECTS: the effect that shows now (a plugin), or null; it says nothing to a client account
         "visual_effects": visual_effects.summary() if g.user["role"] != roles.CLIENT else None,
+        # COLOUR_PLUGINS: the colouring that shows now (a plugin), the same way
+        "colours": colour_plugins.summary() if g.user["role"] != roles.CLIENT else None,
         # ACCOUNT_PICTURES: whether this person may set a picture (a client account has none)
         "account_pictures": settings.account_pictures and g.user["role"] != roles.CLIENT,
         "language": accounts.language(account),

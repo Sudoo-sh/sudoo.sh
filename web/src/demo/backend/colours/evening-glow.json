@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "name": { "en": "Evening glow", "ar": "وهج المساء" },
+  "description": {
+    "en": "Tinted greys, a soft light at the top of the page, a stronger main button and a glass top bar.",
+    "ar": "رماديات ملوّنة بلطف، وضوء ناعم أعلى الصفحة، وزر رئيسي أوضح، وشريط علوي زجاجي."
+  },
+  "dark": { "tint": 0.6, "glow": 0.6, "button": 0.6, "glass": 0.6 },
+  "light": { "tint": 0.3, "glow": 0.3, "button": 0.6, "glass": 0.6 }
+}

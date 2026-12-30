@@ -4,6 +4,7 @@
 import type { CatalogPlugin, MarketplaceStatus, PricePlan, Recommendation } from "@/api/types";
 import { plugins } from "./state";
 import { PLUGIN_ICONS } from "./plugin-icons";
+import { COLOURS } from "./colours";
 import { EFFECTS, VERSIONS } from "./visual-effects";
 import { DAY, iso, OPENED } from "./util";
 
@@ -149,6 +150,21 @@ const ENTRIES: Entry[] = [
     requires: [],
     plans: [],
     latest_version: version(VERSIONS[id] ?? "1.0.0", 3),
+  })),
+  ...Object.entries(COLOURS).map(([id, colours]): Entry => ({
+    id,
+    name: colours.name.en,
+    description: colours.description?.en ?? "",
+    type: "colours",
+    tier: "free",
+    tags: ["colours"],
+    avg_rating: 0,
+    rating_count: 0,
+    install_count: 0,
+    publisher: OFFICIAL,
+    requires: [],
+    plans: [],
+    latest_version: version("1.0.0", 2),
   })),
 ];
 

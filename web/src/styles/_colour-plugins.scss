@@ -1,0 +1,165 @@
+// The colours of a colour plugin (docs/PLUGINS.md section 11, docs/DESIGN.md chapter 6). lib/colours.ts works them out,
+// keeps text on them readable, and puts them on <html> as --cp-<theme>-<name>, with data-colours naming the parts that
+// are on. Without that attribute nothing here applies. The logs, the web shell, the flame graph, the colours of a state
+// and the charts' second colour keep their own values. Somebody who asks for more contrast, or whose system sets the
+// colours, sees the panel's own.
+
+/// The rules of one part ("tint", "glow", ...) in one theme, however the theme was chosen.
+@mixin on($theme, $part) {
+  $other: "dark";
+  @if $theme == "dark" {
+    $other: "light";
+  }
+  @media (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root[data-theme="#{$theme}"][data-colours~="#{$theme}-#{$part}"] {
+      @content;
+    }
+  }
+  @media (prefers-color-scheme: $theme) and (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root:not([data-theme="#{$other}"])[data-colours~="#{$theme}-#{$part}"] {
+      @content;
+    }
+  }
+}
+
+// where the light stands: over the page, not over the sidebar
+:root[data-colours] {
+  --cp-x: 58%;
+  &[data-colours~="at-start"] {
+    --cp-x: 32%;
+  }
+  &[data-colours~="at-end"] {
+    --cp-x: 82%;
+  }
+  &[dir="rtl"] {
+    --cp-x: 42%;
+    &[data-colours~="at-start"] {
+      --cp-x: 68%;
+    }
+    &[data-colours~="at-end"] {
+      --cp-x: 18%;
+    }
+  }
+}
+
+@each $theme in "light", "dark" {
+  @include on($theme, "accent") {
+    // over the inline --primary of BRAND_COLOR (lib/theme.ts)
+    --primary: var(--cp-#{$theme}-brand) !important;
+    --brand-ink: var(--cp-#{$theme}-brand-ink);
+    --on-brand: var(--cp-#{$theme}-on-brand);
+  }
+
+  @include on($theme, "tint") {
+    @each $name in "bg", "surface", "raised", "text", "text-2", "text-3", "hairline", "hairline-strong", "material" {
+      --#{$name}: var(--cp-#{$theme}-#{$name});
+    }
+  }
+
+  @include on($theme, "glow") {
+    body {
+      // GLOW_AT_TEXT in lib/colours.ts is what is left of it right under the top bar
+      background:
+        radial-gradient(
+            ellipse 75vw 460px at var(--cp-x) calc(var(--top-inset, 0px) - 60px),
+            var(--cp-#{$theme}-glow),
+            transparent
+          )
+          no-repeat,
+        var(--bg);
+    }
+  }
+
+  @include on($theme, "button") {
+    [data-slot="button"][data-variant="default"] {
+      background: var(--cp-#{$theme}-fill);
+      color: #fff;
+      @media (hover: hover) {
+        &:hover:not(:disabled, [aria-disabled="true"]) {
+          background: var(--cp-#{$theme}-fill-hover);
+          color: #fff;
+        }
+      }
+    }
+    .split-button > .menu-anchor > [data-slot="button"][data-variant="default"] {
+      border-inline-start-color: rgb(255 255 255 / 0.3);
+    }
+    .plus-menu-shape,
+    .maintenance-banner-icon,
+    .demo-install {
+      background: var(--cp-#{$theme}-fill);
+      color: #fff;
+    }
+    .plus-menu-trigger {
+      color: #fff;
+    }
+    .sidebar .nav-link.active {
+      background: var(--cp-#{$theme}-nav);
+    }
+  }
+
+  @include on($theme, "glass") {
+    // a plain blur: the panel's own also raises the saturation, which turns the light into a coloured band
+    --material-blur: blur(14px);
+    .topbar {
+      background: var(--cp-#{$theme}-bar);
+      &::after {
+        display: none;
+      }
+    }
+    .sidebar:not(.sidebar-sheet *),
+    .demo-bar {
+      background: var(--cp-#{$theme}-side);
+    }
+    // nothing shows through when less transparency is asked for
+    @media (prefers-reduced-transparency: reduce) {
+      --material-blur: none;
+      .topbar,
+      .sidebar:not(.sidebar-sheet *),
+      .demo-bar {
+        background: var(--bg);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the Plugins page: a small picture of the colours
+
+.colour-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 156px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--hairline);
+}
+.colour-half {
+  display: grid;
+  place-items: end center;
+  padding: 0 var(--s4);
+}
+.colour-sample {
+  width: 100%;
+  height: 104px;
+  padding: var(--s4) var(--s4) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  border: 1px solid;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  > i {
+    width: 64%;
+    height: 7px;
+    border-radius: 4px;
+    &:nth-child(2) {
+      width: 42%;
+    }
+  }
+  > b {
+    width: 56px;
+    height: 20px;
+    margin-top: var(--s2);
+    border-radius: 7px;
+  }
+}

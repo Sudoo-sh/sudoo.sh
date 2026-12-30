@@ -281,6 +281,19 @@ or `useEffectSurface("ledge")` (edge only) on its element. Offer it for a few la
 menus, logs, terminals or tables. Mark a part of a page that must stay free of it with `data-effect-quiet`. People pause
 it or turn it off in the account menu and in **My account**; add no other control to the pages.
 
+### Colour plugins
+
+A colour plugin ([PLUGINS](PLUGINS.md#11-colour-plugins)) is the one exception to the rules above against glows and
+gradients, and only while an administrator has one on. The panel's own look stays as this guide describes it.
+
+- `lib/colours.ts` works out every colour from the accent and four numbers, and keeps text at 4.5:1 or more. It has a copy
+  of the neutral and state tokens; a test compares it with `_tokens.scss`, so change both.
+- `styles/_colour-plugins.scss` is the only place that uses them, under `data-colours` on `<html>`. It replaces the values
+  of tokens. A component that uses the tokens needs nothing more; one with a colour written out does not follow.
+- A new filled control in the accent belongs in its list of main buttons.
+- Never give a state, a log or a chart a colour from it.
+- Look at a changed page in the demo with `?colours=evening-glow` as well.
+
 ---
 
 ## 7. Charts

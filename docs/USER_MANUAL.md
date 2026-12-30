@@ -2036,6 +2036,9 @@ this one stays signed in.
 moves, stays still or is off for you, and whether you can play with its snow; see [Visual effects](#visual-effects)
 below.
 
+**Colours.** Shown while your administrator has another colouring on. Switch it off to see the panel's own colours, on
+every browser you use.
+
 **Preferences.** The panel remembers, for your account and on every browser you use, how you left it: the Projects
 page as a grid or a list with its sort and filters, the Activity page's sort and page size, the Overview's charts open
 or closed, the last tab of a project's page, the figure and the time range of an instance's chart, the sidebar's

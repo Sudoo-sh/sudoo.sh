@@ -17,6 +17,7 @@ import { useT } from "@/i18n";
 import { useLocale } from "@/i18n/locale";
 import words from "@/i18n/demo";
 import { answer, me, remember, switchRole } from "./backend/api";
+import { startWithColours } from "./backend/colours";
 import { seedDomains } from "./backend/domains";
 import { seedProjects } from "./backend/projects";
 import { seedTeams } from "./backend/access";
@@ -49,6 +50,7 @@ export function start() {
     /* no sessionStorage: start signed in as an administrator */
   }
   seedAll();
+  startWithColours(location.search);
   seedTeams();
   seedProjects();
   seedClients();

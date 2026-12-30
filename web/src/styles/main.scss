@@ -33,3 +33,5 @@
 @include meta.load-css("effects");
 // outside the layers like the look: the palette's dialog moves away from the centre the shadcn utilities put it in
 @include meta.load-css("status");
+// last: a colour plugin's colours stand in for the panel's own, wherever those were set
+@include meta.load-css("colour-plugins");

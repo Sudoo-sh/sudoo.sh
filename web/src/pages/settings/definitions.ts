@@ -101,6 +101,10 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "visual_effects_max_grains",
         ],
       },
+      {
+        id: "colourPlugins",
+        keys: ["colour_plugins", "colour_plugins_default", "colour_plugins_dark", "colour_plugins_light"],
+      },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
       { id: "supportBundle", keys: ["support_contact", "support_bundle_email", "support_bundle_log_lines"] },
     ],

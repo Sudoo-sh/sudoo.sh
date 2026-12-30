@@ -47,6 +47,7 @@ import passkeyWords from "@/i18n/passkeys";
 import common from "@/i18n/common";
 import { useSaveLanguage } from "@/components/LanguageSwitch";
 import { useSaveTours } from "@/components/useTours";
+import { ColoursCard } from "@/components/Colours";
 import { VisualEffectsCard } from "@/components/VisualEffects";
 import { ago } from "@/lib/format";
 import type { Person } from "@/lib/password";
@@ -834,6 +835,7 @@ export function AccountPage() {
         <PreferencesCard />
       </div>
       <VisualEffectsCard />
+      <ColoursCard />
       <SearchHistoryCard />
       <div className="grid-2 stagger" style={{ alignItems: "start" }}>
         <div className="stack">

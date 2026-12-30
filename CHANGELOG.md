@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Colour plugins.** A new kind of marketplace plugin gives the panel another colouring: tinted greys, a soft light at the
+  top, a stronger main button and a glass top bar, made from the panel's own accent. A super admin turns one on under
+  **Plugins**, **Colours**, without a restart, and sets how strong it is in dark and in light mode; each person can
+  switch it off in **My account**. Text stays readable whatever the colours. The panel looks as before until one is turned
+  on. New settings: `COLOUR_PLUGINS`, `COLOUR_PLUGINS_DEFAULT`, `COLOUR_PLUGINS_DARK` and `COLOUR_PLUGINS_LIGHT`.
+
 ## [3.21.2] - 2026-12-29
 
 ### Fixed

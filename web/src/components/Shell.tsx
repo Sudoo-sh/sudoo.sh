@@ -77,6 +77,7 @@ import { NotificationBell } from "./NotificationCentre";
 import { Notifier } from "./Notifier";
 
 import { Tour } from "./Tour";
+import { PanelColours } from "./Colours";
 import { VisualEffects, VisualEffectsMenu } from "./VisualEffects";
 import { useCan, useMe } from "./Session";
 import { useOdoo } from "@/lib/odoo";
@@ -789,6 +790,7 @@ function ShellFrame() {
   return (
     <div className="shell">
       <PageMotion />
+      <PanelColours />
       {narrow ? (
         // up to 960px the sidebar is a sheet from the inline-start edge, opened from the top bar
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

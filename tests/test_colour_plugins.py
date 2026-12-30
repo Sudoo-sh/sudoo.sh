@@ -177,9 +177,9 @@ def test_installed_the_usual_way_it_stays_off(hub: FakeHub, admin: Client) -> No
 
 
 def test_colours_and_an_effect_show_together(
-    hub: FakeHub,
+    hub: FakeHub,  # noqa: F811
     admin: Client,
-    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(visual_effects, "today", lambda: "12-22")
     publish(hub)
@@ -250,9 +250,9 @@ def test_changed_files_stop_it(hub: FakeHub, admin: Client) -> None:  # noqa: F8
 
 
 def test_changing_needs_a_super_admin_and_everyone_sees_it(
-    hub: FakeHub,
+    hub: FakeHub,  # noqa: F811
     admin: Client,
-    operator: Client,  # noqa: F811
+    operator: Client,
 ) -> None:
     publish(hub)
     install(admin, EVENING, turn_on=True)
@@ -262,9 +262,9 @@ def test_changing_needs_a_super_admin_and_everyone_sees_it(
 
 
 def test_the_catalogue_offers_colours_with_a_checked_preview(
-    hub: FakeHub,
+    hub: FakeHub,  # noqa: F811
     admin: Client,
-    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from sudoo.hub import marketplace
 

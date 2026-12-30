@@ -80,6 +80,7 @@ import type {
   User,
   Version,
   VisualEffectItem,
+  ColoursItem,
   FrameworkInfo,
   OfferedApp,
 } from "./types";
@@ -628,6 +629,18 @@ export const useVisualEffects = (enabled = true) =>
     queryKey: ["visual-effects", "list"],
     queryFn: async () => {
       const answer = await api.page<VisualEffectItem[]>("/visual-effects");
+      return {
+        items: answer.data,
+        meta: { allowed: answer.meta?.allowed !== false, marketplace: answer.meta?.marketplace !== false },
+      };
+    },
+  });
+/** The colour plugins, installed and offered, and whether the panel allows them and reached the marketplace. */
+export const useColourPlugins = () =>
+  useQuery({
+    queryKey: ["colours", "list"],
+    queryFn: async () => {
+      const answer = await api.page<ColoursItem[]>("/colours");
       return {
         items: answer.data,
         meta: { allowed: answer.meta?.allowed !== false, marketplace: answer.meta?.marketplace !== false },

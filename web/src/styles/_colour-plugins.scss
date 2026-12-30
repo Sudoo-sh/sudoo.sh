@@ -1,4 +1,4 @@
-// The colours of a colour plugin (docs/PLUGINS.md section 11, docs/DESIGN.md chapter 6). lib/colours.ts works them out,
+// The colours of a colour plugin (docs/PLUGINS.md section 11, docs/DESIGN.md chapter 11). lib/colours.ts works them out,
 // keeps text on them readable, and puts them on <html> as --cp-<theme>-<name>, with data-colours naming the parts that
 // are on. Without that attribute nothing here applies. The logs, the web shell, the flame graph, the colours of a state
 // and the charts' second colour keep their own values. Somebody who asks for more contrast, or whose system sets the

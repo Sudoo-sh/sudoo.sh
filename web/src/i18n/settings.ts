@@ -57,6 +57,10 @@ const en = {
       title: "Visual effects",
       text: "Seasonal decoration such as snow or leaves over the panel's pages: whether it is allowed, and how much it may draw",
     },
+    colourPlugins: {
+      title: "Colours",
+      text: "Another colouring of the panel from a plugin: whether it is allowed, who sees it and how strong it is",
+    },
     supportBundle: {
       title: "Support ownership",
       text: "Who supports this panel's users, and where Send to support sends an instance's support bundle",
@@ -998,6 +1002,10 @@ const en = {
     visual_effects_max_snow: "Deepest snow, px",
     visual_effects_max_balls: "Most snowballs in one window",
     visual_effects_max_grains: "Most grains of loose snow",
+    colour_plugins: "Colour plugins",
+    colour_plugins_default: "On for people who have not chosen",
+    colour_plugins_dark: "Strength in dark mode (percent)",
+    colour_plugins_light: "Strength in light mode (percent)",
     panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -1662,6 +1670,14 @@ const en = {
     visual_effects_max_snow: "Whatever the effect asks for. Snow never reaches words or controls above the card.",
     visual_effects_max_balls: "A new one takes the place of the oldest. 0: no snowballs.",
     visual_effects_max_grains: "In the air at once, from brushing and bursting snowballs. A slow browser gets fewer.",
+    colour_plugins:
+      "Allow colour plugins (another colouring of the panel). Nothing changes until a super admin installs one on the Plugins page and turns it on, and each person can turn it off for themselves. Off: everyone sees the panel's own colours.",
+    colour_plugins_default:
+      "Show the colours that are turned on to people who have not chosen in My account. Off: only those who turn them on for themselves see them.",
+    colour_plugins_dark:
+      "Until a colour plugin has its own strength on the Plugins page. 100: as its author made it. 0: the panel's own colours in dark mode.",
+    colour_plugins_light:
+      "Until a colour plugin has its own strength on the Plugins page. 100: as its author made it. 0: the panel's own colours in light mode.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
@@ -2796,6 +2812,10 @@ const ar: typeof en = {
       title: "المؤثرات المرئية",
       text: "زينة موسمية مثل الثلج أو أوراق الشجر فوق صفحات اللوحة: هل يُسمح بها، وكم يمكن أن ترسم",
     },
+    colourPlugins: {
+      title: "الألوان",
+      text: "تلوين آخر للوحة من إضافة: هل يُسمح به، ومن يراه، وما قوته",
+    },
     supportBundle: {
       title: "مسؤولية الدعم",
       text: "من يدعم مستخدمي هذه اللوحة، وإلى أين يُرسل زر الإرسال إلى الدعم حزمة دعم النسخة",
@@ -3701,6 +3721,10 @@ const ar: typeof en = {
     visual_effects_max_snow: "أكبر عمق للثلج (بكسل)",
     visual_effects_max_balls: "أكثر عدد لكرات الثلج في النافذة",
     visual_effects_max_grains: "أكثر عدد لحبيبات الثلج المتطايرة",
+    colour_plugins: "إضافات الألوان",
+    colour_plugins_default: "تعمل لمن لم يختر",
+    colour_plugins_dark: "القوة في الوضع الداكن (بالمئة)",
+    colour_plugins_light: "القوة في الوضع الفاتح (بالمئة)",
     panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -4322,6 +4346,13 @@ const ar: typeof en = {
     visual_effects_max_snow: "مهما طلب المؤثر. لا يصل الثلج أبدًا إلى النصوص أو عناصر التحكم فوق البطاقة.",
     visual_effects_max_balls: "تحل الكرة الجديدة محل الأقدم. 0: بلا كرات ثلج.",
     visual_effects_max_grains: "في الهواء معًا، من دفع الثلج وتفتت الكرات. المتصفح البطيء يحصل على عدد أقل.",
+    colour_plugins:
+      "السماح بإضافات الألوان (تلوين آخر للوحة). لا يتغير شيء حتى يثبّت مسؤول أعلى إضافة ألوان من صفحة الإضافات ويشغّلها، ويستطيع كل شخص إيقافها لنفسه. عند الإيقاف يرى الجميع ألوان اللوحة نفسها.",
+    colour_plugins_default: "تظهر الألوان المشغّلة لمن لم يختر في صفحة حسابي. عند الإيقاف يراها فقط من شغّلها لنفسه.",
+    colour_plugins_dark:
+      "حتى تُحدَّد القوة الخاصة بإضافة الألوان في صفحة الإضافات. 100: كما صممها صاحبها. 0: ألوان اللوحة نفسها في الوضع الداكن.",
+    colour_plugins_light:
+      "حتى تُحدَّد القوة الخاصة بإضافة الألوان في صفحة الإضافات. 100: كما صممها صاحبها. 0: ألوان اللوحة نفسها في الوضع الفاتح.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:

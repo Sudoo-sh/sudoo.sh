@@ -4,7 +4,7 @@
     GET    /api/v1/plugins/notices                 banners: licences ending or ended, modified plugins
     GET    /api/v1/plugins/work                    the plugin jobs that wait or run now: [{"plugin", "restarts", "job"}]
     POST   /api/v1/plugins                         install {"id", "version"?, "turn_on"?} -> 202 job (then the backend restarts;
-                                                   an effect needs no restart, and "turn_on" shows it at once);
+                                                   an effect or colours need no restart, and "turn_on" shows it at once);
                                                    409 while a job for the same plugin waits or runs, other plugins
                                                    wait their turn
     POST   /api/v1/plugins/<id>/update             install the newest version -> 202 job
@@ -123,7 +123,7 @@ def plugin_resource(
         update = False
     loaded = rec["id"] in (plugin_manager.LOADED or set())
     running = plugin_manager.allowed(rec, now, lease_valid)[0]
-    if plugin_manager.is_effect(rec):  # nothing to load: what the web app draws follows the record at once
+    if plugin_manager.is_data(rec):  # nothing to load: what the web app draws follows the record at once
         loaded = running
     return {
         "id": rec["id"],
@@ -210,8 +210,8 @@ def work() -> Response:
 
 def _install_blocked(restarts: bool = True) -> str | None:
     """Why a plugin cannot be installed right now (an instance's job running, a restart coming), or None. Other plugin
-    jobs are no reason: they run one after the other, and the panel restarts once, after the last one. A visual effect
-    (`restarts` False) needs no restart, so running jobs do not matter to it."""
+    jobs are no reason: they run one after the other, and the panel restarts once, after the last one. A visual effect or a
+    colour plugin (`restarts` False) needs no restart, so running jobs do not matter to it."""
     busy = {*jobs.ACTIVE_JOB, *(j.instance for j in jobs.live())}  # in every worker process
     others = busy - {plugin_manager.JOB_INSTANCE}
     if restarts and others:
@@ -261,7 +261,7 @@ def install() -> Response:
     current = plugin_manager.record(plugin_id)
     if current and current["version"] == version and not current.get("tampered"):
         abort(409, f"{plugin_id} {version} is already installed.")
-    # a visual effect only: show it as soon as it is installed ("Turn on" on the Plugins page)
+    # a visual effect or a colour plugin only: show it as soon as it is installed ("Turn on" on the Plugins page)
     turn_on = check.flag(data, "turn_on") if "turn_on" in data else False
     log("plugin install requested", detail=f"{plugin_id} {version or 'latest'}")
     return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}", turn_on, restarts=not turn_on))
@@ -273,8 +273,8 @@ def update(plugin_id: str) -> Response:
     _marketplace_on()
     rec = _installed(plugin_id)
     log("plugin update requested", detail=plugin_id)
-    effect = plugin_manager.is_effect(rec)
-    return _accepted(_start_install(rec["id"], None, f"Update {rec.get('name', rec['id'])}", restarts=not effect))
+    data_only = plugin_manager.is_data(rec)
+    return _accepted(_start_install(rec["id"], None, f"Update {rec.get('name', rec['id'])}", restarts=not data_only))
 
 
 def _switch(plugin_id: str, value: bool) -> Response:
@@ -378,7 +378,7 @@ def uninstall(plugin_id: str) -> Response:
         job = jobs.start(
             plugin_manager.JOB_INSTANCE, f"Uninstall {rec.get('name', rec['id'])}", "plugin-uninstall",
             plugin_manager.uninstall, rec["id"], g.user["name"], user=g.user["name"],
-            details={"plugin": rec["id"], "restarts": not plugin_manager.is_effect(rec)},
+            details={"plugin": rec["id"], "restarts": not plugin_manager.is_data(rec)},
         )  # fmt: skip
     events.publish("plugins", rec["id"], {"changed": True})
     return _accepted(job)

@@ -134,6 +134,7 @@ import {
 } from "./access";
 import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence";
 import { PLUGIN_ICONS } from "./plugin-icons";
+import { colourItems, COLOURS, coloursSummary, coloursTurnedOn, configureColours } from "./colours";
 import { configureEffect, currentEffect, effectItems, EFFECTS, effectSummary, turnedOn } from "./visual-effects";
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
@@ -325,6 +326,7 @@ export function me(): Session {
     context_menu: setting("panel_context_menu") !== false,
     effects: { on: setting("panel_effects") !== false },
     visual_effects: role.name === "client" ? null : effectSummary(setting),
+    colours: role.name === "client" ? null : coloursSummary(setting),
     account_pictures: setting("account_pictures") !== false,
     odoo: { offered: setting("odoo_enabled") !== false, shown: true }, // the samples are Odoo projects
     app_projects: erpnext.offered(),
@@ -4923,10 +4925,17 @@ function pluginJob(id: string, title: string, steps: string[], onDone: () => voi
       publish("plugins", "", {});
     },
   });
-  pluginOf.set(job.id, { plugin: id, restarts: !EFFECTS[id] });
+  pluginOf.set(job.id, { plugin: id, restarts: !dataOnly(id) });
   publish("plugins", "", {});
   return accepted(job);
 }
+
+/** A visual effect or a colour plugin: data only, so nothing restarts for it. */
+const dataOnly = (id: string) => !!EFFECTS[id] || !!COLOURS[id];
+const switchedOn = (id: string) => {
+  turnedOn(id);
+  coloursTurnedOn(id);
+};
 
 route("GET", "/plugins", () => {
   need("plugins.view", "/api/v1/plugins");
@@ -4954,7 +4963,7 @@ route("POST", "/plugins", ({ body }) => {
       "Checking its signature",
       "Backing up the panel's data",
       "Installing",
-      ...(EFFECTS[entry.id] ? [] : ["Restarting the backend"]), // an effect is data only: nothing restarts
+      ...(dataOnly(entry.id) ? [] : ["Restarting the backend"]),
     ],
     () => {
       const existing = plugins.findIndex((p) => p.id === entry.id);
@@ -4966,9 +4975,9 @@ route("POST", "/plugins", ({ body }) => {
         tier: entry.tier,
         description: entry.description,
         publisher: entry.publisher,
-        permissions: EFFECTS[entry.id] ? [] : ["alerts.read"],
-        enabled: !EFFECTS[entry.id] || body.turn_on === true,
-        status: !EFFECTS[entry.id] || body.turn_on === true ? ("active" as const) : ("disabled" as const),
+        permissions: dataOnly(entry.id) ? [] : ["alerts.read"],
+        enabled: !dataOnly(entry.id) || body.turn_on === true,
+        status: !dataOnly(entry.id) || body.turn_on === true ? ("active" as const) : ("disabled" as const),
         loaded: true,
         restart_pending: false,
         licence: null,
@@ -4979,7 +4988,7 @@ route("POST", "/plugins", ({ body }) => {
       };
       if (existing >= 0) plugins[existing] = plugin;
       else plugins.push(plugin);
-      if (plugin.enabled) turnedOn(entry.id);
+      if (plugin.enabled) switchedOn(entry.id);
       record(ME, "plugin installed", { detail: `${entry.id} ${plugin.version}` });
     },
   );
@@ -5080,7 +5089,7 @@ route("POST", "/plugins/:id/:verb", ({ params }) => {
   if (!plugin) throw new Problem(404, "This plugin is not installed.");
   plugin.enabled = params.verb === "enable";
   plugin.status = plugin.enabled ? "active" : "disabled";
-  if (plugin.enabled) turnedOn(plugin.id);
+  if (plugin.enabled) switchedOn(plugin.id);
   publish("plugins", "", {});
   return ok(plugin);
 });
@@ -5096,6 +5105,17 @@ route("DELETE", "/plugins/:id", ({ params }) => {
     },
     "plugin-uninstall",
   );
+});
+route("GET", "/colours", () => {
+  need("plugins.view");
+  return ok(colourItems(setting), { allowed: setting("colour_plugins") !== false, marketplace: true });
+});
+route("PATCH", "/colours/:id", ({ params, body }) => {
+  need("settings.manage");
+  const item = configureColours(params.id!, body, setting);
+  if (!item) throw new Problem(404, "This colour plugin is not installed.");
+  publish("plugins", "", {});
+  return ok(item);
 });
 route("GET", "/visual-effects", () => {
   need("plugins.view");

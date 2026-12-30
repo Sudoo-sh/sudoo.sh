@@ -15,7 +15,7 @@ import { useT } from "@/i18n";
 import dict from "@/i18n/plugins";
 import { percent } from "@/lib/format";
 import { pathPart } from "@/lib/path-part";
-import { adopted, readyToRestart, underWay, type Verb, type Work, type Works } from "@/lib/plugin-work";
+import { adopted, isData, readyToRestart, underWay, type Verb, type Work, type Works } from "@/lib/plugin-work";
 import { waitForBackend } from "@/lib/restart";
 import { serverReason } from "@/lib/server-reasons";
 
@@ -125,7 +125,7 @@ export function PluginWorkProvider({ children }: { children: ReactNode }) {
     if (pressed.current.has(plugin.id) || underWay(works[plugin.id])) return false;
     pressed.current.add(plugin.id);
     names.current.set(plugin.id, plugin.name);
-    const restarts = plugin.type !== "effect";
+    const restarts = !isData(plugin.type);
     put(plugin.id, () => ({ verb, job: null, restarts, stage: "running" }));
     setSaid(t.doing[verb](plugin.name));
     try {

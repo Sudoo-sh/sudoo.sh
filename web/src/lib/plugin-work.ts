@@ -69,6 +69,10 @@ export type CardState =
   | "incompatible"
   | "coming_soon";
 
+/** A visual effect or a colour plugin: only a description the web app reads, so it is turned on and off at once and the
+ *  panel never restarts for it. */
+export const isData = (type: string | null | undefined) => type === "effect" || type === "colours";
+
 /** What a card's button is: one answer for the marketplace, the suggestions and the plugin's own window. */
 export function cardState(
   plugin: Pick<CatalogPlugin, "action" | "type" | "installed_version">,
@@ -80,10 +84,10 @@ export function cardState(
   if (plugin.action === "coming_soon") return "coming_soon";
   if (installed?.status === "modified") return "repair";
   if (plugin.action === "update" || plugin.action === "renew") return plugin.action;
-  if (installed) return plugin.type === "effect" ? (installed.enabled ? "turn_off" : "turn_on") : "installed";
+  if (installed) return isData(plugin.type) ? (installed.enabled ? "turn_off" : "turn_on") : "installed";
   if (plugin.installed_version) return "installed"; // the list of installed plugins is still loading
   if (plugin.action === "buy" || plugin.action === "incompatible") return plugin.action;
-  return plugin.type === "effect" ? "turn_on" : "install";
+  return isData(plugin.type) ? "turn_on" : "install";
 }
 
 export type EffectNote = "not_allowed" | "out_of_season" | "behind" | "off_for_you" | "paused" | "reduced";

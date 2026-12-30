@@ -22,7 +22,7 @@
     display: flex;
     align-items: center;
     gap: var(--s3);
-    background: var(--material);
+    background: var(--side-glass, var(--material)); // like the sidebar when a colour plugin makes it glass
     backdrop-filter: var(--material-blur);
     -webkit-backdrop-filter: var(--material-blur);
     border-bottom: 1px solid var(--hairline);

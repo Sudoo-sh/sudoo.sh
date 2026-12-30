@@ -29,6 +29,7 @@ const KEYS = new Set([
   "search_history",
   "visual_effects",
   "visual_effects_play",
+  "colours",
 ]);
 const MAX_BYTES = 16 * 1024;
 let saved: Record<string, unknown> = {};

@@ -683,6 +683,7 @@ A few settings in **Settings, General** change what people see (all apply at onc
 | `ACCOUNT_PICTURES`, `ACCOUNT_PICTURE_MAX_KB`, `ACCOUNT_PICTURE_MIN_PX`, `ACCOUNT_PICTURE_MAX_PX` | on, 512, 64, 1024 | Profile pictures: each person sets their own (PNG, JPEG, WebP or an SVG without scripts or outside links; square, the size in KB and the pixels on a side as set here). Off: the panel shows, sends and accepts none, and the stored pictures stay. Administrators can remove someone's picture (`DELETE /api/v1/accounts/<name>/picture`, audit-logged) but never set it. |
 | `PANEL_EFFECTS` | on | The extra interface effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a person's device always turns them off for that person. |
 | `VISUAL_EFFECTS`, `VISUAL_EFFECTS_DEFAULT`, `VISUAL_EFFECTS_STRENGTH` | on, on, 100 | Visual effects such as snow or leaves: whether they are allowed, whether people who have not chosen see them, and their usual strength ([Visual effects](#visual-effects)). |
+| `COLOUR_PLUGINS`, `COLOUR_PLUGINS_DEFAULT`, `COLOUR_PLUGINS_DARK`, `COLOUR_PLUGINS_LIGHT` | on, on, 100, 100 | Colour plugins: whether they are allowed, whether people who have not chosen see them, and their usual strength in dark and in light mode ([Colours](#colours)). |
 | `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
 | `PANEL_CONTEXT_MENU` | on | A right click on a project, a branch, an instance, a backup or another row with actions opens those actions ([User manual, The right-click menu](USER_MANUAL.md#the-right-click-menu)). Off: the browser's own menu everywhere. |
 | `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
@@ -719,6 +720,20 @@ or a dialog is open, and draws less, then stops moving, on a computer that is to
 than `VISUAL_EFFECTS_FRAME_MS`, or the page gets fewer than `VISUAL_EFFECTS_MIN_FPS` frames a second. To allow no effects at
 all, turn off **Visual effects** in **Settings**, **General**. All the limits are in
 [CONFIGURATION](CONFIGURATION.md) (`VISUAL_EFFECTS_*`).
+
+### Colours
+
+A colour plugin gives the whole panel another colouring, made from its accent colour (`BRAND_COLOR`) or from one of its
+own. It is a marketplace plugin that holds only a few numbers; the panel makes the colours and keeps text readable. None
+is installed or turned on by itself.
+
+1. Open **Plugins**, **Colours**. Each one has a small picture in dark and in light mode.
+2. Press **Turn on**. Everyone sees it at once; nothing restarts.
+3. Under **Options**, set how strong it is in dark and in light mode. 0 leaves the panel's own colours in that mode.
+
+**Turn off** brings the panel's own colours back. One colour plugin shows at a time, the one turned on last, also together
+with a visual effect. Only a super admin can turn one on or off; clients never see it. Each person can switch it off for
+themselves in **My account**, **Colours**. The colours of states, logs, the web shell and charts keep their meaning.
 
 ### Instance passwords
 

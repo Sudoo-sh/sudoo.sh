@@ -4,6 +4,7 @@ import assistant from "./icons/assistant.svg";
 import autumn from "./icons/autumn.svg";
 import chat from "./icons/chat-alerts.svg";
 import code from "./icons/code-updates.svg";
+import evening from "./icons/evening-glow.svg";
 import mailer from "./icons/mailer.svg";
 import mcp from "./icons/mcp.svg";
 import backups from "./icons/offsite-backups.svg";
@@ -14,6 +15,7 @@ import winter from "./icons/winter.svg";
 export const PLUGIN_ICONS: Record<string, string> = {
   "com.sudoo.effects-winter": winter,
   "com.sudoo.effects-autumn": autumn,
+  "com.sudoo.colours-evening-glow": evening,
   "com.sudoo.slack-alerts": chat,
   "com.sudoo.offsite-backups": backups,
   "com.sudoo.oidc": signOn,

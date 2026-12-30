@@ -146,9 +146,12 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
         client.invalidateQueries({ queryKey: keys.session }); // which pages have a use here
         client.invalidateQueries({ queryKey: ["sales"] }); // whether anything new can be sold
       }
-      if ((data as { changed?: string[] } | null)?.changed?.some((name) => name.startsWith("visual_effects"))) {
+      if (
+        (data as { changed?: string[] } | null)?.changed?.some((name) => /^(visual_effects|colour_plugins)/.test(name))
+      ) {
         client.invalidateQueries({ queryKey: keys.session });
         client.invalidateQueries({ queryKey: ["visual-effects"] });
+        client.invalidateQueries({ queryKey: ["colours"] });
       }
       break;
     case "offsite": // an off-site copy changed (a restore also adds its files to the local backups)
@@ -157,8 +160,9 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
       break;
     case "plugins":
       client.invalidateQueries({ queryKey: keys.plugins });
-      client.invalidateQueries({ queryKey: keys.session }); // it names the visual effect that shows
+      client.invalidateQueries({ queryKey: keys.session }); // it names the visual effect and the colours that show
       client.invalidateQueries({ queryKey: ["visual-effects"] });
+      client.invalidateQueries({ queryKey: ["colours"] });
       break;
     case "marketplace":
       client.invalidateQueries({ queryKey: keys.marketplace });

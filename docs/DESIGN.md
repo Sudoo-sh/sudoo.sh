@@ -18,7 +18,8 @@ your own product.
 8. [Copy](#8-copy)
 9. [Restyling Sudoo.sh](#9-restyling-sudoosh)
 10. [Checklist for a change](#10-checklist-for-a-change)
-11. [Sources](#11-sources)
+11. [Colour plugins](#11-colour-plugins)
+12. [Sources](#12-sources)
 
 ---
 
@@ -336,7 +337,7 @@ SSH tunnel to a server).
 
 - [ ] Every value comes from a token, on the 4 px grid; equal things have equal sizes.
 - [ ] Icons from lucide at 16 px with a 1.5 stroke, coloured like their text.
-- [ ] No gradients on surfaces, glows, coloured shadows or emoji.
+- [ ] No gradients on surfaces, glows, coloured shadows or emoji (only a [colour plugin](#11-colour-plugins) brings them).
 - [ ] Sentence case, short labels without full stops, no exclamation marks; our own words, not another product's.
 - [ ] Pressable things scale on press; hover styles are behind the hover mixin.
 - [ ] Motion follows the table in [Motion](#6-motion); it works with reduced motion.
@@ -345,7 +346,22 @@ SSH tunnel to a server).
 
 ---
 
-## 11. Sources
+## 11. Colour plugins
+
+A colour plugin ([PLUGINS](PLUGINS.md#11-colour-plugins)) is the one exception to the rules of this guide against glows and
+gradients, and only while an administrator has one on. The panel's own look stays as this guide describes it.
+
+- `lib/colours.ts` works out every colour from the accent and four numbers, and keeps text at 4.5:1 or more. It has a copy
+  of the neutral and state tokens; a test compares it with `_tokens.scss`, so change both.
+- `styles/_colour-plugins.scss` is the only place that uses them, under `data-colours` on `<html>`. It replaces the values
+  of tokens. A component that uses the tokens needs nothing more; one with a colour written out does not follow.
+- A new filled control in the accent belongs in its list of main buttons.
+- Never give a state, a log or a chart a colour from it.
+- Look at a changed page in the demo with `?colours=evening-glow` as well.
+
+---
+
+## 12. Sources
 
 - [Apple, *Designing Fluid Interfaces* (WWDC 2018) and *The Details of UI Typography* (WWDC 2020)](https://developer.apple.com/videos/),
   through the `apple-design` notes in [emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT licence).

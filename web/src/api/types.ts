@@ -1,5 +1,6 @@
 // The documents of /api/v1, as docs/PANEL_API.md describes them. Times are ISO 8601 strings in UTC.
 
+import type { Colours, ShowingColours } from "@/lib/colours";
 import type { Effect } from "@/visual-effects/types";
 
 export type Role = "super_admin" | "admin" | "maintainer" | "developer" | "viewer" | "member" | "client";
@@ -115,6 +116,9 @@ export interface Session extends Profile {
     showing: { id: string; revision: string; play?: boolean } | null;
     default: boolean;
   } | null;
+  /** the colour plugin that shows now (docs/PLUGINS.md section 11), and whether people who never chose see it
+   *  (COLOUR_PLUGINS_DEFAULT); null for clients, missing from older panels */
+  colours?: { showing: ShowingColours | null; default: boolean } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** ODOO_ENABLED: whether new instances can be made with Odoo, and whether what is only for Odoo has a use here (it is
@@ -2866,6 +2870,23 @@ export interface VisualEffectItem {
   /** its description, checked by the panel; null when it is not known before installing */
   effect: Effect | null;
   images: Record<string, string>;
+}
+
+/** One colour plugin of GET /colours: installed, or offered by the marketplace. */
+export interface ColoursItem {
+  id: string;
+  name: { en: string; ar: string };
+  version: string | null;
+  publisher: Publisher | null;
+  tier: "free" | "paid";
+  installed: boolean;
+  on: boolean;
+  status: "showing" | "off" | "not_allowed" | "refused" | "behind" | "available" | "marketplace";
+  /** its strength in each theme, in percent */
+  dark: number;
+  light: number;
+  /** its description, checked by the panel; null when it is not known before installing */
+  colours: Colours | null;
 }
 
 /** One setting of a plugin, as its manifest declares it; a secret says only whether it is saved. */

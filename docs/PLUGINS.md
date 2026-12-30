@@ -17,6 +17,7 @@
 8. [More plugin types](#8-more-plugin-types)
 9. [Plugins from the marketplace](#9-plugins-from-the-marketplace)
 10. [Visual effects](#10-visual-effects)
+11. [Colour plugins](#11-colour-plugins)
 
 ---
 
@@ -692,3 +693,64 @@ The play listens to the pointer without being in its way. A press is the snow's 
 it and the page has nothing there to press, type in, drag or read; right clicks, presses with a key held and everything
 else reach the page untouched. On a touch screen a finger scrolls as always: it takes a ball it is put on, or rolls one
 when it goes sideways through the snow. Nothing plays while the effect is still, paused or waiting.
+
+## 11. Colour plugins
+
+A colour plugin (manifest type `colours`) gives the panel another colouring: tinted greys, a soft light at the top of the
+page, a stronger main button and a glass top bar. **It is data only**, like a visual effect: one JSON description with a
+few numbers and at most one colour. It has no Python, JavaScript or CSS, and nothing of its text reaches the page's
+styles: the panel works out every colour itself. It is not the type `theme`, which brings files of its own.
+
+One colour plugin shows at a time, the one turned on last, and it shows together with a visual effect. Installing,
+turning on or off and uninstalling do not restart the panel.
+
+### The package
+
+```text
+manifest.json          type "colours"; no entry points, permissions, settings, outbound hosts or requirements
+assets/colours.json    the description, at most 4 KB
+README.md, CHANGELOG.md, LICENSE, icon.png or icon.svg, screenshots (optional)
+```
+
+Any other file is refused. The package is signed and verified like every marketplace plugin.
+
+### The description (format 1)
+
+```json
+{
+  "format": 1,
+  "name": { "en": "Evening glow", "ar": "وهج المساء" },
+  "dark": { "tint": 0.6, "glow": 0.6, "button": 0.6, "glass": 0.6 },
+  "light": { "tint": 0.25, "glow": 0.2, "button": 0.6, "glass": 0.6 }
+}
+```
+
+| Field | Value |
+| :--- | :--- |
+| `format` | `1`. A panel refuses a format it does not know |
+| `name`, `description` | Texts in `en` and `ar`: at most 60 and 200 characters. `description` is optional |
+| `accent` | Optional, `#rrggbb`. Without it the colours come from the panel's own accent (`BRAND_COLOR`). With it, links, the main button and the charts' first colour take this accent as well |
+| `place` | Optional. Where the light stands: `start`, `center` (usual) or `end`; mirrored on right-to-left pages |
+| `dark`, `light` | Four numbers from 0 to 1 for each theme, all of them needed |
+
+| Number | What it does; 0 leaves the panel's own |
+| :--- | :--- |
+| `tint` | How much of the accent is in the background, the cards, the lines and the text |
+| `glow` | The light at the top of the page |
+| `button` | A fuller main button with white text, and the open page in the menu |
+| `glass` | How much shows through the top bar and the menu |
+
+0.6 is the full colouring; more only adds colour. Light mode needs far less than dark mode to look calm.
+
+### What the panel keeps
+
+- **Text stays readable.** Text has a contrast of at least 4.5:1 on every background, in the light and on the main
+  button, whatever the description, the strength or `BRAND_COLOR` asks for: a colour goes only as far as that allows. A
+  colour the plugin does not change (a state, `BRAND_COLOR` as text) never reads worse on a background than 4.5:1, or
+  than it did before where that was less.
+- **Colours with a meaning stay:** states, logs, the web shell, the flame graph and the charts' other colours.
+- People whose device asks for more contrast or sets its own colours see the panel's own; with less transparency asked
+  for, the bars are solid.
+
+A super admin sets the strength for dark and for light mode under **Options**, 0 to 150 percent; 0 leaves that theme
+alone. The usual strengths and the switches are the `COLOUR_PLUGINS_*` settings ([CONFIGURATION](CONFIGURATION.md)).

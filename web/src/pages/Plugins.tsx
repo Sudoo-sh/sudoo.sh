@@ -41,6 +41,7 @@ import { PluginSettings } from "@/components/PluginSettings";
 import { PluginWorkProvider, usePluginWork, WorkButton } from "@/components/PluginWork";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
+import { ColoursTab } from "./Colours";
 import { EffectsTab } from "./Effects";
 import {
   ActionsHead,
@@ -76,6 +77,7 @@ import {
   worthSuggesting,
   type CardState,
   type Verb,
+  isData,
 } from "@/lib/plugin-work";
 import { waitForBackend } from "@/lib/restart";
 import { useVisualEffect } from "@/lib/visual-effects";
@@ -210,11 +212,11 @@ function PluginAction({
         <MarkSpinner /> {t.card.restarting}
       </span>
     );
-  const effect = plugin.type === "effect";
+  const data = isData(plugin.type);
   const install = (verb: Verb) =>
     void start(plugin, verb, () =>
-      // the one press that installs an effect also turns it on; an update leaves it as it was
-      api.post<Job>("/plugins", { id: plugin.id, ...(effect && !installed && { turn_on: true }) }),
+      // the one press that installs an effect or colours also turns it on; an update leaves it as it was
+      api.post<Job>("/plugins", { id: plugin.id, ...(data && !installed && { turn_on: true }) }),
     );
   const press: Partial<Record<CardState, () => void>> = {
     failed: () => install(work?.verb === "updated" ? "updated" : "installed"),
@@ -380,7 +382,7 @@ function PluginSheet({
           toast("success", t.paymentReceived, t.installing(plugin.name));
           void client.invalidateQueries({ queryKey: keys.purchases });
           const began = await start(plugin, "installed", () =>
-            api.post<Job>("/plugins", { id: plugin.id, ...(plugin.type === "effect" && { turn_on: true }) }),
+            api.post<Job>("/plugins", { id: plugin.id, ...(isData(plugin.type) && { turn_on: true }) }),
           );
           if (!began) {
             toast("error", t.paidNotInstalled(plugin.name), t.installFromMarketplace.trim());
@@ -819,7 +821,7 @@ function Installed({ plugins }: { plugins: InstalledPlugin[] }) {
   const { works, start, turn } = usePluginWork();
 
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
-    if (plugin.type === "effect") return turn(plugin, on);
+    if (isData(plugin.type)) return turn(plugin, on);
     try {
       await api.post(`/plugins/${pathPart(plugin.id)}/${on ? "enable" : "disable"}`);
       toast("info", t.switched(plugin.name, on), t.restartsToApply);
@@ -1190,7 +1192,7 @@ function Purchases() {
 
 // ---------------------------------------------------------------- the page
 
-const TABS = ["", "effects", "installed", "purchases"];
+const TABS = ["", "effects", "colours", "installed", "purchases"];
 
 export function PluginsPage() {
   const { tab = "", plugin } = useParams();
@@ -1235,6 +1237,8 @@ export function PluginsPage() {
             )
           ) : tab === "effects" ? (
             <EffectsTab />
+          ) : tab === "colours" ? (
+            <ColoursTab />
           ) : tab === "purchases" ? (
             <Purchases />
           ) : (

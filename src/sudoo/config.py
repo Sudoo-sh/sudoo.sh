@@ -919,6 +919,31 @@ class Settings(BaseSettings):
         description="Most grains of loose snow in the air at once in one browser window, from brushing and bursting "
         "snowballs. A slow browser gets fewer.",
     )
+    colour_plugins: bool = Field(
+        True,
+        description="Allow colour plugins (another colouring of the web app) on this panel. Nothing changes until a "
+        "super admin installs one on the Plugins page and turns it on, and each person can turn it off for "
+        "themselves. Off: everyone sees the panel's own colours.",
+    )
+    colour_plugins_default: bool = Field(
+        True,
+        description="Show the colour plugin that is turned on to people who have not chosen in My account. Off: only "
+        "those who turn it on for themselves see it.",
+    )
+    colour_plugins_dark: int = Field(
+        100,
+        ge=0,
+        le=150,
+        description="How strong a colour plugin is in dark mode when its administrator has not chosen, in percent of "
+        "what its author made. 0: the panel's own colours in dark mode.",
+    )
+    colour_plugins_light: int = Field(
+        100,
+        ge=0,
+        le=150,
+        description="How strong a colour plugin is in light mode when its administrator has not chosen, in percent of "
+        "what its author made. 0: the panel's own colours in light mode.",
+    )
     overview_recent_activity: bool = Field(
         False,
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
@@ -6302,6 +6327,10 @@ EDITABLE = (
     "visual_effects_max_snow",
     "visual_effects_max_balls",
     "visual_effects_max_grains",
+    "colour_plugins",
+    "colour_plugins_default",
+    "colour_plugins_dark",
+    "colour_plugins_light",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",
